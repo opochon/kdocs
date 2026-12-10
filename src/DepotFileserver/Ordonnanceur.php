@@ -25,4 +25,14 @@ interface Ordonnanceur
     public function retirer(string $nom): array;
 
     public function installee(string $nom): bool;
+
+    /**
+     * Dernier résultat d'exécution de la tâche, quand le planificateur le conserve. `presente`
+     * distingue « la tâche n'existe pas » de « la tâche s'est mal terminée » : une tâche déclarée
+     * posée et absente du planificateur est un échec, pas un silence. `cause` nomme toujours
+     * pourquoi le code n'a pas pu être lu.
+     *
+     * @return array{presente:bool, code:?int, le:?string, cause:?string}
+     */
+    public function dernierResultat(string $nom): array;
 }

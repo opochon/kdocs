@@ -17,6 +17,10 @@ declare(strict_types=1);
  *   php tools/tache.php miniatures [--lot=20]          (vignettes absentes demandées par l'écran Documents)
  *   php tools/tache.php courriels [--limite=5]         (file d'envoi des partages, tranche bornée ; lot v5-smtp-partage)
  *
+ * `--env=<fichier>` (toutes les tâches) désigne la configuration de l'instance : même effet que la
+ * variable GED_ENV, lue AVANT toute construction de `Config`. C'est ce que porte la tâche planifiée
+ * Windows posée par l'installation (`--env="C:\…\instance.env"`), qui n'a ni shell ni environnement.
+ *
  * Un seul exécutant à la fois (verrou fichier non bloquant : un second appel sort aussitôt).
  * La veille ne lit PAS la base : elle tourne avant le verrou et l'ouverture PDO, sur le seul dossier.
  * Sortie : une ligne JSON par tour (reçus, doublons, découpés, rangés, erreurs, alertes) ; l'indexation
@@ -43,11 +47,22 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexation', 'pdfa', 'texte', 'apercus', 'veille', 'etat-veille', 'miniatures', 'sources-distantes', 'courriels'], true)) {
     fwrite(STDERR, "Usage : php tools/tache.php ingestion|ocr|expertise|apprentissage|indexation|pdfa|texte|apercus|veille|etat-veille|miniatures|sources-distantes|courriels"
-        . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--simuler] [--base=<nom>] [--etat] [--poser] [--retirer]\n");
+        . " [--budget=20] [--tours=1] [--limite=200] [--lot=25] [--simuler] [--base=<nom>] [--env=<fichier>] [--etat] [--poser] [--retirer]\n");
     exit(64);
 }
 $budget = max(1, (int) ($options['budget'] ?? 20));
 $tours = max(1, (int) ($options['tours'] ?? 1));
+
+// La configuration de l'instance peut venir de la ligne de commande (`--env=<fichier>`) : la tâche
+// planifiée Windows n'a pas de shell pour poser `GED_ENV`. Lue AVANT `new Config`, comme `--base`.
+if (isset($options['env'])) {
+    try {
+        Config::declarerInstance((string) $options['env']);
+    } catch (\RuntimeException $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(78);
+    }
+}
 
 // La base visée par la veille se décide AVANT de lire la configuration : `--base` doit peser sur le
 // `DB_NAME` que `new Config` résoudra (GED_ENV et .env sont lus à ce moment-là).
@@ -78,7 +93,11 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
     try {
         $planification = \Ged\DepotFileserver\Planification::depuisConfig($config);
         if ($tache === 'etat-veille' || isset($options['etat'])) {
-            echo json_encode(\Ged\DepotFileserver\EtatVeille::depuisConfig($config)->resume(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+            $resume = \Ged\DepotFileserver\EtatVeille::depuisConfig($config)->resume();
+            // Le planificateur conserve le code de sortie : une tâche posée qui échoue à chaque
+            // passage est SIGNALÉE ici, avec sa cause, au lieu de laisser croire que la veille tourne.
+            $resume['planification']['derniere_execution'] = $planification->derniereExecution();
+            echo json_encode($resume, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
             exit(0);
         }
         if (isset($options['retirer'])) {

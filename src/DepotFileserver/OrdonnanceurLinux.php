@@ -59,6 +59,19 @@ final class OrdonnanceurLinux implements Ordonnanceur
     }
 
     /**
+     * Cron ne conserve aucun code de sortie : le contrôle le DIT au lieu de laisser croire à un
+     * succès. Le journal de la tâche reste la source (`docs/INSTALL.md`, tâches courtes).
+     *
+     * @return array{presente:bool, code:?int, le:?string, cause:?string}
+     */
+    public function dernierResultat(string $nom): array
+    {
+        return ['presente' => $this->installee($nom), 'code' => null, 'le' => null,
+            'cause' => 'résultat d’exécution non conservé par cron : vérifiez le journal de la tâche « '
+                . $nom . ' »'];
+    }
+
+    /**
      * Retire les lignes de la tâche nommée puis ajoute la ligne fraîche, en dernier.
      *
      * @param list<string> $lignes

@@ -98,14 +98,21 @@ l'application est conservée et l'auteur est nommé.
 
 ## 5. Planification et exploitation
 
-- `php tools/instantanes/prendre.php` : prend un instantané (même service que le bouton).
-- `php tools/instantanes/relever.php` : relève les changements (relevé comparatif court).
-- Windows : deux tâches créées par « Poser la tâche » :
-  `schtasks /Create /SC HOURLY /TN "GED\<base>-instantanes" /TR "php tools\instantanes\prendre.php" /F`
-  et `schtasks /Create /SC MINUTE /MO 5 /TN "GED\<base>-surveillance" /TR "php tools\instantanes\relever.php" /F`.
-- Linux : deux lignes cron posées par « Poser la tâche » :
-  `0 * * * * cd <racine> && php tools/instantanes/prendre.php` et
-  `*/5 * * * * cd <racine> && php tools/instantanes/relever.php`.
+- `php tools/instantanes/prendre.php [--env=<fichier>]` : prend un instantané (même service que le bouton).
+- `php tools/instantanes/relever.php [--env=<fichier>]` : relève les changements (relevé comparatif
+  court). `--env` désigne la configuration de l'instance (même effet que `GED_ENV`), lue avant toute
+  construction de `Config` : c'est ce que portent les tâches planifiées, qui n'ont ni shell ni
+  environnement.
+- Windows : deux tâches posées par « Poser la tâche » (`\GED\<base>-instantanes` et
+  `\GED\<base>-surveillance`), enregistrées à partir de leur **définition XML**
+  (`schtasks /Create /XML`) : `<Command>` et `<Arguments>` y sont séparés, donc la commande ne
+  traverse ni shell ni `/TR` (défaut du 10.12.2026 : `escapeshellarg()` supprimait les guillemets
+  internes et la tâche sortait en code 1). Commande posée :
+  `"<php>" "<racine>\tools\instantanes\prendre.php" --env="<fichier d'instance>"`, et
+  `relever.php` toutes les cinq minutes ; sans fichier d'instance, aucun `--env` n'est ajouté.
+- Linux : deux lignes cron posées par « Poser la tâche », préfixées par la configuration de
+  l'instance : `0 * * * * cd <racine> && GED_ENV=<fichier> php tools/instantanes/prendre.php` et
+  `*/5 * * * * cd <racine> && GED_ENV=<fichier> php tools/instantanes/relever.php`.
 - « Arrêter la planification » retire la tâche ou les deux lignes ; le relevé est borné (5000 fichiers
   par défaut) pour rester un travail court sur hébergement mutualisé.
 

@@ -25,4 +25,11 @@ final class OrdonnanceurNeutre implements Ordonnanceur
     {
         return false;
     }
+
+    /** @return array{presente:bool, code:?int, le:?string, cause:?string} */
+    public function dernierResultat(string $nom): array
+    {
+        return ['presente' => false, 'code' => null, 'le' => null,
+            'cause' => 'environnement de test : aucun planificateur à interroger pour « ' . $nom . ' »'];
+    }
 }

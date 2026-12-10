@@ -110,14 +110,33 @@ final class Config
     }
 
     /**
-     * Préfixe cmd.exe d'une tâche schtasks : `set "GED_ENV=…" && `. C'est la forme documentée pour
-     * poser une variable d'environnement dans une tâche planifiée Windows (le planificateur ne sait
-     * pas en déclarer) ; les guillemets internes de `set "…"` protègent les espaces du chemin.
+     * Argument `--env="…"` des outils planifiés sous Windows : la tâche appelle php DIRECTEMENT avec
+     * cet argument, sans passer par `cmd /c set` (défaut du 10.12.2026 : les guillemets internes
+     * disparaissaient à l'enregistrement par `schtasks /tr`, `GED_ENV` recevait le chemin suivi
+     * d'espaces et la tâche sortait en code 1). Chaîne vide quand aucune instance n'est désignée.
      */
-    public function prefixeEnvironnementCmd(): string
+    public function argumentEnvironnement(): string
     {
         $instance = $this->fichierInstance();
 
-        return $instance === null ? '' : 'set "GED_ENV=' . $instance . '" && ';
+        return $instance === null ? '' : '--env="' . $instance . '"';
+    }
+
+    /**
+     * Déclare la configuration de l'instance depuis la ligne de commande (`--env=<fichier>`), AVANT
+     * toute construction de `Config` : c'est l'équivalent de la variable `GED_ENV` pour une tâche
+     * planifiée, qui ne peut pas compter sur un environnement ni sur un shell. Un fichier annoncé et
+     * absent est refusé en le nommant : sans lui, l'outil surveillerait le fonds du dépôt de code.
+     */
+    public static function declarerInstance(string $fichier): void
+    {
+        $fichier = trim($fichier, " \t\n\r\0\x0B\"'");
+        if ($fichier === '') {
+            throw new \RuntimeException('environnement : --env=<fichier> sans nom de fichier');
+        }
+        if (!is_file($fichier)) {
+            throw new \RuntimeException('environnement : fichier d’instance introuvable — ' . $fichier);
+        }
+        putenv('GED_ENV=' . $fichier);
     }
 }

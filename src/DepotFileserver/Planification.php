@@ -11,11 +11,11 @@ use Ged\Config;
  * exécute `php tools/tache.php veille`, posée par l'installateur ET la mise à jour, idempotente
  * (réinstaller ne la duplique pas), désinstallable (`retirer()`).
  *
- * La commande posée PORTE LA CONFIGURATION DE L'INSTANCE (`GED_ENV`) : sans elle, la tâche lit le
- * `.env` du dépôt de code et surveille `storage/documents` au lieu du fonds du client — c'était le
- * défaut constaté le 10.12.2026 (dernier relevé du vrai fonds figé au 09.12). Windows : forme
- * documentée `cmd /c set "GED_ENV=…" && …` dans la commande de la tâche ; Linux : préfixe
- * d'environnement de la ligne cron.
+ * La commande posée PORTE LA CONFIGURATION DE L'INSTANCE par l'argument `--env=<fichier>` : sans
+ * lui, la tâche lit le `.env` du dépôt de code et surveille `storage/documents` au lieu du fonds du
+ * client — c'était le défaut constaté le 10.12.2026 (dernier relevé du vrai fonds figé au 09.12).
+ * La tâche appelle php DIRECTEMENT (aucun `cmd /c`, aucun shell) : la définition XML de la tâche
+ * sépare `<Command>` et `<Arguments>`, chaque argument arrive intact (`Socle\TacheWindows`).
  *
  * L'instantané applicatif (une prise par heure par défaut) est posé PAR LE MÊME GESTE et le MÊME
  * ordonnanceur : une installation protège le fonds des deux façons, sans service à activer.
@@ -81,21 +81,30 @@ final class Planification
 
     /**
      * Commande planifiée d'un outil du dépôt, préfixée par la configuration de l'instance quand elle
-     * existe : `cmd /c set "GED_ENV=…" && "php" "script"` sous Windows, `GED_ENV='…' "php" "script"`
-     * sous Linux. Sans instance, la forme d'avant est rendue telle quelle.
+     * existe. Windows : `"php" "script" [args] --env="…"`, appel direct sans shell (la définition
+     * XML de la tâche remet chaque argument tel quel) ; Linux : `GED_ENV='…' "php" "script"`.
+     * Sans instance, la forme d'avant est rendue telle quelle.
      */
     public static function commandeOutil(string $systeme, string $racine, string $script, string $arguments, ?string $instance): string
     {
-        $commande = sprintf('"%s" "%s" %s', PHP_BINARY, rtrim(str_replace('\\', '/', $racine), '/') . '/' . $script, $arguments);
-        $commande = rtrim($commande);
+        $script = rtrim(str_replace('\\', '/', $racine), '/') . '/' . $script;
+        if ($systeme === 'Windows') {
+            // Windows reçoit des séparateurs `\` : la commande part dans le XML de la tâche.
+            $binaire = str_replace('/', '\\', PHP_BINARY);
+            $script = str_replace('/', '\\', $script);
+            $commande = trim('"' . $binaire . '" "' . $script . '" ' . $arguments);
+            if ($instance === null || trim($instance) === '') {
+                return $commande;
+            }
+
+            return $commande . ' --env="' . $instance . '"';
+        }
+        $commande = trim('"' . PHP_BINARY . '" "' . $script . '" ' . $arguments);
         if ($instance === null || trim($instance) === '') {
             return $commande;
         }
-        $prefixe = $systeme === 'Windows'
-            ? 'cmd /c set "GED_ENV=' . $instance . '" && '
-            : 'GED_ENV=' . escapeshellarg($instance) . ' ';
 
-        return $prefixe . $commande;
+        return 'GED_ENV=' . escapeshellarg($instance) . ' ' . $commande;
     }
 
     public function nom(): string
@@ -233,6 +242,43 @@ final class Planification
                     ? self::prochaineExecution($maintenant, $instantaneMinutes) : null,
             ],
         ];
+    }
+
+    /**
+     * DERNIÈRE EXÉCUTION CONSTATÉE : le planificateur conserve un code de sortie, une tâche posée
+     * qui échoue à chaque passage ne doit pas rester invisible. Une tâche DÉCLARÉE POSÉE et absente
+     * du planificateur est un échec elle aussi (elle ne tourne pas) ; sous cron, où le code n'est
+     * pas conservé, la cause le dit au lieu de laisser croire à un succès.
+     *
+     * @return array{nom:string, posee:bool, presente:bool, code:?int, le:?string, echec:bool, cause:?string}
+     */
+    public function derniereExecution(): array
+    {
+        $posee = (bool) ($this->lireEtat()['posee'] ?? false);
+        $resultat = $this->ordonnanceur->dernierResultat($this->nom);
+        if (!$resultat['presente']) {
+            $detail = (string) ($resultat['cause'] ?? '');
+            $cause = $posee
+                ? 'la tâche « ' . $this->nom . ' » est déclarée posée mais absente du planificateur'
+                    . ($detail !== '' && !str_contains($detail, 'absente du planificateur') ? ' (' . $detail . ')' : '')
+                : ($detail !== '' ? $detail : null);
+
+            return ['nom' => $this->nom, 'posee' => $posee, 'presente' => false, 'code' => null,
+                'le' => $resultat['le'], 'echec' => $posee, 'cause' => $cause];
+        }
+        $code = $resultat['code'];
+        if ($code === null) {
+            return ['nom' => $this->nom, 'posee' => $posee, 'presente' => true, 'code' => null,
+                'le' => $resultat['le'], 'echec' => false,
+                'cause' => $resultat['cause'] ?? 'résultat d’exécution illisible'];
+        }
+
+        return ['nom' => $this->nom, 'posee' => $posee, 'presente' => true, 'code' => $code,
+            'le' => $resultat['le'], 'echec' => $code !== 0,
+            'cause' => $code !== 0
+                ? 'la tâche « ' . $this->nom . ' » s’est terminée avec le code ' . $code
+                    . ($resultat['le'] !== null ? ' le ' . $resultat['le'] : '')
+                : null];
     }
 
     /** Prochaine exécution sur la grille de l'intervalle, en ISO 8601 avec le fuseau courant. */
