@@ -30,7 +30,7 @@ test('un administrateur lit la configuration et les chemins de stockage', async 
   // Décision de maquette (verdict v5-cadre) : la maquette garde « État et version » ;
   // la section « Stockage et sauvegardes » ouvre le réglage réel correspondant.
   await page.getByTestId('section-3').click();
-  await expect(page).toHaveURL(/\/application\?classique=1#s-3$/);
+  await expect(page).toHaveURL(/\/application#s-3$/);
 
   // Configuration globale : la racine documentaire et le modèle de classement sont réels.
   await expect(page.getByTestId('reglage-racine')).toContainText('le dossier fait foi');
@@ -60,7 +60,7 @@ test('un administrateur crée un émetteur, le met en veille et modifie l’iden
   await expect(page.getByTestId('ecran-application')).toBeVisible();
   // « Général » de la maquette ouvre la section réelle des référentiels et de l'identité.
   await page.getByTestId('section-2').click();
-  await expect(page).toHaveURL(/\/application\?classique=1#s-2$/);
+  await expect(page).toHaveURL(/\/application#s-2$/);
   await expect(page.getByTestId('reglage-referentiels')).toBeVisible();
 
   // Créer un émetteur : il apparaît dans la liste avec sa règle.
