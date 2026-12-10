@@ -17,6 +17,10 @@ rust-version = "1.97"
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# ZIP en lecture seule, pour l'empreinte de contenu des paquets OOXML et ODF (docx, xlsx, odt…).
+# Licence MIT (https://docs.rs/zip/9.9.0/zip/), aucune GPL. Un seul décodeur : DEFLATE par zlib-rs
+# (Rust pur), le seul dont les paquets Office aient besoin avec Stored. Ni bzip2, ni zstd, ni zopfli.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # TLS : native-tls s'appuie sur SChannel sous Windows (magasin de certificats de l'entreprise),
 # jamais sur une bibliothèque embarquée. MIT/Apache, aucune GPL.
 ureq = { version = "3", default-features = false, features = ["native-tls"] }

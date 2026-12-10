@@ -65,7 +65,8 @@ impl Empreinte {
         Ok(Self::hexadecimal(&hacheur.finalize()))
     }
 
-    fn hexadecimal(digest: &[u8]) -> Self {
+    /// Forme hexadécimale minuscule d'un condensat SHA-256 (partagée avec l'empreinte de contenu).
+    pub(crate) fn hexadecimal(digest: &[u8]) -> Self {
         let mut texte = String::with_capacity(digest.len() * 2);
         for octet in digest {
             use fmt::Write as _;
