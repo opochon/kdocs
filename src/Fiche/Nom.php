@@ -67,6 +67,14 @@ final class Nom
         }
 
         $ancien = (string) $ligne['chemin_relatif'];
+        // OBJET MULTI-FICHIERS : le nom du DOSSIER fixe l'objet (`multi.<pièce principale>`). Renommer
+        // « le fichier » ici renommerait le dossier et ferait perdre le préfixe `multi.` — l'objet
+        // redeviendrait un dossier ordinaire et ses pièces seraient indexées séparément. Le refus est
+        // nommé ; l'ajout/retrait de pièces passe par la fiche (PiecesObjet).
+        if (\Ged\Socle\MultiFichiers::estChemin($ancien) && \Ged\Socle\MultiFichiers::estDossier($depot->cheminAbsolu($ancien))) {
+            throw new RuntimeException('renommage : « ' . basename($ancien)
+                . ' » est un objet multi-fichiers ; son nom de dossier porte la pièce principale et ne se renomme pas depuis cet écran');
+        }
         $extension = strtolower(pathinfo($ancien, PATHINFO_EXTENSION));
         $base = pathinfo($propose, PATHINFO_FILENAME);
         if ($base === '') {

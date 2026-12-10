@@ -80,9 +80,20 @@ final class Indexeur
                 // Un document déjà indexé (fonds repris d'une version antérieure) doit lui aussi avoir
                 // son dossier de droits : l'indexeur rattrape le rattachement manquant à chaque passage.
                 $this->rattacherAuxDroits($relatif);
+                $multi = MultiFichiers::estDossier($absolu);
                 $contenuChange = $existant['empreinte'] !== $empreinte;
                 $metaFichier = $this->lireMeta($absolu);
-                $metaChange = $metaFichier !== null && Fichiers::json($metaFichier) !== (string) $existant['meta'];
+                // Objet MULTI-FICHIERS : l'index porte en plus la pièce principale, la liste des
+                // pièces et la signature du dossier. Sans `.meta.json`, la copie de l'index sert de
+                // base (aucune clé posée hors application n'est perdue).
+                $metaIndex = null;
+                if ($multi) {
+                    $base = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
+                    $metaIndex = MultiFichiers::metaIndex($base, $absolu);
+                }
+                $metaChange = $multi
+                    ? Fichiers::json($metaIndex) !== (string) $existant['meta']
+                    : $metaFichier !== null && Fichiers::json($metaFichier) !== (string) $existant['meta'];
                 $revient = $existant['supprime_le'] !== null || $existant['absent_depuis'] !== null;
 
                 if ($contenuChange) {
@@ -95,15 +106,25 @@ final class Indexeur
                         continue;
                     }
                     // Le hash a changé : c'est lui qui décide qu'une version existe (règle GEDv1 du 2026-08-09).
-                    $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
-                    $meta = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
+                    // Pour un objet multi-fichiers, l'archivage est PAR PIÈCE (`.versions/<pièce>/`).
+                    if ($multi) {
+                        $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+                    } else {
+                        $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
+                        $stats['versions']++;
+                    }
+                    $meta = $metaIndex ?? $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
                     [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
                     $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ?, meta = ?, absent_depuis = NULL, '
                         . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
-                        [1 => $empreinte, $taille, Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs, $id])->execute();
-                    $stats['versions']++;
+                        [1 => $empreinte, $taille, Fichiers::mime($this->sourceContenu($absolu)), Fichiers::json($meta), ...$valeurs, $id])->execute();
                 } elseif ($metaChange || $revient) {
-                    $meta = $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
+                    if ($multi) {
+                        // Une annexe ajoutée, retirée ou réécrite : elle reçoit sa version, l'index suit
+                        // la liste des pièces — le document reste UN seul document.
+                        $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+                    }
+                    $meta = $metaIndex ?? $metaFichier ?? (json_decode((string) $existant['meta'], true) ?: []);
                     [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
                     $this->db->createCommand('UPDATE documents SET meta = ?, absent_depuis = NULL, supprime_le = NULL, supprime_par = NULL, '
                         . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
@@ -133,8 +154,14 @@ final class Indexeur
             }
 
             $meta = $this->lireMeta($absolu) ?? Fichiers::metaMinimale(basename($relatif));
+            if (MultiFichiers::estDossier($absolu)) {
+                // Objet multi-fichiers : titre = pièce principale, liste des pièces, signature du
+                // dossier ; chaque pièce reçoit sa version dans `.versions/<pièce>/`.
+                $meta = MultiFichiers::metaIndex(MultiFichiers::lireMeta($absolu) ?? MultiFichiers::metaMinimale($absolu), $absolu);
+                $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+            }
             $id = $this->depot->enregistrer($relatif, $meta);
-            if ($this->versions($absolu) === []) {
+            if (!MultiFichiers::estDossier($absolu) && $this->versions($absolu) === []) {
                 $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
             }
             $stats['nouveaux']++;
@@ -165,32 +192,32 @@ final class Indexeur
         $vus = [];
         $stables = [];
 
-        if (is_dir($this->racine)) {
-            $it = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
-                new \RecursiveDirectoryIterator($this->racine, \FilesystemIterator::SKIP_DOTS),
-                static fn (\SplFileInfo $f) => !Fichiers::estInterne($f->getFilename()),
-            ));
-            foreach ($it as $f) {
-                /** @var \SplFileInfo $f */
-                if (!$f->isFile()) {
-                    continue;
-                }
-                $nom = $f->getFilename();
-                if (str_ends_with($nom, '.meta.json')) {
-                    continue;   // les métadonnées accompagnent leur fichier, elles ne sont pas un document
-                }
-                $absolu = str_replace('\\', '/', $f->getPathname());
-                $relatif = substr($absolu, strlen($this->racine) + 1);
-                $signature = $f->getSize() . ':' . $f->getMTime();
-                $vus[$relatif] = true;
+        foreach (MultiFichiers::parcourir($this->racine) as $relatif => $absolu) {
+            $vus[$relatif] = true;
+            if (is_dir($absolu)) {
+                // Objet multi-fichiers : signature composite de toutes ses pièces (un ajout, un retrait
+                // ou une réécriture la change), empreinte et taille de la pièce principale.
+                $signature = 'multi:' . MultiFichiers::signature($absolu);
                 $actuel[$absolu] = $signature;
                 if (($precedent[$absolu] ?? null) !== $signature) {
                     continue;   // vu pour la première fois ou encore en écriture : on attend le relevé suivant
                 }
-                $stables[$relatif] = [$absolu, Fichiers::empreinte($absolu), (int) $f->getSize()];
+                $principal = MultiFichiers::cheminPrincipal($absolu);
+                $stables[$relatif] = [$absolu, $principal === null ? '' : Fichiers::empreinte($principal),
+                    $principal === null ? 0 : (int) filesize($principal)];
                 if (count($stables) % 50 === 0 && microtime(true) > $fin) {
                     break;
                 }
+                continue;
+            }
+            $signature = (string) (@filesize($absolu) ?: 0) . ':' . (string) (@filemtime($absolu) ?: 0);
+            $actuel[$absolu] = $signature;
+            if (($precedent[$absolu] ?? null) !== $signature) {
+                continue;   // vu pour la première fois ou encore en écriture : on attend le relevé suivant
+            }
+            $stables[$relatif] = [$absolu, Fichiers::empreinte($absolu), (int) (@filesize($absolu) ?: 0)];
+            if (count($stables) % 50 === 0 && microtime(true) > $fin) {
+                break;
             }
         }
 
@@ -204,18 +231,30 @@ final class Indexeur
     }
 
     /**
-     * Le `.meta.json` d'un fichier, s'il existe et se décode ; null sinon.
+     * Le `.meta.json` d'un document, s'il existe et se décode ; null sinon. Un objet multi-fichiers
+     * porte le sien DANS le dossier (`.meta.json`), comme le veut la convention du modèle.
      *
      * @return array<string, mixed>|null
      */
     private function lireMeta(string $absolu): ?array
     {
+        if (MultiFichiers::estDossier($absolu)) {
+            return MultiFichiers::lireMeta($absolu);
+        }
         if (!is_file("$absolu.meta.json")) {
             return null;
         }
         $decode = json_decode((string) file_get_contents("$absolu.meta.json"), true);
 
         return is_array($decode) ? $decode : null;
+    }
+
+    /** Le fichier qui porte le contenu d'un document : la pièce principale pour un objet multi-fichiers. */
+    private function sourceContenu(string $absolu): string
+    {
+        return MultiFichiers::estDossier($absolu)
+            ? (MultiFichiers::cheminPrincipal($absolu) ?? $absolu)
+            : $absolu;
     }
 
     /**

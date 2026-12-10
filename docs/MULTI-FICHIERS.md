@@ -35,12 +35,24 @@ aucun format propriétaire : le dossier se copie, se sauvegarde et se relit avec
 
 - Modèle et sélection de la pièce principale : `src/Socle/MultiFichiers.php`,
   `tests/php/Socle/MultiFichiersTest.php` (3 tests, 15 assertions).
-- À brancher ensuite (slices séparées, chacune avec ses oracles) :
-  1. lecture du fonds (`Fonds`, `Reconstructeur`) : un dossier `multi.*` = une ligne, enfants ignorés ;
-  2. dépôt/ajout/retrait de pièces (copie dans le dossier, empreinte de la principale) ;
-  3. fiche : lister les pièces, télécharger/ouvrir la principale, ajouter une annexe ;
-  4. recherche/aperçu : indexer le texte de la principale (et, si voulu, des annexes) ;
-  5. corbeille/déplacement/restauration : le dossier entier, jamais un fichier seul.
-
-Chaque slice doit prouver : un document (pas N), la principale exacte, les annexes intactes,
-et la reconstruction depuis le seul dossier.
+- **Branché le 10.12.2026 (lot `multi-fichiers`)** — slices 1 à 3 :
+  1. lecture du fonds : `MultiFichiers::parcourir()` est le parcours UNIQUE de `Fonds`, `Reconstructeur`
+     et `Indexeur` ; un dossier `multi.*` = une entrée, ses pièces ne descendent jamais dans l'index ;
+  2. dépôt/pièces : `src/Socle/PiecesObjet.php` (ajouter une annexe sous `.tmp` + `rename`, empreinte
+     vérifiée, nom jamais écrasé ; retirer vers `multi.*/.corbeille/` avec ses versions) ; versions PAR
+     PIÈCE dans `multi.*/.versions/<pièce>/vNNN_<empreinte8>.<ext>` via `Fichiers::archiver` ;
+  3. fiche : panneau « Pièces de l'objet » (rendu serveur dans le panneau de droite), aperçu et
+     téléchargement de la principale par les routes existantes, téléchargement de chaque pièce
+     (`GET /documents/{id}/pieces/{nom}`), ajout (`POST /documents/{id}/pieces`) et retrait
+     (`POST /documents/{id}/pieces/{nom}/retirer`).
+  Corbeille (`DepotFichiers::miseALaCorbeille`) et restauration manipulent le dossier entier.
+  Oracles : `tests/php/Socle/MultiFichiersObjetTest.php` (8 tests) et
+  `tests/e2e/multi-fichiers.spec.ts` (fiche : liste, visionneuse de la principale, téléchargement de
+  chaque pièce, ajout puis retrait d'une annexe).
+- La VEILLE du dépôt file-server (`DepotFileserver\Veille`) continue de garantir et versionner CHAQUE
+  pièce fichier par fichier : elle ne crée aucune ligne d'index documentaire et ne peut donc pas faire
+  d'un objet « N documents ». Ses archives vivent dans `.<pièce>/` (format du secteur file-server),
+  à côté du `.versions/<pièce>/` du Socle.
+- À brancher ensuite : recherche/aperçu du texte des annexes (slice 4 de la doc d'origine) et
+  déplacement d'un objet par l'écran (le glisser-déposer de la bibliothèque raisonne encore en
+  documents simples).

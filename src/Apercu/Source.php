@@ -114,6 +114,30 @@ final class Source
         }
         $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
         $absolu = $racine . '/' . str_replace('\\', '/', $relatif);
+        // Objet MULTI-FICHIERS : la pièce affichée/téléchargée est la pièce PRINCIPALE ; ses
+        // métadonnées viennent du `.meta.json` DU DOSSIER (convention du modèle).
+        if (is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            $principal = \Ged\Socle\MultiFichiers::principal($absolu);
+            if ($principal === null) {
+                return null;
+            }
+            $chemin = $absolu . '/' . $principal;
+            if (!is_file($chemin)) {
+                return null;
+            }
+            $meta = \Ged\Socle\MultiFichiers::lireMeta($absolu) ?? \Ged\Socle\MultiFichiers::metaMinimale($absolu);
+            $extension = strtolower(pathinfo($principal, PATHINFO_EXTENSION));
+
+            return new Piece(
+                $id,
+                realpath($chemin) ?: $chemin,
+                (string) ($meta['titre'] ?? pathinfo($principal, PATHINFO_FILENAME)),
+                self::categorie($extension),
+                $extension,
+                max(1, (int) ($meta['pages'] ?? 1)),
+                (is_string($ligne['empreinte'] ?? null) && $ligne['empreinte'] !== '') ? (string) $ligne['empreinte'] : null,
+            );
+        }
         $metaFichier = $absolu . '.meta.json';
         if (!is_file($absolu) || !is_file($metaFichier)) {
             return null;
