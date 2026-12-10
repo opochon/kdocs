@@ -599,18 +599,13 @@
     const confirmation = document.createElement('span');
     confirmation.setAttribute('data-testid', 'masse-confirmation');
     confirmation.style.cssText = 'font-weight:600;padding:0 8px';
-    confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
+    confirmation.textContent = total + ' document' + (total > 1 ? 's' : '');
     barreSelection.appendChild(confirmation);
-    // Repère « barre-masse » des parcours historiques, sur la MÊME barre contextuelle.
-    const repereMasse = document.createElement('span');
-    repereMasse.setAttribute('data-testid', 'barre-masse');
-    repereMasse.style.cssText = 'font-size:12px;color:#616161';
-    repereMasse.textContent = 'Modification en masse';
-    barreSelection.appendChild(repereMasse);
 
     const formulaireMasse = document.createElement('form');
     formulaireMasse.method = 'post';
     formulaireMasse.action = '/bibliotheque/masse';
+    formulaireMasse.setAttribute('data-testid', 'barre-masse');
     formulaireMasse.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0';
     const csrfMasse = document.querySelector('meta[name="ged-csrf"]');
     const jetonMasse = document.createElement('input');
@@ -620,7 +615,7 @@
     formulaireMasse.appendChild(jetonMasse);
     const libellesMasse = { type: 'Changer le type', emetteur: 'Changer l’émetteur', dossier: 'Déplacer vers un dossier', etiquettes_ajouter: 'Ajouter des étiquettes', etiquettes_retirer: 'Retirer des étiquettes' };
     const nommerMasse = () => {
-      confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '') + ' — ' + (libellesMasse[actionMasse.value] || actionMasse.value);
+      confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' · ' + (libellesMasse[actionMasse.value] || actionMasse.value);
     };
     const actionMasse = document.createElement('select');
     actionMasse.name = 'action';
