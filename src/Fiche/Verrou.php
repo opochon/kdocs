@@ -168,17 +168,9 @@ final class Verrou
     private function ecrire(string $relatif, array $meta): void
     {
         $depot = new DepotFichiers($this->config);
-        $absolu = $depot->cheminAbsolu($relatif);
-        $fichier = $absolu . '.meta.json';
-        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (file_put_contents($temporaire, Fichiers::json($meta, true)) === false) {
-            @unlink($temporaire);
-            throw new RuntimeException('verrou : écriture des métadonnées impossible');
-        }
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new RuntimeException('verrou : remplacement des métadonnées impossible');
-        }
+        // Même chemin d'écriture que tout le reste des métadonnées (temporaire + renommage + attribut
+        // caché remis) : un `.meta.json` posé ici reste invisible dans l'Explorateur sous Windows.
+        Fichiers::ecrireMeta($depot->cheminAbsolu($relatif), Fichiers::json($meta, true));
         $depot->rapporterMeta($relatif, $meta);
     }
 

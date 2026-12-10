@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ged\Fiche;
 
 use Ged\Socle\Fichiers;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -43,23 +42,15 @@ final class VersionMeta
     }
 
     /**
-     * Écrit (ou remplace) le sidecar d'une archive. Écriture atomique : un temporaire puis un renommage,
-     * pour qu'une lecture concurrente ne voie jamais un JSON tronqué.
+     * Écrit (ou remplace) le sidecar d'une archive par le chemin UNIQUE des métadonnées
+     * (`Fichiers::ecrireMeta`) : temporaire, renommage, attribut caché remis. Une lecture concurrente ne
+     * voit jamais un JSON tronqué, et le sidecar reste invisible dans l'Explorateur sous Windows.
      *
      * @param array<string, mixed> $meta
      */
     public static function ecrire(string $archive, array $meta): void
     {
-        $fichier = $archive . '.meta.json';
-        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (file_put_contents($temporaire, Fichiers::json($meta, true)) === false) {
-            @unlink($temporaire);
-            throw new RuntimeException('version : écriture des métadonnées impossible');
-        }
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new RuntimeException('version : remplacement des métadonnées impossible');
-        }
+        Fichiers::ecrireMeta($archive, Fichiers::json($meta, true));
     }
 
     /** Chemin de l'archive d'une version, dans `.versions/<fichier>/`. */
