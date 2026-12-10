@@ -205,6 +205,96 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
         }
     }
 
+    /**
+     * Le connecteur Rust publié remplace l'agent C# comme client proposé : la page affiche sa
+     * version, sa taille et son empreinte SHA-256, et la commande d'installation est celle du
+     * binaire réellement téléchargeable.
+     */
+    public function testLeConnecteurPublieEstProposeAvecSaVersionEtSonEmpreinte(): void
+    {
+        $dist = sys_get_temp_dir() . '/gedv2-connecteur-' . $this->sel;
+        if (!is_dir($dist)) {
+            mkdir($dist, 0775, true);
+        }
+        $avant = getenv('AGENT_DIST');
+        putenv('AGENT_DIST=' . $dist);
+        try {
+            $contenu = "MZ-connecteur-de-test\n";
+            file_put_contents($dist . '/' . AgentPoste::NOM_CONNECTEUR, $contenu);
+            $sha = hash('sha256', $contenu);
+            file_put_contents($dist . '/' . AgentPoste::NOM_MANIFESTE, (string) json_encode([
+                'connecteur' => [
+                    'nom' => AgentPoste::NOM_CONNECTEUR,
+                    'version' => '0.1.0',
+                    'systeme' => 'Windows 10 ou ultérieur (64 bits)',
+                    'taille' => strlen($contenu),
+                    'sha256' => $sha,
+                ],
+            ]));
+
+            $requete = $this->requete();
+            $valeurs = (new FournisseurAppareilsRelies($this->racineProjet))->valeurs($requete);
+            self::assertSame('0.1.0', $valeurs['connecteur']['version'] ?? null);
+            self::assertSame($sha, $valeurs['connecteur']['sha256'] ?? null);
+            self::assertSame(
+                '/reglages/appareils/connecteur',
+                $valeurs['gestes']['appareils.installer-le-connecteur']['href'] ?? null,
+            );
+
+            $html = Ecran::depuisRacine($this->racineProjet)->html('AppareilsRelies', $valeurs, $requete);
+            self::assertStringContainsString('data-testid="appareils-installer-connecteur"', $html);
+            self::assertStringContainsString('href="/reglages/appareils/connecteur"', $html);
+            self::assertStringContainsString('data-testid="appareils-connecteur-etat"', $html);
+            self::assertStringContainsString($sha, $html, 'l’empreinte publiée est affichée');
+            self::assertStringContainsString('0.1.0', $html, 'la version publiée est affichée');
+            self::assertStringContainsString(
+                'data-testid="appareils-installer-agent"',
+                $html,
+                'l’agent C# reste offert pour les postes déjà équipés',
+            );
+        } finally {
+            $avant === false ? putenv('AGENT_DIST') : putenv('AGENT_DIST=' . $avant);
+            @unlink($dist . '/' . AgentPoste::NOM_CONNECTEUR);
+            @unlink($dist . '/' . AgentPoste::NOM_MANIFESTE);
+            @rmdir($dist);
+        }
+    }
+
+    /** Un manifeste dont l'empreinte ne correspond pas au fichier : rien n'est proposé. */
+    public function testUnConnecteurDontLEmpreinteEstFausseNEstPasPropose(): void
+    {
+        $dist = sys_get_temp_dir() . '/gedv2-connecteur-faux-' . $this->sel;
+        if (!is_dir($dist)) {
+            mkdir($dist, 0775, true);
+        }
+        $avant = getenv('AGENT_DIST');
+        putenv('AGENT_DIST=' . $dist);
+        try {
+            file_put_contents($dist . '/' . AgentPoste::NOM_CONNECTEUR, "MZ-connecteur-de-test\n");
+            file_put_contents($dist . '/' . AgentPoste::NOM_MANIFESTE, (string) json_encode([
+                'connecteur' => [
+                    'nom' => AgentPoste::NOM_CONNECTEUR,
+                    'version' => '0.1.0',
+                    'taille' => 21,
+                    'sha256' => str_repeat('0', 64),
+                ],
+            ]));
+
+            $requete = $this->requete();
+            $valeurs = (new FournisseurAppareilsRelies($this->racineProjet))->valeurs($requete);
+            self::assertNull($valeurs['connecteur']);
+
+            $html = Ecran::depuisRacine($this->racineProjet)->html('AppareilsRelies', $valeurs, $requete);
+            self::assertStringNotContainsString('data-testid="appareils-installer-connecteur"', $html);
+            self::assertStringContainsString('data-testid="appareils-archive-absente"', $html);
+        } finally {
+            $avant === false ? putenv('AGENT_DIST') : putenv('AGENT_DIST=' . $avant);
+            @unlink($dist . '/' . AgentPoste::NOM_CONNECTEUR);
+            @unlink($dist . '/' . AgentPoste::NOM_MANIFESTE);
+            @rmdir($dist);
+        }
+    }
+
     /** @return array{int, string} */
     private function get(string $chemin): array
     {

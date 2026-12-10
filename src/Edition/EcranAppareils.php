@@ -135,6 +135,44 @@ final class EcranAppareils
             ->withStatus(200);
     }
 
+    /**
+     * Télécharge le connecteur Rust publié (`dist/kdocs-connecteur.exe` + `dist/clients.json`).
+     * Non publié, ou manifeste qui ne correspond pas au fichier : erreur NOMMÉE, jamais un lien mort.
+     */
+    public function telechargerConnecteur(Requete $requete, Reponse $reponse): Reponse
+    {
+        $connecteur = $this->agent->connecteur();
+        if ($connecteur === null) {
+            return $this->vue->rendre($reponse, 'erreur.twig', [
+                'code' => 404,
+                'etape' => 'GET /reglages/appareils/connecteur',
+                'cause' => 'le connecteur K-Docs n’est pas publié sur ce serveur (dossier '
+                    . str_replace('\\', '/', $this->agent->dossierDistribution()) . ' : exécutable ou '
+                    . AgentPoste::NOM_MANIFESTE . ' absent, ou empreinte SHA-256 non conforme). '
+                    . 'Publiez-le avec clients/publier.ps1, puis rechargez cette page.',
+                'reference' => substr(hash('sha256', 'connecteur-absent:' . microtime()), 0, 10),
+            ], 404);
+        }
+
+        $flux = fopen($connecteur['chemin'], 'rb');
+        if ($flux === false) {
+            return $this->vue->rendre($reponse, 'erreur.twig', [
+                'code' => 500,
+                'etape' => 'GET /reglages/appareils/connecteur',
+                'cause' => 'le connecteur existe mais ne peut pas être lu (droits du dossier de publication).',
+                'reference' => substr(hash('sha256', 'connecteur-illisible:' . microtime()), 0, 10),
+            ], 500);
+        }
+
+        return $reponse
+            ->withBody(new Stream($flux))
+            ->withHeader('Content-Type', 'application/vnd.microsoft.portable-executable')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $connecteur['nom'] . '"')
+            ->withHeader('X-Ged-Version', $connecteur['version'])
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withStatus(200);
+    }
+
     /** @param array<string, mixed> $session */
     private function compteId(array $session): ?int
     {

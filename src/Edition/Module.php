@@ -49,6 +49,7 @@ final class Module
         $app->post('/reglages/appareils/appairage', [$appareils, 'ouvrirAppairage']);
         $app->post('/reglages/appareils/{id:[0-9]+}/revoquer', [$appareils, 'revoquer']);
         $app->get('/reglages/appareils/agent', [$appareils, 'telechargerAgent']);
+        $app->get('/reglages/appareils/connecteur', [$appareils, 'telechargerConnecteur']);
 
         // API de l'agent local (jeton d'appareil, hors session).
         $app->get('/api/v1/edition/documents/{id:[0-9]+}', [$api, 'document']);

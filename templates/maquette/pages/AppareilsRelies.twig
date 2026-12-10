@@ -23,12 +23,20 @@
     </div>
   {% endif %}
 
-  <div class="actions" role="toolbar" aria-label="Agent local">
-    <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
-    {% if agent %}
-      <span class="muted text-body-secondary" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</span>
+  <div class="actions" role="toolbar" aria-label="Client local">
+    {% if connecteur %}
+      {# Le connecteur Rust est publié : c'est le client proposé. L'agent C# reste disponible
+         pour les postes qui l'ont déjà, et pour les formules où le connecteur n'est pas déployé. #}
+      <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-le-connecteur'].href|default('/reglages/appareils/connecteur') }}" data-testid="{{ gestes['appareils.installer-le-connecteur'].testid|default('appareils-installer-connecteur') }}">Installer le connecteur</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
+      <span class="muted text-body-secondary" data-testid="appareils-connecteur-etat">{{ nom_connecteur|default('kdocs-connecteur.exe') }} {{ connecteur.version }} · {{ connecteur.taille_lisible }} · {{ connecteur.systeme }} · SHA-256 <span class="mono" data-testid="appareils-connecteur-sha256">{{ connecteur.sha256 }}</span> · publié le {{ connecteur.modifie_le }}</span>
     {% else %}
-      <span class="muted text-body-secondary" data-testid="appareils-archive-absente">L’agent n’est pas encore publié sur ce serveur.</span>
+      <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
+      {% if agent %}
+        <span class="muted text-body-secondary" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</span>
+      {% else %}
+        <span class="muted text-body-secondary" data-testid="appareils-archive-absente">L’agent n’est pas encore publié sur ce serveur.</span>
+      {% endif %}
     {% endif %}
   </div>
 
