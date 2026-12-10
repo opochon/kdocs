@@ -57,11 +57,25 @@ final class Document
 
         $chemin = (string) $doc['chemin'];
         $absolu = $fonds->racine() . '/' . $chemin;
+        // Objet MULTI-FICHIERS : le dossier EST le document ; tout ce qui lit un FICHIER (aperçu,
+        // empreinte, taille, pages, PDF/A) vise sa PIÈCE PRINCIPALE. La liste des pièces vient du
+        // dossier, jamais de l'index.
+        $multi = is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu);
+        $pieces = $multi ? \Ged\Socle\MultiFichiers::pieces($absolu) : [];
+        $dossierObjet = $absolu;
+        if ($multi) {
+            $principal = \Ged\Socle\MultiFichiers::principal($absolu);
+            if ($principal !== null) {
+                $absolu = $absolu . '/' . $principal;
+            }
+        }
         // Cache d'aperçu du fonds (`.apercu/` à la racine) : la fiche dit si le PDF de prévisualisation
         // d'un document bureautique a réellement été généré, et la visionneuse sert ce cache.
         $cacheApercu = \Ged\Apercu\Miniature::dossierDepuisRacine($fonds->racine());
         // Les VALEURS canoniques se relisent du `.meta.json` (l'index n'en est qu'une copie).
-        $meta = $this->meta($absolu);
+        $meta = $multi
+            ? (\Ged\Socle\MultiFichiers::lireMeta($dossierObjet) ?? \Ged\Socle\MultiFichiers::metaMinimale($dossierObjet))
+            : $this->meta($absolu);
         $meta['titre'] ??= (string) $doc['titre'];
         $scellement = Scellement::lire($absolu, (int) $doc['id']);
         $statut = $this->statut($pdo, (int) $doc['id']);
@@ -120,11 +134,11 @@ final class Document
             'proposition' => $proposition,
             'suggestions' => $proposition['suggestions'],
             'suggestions_par_champ' => array_column($proposition['suggestions'], null, 'champ'),
-            'fichier' => basename($chemin),
+            'fichier' => $multi ? basename($absolu) : basename($chemin),
             // Fiche au modèle SharePoint : « fichier source · taille · aperçu PDF généré ». Un document
             // bureautique dont le cache PDF manque le dit au lieu de laisser croire à un aperçu prêt.
             // Lot v5-documents : le fichier SOURCE (.docx) et son aperçu PDF généré sont distincts à l'écran.
-            'extension' => strtolower(pathinfo($chemin, PATHINFO_EXTENSION)),
+            'extension' => strtolower(pathinfo($absolu, PATHINFO_EXTENSION)),
             'taille' => $octets > 0 ? self::taille($octets) : '',
             // Empreinte SHA-256 du contenu : la fiche l'affiche (elle était vide à l'écran alors que
             // le fichier est là). L'index la porte ; à défaut on la recalcule du fichier, jamais vide.
@@ -137,7 +151,16 @@ final class Document
             'apercu_pdf_genere' => $apercuPdf === 'aperçu PDF généré',
             // Famille M-Files nº 5 (lot ged-mfiles-fiche-1) : le nom du fichier (distinct du titre de
             // l'objet) et l'état de verrouillage / check-out, lus du dossier.
-            'nom_fichier' => basename($chemin),
+            'nom_fichier' => $multi ? basename($absolu) : basename($chemin),
+            // Objet multi-fichiers : le dossier et ses pièces, telles que le disque les montre.
+            'multi' => $multi,
+            'pieces' => array_map(static fn (array $piece): array => [
+                'nom' => (string) $piece['nom'],
+                'principal' => (bool) $piece['principal'],
+                'taille' => self::taille((int) $piece['taille']),
+                'mime' => (string) $piece['mime'],
+                'versions' => (int) $piece['versions'],
+            ], $pieces),
             'verrou' => $this->verrou((int) $doc['id']),
             // Lot v5-documents : extraction (check-out web) et conflits de versions, lus du dossier.
             'extraction' => $this->extraction((int) $doc['id']),

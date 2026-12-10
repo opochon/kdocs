@@ -7,6 +7,7 @@ namespace Ged\Fiche;
 use Ged\Config;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Fichiers;
+use Ged\Socle\PiecesObjet;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -244,6 +245,72 @@ final class Module
                 if ($fichier !== '' && is_file($fichier)) {
                     @unlink($fichier);
                 }
+            }
+        });
+        // ---------------------------------------------------------------------------------------
+        // Objets MULTI-FICHIERS (docs/MULTI-FICHIERS.md) : liste des pièces, téléchargement d'une
+        // pièce, ajout d'une annexe, retrait d'une annexe vers la corbeille de l'objet. L'aperçu et
+        // le téléchargement de la PRINCIPALE gardent les routes existantes (`/apercu`, `/fichier`).
+        // ---------------------------------------------------------------------------------------
+        $app->get('/documents/{id:[0-9]+}/pieces/{nom:[^/]+}', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $nom = (string) ($args['nom'] ?? '');
+            try {
+                $chemin = (new PiecesObjet($config))->cheminPiece($id, $nom);
+                if ($chemin === null) {
+                    throw new \RuntimeException("pièce « $nom » introuvable dans cet objet");
+                }
+                $rep->getBody()->write((string) file_get_contents($chemin));
+
+                return $rep->withHeader('Content-Type', Fichiers::mime($chemin))
+                    ->withHeader('Content-Disposition', 'attachment; filename="'
+                        . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nom)
+                        . '"; filename*=UTF-8\'\'' . rawurlencode($nom))
+                    ->withHeader('Cache-Control', 'private, no-store');
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'GET /documents/{id}/pieces/{nom}', $id, $e);
+            }
+        });
+
+        $app->post('/documents/{id:[0-9]+}/pieces', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $temporaire = null;
+            try {
+                $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+                $fichier = $req->getUploadedFiles()['fichier'] ?? null;
+                if (!$fichier instanceof \Psr\Http\Message\UploadedFileInterface || $fichier->getError() !== UPLOAD_ERR_OK) {
+                    throw new \RuntimeException('annexe : choisissez un fichier à joindre');
+                }
+                $temporaire = tempnam(sys_get_temp_dir(), 'gedv2-annexe-');
+                if ($temporaire === false) {
+                    throw new \RuntimeException('annexe : espace temporaire indisponible');
+                }
+                $fichier->moveTo($temporaire);
+                $nomVoulu = trim((string) ($corps['nom'] ?? ''));
+                if ($nomVoulu === '') {
+                    $nomVoulu = (string) ($fichier->getClientFilename() ?? '');
+                }
+                $resultat = (new PiecesObjet($config))->ajouter($id, $temporaire, $nomVoulu, self::auteur($req));
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?piece_ajoutee=' . rawurlencode($resultat['nom']))->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/pieces', $id, $e);
+            } finally {
+                if (is_string($temporaire) && is_file($temporaire)) {
+                    @unlink($temporaire);
+                }
+            }
+        });
+
+        $app->post('/documents/{id:[0-9]+}/pieces/{nom:[^/]+}/retirer', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $nom = (string) ($args['nom'] ?? '');
+            try {
+                (new PiecesObjet($config))->retirer($id, $nom, self::auteur($req));
+
+                return $rep->withHeader('Location', '/documents/' . $id . '?piece_retiree=' . rawurlencode($nom))->withStatus(303);
+            } catch (Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /documents/{id}/pieces/{nom}/retirer', $id, $e);
             }
         });
     }

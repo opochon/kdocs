@@ -344,7 +344,9 @@ final class Ecrans
                     'avant' => self::compatibiliteFiche($id, $donnees, $req, $fiche),
                     // État RÉEL de la copie PDF/A, rendu par le serveur dans le panneau de droite
                     // (lot v5-e2e-documents) : la fiche transposée l'avait perdu à la bascule.
-                    'apres' => self::pdfaFiche($id, $donnees),
+                    // Objet multi-fichiers : la liste des pièces (téléchargement de chacune, ajout
+                    // d'une annexe) est rendue par le serveur, sans retoucher le gabarit généré.
+                    'apres' => self::pdfaFiche($id, $donnees) . self::piecesFiche($id, $donnees, $req),
                     'apercu' => $apercu,
                 ];
             },
@@ -468,6 +470,72 @@ final class Ecrans
         } else {
             $html .= '<div><strong data-testid="pdfa-statut-sans-objet">Copie d’archivage PDF/A sans objet</strong></div>'
                 . '<div style="color:#616161">Seuls les PDF et les images ont une copie d’archivage.</div>';
+        }
+
+        return $html . '</section>';
+    }
+
+    /**
+     * Panneau RÉEL des pièces d'un objet multi-fichiers (slice 3 de docs/MULTI-FICHIERS.md), rendu par
+     * le serveur dans le panneau de droite de la fiche : chaque pièce se télécharge, la principale est
+     * nommée, une annexe se retire vers la corbeille de l'objet, une nouvelle annexe s'ajoute. Un
+     * document ordinaire ne rend rien (aucun panneau vide).
+     *
+     * @param array<string, mixed> $donnees
+     */
+    private static function piecesFiche(int $id, array $donnees, Requete $requete): string
+    {
+        $doc = is_array($donnees['doc'] ?? null) ? $donnees['doc'] : [];
+        $pieces = is_array($doc['pieces'] ?? null) ? $doc['pieces'] : [];
+        if (($doc['multi'] ?? false) !== true || $pieces === []) {
+            return '';
+        }
+        $e = static fn (mixed $valeur): string => htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+        $csrf = $e($donnees['csrf'] ?? self::jetonCsrf($requete));
+        $peutModifier = ($donnees['peut_modifier'] ?? false) === true;
+
+        $html = '<section class="k-card kg-m-12px-16px kg-p-12px-16px" data-testid="fiche-pieces">'
+            . '<h2 class="kg-m-0-0-8px kg-fs-14px kg-fw-600">Pièces de l’objet (' . count($pieces) . ')</h2>'
+            . '<ul class="kg-m-0 kg-p-0" style="list-style:none" data-testid="fiche-pieces-liste">';
+        foreach ($pieces as $piece) {
+            if (!is_array($piece)) {
+                continue;
+            }
+            $nom = (string) ($piece['nom'] ?? '');
+            if ($nom === '') {
+                continue;
+            }
+            $principal = ($piece['principal'] ?? false) === true;
+            $versions = (int) ($piece['versions'] ?? 0);
+            $html .= '<li data-testid="fiche-piece" data-nom="' . $e($nom) . '" class="kg-d-flex kg-gap-8px kg-items-center kg-pb-6px">'
+                . '<a href="/documents/' . $id . '/pieces/' . rawurlencode($nom) . '" data-testid="fiche-piece-telecharger">' . $e($nom) . '</a>'
+                . ($principal ? '<span class="kg-fs-12px kg-bg-var-kg-accent-soft kg-r-10px kg-p-1px-8px" data-testid="fiche-piece-principale">principale</span>' : '')
+                . '<span class="kg-fs-12px kg-c-var-kg-text-2">' . $e($piece['taille'] ?? '') . '</span>'
+                . '<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="fiche-piece-versions">' . $versions . ' version' . ($versions > 1 ? 's' : '') . '</span>';
+            if (!$principal && $peutModifier) {
+                $html .= '<form method="post" action="/documents/' . $id . '/pieces/' . rawurlencode($nom) . '/retirer"'
+                    . ' data-testid="fiche-piece-retirer-form" class="kg-ml-auto">'
+                    . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                    . '<button type="submit" class="k-btn" data-testid="fiche-piece-retirer">Retirer</button></form>';
+            }
+            $html .= '</li>';
+        }
+        $html .= '</ul>';
+        $ajoutee = trim((string) ($requete->getQueryParams()['piece_ajoutee'] ?? ''));
+        if ($ajoutee !== '') {
+            $html .= '<p role="status" class="kg-fs-13px" data-testid="fiche-piece-ajoutee">Annexe ajoutée : ' . $e($ajoutee) . '</p>';
+        }
+        $retiree = trim((string) ($requete->getQueryParams()['piece_retiree'] ?? ''));
+        if ($retiree !== '') {
+            $html .= '<p role="status" class="kg-fs-13px" data-testid="fiche-piece-retiree">Annexe retirée (dans la corbeille de l’objet) : ' . $e($retiree) . '</p>';
+        }
+        if ($peutModifier) {
+            $html .= '<form method="post" enctype="multipart/form-data" action="/documents/' . $id . '/pieces"'
+                . ' class="kg-d-flex kg-gap-8px kg-items-center kg-mt-8px" data-testid="fiche-piece-ajout">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<input type="file" name="fichier" required data-testid="fiche-piece-fichier">'
+                . '<button type="submit" class="k-btn k-pri" data-testid="fiche-piece-ajouter">Ajouter une annexe</button>'
+                . '</form>';
         }
 
         return $html . '</section>';

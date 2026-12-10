@@ -166,6 +166,12 @@ final class DroitsRoutes
         // Copie d'archivage PDF/A-2b (lot ged-pdfa-1) : même droit de lecture que le document.
         'GET /documents/{id:[0-9]+}/pdfa' => 'document.voir',
         'GET /documents/{id:[0-9]+}/miniature' => 'document.voir',
+        // Objets MULTI-FICHIERS (lot multi-fichiers) : télécharger une PIÈCE de l'objet est un geste
+        // de lecture (même droit que le document) ; ajouter ou retirer une annexe est un geste
+        // d'édition (même droit que l'ajout d'une version).
+        'GET /documents/{id:[0-9]+}/pieces/{nom:[^/]+}' => 'document.voir',
+        'POST /documents/{id:[0-9]+}/pieces' => 'documents:modifier',
+        'POST /documents/{id:[0-9]+}/pieces/{nom:[^/]+}/retirer' => 'documents:modifier',
         'GET /workflows' => 'workflows:lire',
         // Lot ged-parite-modele-1 : administration des workflows (modèle Paperless), réservée à `workflow.gerer`.
         'GET /workflows/admin' => 'workflow.gerer',
@@ -609,6 +615,10 @@ final class DroitsRoutes
             if (preg_match('#^/documents/[0-9]+/versions/[0-9]+/fichier$#', $chemin) === 1) {
                 return self::PERMISSIONS['GET /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/fichier'];
             }
+            // Objet multi-fichiers : téléchargement d'une PIÈCE nommée (nom concret dans le chemin).
+            if (preg_match('#^/documents/[0-9]+/pieces/[^/]+$#', $chemin) === 1) {
+                return self::PERMISSIONS['GET /documents/{id:[0-9]+}/pieces/{nom:[^/]+}'];
+            }
             // Ouvre l'éditeur graphique d'un circuit (Workflows V2-06b).
             if (preg_match('#^/workflows/circuits/[0-9]+/editeur$#', $chemin) === 1) {
                 return self::PERMISSIONS['GET /workflows/circuits/{id:[0-9]+}/editeur'];
@@ -637,6 +647,13 @@ final class DroitsRoutes
             }
             if (preg_match('#^/documents/[0-9]+/versions/[0-9]+/restaurer$#', $chemin) === 1) {
                 return self::PERMISSIONS['POST /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/restaurer'];
+            }
+            // Objet multi-fichiers : ajout d'une annexe, retrait d'une annexe (nom concret).
+            if (preg_match('#^/documents/[0-9]+/pieces$#', $chemin) === 1) {
+                return self::PERMISSIONS['POST /documents/{id:[0-9]+}/pieces'];
+            }
+            if (preg_match('#^/documents/[0-9]+/pieces/[^/]+/retirer$#', $chemin) === 1) {
+                return self::PERMISSIONS['POST /documents/{id:[0-9]+}/pieces/{nom:[^/]+}/retirer'];
             }
             if (preg_match('#^/documents/[0-9]+/sceller$#', $chemin) === 1) {
                 return self::PERMISSIONS['POST /documents/{id:[0-9]+}/sceller'];
