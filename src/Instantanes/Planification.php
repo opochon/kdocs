@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Instantanes;
 
 use Ged\Config;
+use Ged\Socle\TacheWindows;
 
 /**
  * Planification des instantanés et de la surveillance : le bouton « Prendre un instantané », le relevé
@@ -79,22 +80,55 @@ final class Planification
     /** @return array{ok:bool,message:string} */
     private function poserWindows(string $frequence): array
     {
-        $resultat = $this->executeur->executer(['schtasks', '/Create', '/SC', $frequence === 'horaire' ? 'HOURLY' : 'DAILY',
-            '/TN', $this->tacheWindows(), '/TR', $this->commandeScript(), '/F']);
-        if (!$resultat->ok()) {
-            return ['ok' => false, 'message' => 'Planification Windows refusée : ' . $resultat->message()
+        $resultat = $this->poserTacheWindows(
+            $this->tacheWindows(),
+            $this->commandeScript(),
+            $frequence === 'horaire' ? 60 : 1440,
+            'K-GED — instantané applicatif (' . $frequence . ')',
+        );
+        if (!$resultat['ok']) {
+            return ['ok' => false, 'message' => 'Planification Windows refusée : ' . $resultat['message']
                 . '. Droits nécessaires : administrateur local pour créer la tâche ' . $this->tacheWindows() . '.'];
         }
-        $surveillance = $this->executeur->executer(['schtasks', '/Create', '/SC', 'MINUTE', '/MO', self::RELEVE_WINDOWS_MINUTES,
-            '/TN', $this->tacheSurveillance(), '/TR', $this->commandeReleve(), '/F']);
-        if (!$surveillance->ok()) {
+        $surveillance = $this->poserTacheWindows(
+            $this->tacheSurveillance(),
+            $this->commandeReleve(),
+            (int) self::RELEVE_WINDOWS_MINUTES,
+            'K-GED — relevé de surveillance des instantanés',
+        );
+        if (!$surveillance['ok']) {
             return ['ok' => false, 'message' => 'Instantanés planifiés, mais relevé de surveillance refusé : '
-                . $surveillance->message() . '. Droits nécessaires : administrateur local pour créer la tâche '
+                . $surveillance['message'] . '. Droits nécessaires : administrateur local pour créer la tâche '
                 . $this->tacheSurveillance() . '.'];
         }
 
         return ['ok' => true, 'message' => 'Tâches planifiées créées : ' . $this->tacheWindows() . ' (' . $frequence
             . ') et ' . $this->tacheSurveillance() . ' (toutes les ' . self::RELEVE_WINDOWS_MINUTES . ' minutes).'];
+    }
+
+    /**
+     * Pose une tâche Windows à partir de sa DÉFINITION XML (`schtasks /Create /XML`) : c'est la seule
+     * forme où la commande ne traverse ni shell ni `/TR` (défaut du 10.12.2026, les guillemets
+     * disparaissaient et la tâche sortait en code 1). Voir `Socle\TacheWindows`.
+     *
+     * @return array{ok:bool,message:string}
+     */
+    private function poserTacheWindows(string $nom, string $commande, int $intervalleMinutes, string $description): array
+    {
+        try {
+            $fichier = TacheWindows::fichier(TacheWindows::xml($commande, $intervalleMinutes, $description));
+        } catch (\RuntimeException $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+        try {
+            $resultat = $this->executeur->executer(['schtasks', '/Create', '/TN', $nom, '/XML', $fichier, '/F']);
+        } finally {
+            @unlink($fichier);
+        }
+
+        return $resultat->ok()
+            ? ['ok' => true, 'message' => 'tâche ' . $nom . ' créée']
+            : ['ok' => false, 'message' => $resultat->message()];
     }
 
     /** @return array{ok:bool,message:string} */
@@ -158,8 +192,10 @@ final class Planification
     }
 
     /**
-     * Commande d'une tâche Windows : configuration d'instance d'abord (`cmd /c set "GED_ENV=…" && …`),
-     * puis le programme. Sans instance, la commande reste celle d'avant.
+     * Commande d'une tâche Windows : php lancé DIRECTEMENT avec l'argument `--env="…"` qui porte la
+     * configuration de l'instance. Aucun `cmd /c set`, aucun shell : la définition XML de la tâche
+     * remet chaque argument tel quel (`Socle\TacheWindows`). Sans instance, la commande reste celle
+     * d'avant.
      *
      * @param string $script chemin relatif à la racine, séparateurs `/`
      */
@@ -167,9 +203,9 @@ final class Planification
     {
         $commande = '"' . PHP_BINARY . '" "' . rtrim(str_replace('/', '\\', $this->config->racine()), '\\')
             . '\\' . str_replace('/', '\\', $script) . '"';
-        $prefixe = $this->config->prefixeEnvironnementCmd();
+        $argument = $this->config->argumentEnvironnement();
 
-        return $prefixe === '' ? $commande : 'cmd /c ' . $prefixe . $commande;
+        return $argument === '' ? $commande : $commande . ' ' . $argument;
     }
 
     private function commandeScript(): string
