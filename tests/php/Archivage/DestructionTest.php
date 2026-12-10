@@ -308,6 +308,33 @@ final class DestructionTest extends TestCase
             DroitsRoutes::permissionPour('GET', '/archives/destructions/PV-20261206-120000-abcdef/pv.pdf'));
     }
 
+    /**
+     * ORACLE du lot securite-fonds : la destruction légale est DÉSACTIVÉE PAR DÉFAUT. Sans réglage
+     * explicite (`DESTRUCTION_ACTIVE=1`), le service refuse en nommant la cause et rien n'est effacé —
+     * le produit posé chez un client ne peut pas détruire un document faute de choix.
+     */
+    public function testLaDestructionLegaleEstDesactiveeParDefautEtLeDit(): void
+    {
+        $id = $this->deposer('facture-desactivee.pdf', [
+            'titre' => 'Facture destruction désactivée', 'type' => 'facture', 'date' => '2010-06-30',
+        ]);
+        $avant = getenv('DESTRUCTION_ACTIVE');
+        putenv('DESTRUCTION_ACTIVE=0');
+        try {
+            self::assertFalse($this->destruction()->active(), 'sans DESTRUCTION_ACTIVE=1, le geste est désarmé');
+            $this->destruction()->detruire([$id], 'Fin de conservation (test)', 'admin-test', true);
+            self::fail('une destruction désactivée doit être refusée');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('DESTRUCTION_ACTIVE=0', $e->getMessage());
+            self::assertStringContainsString('destruction légale désactivée', $e->getMessage());
+        } finally {
+            $avant === false ? putenv('DESTRUCTION_ACTIVE') : putenv('DESTRUCTION_ACTIVE=' . $avant);
+        }
+
+        self::assertFileExists($this->absolu($id), 'aucun fichier effacé quand le geste est désarmé');
+        self::assertNull($this->fiche($id)['absent_depuis'], 'aucune ligne marquée quand le geste est désarmé');
+    }
+
     private function supprimerArbre(string $chemin): void
     {
         $it = new \RecursiveIteratorIterator(

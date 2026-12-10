@@ -57,6 +57,16 @@ final class Destruction
     }
 
     /**
+     * La destruction légale est-elle armée ? Réglage `DESTRUCTION_ACTIVE`, DÉSACTIVÉ PAR DÉFAUT :
+     * un produit qui arrive chez un client ne doit jamais pouvoir effacer un document faute de choix
+     * explicite. Seule la valeur exacte `1` l'active.
+     */
+    public function active(): bool
+    {
+        return $this->config->get('DESTRUCTION_ACTIVE', '0') === '1';
+    }
+
+    /**
      * Proposition « à détruire » : toutes les pièces vivantes dont la fin de conservation est atteinte.
      * Le gel juridique est signalé (`gel_juridique`, `detruisible = false`), jamais appliqué ici.
      *
@@ -128,6 +138,13 @@ final class Destruction
      */
     public function detruire(array $ids, string $motif, string $auteur, bool $confirmation): array
     {
+        if (!$this->active()) {
+            // Réglage produit : la destruction légale est DÉSACTIVÉE PAR DÉFAUT (`DESTRUCTION_ACTIVE=0`).
+            // Aucun appel, aucune route ne peut contourner ce refus ; la cause est nommée.
+            throw new RuntimeException('destruction refusée : destruction légale désactivée par défaut '
+                . '(DESTRUCTION_ACTIVE=0) — aucune pièce n’a été détruite. Pour l’activer, posez DESTRUCTION_ACTIVE=1 '
+                . 'dans la configuration de l’instance.');
+        }
         if (!$confirmation) {
             throw new RuntimeException('destruction refusée : confirmation explicite absente, aucun document détruit');
         }

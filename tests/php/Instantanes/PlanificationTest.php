@@ -131,4 +131,41 @@ final class PlanificationTest extends TestCase
         $this->expectException(\Ged\Instantanes\ErreurInstantane::class);
         $planification->poser('souvent');
     }
+
+    /**
+     * ORACLE du lot securite-fonds : les lignes cron et les tâches schtasks posées par le produit
+     * PORTENT la configuration de l'instance (`GED_ENV`). Sans elle, la tâche planifiée lit le `.env`
+     * du dépôt de code et prend un instantané d'un AUTRE fonds que celui du client.
+     */
+    public function testLesCommandesPoseesPortentLaConfigurationDeLInstance(): void
+    {
+        $avant = getenv('GED_ENV');
+        $instance = $this->depotRoot() . '/instance.env';
+        file_put_contents($instance, "DB_NAME=gedv2_test\n");
+        putenv('GED_ENV=' . $instance);
+        try {
+            [$executeur, $planification] = $this->planification('Linux');
+            // Le préfixe cité est celui du shell (escapeshellarg) : même valeur, autre guillemet
+            // selon la plateforme qui construit la ligne.
+            $prefixe = 'GED_ENV=' . escapeshellarg($instance);
+            self::assertStringContainsString($prefixe, $planification->ligneCron('horaire'));
+            self::assertStringContainsString($prefixe, $planification->ligneReleve());
+            $resultat = $planification->poser('horaire', 'olivia');
+            self::assertTrue($resultat['ok'], $resultat['message']);
+            $entree = (string) $executeur->journal[count($executeur->journal) - 1]['entree'];
+            self::assertSame(2, substr_count($entree, $prefixe),
+                'instantané ET relevé de surveillance reçoivent la configuration');
+
+            [$executeurs, $planificationWindows] = $this->planification('Windows');
+            self::assertTrue($planificationWindows->poser('horaire', 'olivia')['ok']);
+            $commandes = array_map(static fn (array $c): string => implode(' ', $c), $executeurs->commandes());
+            $posees = array_values(array_filter($commandes, static fn (string $c): bool =>
+                str_contains($c, 'schtasks /Create') && str_contains($c, 'prendre.php')));
+            self::assertCount(1, $posees, implode("\n", $commandes));
+            self::assertStringContainsString('cmd /c set "GED_ENV=' . $instance . '" && ', $posees[0],
+                'forme documentée d’une variable d’environnement dans une tâche schtasks');
+        } finally {
+            $avant === false ? putenv('GED_ENV') : putenv('GED_ENV=' . $avant);
+        }
+    }
 }

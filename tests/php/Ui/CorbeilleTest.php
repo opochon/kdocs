@@ -93,6 +93,33 @@ final class CorbeilleTest extends TestCase
         $this->depot()->restaurer($id);
     }
 
+    /**
+     * ORACLE du lot securite-fonds : la purge qui efface réellement est DÉSACTIVÉE PAR DÉFAUT
+     * (`DESTRUCTION_ACTIVE=0`). Le refus est nommé et rien n'est effacé, ni fichier ni ligne.
+     */
+    public function testLaPurgeEstDesactiveeParDefautEtLeDit(): void
+    {
+        $id = $this->deposer('courrier-desactive.pdf', [
+            'titre' => 'Courrier purge désactivée', 'type' => 'Courrier', 'date' => '2026-03-03',
+        ], 'contenu à conserver');
+        $this->depot()->miseALaCorbeille($id, 'e2e');
+        $chemin = (string) $this->fiche($id)['chemin_relatif'];
+
+        $avant = getenv('DESTRUCTION_ACTIVE');
+        putenv('DESTRUCTION_ACTIVE=0');
+        try {
+            $this->depot()->purger($id, 'administrateur@gedv2.test');
+            self::fail('une purge désactivée doit être refusée');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('DESTRUCTION_ACTIVE=0', $e->getMessage());
+        } finally {
+            $avant === false ? putenv('DESTRUCTION_ACTIVE') : putenv('DESTRUCTION_ACTIVE=' . $avant);
+        }
+
+        self::assertFileExists($this->racine . '/.corbeille/' . $chemin, 'le contenu reste à la corbeille');
+        self::assertNull($this->fiche($id)['absent_depuis'], 'la ligne d’index n’est pas marquée');
+    }
+
     /** @param array{documents:list<array<string,mixed>>} $donnees */
     private function ligneDe(array $donnees, int $id): array
     {

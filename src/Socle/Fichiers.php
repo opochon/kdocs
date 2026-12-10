@@ -223,7 +223,13 @@ final class Fichiers
         return dirname($cheminAbsoluDocument) . '/.versions/' . basename($cheminAbsoluDocument);
     }
 
-    /** Copie une archive de version : `vNNN_<empreinte8>.<ext>`, adressée par contenu (deux contenus égaux ne doublonnent pas). */
+    /**
+     * Copie une archive de version : `vNNN_<empreinte8>.<ext>`, adressée par contenu (deux contenus égaux
+     * ne doublonnent pas). La copie se fait sous un nom `.part`, l'empreinte du fichier copié est
+     * RECALCULÉE et comparée à celle attendue, puis un `rename` publie le nom final : une coupure laisse
+     * au pire un `.part` (jamais un document ou une archive tronquée tenue pour valide), et un contenu
+     * déjà archivé à la bonne empreinte est rendu tel quel (idempotent).
+     */
     public static function archiver(string $cheminAbsoluDocument, int $numero, string $empreinte): string
     {
         $dossier = self::dossierVersions($cheminAbsoluDocument);
@@ -234,11 +240,40 @@ final class Fichiers
         $extension = pathinfo($cheminAbsoluDocument, PATHINFO_EXTENSION);
         $archive = sprintf('%s/v%03d_%s%s', $dossier, $numero, substr($empreinte, 0, 8),
             $extension !== '' ? ".$extension" : '');
-        if (!copy($cheminAbsoluDocument, $archive)) {
+        if (is_file($archive)) {
+            $reelle = hash_file('sha256', $archive);
+            if ($reelle !== false && self::empreinteAttendue($empreinte, $reelle)) {
+                return $archive;
+            }
+        }
+        $temporaire = $archive . '.' . bin2hex(random_bytes(4)) . '.part';
+        if (!copy($cheminAbsoluDocument, $temporaire)) {
+            @unlink($temporaire);
             throw new \RuntimeException("version : copie impossible vers $archive");
+        }
+        $reelle = hash_file('sha256', $temporaire);
+        if ($reelle === false || !self::empreinteAttendue($empreinte, $reelle)) {
+            @unlink($temporaire);
+            throw new \RuntimeException('version : copie incomplète pour ' . basename($archive)
+                . ' (empreinte attendue ' . substr($empreinte, 0, 8) . ')');
+        }
+        if (!@rename($temporaire, $archive)) {
+            @unlink($temporaire);
+            throw new \RuntimeException("version : publication impossible de $archive");
         }
 
         return $archive;
+    }
+
+    /**
+     * Le contenu copié porte-t-il l'empreinte attendue ? L'empreinte peut être complète (sha256) ou
+     * abrégée : elle est comparée comme préfixe, jamais lue dans le seul nom du fichier.
+     */
+    private static function empreinteAttendue(string $attendue, string $reelle): bool
+    {
+        $attendue = strtolower(trim($attendue));
+
+        return $attendue !== '' && str_starts_with(strtolower($reelle), $attendue);
     }
 
     /**

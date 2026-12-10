@@ -31,6 +31,7 @@ final class Veille
         private readonly string $racine,
         private readonly DepotSepare $depotSepare,
         private readonly Horloge $horloge,
+        private readonly bool $exigerVolumeSepare = false,
     ) {
     }
 
@@ -40,12 +41,95 @@ final class Veille
             $config->chemin('STORAGE_ROOT', 'storage/documents'),
             new DepotSepare($config->chemin('DEPOT_SEPARE', 'var/depot-separe')),
             new HorlogeSysteme(),
+            // Garde-fou ARMÉ PAR DÉFAUT. Une installation mono-disque peut le désarmer explicitement
+            // (`EXIGER_VOLUME_SEPARE=0`) : le refus d'alors est alors visible dans `veille --etat`
+            // (`garde_fous.volume_partage`), jamais silencieux.
+            $config->get('EXIGER_VOLUME_SEPARE', '1') === '1',
         );
     }
 
     public function racine(): string
     {
         return rtrim(str_replace('\\', '/', $this->racine), '/');
+    }
+
+    public function depotSepare(): DepotSepare
+    {
+        return $this->depotSepare;
+    }
+
+    /**
+     * DIAGNOSTIC : le dépôt séparé (la garantie) vit-il sur le MÊME volume que le fonds ? Une panne de
+     * disque emporterait alors les deux. Rend la cause nommée, ou `null` si les volumes diffèrent.
+     * Toujours calculé (l'écran et `veille --etat` doivent pouvoir le dire), indépendamment du refus.
+     */
+    public function volumePartage(): ?string
+    {
+        if (!self::memeVolume($this->racine(), $this->depotSepare->racine())) {
+            return null;
+        }
+
+        return 'dépôt séparé sur le même volume que le fonds (volume ' . self::volume($this->racine()) . ') : '
+            . 'la garantie ne survivrait pas à une panne de ce volume. Déplacez DEPOT_SEPARE sur un autre disque, ou assumez explicitement une installation mono-disque avec EXIGER_VOLUME_SEPARE=0.';
+    }
+
+    /**
+     * REFUS NOMMÉ : quand le garde-fou est armé (`EXIGER_VOLUME_SEPARE=1`, le défaut) et que les deux
+     * racines sont sur le même volume, la veille refuse de tourner. Les constructions directes des
+     * tests (garde-fou non armé) ne sont pas concernées.
+     */
+    public function gardeFouVolume(): ?string
+    {
+        return $this->exigerVolumeSepare ? $this->volumePartage() : null;
+    }
+
+    /**
+     * Racine de volume d'un chemin : lettre de lecteur sous Windows (`C:`), périphérique `stat`
+     * (`dev`) sous Linux. Le chemin peut ne pas encore exister : on remonte au premier parent existant.
+     */
+    public static function volume(string $chemin): string
+    {
+        $chemin = trim(str_replace('\\', '/', $chemin));
+        if (PHP_OS_FAMILY === 'Windows') {
+            if (preg_match('#^([A-Za-z]:)#', $chemin, $trouve) === 1) {
+                return strtoupper($trouve[1]);
+            }
+            if (str_starts_with($chemin, '//')) {
+                $morceaux = array_values(array_filter(explode('/', $chemin), static fn (string $m): bool => $m !== ''));
+
+                return '//' . strtolower($morceaux[0] ?? '') . '/' . strtolower($morceaux[1] ?? '');
+            }
+            $absolu = realpath($chemin);
+
+            return strtoupper(substr(is_string($absolu) ? $absolu : (string) getcwd(), 0, 2));
+        }
+        if ($chemin === '') {
+            $chemin = '/';
+        }
+        $existant = $chemin;
+        while ($existant !== '/' && !file_exists($existant)) {
+            $parent = str_replace('\\', '/', dirname($existant));
+            if ($parent === $existant) {
+                $existant = '/';
+                break;
+            }
+            $existant = $parent;
+        }
+        $etat = @stat($existant);
+
+        return is_array($etat) ? (string) $etat['dev'] : '';
+    }
+
+    /** Deux racines de volume désignent-elles le même support ? (comparaison sans accès disque) */
+    public static function memesVolumes(string $volumeA, string $volumeB): bool
+    {
+        return strtoupper(trim($volumeA)) === strtoupper(trim($volumeB));
+    }
+
+    /** Deux chemins sont-ils sur le même volume ? Le dépôt séparé exige un volume DIFFÉRENT. */
+    public static function memeVolume(string $cheminA, string $cheminB): bool
+    {
+        return self::memesVolumes(self::volume($cheminA), self::volume($cheminB));
     }
 
     /**
@@ -86,6 +170,12 @@ final class Veille
      */
     public function passer(?\Closure $progression = null): array
     {
+        $gardeFou = $this->gardeFouVolume();
+        if ($gardeFou !== null) {
+            // Refus NOMMÉ : mieux vaut une veille qui ne prétend rien garantir qu'une garantie qui
+            // disparaîtrait avec le disque du fonds. `veille --etat` montre la même cause.
+            throw new \RuntimeException('veille refusée : ' . $gardeFou);
+        }
         $debut = $this->horloge->maintenant();
         $chrono = hrtime(true);
         $manifeste = new Manifeste($this->racine());

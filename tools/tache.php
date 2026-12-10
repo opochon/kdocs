@@ -49,15 +49,33 @@ if (!in_array($tache, ['ingestion', 'ocr', 'expertise', 'apprentissage', 'indexa
 $budget = max(1, (int) ($options['budget'] ?? 20));
 $tours = max(1, (int) ($options['tours'] ?? 1));
 
-// La veille du dépôt fichier ne touche pas la base : elle passe AVANT le verrou d'ingestion et PDO.
+// La base visée par la veille se décide AVANT de lire la configuration : `--base` doit peser sur le
+// `DB_NAME` que `new Config` résoudra (GED_ENV et .env sont lus à ce moment-là).
+if (($tache === 'veille' || $tache === 'etat-veille') && isset($options['base'])) {
+    $base = (string) $options['base'];
+    \Ged\Socle\BasesAutorisees::exiger($base, 'la veille');
+    putenv('DB_NAME=' . $base);
+}
+
+// UN SEUL EXÉCUTANT À LA FOIS, VEILLE COMPRISE : le verrou est pris AVANT tout travail. Il était pris
+// APRÈS le relevé de la veille, si bien que deux passages concurrents (cron + geste de l'écran)
+// pouvaient écrire deux fois le manifeste ; le second sort maintenant « déjà en cours ».
+$config = new Config(dirname(__DIR__));
+$travail = Fabrique::zoneTravail($config);
+if (!is_dir($travail) && !mkdir($travail, 0775, true) && !is_dir($travail)) {
+    fwrite(STDERR, 'travail : dossier impossible — ' . $travail . "\n");
+    exit(1);
+}
+$verrou = fopen($travail . '/tache.lock', 'c');
+if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
+    echo json_encode(['tache' => $tache, 'etat' => 'deja_en_cours']), "\n";
+    exit(0);
+}
+
+// La veille du dépôt fichier ne touche pas la base : elle passe AVANT l'ouverture PDO, mais sous le
+// verrou (voir ci-dessus).
 if ($tache === 'veille' || $tache === 'etat-veille') {
     try {
-        if (isset($options['base'])) {
-            $base = (string) $options['base'];
-            \Ged\Socle\BasesAutorisees::exiger($base, 'la veille');
-            putenv('DB_NAME=' . $base);
-        }
-        $config = new Config(dirname(__DIR__));
         $planification = \Ged\DepotFileserver\Planification::depuisConfig($config);
         if ($tache === 'etat-veille' || isset($options['etat'])) {
             echo json_encode(\Ged\DepotFileserver\EtatVeille::depuisConfig($config)->resume(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
@@ -89,16 +107,6 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
 }
 
 $config = new Config(dirname(__DIR__));
-$travail = Fabrique::zoneTravail($config);
-if (!is_dir($travail)) {
-    mkdir($travail, 0775, true);
-}
-$verrou = fopen($travail . '/tache.lock', 'c');
-if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
-    echo json_encode(['tache' => $tache, 'etat' => 'deja_en_cours']), "\n";
-    exit(0);
-}
-
 $pdo = Base::pdo($config);
 Schema::installer($pdo);
 
@@ -354,7 +362,7 @@ for ($i = 1; $i <= $tours; $i++) {
     }
 }
 // Trace du passage : l'écran alerte si des documents attendent et que personne n'est passé (Executant).
-\Ged\Ingestion\Executant::depuisConfig($config)->noter('planificateur', $bilan ?? []);
+\Ged\Ingestion\Executant::depuisConfig($config)->noter('planificateur', $bilan);
 // Une seule tâche planifiable rend les documents fraîchement rangés recherchables. L'index conserve
 // son lot court et reprenable : l'appel suivant complète ce que la limite n'aurait pas couvert.
 try {
