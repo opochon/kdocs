@@ -103,6 +103,9 @@ final class EcranAppareilsTest extends TestCase
     {
         $contenu = "MZ-connecteur-" . $this->sel;
         $this->publierConnecteur($contenu, hash('sha256', $contenu));
+        // La commande d'installation n'est affichée qu'avec un code d'appairage (une seule fois).
+        $this->verifierProfil();
+        $this->ecran()->ouvrirAppairage($this->requete('POST', '/reglages/appareils/appairage'), new Response());
 
         $html = $this->rendre($this->requete('GET', '/reglages/appareils'));
         self::assertStringContainsString('data-testid="appareils-installer-connecteur"', $html);
