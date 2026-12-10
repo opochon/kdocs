@@ -335,6 +335,11 @@ final class Ecrans
                 // rendus par le serveur (hors contrat de clés, comme le détail du volet
                 // Personnes), au lieu du dossier figé du gabarit « 2026 › Contrat ».
                 $valeurs['_meta'] = $meta;
+                // Relations typées de la fiche : lues par le service, rendues par le partiel du cadre unique.
+                $valeurs['_relations'] = is_array($donnees['doc']['relations'] ?? null) ? $donnees['doc']['relations'] : [];
+                $valeurs['_relations_types'] = is_array($donnees['doc']['relations_types'] ?? null) ? $donnees['doc']['relations_types'] : [];
+                $valeurs['_relation_succes'] = (bool) $donnees['relation_succes'];
+                $valeurs['_relation_erreur'] = (string) $donnees['relation_erreur'];
 
                 return [
                     'valeurs' => $valeurs,

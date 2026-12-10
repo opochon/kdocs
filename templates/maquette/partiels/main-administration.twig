@@ -14,17 +14,6 @@
 </form>
 </details>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="action-colonnes">Colonnes</summary>
-<div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-6px">
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="type" checked class="kg-m-0">Type</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="emetteur" checked class="kg-m-0">Émetteur</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="date" checked class="kg-m-0">Date</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="montant" checked class="kg-m-0">Montant</label>
-<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="dossier" class="kg-m-0">Dossier</label>
-<button class="k-btn kg-self-flex-start" type="button" data-testid="colonnes-tout-afficher">Tout afficher</button>
-</div>
-</details>
-<details class="kg-pos-relative">
 <summary class="k-btn kg-cursor-pointer" data-testid="documents-renommer-administration">Renommer</summary>
 <form method="post" action="/explorateur/renommer" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-renommer">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -46,7 +35,7 @@
 </div>
 
 <details class="kg-m-8px-20px" data-testid="commandes-lot">
-<summary class="k-btn kg-cursor-pointer">Déplacer, corbeille et modification en masse</summary>
+<summary class="k-btn kg-cursor-pointer">Déplacer et corbeille</summary>
 <div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-12px kg-fs-13px">
 <form method="post" action="/explorateur/deplacer" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-deplacer">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -65,10 +54,18 @@
 </div>
 <button class="k-btn kg-c-var-kg-danger-2 kg-self-flex-start" type="submit" data-testid="supprimer-confirmer">Mettre à la corbeille</button>
 </form>
-<form method="post" action="/bibliotheque/masse" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-masse">
+</div>
+</details>
+
+{# Modification en masse : la barre n'apparaît qu'avec au moins un document coché dans la liste ;
+   le script y reporte la sélection (documents[]) et annonce le nombre avant d'appliquer. #}
+<section class="k-card kg-m-8px-20px kg-fs-13px" data-testid="barre-masse" data-barre-masse aria-label="Modification en masse" hidden>
+<form method="post" action="/bibliotheque/masse" data-testid="formulaire-masse" data-formulaire-masse>
 <input type="hidden" name="csrf" value="{{ csrf }}">
+<div data-masse-filtres></div>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end">
-<label class="k-f">Action<select name="action">
+<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="tout_resultat" value="1" class="kg-m-0" data-testid="coche-tout-resultat" data-masse-tout-resultat> Tout le résultat filtré</label>
+<label class="k-f">Action<select name="action" data-testid="masse-action" data-masse-action>
 <option value="type">Changer le type</option>
 <option value="etiquettes_ajouter">Ajouter des étiquettes</option>
 <option value="etiquettes_retirer">Retirer des étiquettes</option>
@@ -76,15 +73,27 @@
 <option value="dossier">Déplacer vers un dossier</option>
 <option value="corbeille">Mettre en corbeille</option>
 </select></label>
-<label class="k-f">Type cible<input name="masse_type"></label>
-<label class="k-f">Étiquettes<input name="masse_etiquettes" placeholder="Urgent, 2026"></label>
-<label class="k-f">Émetteur<input name="masse_emetteur"></label>
-<label class="k-f">Dossier<input name="masse_dossier" placeholder="Année/Type/Émetteur"></label>
+<label class="k-f" data-masse-champ="type">Type cible<select name="masse_type" data-testid="masse-type">{% for t in _types|default([]) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+<label class="k-f" data-masse-champ="etiquettes_ajouter etiquettes_retirer" hidden>Étiquettes<input name="masse_etiquettes" data-testid="masse-etiquettes" placeholder="Urgent, 2026"></label>
+<label class="k-f" data-masse-champ="emetteur" hidden>Émetteur<input name="masse_emetteur" data-testid="masse-emetteur" placeholder="Nom de l’émetteur"></label>
+<label class="k-f" data-masse-champ="dossier" hidden>Dossier<input name="masse_dossier" data-testid="masse-dossier" placeholder="Année/Type/Émetteur"></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-appliquer-masse">Appliquer</button>
 </div>
-<div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
-{% for r in rows|default([]) %}<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="documents[]" value="{{ r.id }}" class="kg-m-0">{{ r.titre }}</label>{% endfor %}
-</div>
-<button class="k-btn k-pri kg-self-flex-start" type="submit" data-testid="action-appliquer-masse">Appliquer la modification</button>
+<div data-masse-documents></div>
+<p class="kg-c-var-kg-text-2 kg-m-0 kg-mt-6px" data-testid="masse-confirmation" data-masse-confirmation>Sélectionnez des documents, puis une action : le nombre sera annoncé avant d’appliquer.</p>
 </form>
-</div>
-</details>
+</section>
+{% if _masse|default(null) %}
+<section class="k-card kg-m-8px-20px kg-fs-13px" data-testid="masse-bilan" aria-label="Bilan de la modification en masse">
+<strong>Modification en masse — {{ _masse.action }}</strong>
+<span data-testid="masse-etat">{{ _masse.etat == 'termine' ? 'terminé' : _masse.etat }}</span>
+<p data-testid="masse-bilan-chiffres">Traités : <strong>{{ _masse.traites }}</strong> · Refusés : <strong>{{ _masse.refuses|length }}</strong> · avancement {{ _masse.traite }} / {{ _masse.total }}</p>
+{% if _masse.erreur %}<p data-testid="masse-erreur">{{ _masse.erreur }}</p>{% endif %}
+{% if _masse.refuses %}<ul data-testid="masse-refus">{% for refus in _masse.refuses %}<li>document {{ refus.id }} — {{ refus.raison }}</li>{% endfor %}</ul>{% endif %}
+{% if _masse.etat == 'en_cours' %}
+<form method="post" action="/bibliotheque/masse/{{ _masse.id }}/tranche"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="k-btn" type="submit" data-testid="masse-continuer">Poursuivre ({{ _masse.traite }} / {{ _masse.total }})</button></form>
+{% else %}
+<p class="kg-c-var-kg-text-2" data-testid="masse-termine">Aucun document n’est supprimé : une mise en corbeille reste réversible.</p>
+{% endif %}
+</section>
+{% endif %}

@@ -73,21 +73,23 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   await expect(page.getByTestId(`ligne-${prep.archive.id}-historique`)).toBeVisible();
   await expect(page.getByTestId(`ligne-${prep.archive.id}-deplacer`)).toBeVisible();
 
-  // Choix des colonnes : la colonne Dossier est masquée par défaut, s'affiche et le choix survit au rechargement.
+  // Choix des colonnes (cadre unique) : la colonne Dossier est visible par défaut, se masque, et le choix
+  // survit au rechargement (mémorisé par navigateur).
   await page.getByTestId('action-colonnes').click();
   const colonneDossier = page.getByTestId('colonne-dossier');
-  const enteteDossier = page.locator('[data-testid="explorateur-liste"] th[data-colonne="dossier"]');
-  await expect(colonneDossier).not.toBeChecked();
+  const enteteDossier = page.locator('[data-testid="explorateur-liste"] [data-colonne="dossier"]');
+  await expect(colonneDossier).toBeChecked();
+  await expect(enteteDossier).toBeVisible();
+  await colonneDossier.uncheck();
   await expect(enteteDossier).toBeHidden();
-  await colonneDossier.check();
-  await expect(enteteDossier).toBeVisible();
   await page.reload();
-  await expect(enteteDossier).toBeVisible();
+  await expect(enteteDossier).toBeHidden();
   // Après rechargement, le volet Filtrer est refermé : on le rouvre pour retrouver les colonnes.
   await page.getByTestId('documents-filtrer').click();
   await page.getByTestId('action-colonnes').click();
-  await page.getByTestId('colonne-dossier').uncheck();
-  await expect(enteteDossier).toBeHidden();
+  await expect(page.getByTestId('colonne-dossier')).not.toBeChecked();
+  await page.getByTestId('colonne-dossier').check();
+  await expect(enteteDossier).toBeVisible();
 
   // Un clic sur la ligne ouvre le volet de détails du document (sans passer par le titre).
   // Verdict v5 : la liste est une grille (plus de `td`) ; la cellule de titre garde le geste.

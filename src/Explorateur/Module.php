@@ -33,12 +33,11 @@ final class Module
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            // Le bilan d'une modification en masse (`?masse=<id>`) est un ÉCRAN DE RÉSULTAT
-            // transitoire (traités / refusés, causes nommées) que le gabarit transposé ne porte
-            // pas : la route garde donc l'ancien écran pour ce retour.
-            $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
+            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu par le même cadre :
+            // le partiel de la bibliothèque l'affiche (traités / refusés, causes nommées).
+            $idMasse = (int) ($parametres['masse'] ?? 0);
             $bascule = null;
-            if ($req->getUri()->getPath() === '/documents' && !$bilanMasse) {
+            if ($req->getUri()->getPath() === '/documents') {
                 // La planche de référence des pièces (composant Piece) est servie par la même
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.
@@ -51,8 +50,17 @@ final class Module
                     $req,
                     $ecran,
                     $config,
-                    static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req): array {
+                    static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req, $config, $idMasse): array {
                         $valeurs = $fournisseur->valeurs($req);
+                        // Modification en masse : types proposés à la barre et bilan du dernier traitement.
+                        $valeurs['_types'] = \Ged\Ui\Maquette::TYPES;
+                        if ($idMasse > 0) {
+                            try {
+                                $valeurs['_masse'] = (new \Ged\Socle\ModificationMasse($config))->etat($idMasse);
+                            } catch (\Throwable $e) {
+                                error_log('[GEDv2 documents] bilan de masse indisponible : ' . $e->getMessage());
+                            }
+                        }
                         $meta = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
                             ? $fournisseur->meta : [];
                         $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
