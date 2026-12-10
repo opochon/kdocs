@@ -1,5 +1,7 @@
 # Accès depuis le poste — décision du 09.12.2026 (premier point)
 
+> **Remplacé le 10.12.2026** par `clients-et-versions.md`, qui fait foi : trois clients Rust (`clients/`), connecteur compris, montage en dossier `C:\K` ou en lettre par Dokan (LGPL), cache chiffré par le produit. Les sections « Ce qui existe déjà (à ne pas réécrire) », « Le seul chantier : cfapi dans l'agent » et « Ce qui est écarté » ne s'appliquent plus. L'agent C# `agent-poste/` reste le connecteur publié tant que `kdocs-connecteur` n'ouvre pas Office.
+
 Statut : **partiellement remplacée** le même jour par `decision-coffre-local.md`. Restent valables
 ici : WebDAV écarté, lettre SMB au bureau, pas d'extension, politique `AutoLaunch`, faits vérifiés et
 oracles. Ne valent plus : le module cfapi comme seul chantier, et BitLocker comme réponse au
