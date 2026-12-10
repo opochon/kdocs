@@ -40,7 +40,10 @@ final class MaquetteFournisseurMainTest extends TestCase
             'dossier' => '2026/Facture', 'doc' => (string) $id,
         ]));
 
-        self::assertSame($this->clesContrat('Main'), array_keys($valeurs));
+        $contrat = $this->clesContrat('Main');
+        // _meta est le canal TECHNIQUE (champs, vues, ouvertures), hors contrat visuel.
+        unset($valeurs['_meta']);
+        self::assertSame($contrat, array_keys($valeurs));
         self::assertNotSame([], $valeurs['rows']);
         self::assertSame($this->clesContrat('Main', 'rows'), array_keys($valeurs['rows'][0]));
         self::assertSame($this->clesContrat('Main', 'tree'), array_keys($valeurs['tree'][0]));

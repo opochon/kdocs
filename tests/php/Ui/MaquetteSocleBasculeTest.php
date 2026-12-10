@@ -88,7 +88,7 @@ final class MaquetteSocleBasculeTest extends TestCase
         // enregistrer un fournisseur au Registre ne rendrait pas ses gestes
         // actionnables (constat n°2 du lot).
         // Deux pages composées du lot v5-brancher-reste ne sont pas le produit brut du transposeur.
-        $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces', 'MatricePermissions', 'SourcesDistantes', 'Simple'];
+        $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces', 'MatricePermissions', 'SourcesDistantes', 'Simple', 'Reglages'];
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
         self::assertNotEmpty($fichiers);
         foreach ($fichiers as $fichier) {
