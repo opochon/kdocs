@@ -24,7 +24,9 @@ test.afterAll(() => {
 });
 
 async function attendreVignettes(page: import('@playwright/test').Page, nombre: number): Promise<void> {
-  await page.waitForFunction((n) => document.querySelectorAll('.vignette[data-id]').length === n,
+  // Cadre unique : la carte du dossier est une tuile `.kg-tile.vignette` qui porte l'identifiant du
+  // document dans `data-ged-id` (l'ancien explorateur classique le portait dans `data-id`).
+  await page.waitForFunction((n) => document.querySelectorAll('.vignette[data-ged-id]').length === n,
     nombre, { timeout: 20_000 });
 }
 
@@ -42,7 +44,10 @@ test('documents : 100 pièces en vignettes s’affichent en moins d’une second
   test.setTimeout(120_000);
   await connecter(page);
 
-  const url = '/explorateur?dossier=E2E_Vignettes_100&affichage=vignettes';
+  // Cadre unique : `/documents` est LA bibliothèque (l'ancienne adresse `/explorateur` y redirige).
+  // `limite=100` demande la page entière du dossier : le budget porte sur 100 cartes affichées, pas
+  // sur la pagination par défaut (50).
+  const url = '/documents?dossier=E2E_Vignettes_100&affichage=vignettes&limite=100';
 
   // Passage de chauffe : les 100 vignettes entrent dans le cache HTTP du navigateur. On n'attend PAS
   // `load` : le chargement paresseux des images ne fait pas partie de « l'écran s'affiche ».
@@ -66,7 +71,9 @@ test('documents : 100 pièces en vignettes s’affichent en moins d’une second
     description: `100 documents en vignettes : cartes ${cartes} ms, vignettes visibles ${complet} ms (< 1 000)`,
   });
 
-  await expect(page.locator('.vignette[data-id]')).toHaveCount(100);
+  // Cadre unique : la carte de la tuile est `.kg-tile.vignette` (identifiant dans `data-ged-id`),
+  // son image porte la classe `.vignette-image` du composant Vignette.
+  await expect(page.locator('.vignette[data-ged-id]')).toHaveCount(100);
   await expect(page.locator('img.vignette-image')).toHaveCount(100);
   // Chargement paresseux : le dossier ne télécharge pas 100 vignettes avant le premier défilement.
   const chargements = await page.locator('img.vignette-image').evaluateAll(
