@@ -32,15 +32,30 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
     /** Attaché au dépôt : nom distinct du `$racine` temporaire du trait SupportEdition. */
     private string $racineProjet;
 
+    /** Dossier de distribution VIDE propre au test : le vrai `dist/` du poste ne décide jamais du résultat. */
+    private string $distTest = '';
+    private string|false $distAvant = false;
+
     protected function setUp(): void
     {
         $this->setUpEdition();
         $this->racineProjet = dirname(__DIR__, 3);
         \Ged\Ui\Schema::installer($this->pdo);
+        $this->distTest = sys_get_temp_dir() . '/gedv2-dist-appareils-' . bin2hex(random_bytes(4));
+        mkdir($this->distTest, 0777, true);
+        $this->distAvant = getenv('AGENT_DIST');
+        putenv('AGENT_DIST=' . $this->distTest);
     }
 
     protected function tearDown(): void
     {
+        $this->distAvant === false ? putenv('AGENT_DIST') : putenv('AGENT_DIST=' . $this->distAvant);
+        if ($this->distTest !== '' && is_dir($this->distTest)) {
+            foreach (glob($this->distTest . '/*') ?: [] as $fichier) {
+                @unlink($fichier);
+            }
+            @rmdir($this->distTest);
+        }
         $this->tearDownEdition();
     }
 
