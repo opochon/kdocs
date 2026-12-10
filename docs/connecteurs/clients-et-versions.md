@@ -1,0 +1,65 @@
+# Clients, versions et cache — décisions du 10.12.2026
+
+## Deux clients, pas trois
+
+| Client | Rôle | Session | Service | Pilote |
+|---|---|---|---|---|
+| **Connecteur** | lien avec l'app en ligne, `kdocs://`, ouverture Office, versions, purge | oui | non | non |
+| **Montage** | dossier **ou** lettre, cache chiffré, épinglage hors ligne | oui | **oui** (SYSTEM) | Dokan (LGPL) |
+
+Pourquoi deux et pas trois : un « dossier synchronisé » qui contient de **vrais fichiers** ne peut pas
+être chiffré — les applications doivent lire ces fichiers. Le cache chiffré étant non négociable, le
+mode « dossier » est un **point de montage**, pas une copie locale. Donc « équivalent OneDrive » et
+« disque » sont **le même produit, deux modes de montage**. Un vrai dossier synchronisé en clair
+serait un troisième produit : refusé pour l'instant.
+
+Le connecteur ne partage rien du montage : ni clé de cache, ni pilote, ni accès au chiffré. C'est
+aussi ce qui le rend petit et sans risque.
+
+## Téléchargement des deux clients
+
+- **Servis par l'instance** (`/clients`), pas seulement par une page de publication : la version du
+  client doit correspondre au contrat d'API de l'instance qui la sert.
+- **Manifeste signé** : nom, version, système minimal, taille, SHA-256. L'agent se met à jour depuis
+  le même manifeste (le téléchargement en flux existe déjà côté agent).
+- **Deux liens sur « Mon profil › Appareils »** : « Installer le connecteur » et « Installer le
+  montage », avec la version et l'empreinte affichées.
+- **Signature Authenticode obligatoire** : sans elle, SmartScreen et les antivirus d'entreprise
+  bloquent, et l'installation par parc devient impossible.
+
+## Versions du document
+
+- **Mode 1 confirmé** : l'auto-enregistrement des 5 minutes crée une version marquée `auto`, prise
+  sur une copie (`SaveCopyAs`, `WordOpenXML` pour Word). Le document reste « non enregistré » côté
+  Office, donc « fermer sans enregistrer » fonctionne toujours.
+- **À la réouverture**, c'est la dernière version qui est téléchargée, et elle est **consultable
+  comme les autres** : aperçu, téléchargement, restauration.
+- **Zéro delta** : si l'empreinte du contenu est identique à la version précédente, **aucune version
+  n'est créée** ; le journal note « zéro delta » (compteur), et la passe suivante repart de là. Pas de
+  doublon, pas de bruit.
+- **Rolling** : on garde **tous les enregistrements manuels** ; des autos, on ne garde que la
+  **dernière de la session** (et la première comme point de reprise). Au-delà d'un seuil (N versions
+  ou D jours), les autos intermédiaires sont compactées.
+- **Compression** : `docx`, `xlsx`, `pptx` sont déjà des ZIP, le PDF est déjà compressé — gzip
+  n'apportera presque rien. Le gain réel vient du **dédoublonnage par empreinte** : un contenu
+  identique n'est stocké qu'une fois. À mesurer avant d'implémenter, pas à supposer.
+
+## Cache chiffré et révocation
+
+- **Non négociable** pour le montage, en dossier comme en lettre.
+- **Service Windows en SYSTEM** : il détient la clé, monte et démonte, purge. L'agent de session lui
+  parle par un canal local ; la session n'a jamais la clé en clair durablement.
+- **« Révoquer le cache »** : le serveur pousse la commande ; le service démonte, supprime le cache
+  et détruit la clé (crypto-effacement). S'applique **au prochain contact**.
+- **Limite à écrire** : un administrateur local d'un poste compromis peut toujours vider la mémoire
+  du service. La révocation protège contre la perte et le vol, pas contre un poste maîtrisé par
+  l'attaquant.
+- Le service client ne contredit pas la règle « aucun démon obligatoire » : celle-ci vise le serveur
+  en hébergement mutualisé.
+
+## Points ouverts
+
+- Seuils de rétention : combien de versions, combien de jours.
+- Le mode « dossier » est-il le défaut, ou la lettre ?
+- Épinglage hors ligne automatique par dossier, ou geste explicite ?
+- Emplacement du cache : volume dédié ou dossier utilisateur ?

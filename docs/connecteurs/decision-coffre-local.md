@@ -98,7 +98,7 @@ chiffré.
 - **Auto-version ou simple copie de secours ?** La note propose la version marquée `auto` (historique
   complet, récupérable, compacté). L'autre choix garde le comportement actuel.
 - **Fréquence** : 5 min fixe, ou réglable par instance ?
-- **Rétention** des versions auto : combien de temps, et quand compacter.
+- **Rétention** des versions auto : seuils et compaction fixés dans `clients-et-versions.md`.
 
 ## Ce qui est implémenté (HE-059, 09.12.2026)
 

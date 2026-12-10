@@ -7,12 +7,15 @@ lisible sans l'application, la base n'est qu'un index reconstructible
 
 ## Les accès
 
-| Accès | Pour qui | Mécanisme | État |
+| Accès | Client | Mécanisme | État |
 |---|---|---|---|
-| **Au bureau** | tout le monde | la lettre SMB du serveur de fichiers existant, que la GED indexe déjà | existe |
-| **Navigateur** (primaire) | portail, courriel, web | `kdocs://` + politique `AutoLaunch`, document de travail en clair, versions et purge | agent existant, purge à faire |
-| **Nomade** (secondaire) | poste hors bureau | montage Dokan en lettre ou en dossier, cache chiffré, reprise | à préparer |
-| **Nomade, logiciel qui exige `K:\`** | cas rare | VPN + SMB | existe |
+| **Au bureau** | aucun (SMB) | la lettre du serveur de fichiers existant, que la GED indexe déjà | existe |
+| **Navigateur** (primaire) | **Connecteur** | `kdocs://` + politique `AutoLaunch`, document de travail en clair, versions et purge | agent existant, purge à faire |
+| **Nomade** (secondaire) | **Montage** | Dokan en lettre ou en dossier, cache chiffré, épinglage | à préparer |
+| **Nomade, logiciel qui exige `K:\`** | aucun (VPN + SMB) | cas rare | existe |
+
+**Deux clients, pas trois** : un dossier synchronisé avec de vrais fichiers ne peut pas être chiffré,
+donc le mode « dossier » est un point de montage. Détail et téléchargement : `clients-et-versions.md`.
 
 ## Le cœur
 
@@ -52,6 +55,7 @@ Décisions : `decision-coffre-local.md` (document de travail, auto-version, mont
 ## Où c'est décidé
 
 - `decision-coffre-local.md` — chiffrement, Dokan, vie du document de travail, effacement à distance.
+- `clients-et-versions.md` — les deux clients, leur téléchargement, versions et cache chiffré.
 - `decision-acces-poste.md` — accès, navigateur, `AutoLaunch`, ce qui a été écarté le 09.12 au matin.
 - `politiques/` — valeur exacte de `AutoLaunchProtocolsFromOrigins` pour Edge et Chrome.
 - `docs/secteurs/edition-poste.md` — l'agent, le protocole, les parcours F13 et F13b.
