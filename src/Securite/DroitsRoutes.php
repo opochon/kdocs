@@ -324,6 +324,7 @@ final class DroitsRoutes
         // motif (`/reglages/{section}`) pour trouver sa permission.
         'GET /reglages/appareils' => 'documents:lire',
         'GET /reglages/appareils/agent' => 'documents:lire',
+        'GET /reglages/appareils/connecteur' => 'documents:lire',
         'POST /reglages/appareils/appairage' => 'documents:lire',
         'POST /reglages/appareils/{id:[0-9]+}/revoquer' => 'documents:lire',
         'GET /asn' => 'documents:lire',
@@ -744,6 +745,9 @@ final class DroitsRoutes
         // Lot v5-edition-poste : téléchargement de l'agent et gestes d'appairage/révocation.
         if (strtoupper($methode) === 'GET' && $chemin === '/reglages/appareils/agent') {
             return self::PERMISSIONS['GET /reglages/appareils/agent'];
+        }
+        if (strtoupper($methode) === 'GET' && $chemin === '/reglages/appareils/connecteur') {
+            return self::PERMISSIONS['GET /reglages/appareils/connecteur'];
         }
         if (strtoupper($methode) === 'POST' && $chemin === '/reglages/appareils/appairage') {
             return self::PERMISSIONS['POST /reglages/appareils/appairage'];
