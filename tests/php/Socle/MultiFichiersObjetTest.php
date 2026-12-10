@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Socle;
 
+use Ged\Recherche\IndexPleinTexte;
+use Ged\Recherche\Requete as RequeteRecherche;
+use Ged\Recherche\Service as ServiceRecherche;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Export;
 use Ged\Socle\Fonds;
@@ -54,6 +57,7 @@ final class MultiFichiersObjetTest extends TestCase
         file_put_contents($objet . '/annexe-signature.png', 'signature');
         file_put_contents($objet . '/.meta.json', json_encode([
             'titre' => 'Contrat 2027', 'type' => 'contrat', 'emetteur' => 'Atelier X', 'date' => '2026-11-20',
+            'texte' => 'Contrat de maintenance du parc Atlas 2027',
         ], JSON_UNESCAPED_UNICODE));
 
         $this->indexeur->passer();
@@ -63,6 +67,142 @@ final class MultiFichiersObjetTest extends TestCase
         self::assertGreaterThan(0, $id, 'l’objet multi-fichiers est indexé');
 
         return ['id' => $id, 'relatif' => '2026/Contrat/multi.contrat-2027.pdf', 'absolu' => $objet];
+    }
+
+    public function testLObjetMultiEstIndexeUneFoisEtRetrouveParLaRecherche(): void
+    {
+        $objet = $this->semerObjet();
+        IndexPleinTexte::depuis($this->config, $this->pdo)->synchroniser(null);
+
+        $lignes = $this->pdo->query("SELECT document_id, chemin, titre FROM recherche_textes WHERE document_id = " . $objet['id'])->fetchAll(\PDO::FETCH_ASSOC);
+        self::assertCount(1, $lignes, 'un objet = UNE ligne de recherche, jamais une par pièce');
+        self::assertSame($objet['relatif'], $lignes[0]['chemin'], 'la ligne pointe le DOSSIER de l’objet');
+        self::assertSame('Contrat 2027', $lignes[0]['titre']);
+
+        $resultat = (new ServiceRecherche($this->pdo, null, true, $this->config))
+            ->rechercher(new RequeteRecherche(texte: 'Atlas'));
+        self::assertCount(1, $resultat->trouvailles, 'le texte de l’objet est réellement cherchable');
+        self::assertSame($objet['id'], $resultat->trouvailles[0]->id);
+        self::assertSame($objet['relatif'], $resultat->trouvailles[0]->chemin);
+    }
+
+    public function testUnDeplacementHorsApplicationGardeLeNomDeLaPiecePrincipale(): void
+    {
+        $objet = $this->semerObjet();
+        $nouveau = $this->racine . '/fonds/2026/Contrat/multi.contrat-2028.pdf';
+        rename($objet['absolu'], $nouveau);
+        $this->indexeur->passer();
+        $this->indexeur->passer();
+
+        $ligne = $this->pdo->query('SELECT nom, meta FROM documents WHERE id = ' . $objet['id'])->fetch(\PDO::FETCH_ASSOC);
+        self::assertSame('contrat-2027.pdf', $ligne['nom'], 'le nom reste celui de la pièce principale, pas « multi.X »');
+        $meta = json_decode((string) $ligne['meta'], true);
+        self::assertSame('contrat-2027.pdf', $meta['fichier']);
+        self::assertSame(['contrat-2027.pdf', 'annexe-signature.png', 'annexe-tarifs.pdf'], $meta['pieces'],
+            'les pièces ne sont pas perdues par le relevé');
+    }
+
+    public function testMettreAJourUnObjetEcritLeMetaDedansEtGardeLeNomDeLaPiecePrincipale(): void
+    {
+        $objet = $this->semerObjet();
+        $this->depot->mettreAJour($objet['id'], ['titre' => 'Contrat 2028', 'emetteur' => 'Atelier Y'], 'olivia');
+
+        self::assertFileDoesNotExist($objet['absolu'] . '.meta.json', 'aucun sidecar à côté du dossier');
+        $meta = json_decode((string) file_get_contents($objet['absolu'] . '/.meta.json'), true);
+        self::assertSame('Contrat 2028', $meta['titre']);
+        self::assertSame('Atelier Y', $meta['emetteur']);
+        self::assertSame('2026-11-20', $meta['date'], 'les champs non touchés restent');
+        self::assertArrayNotHasKey('pieces', $meta, 'les clés reconstruites de l\'index ne descendent pas au .meta.json');
+        self::assertSame(['contrat-2027.pdf', 'annexe-signature.png', 'annexe-tarifs.pdf'], MultiFichiers::fichiers($objet['absolu']),
+            'aucune pièce ne bouge');
+
+        $ligne = $this->pdo->query('SELECT nom, titre, chemin_relatif, meta FROM documents WHERE id = ' . $objet['id'])->fetch(\PDO::FETCH_ASSOC);
+        self::assertSame('contrat-2027.pdf', $ligne['nom']);
+        self::assertSame($objet['relatif'], $ligne['chemin_relatif']);
+        self::assertSame('Contrat 2028', $ligne['titre']);
+        $index = json_decode((string) $ligne['meta'], true);
+        self::assertSame(['contrat-2027.pdf', 'annexe-signature.png', 'annexe-tarifs.pdf'], $index['pieces']);
+    }
+
+    public function testUneNouvelleVersionRemplaceLaPiecePrincipalePasLeDossier(): void
+    {
+        $objet = $this->semerObjet();
+        $nouveau = $this->pieceADeposer('contrat-v2.pdf', 'contrat principal v2');
+        $this->depot->remplacerContenu($objet['id'], $nouveau, 'olivia');
+
+        self::assertSame('contrat principal v2', file_get_contents($objet['absolu'] . '/contrat-2027.pdf'),
+            'le principal est remplacé sur place');
+        self::assertSame('tarifs', file_get_contents($objet['absolu'] . '/annexe-tarifs.pdf'), 'les annexes restent intactes');
+        self::assertTrue(is_dir($objet['absolu']), 'le dossier de l\'objet existe toujours');
+        self::assertNotEmpty(MultiFichiers::versionsPiece($objet['absolu'] . '/contrat-2027.pdf'),
+            'l\'ancien contenu est archivé DANS l\'objet');
+        $ligne = $this->pdo->query('SELECT nom, empreinte FROM documents WHERE id = ' . $objet['id'])->fetch(\PDO::FETCH_ASSOC);
+        self::assertSame('contrat-2027.pdf', $ligne['nom']);
+        self::assertSame(hash('sha256', 'contrat principal v2'), $ligne['empreinte']);
+    }
+
+    public function testPurgerUnObjetRetireLeDossierEntierEtLaisseLaTrace(): void
+    {
+        $objet = $this->semerObjet();
+        $this->depot->miseALaCorbeille($objet['id'], 'olivia');
+        self::assertFalse(is_dir($objet['absolu']), 'le dossier entier est à la corbeille');
+
+        $avant = getenv('DESTRUCTION_ACTIVE');
+        putenv('DESTRUCTION_ACTIVE=1');
+        try {
+            (new DepotFichiers($this->config))->purger($objet['id'], 'olivia');
+        } finally {
+            $avant === false ? putenv('DESTRUCTION_ACTIVE') : putenv('DESTRUCTION_ACTIVE=' . $avant);
+        }
+
+        self::assertFalse(is_dir($this->racine . '/fonds/.corbeille/' . $objet['relatif']), 'plus une pièce en corbeille');
+        $ligne = $this->pdo->query('SELECT absent_depuis FROM documents WHERE id = ' . $objet['id'])->fetch(\PDO::FETCH_ASSOC);
+        self::assertNotNull($ligne['absent_depuis'], 'la ligne d\'index reste, la révocation est datée');
+    }
+
+    public function testLeVerrouEtLExtractionDUnObjetViventDansSonDossier(): void
+    {
+        $objet = $this->semerObjet();
+
+        $verrou = new \Ged\Fiche\Verrou($this->config);
+        $verrou->poser($objet['id'], 'olivia');
+        self::assertTrue($verrou->etat($objet['id'])['verrouille'] ?? false);
+        $meta = json_decode((string) file_get_contents($objet['absolu'] . '/.meta.json'), true);
+        self::assertSame('olivia', $meta['verrou']['par'] ?? null, 'le verrou est écrit DANS le dossier');
+        self::assertFileDoesNotExist($objet['absolu'] . '.meta.json', 'aucun sidecar à côté de l\'objet');
+        $verrou->retirer($objet['id'], 'olivia');
+
+        // Une version de départ réelle (celle que le dépôt pose en v1) : l'extraction l'exige.
+        $principal = $objet['absolu'] . '/contrat-2027.pdf';
+        $this->depot->archiverVersion($objet['id'], $principal, hash_file('sha256', $principal), (int) filesize($principal), 'olivia');
+
+        $extraction = new \Ged\Fiche\Extraction($this->config);
+        self::assertTrue($extraction->extraire($objet['id'], 'olivia')['active'] ?? false);
+        $meta = json_decode((string) file_get_contents($objet['absolu'] . '/.meta.json'), true);
+        self::assertSame('olivia', $meta['extraction']['par'] ?? null);
+        self::assertSame(['contrat-2027.pdf', 'annexe-signature.png', 'annexe-tarifs.pdf'], MultiFichiers::fichiers($objet['absolu']),
+            'extraire ne retire aucune pièce');
+        $extraction->annuler($objet['id'], 'olivia');
+        self::assertFalse($extraction->etat($objet['id'])['active'] ?? true);
+    }
+
+    public function testLArbreNeListePasLObjetCommeUnDossierEtLePrefixeEstReserve(): void
+    {
+        $objet = $this->semerObjet();
+        $dossiers = new \Ged\Explorateur\Dossiers($this->config);
+        $liste = array_column($dossiers->tous(), 'chemin');
+        self::assertNotContains($objet['relatif'], $liste, 'l’objet n’est pas offert comme dossier de destination');
+        self::assertNotContains($objet['relatif'], $dossiers->dossiersDisque(''), 'ni listé comme dossier de navigation');
+
+        $this->expectException(\Ged\Explorateur\ErreurExplorateur::class);
+        $dossiers->creer('', 'multi.Nouveau');
+    }
+
+    public function testDeplacerUnDocumentDansUnObjetEstRefuse(): void
+    {
+        $objet = $this->semerObjet();
+        $this->expectException(\Ged\Explorateur\ErreurExplorateur::class);
+        (new \Ged\Explorateur\Mutations($this->config))->deplacer([$objet['id']], $objet['relatif']);
     }
 
     public function testUnDossierMultiComptePourUnSeulDocumentEtSesPiecesNeSontJamaisIndexees(): void

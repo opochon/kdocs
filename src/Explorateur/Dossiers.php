@@ -56,6 +56,11 @@ final class Dossiers
         if ($segment === '') {
             throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier invalide');
         }
+        // `multi.` est RÉSERVÉ aux objets multi-fichiers : un dossier créé ici deviendrait un document
+        // dès qu'une pièce y serait déposée, et son ACL primerait la vraie arborescence.
+        if (str_starts_with(mb_strtolower($segment), \Ged\Socle\MultiFichiers::PREFIXE)) {
+            throw new ErreurExplorateur(400, 'création de dossier', 'le préfixe « multi. » est réservé aux objets multi-fichiers');
+        }
         $chemin = $parent === '' ? $segment : $parent . '/' . $segment;
         if (mb_strlen($chemin) > 255) {
             throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier trop long');
@@ -215,7 +220,11 @@ final class Dossiers
                 continue;
             }
             if (is_dir($absolu . '/' . $nom)) {
-                $noms[] = $nom;
+                // Un objet multi-fichiers N'EST PAS un dossier de navigation : il apparaît une seule
+                // fois comme document dans la liste de son parent.
+                if (!\Ged\Socle\MultiFichiers::estDossier($absolu . '/' . $nom)) {
+                    $noms[] = $nom;
+                }
             }
         }
 

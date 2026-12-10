@@ -48,6 +48,9 @@ final class Mutations
         if ($cible !== '' && !is_dir($racine . '/' . $cible)) {
             throw new ErreurExplorateur(404, 'déplacement', 'dossier cible introuvable');
         }
+        if ($cible !== '' && \Ged\Socle\MultiFichiers::estDossier($racine . '/' . $cible)) {
+            throw new ErreurExplorateur(409, 'déplacement', 'un objet multi-fichiers n’est pas un dossier de destination');
+        }
         $this->exigerDroit($cible, 'modifier');
 
         $deplaces = 0;
@@ -73,9 +76,12 @@ final class Mutations
 
             $apres = Fichiers::deplacerAvecAnnexes($absolu, $racine . ($cible === '' ? '' : '/' . $cible) . '/' . basename($absolu));
             $nouveau = substr(str_replace('\\', '/', $apres), strlen($racine) + 1);
+            $nom = \Ged\Socle\MultiFichiers::estDossier($apres)
+                ? (\Ged\Socle\MultiFichiers::principal($apres) ?? basename($apres))
+                : basename($apres);
 
             $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ?')
-                ->execute([$nouveau, basename($apres), $id]);
+                ->execute([$nouveau, $nom, $id]);
             $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
                 . ' VALUES (?, ?, ?, ?, ?)')
                 ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);

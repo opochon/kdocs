@@ -60,7 +60,7 @@ final class Module
                 if ($nomArchive === '') {
                     throw new \RuntimeException("version v$numero introuvable");
                 }
-                $absolu = $depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+                $absolu = \Ged\Socle\MultiFichiers::contenu($depot->cheminAbsolu((string) $fiche['chemin_relatif']));
                 $archive = \Ged\Socle\Fichiers::dossierVersions($absolu) . '/' . basename($nomArchive);
                 if (!is_file($archive)) {
                     throw new \RuntimeException("archive de la version v$numero absente du dossier");

@@ -255,15 +255,18 @@ final class RattrapageApercus
     {
         $id = (int) ($ligne['id'] ?? 0);
         $chemin = (string) ($ligne['chemin_relatif'] ?? '');
-        $extension = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
-        if ($id < 1 || $chemin === '' || !Source::estBureautique($extension)) {
+        if ($id < 1 || $chemin === '') {
             return null;
         }
         try {
-            $absolu = $this->depot->cheminAbsolu($chemin);
+            $absolu = \Ged\Socle\MultiFichiers::contenu($this->depot->cheminAbsolu($chemin));
         } catch (Throwable $e) {
             error_log(sprintf('[GEDv2 apercu] document %d : chemin refusé — %s', $id, $e->getMessage()));
 
+            return null;
+        }
+        $extension = strtolower(pathinfo($absolu, PATHINFO_EXTENSION));
+        if (!Source::estBureautique($extension)) {
             return null;
         }
         $meta = $this->meta($ligne);

@@ -444,7 +444,7 @@ final class Extraction
             return null;
         }
         $fiche = $this->depot->fiche($document);
-        $absolu = $this->depot->cheminAbsolu((string) ($fiche['chemin_relatif'] ?? ''));
+        $absolu = $this->contenu((string) ($fiche['chemin_relatif'] ?? ''));
         $archive = VersionMeta::cheminArchive($absolu, (string) $ligne['nom_archive']);
         $meta = VersionMeta::lire($archive);
 
@@ -497,7 +497,7 @@ final class Extraction
         if ($fiche === null) {
             return;
         }
-        $absolu = $this->depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+        $absolu = $this->contenu((string) $fiche['chemin_relatif']);
         $requete = $this->pdo->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?');
         $requete->execute([$document, $numero]);
         $nomArchive = (string) ($requete->fetchColumn() ?: '');
@@ -524,20 +524,46 @@ final class Extraction
             throw new RuntimeException("extraction : le document $document est à la corbeille, le restaurer d’abord");
         }
         $relatif = (string) $fiche['chemin_relatif'];
-        $absolu = $this->depot->cheminAbsolu($relatif);
+        $absolu = $this->contenu($relatif);
         $meta = [];
-        $fichierMeta = $absolu . '.meta.json';
-        if (is_file($fichierMeta)) {
-            $decode = json_decode((string) file_get_contents($fichierMeta), true);
-            $meta = is_array($decode) ? $decode : [];
+        // Objet MULTI-FICHIERS : les métadonnées vivent DANS le dossier de l'objet.
+        if (\Ged\Socle\MultiFichiers::estDossier(dirname($absolu)) && \Ged\Socle\MultiFichiers::estChemin($relatif)) {
+            $meta = \Ged\Socle\MultiFichiers::lireMeta(dirname($absolu)) ?? [];
+        } else {
+            $fichierMeta = $absolu . '.meta.json';
+            if (is_file($fichierMeta)) {
+                $decode = json_decode((string) file_get_contents($fichierMeta), true);
+                $meta = is_array($decode) ? $decode : [];
+            }
         }
 
         return [$meta, $relatif, $absolu];
     }
 
+    /**
+     * Chemin du CONTENU : un objet multi-fichiers est extrait/ouvert par sa PIÈCE PRINCIPALE, jamais par
+     * son dossier.
+     */
+    private function contenu(string $relatif): string
+    {
+        $absolu = $this->depot->cheminAbsolu($relatif);
+        if (\Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            return \Ged\Socle\MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
+        }
+
+        return $absolu;
+    }
+
     /** @param array<string, mixed> $meta */
     private function ecrireMeta(string $relatif, string $absolu, array $meta): void
     {
+        $dossierObjet = dirname($absolu);
+        if (\Ged\Socle\MultiFichiers::estChemin($relatif) && \Ged\Socle\MultiFichiers::estDossier($dossierObjet)) {
+            \Ged\Socle\MultiFichiers::ecrireMeta($dossierObjet, $meta);
+            $this->depot->rapporterMeta($relatif, \Ged\Socle\MultiFichiers::metaIndex($meta, $dossierObjet));
+
+            return;
+        }
         Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
         $this->depot->rapporterMeta($relatif, $meta);
     }

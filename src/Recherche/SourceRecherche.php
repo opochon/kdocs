@@ -45,8 +45,18 @@ final class SourceRecherche
         }
         $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
         $absolu = $racine . '/' . $cheminRelatif;
+        if (is_file($absolu . '.meta.json')) {
+            return $this->lire($absolu . '.meta.json');
+        }
+        // Objet MULTI-FICHIERS : ses métadonnées vivent DANS le dossier (`multi.X/.meta.json`), pas à
+        // côté. Sans cette branche, un objet n'était jamais indexé et disparaissait des recherches.
+        if (\Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            $meta = \Ged\Socle\MultiFichiers::cheminMeta($absolu);
 
-        return is_file($absolu . '.meta.json') ? $this->lire($absolu . '.meta.json') : null;
+            return is_file($meta) ? $this->lire($meta) : null;
+        }
+
+        return null;
     }
 
     /** @return list<string> chemins absolus des `.meta.json`, dossiers cachés exclus */
@@ -60,6 +70,7 @@ final class SourceRecherche
             new \RecursiveCallbackFilterIterator(
                 new \RecursiveDirectoryIterator($this->racine, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME),
                 static fn (string $chemin): bool => !str_starts_with(basename($chemin), '.')
+                    || str_ends_with($chemin, '.meta.json')
             )
         );
         foreach ($iterateur as $chemin) {
@@ -78,16 +89,22 @@ final class SourceRecherche
         if (!is_array($meta)) {
             return null;
         }
-        $fichier = (string) ($meta['fichier'] ?? substr(basename($metaFichier), 0, -strlen('.meta.json')));
+        $dossier = dirname($metaFichier);
+        $multi = \Ged\Socle\MultiFichiers::estDossier($dossier);
+        $fichier = $multi
+            ? (string) (\Ged\Socle\MultiFichiers::principal($dossier) ?? '')
+            : (string) ($meta['fichier'] ?? substr(basename($metaFichier), 0, -strlen('.meta.json')));
         if ($fichier === '' || str_contains($fichier, '..') || str_contains($fichier, '/') || str_contains($fichier, '\\')) {
             return null;
         }
-        $absolu = dirname($metaFichier) . DIRECTORY_SEPARATOR . $fichier;
+        $absolu = $dossier . DIRECTORY_SEPARATOR . $fichier;
         if (!is_file($absolu)) {
             return null;
         }
         $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
-        $chemin = ltrim(substr(str_replace('\\', '/', $absolu), strlen($racine)), '/');
+        // Un objet est indexé par le CHEMIN DU DOSSIER (une seule ligne), pas par sa pièce principale.
+        $cheminObjet = $multi ? $dossier : $absolu;
+        $chemin = ltrim(substr(str_replace('\\', '/', $cheminObjet), strlen($racine)), '/');
         $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
         $id = isset($meta['id']) && is_numeric($meta['id']) ? (int) $meta['id'] : null;
 

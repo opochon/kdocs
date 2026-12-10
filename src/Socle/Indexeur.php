@@ -282,8 +282,16 @@ final class Indexeur
             @rename($versionsAvant, $versionsApres);
         }
         $meta = $this->lireMeta($absoluApres) ?? null;
+        if ($meta !== null && MultiFichiers::estDossier($absoluApres)) {
+            // Un objet multi-fichiers se nomme par sa PIÈCE PRINCIPALE et garde ses pièces/signature :
+            // sans cela, un déplacement hors application écrivait « multi.X » et perdait les annexes.
+            $meta = MultiFichiers::metaIndex($meta, $absoluApres);
+        }
+        $nom = MultiFichiers::estDossier($absoluApres)
+            ? (MultiFichiers::principal($absoluApres) ?? basename($apres))
+            : basename($apres);
         $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, absent_depuis = NULL WHERE id = ?',
-            [1 => $apres, basename($apres), $id])->execute();
+            [1 => $apres, $nom, $id])->execute();
         if ($meta !== null) {
             [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
             $this->db->createCommand('UPDATE documents SET meta = ?, ' . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',

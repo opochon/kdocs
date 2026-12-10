@@ -59,8 +59,25 @@ final class Editeur
     public function chemin(int $document): ?string
     {
         $etat = $this->document($document);
+        if ($etat === null) {
+            return null;
+        }
 
-        return $etat === null ? null : $this->depot->cheminAbsolu($etat['chemin']);
+        return $this->cheminContenu($etat['chemin']);
+    }
+
+    /**
+     * Chemin du CONTENU d'un document : un objet multi-fichiers est édité par sa PIÈCE PRINCIPALE
+     * (l'index décrit l'objet par elle), jamais par son dossier.
+     */
+    private function cheminContenu(string $relatif): string
+    {
+        $absolu = $this->depot->cheminAbsolu($relatif);
+        if (\Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            return \Ged\Socle\MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
+        }
+
+        return $absolu;
     }
 
     /** Numéro de la dernière version archivée (0 si aucune : ne devrait pas arriver, la v1 est au dépôt). */
@@ -130,7 +147,7 @@ final class Editeur
      */
     private function ecrireMetaVersion(int $document, string $relatif, int $numero, string $auteur, string $commentaire, int $versionBase, bool $conflit): void
     {
-        $absolu = $this->depot->cheminAbsolu($relatif);
+        $absolu = $this->cheminContenu($relatif);
         $requete = $this->pdo->prepare('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?');
         $requete->execute([$document, $numero]);
         $nom = (string) ($requete->fetchColumn() ?: '');

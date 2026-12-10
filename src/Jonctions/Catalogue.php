@@ -137,10 +137,26 @@ final class Catalogue
      *
      * @param array<string, mixed> $ligne
      */
+    /**
+     * Chemin absolu du CONTENU d'un document : un objet multi-fichiers est lu/téléchargé par sa PIÈCE
+     * PRINCIPALE (l'index décrit l'objet par elle), jamais par son dossier.
+     *
+     * @param array<string, mixed> $ligne
+     */
+    private function cheminContenu(array $ligne): string
+    {
+        $absolu = $this->depot->cheminAbsolu((string) $ligne['chemin_relatif']);
+        if (is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            return \Ged\Socle\MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
+        }
+
+        return $absolu;
+    }
+
     private function nombreDePages(array $ligne): ?int
     {
         try {
-            $absolu = $this->depot->cheminAbsolu((string) $ligne['chemin_relatif']);
+            $absolu = $this->cheminContenu($ligne);
         } catch (\InvalidArgumentException) {
             return null;
         }
@@ -175,7 +191,7 @@ final class Catalogue
         }
         $this->exigerDroitLecture($id, $etape);
         try {
-            $absolu = $this->depot->cheminAbsolu((string) $ligne['chemin_relatif']);
+            $absolu = $this->cheminContenu($ligne);
         } catch (\InvalidArgumentException $e) {
             throw new ErreurApi(404, "document $id : chemin invalide", $etape, $e);
         }

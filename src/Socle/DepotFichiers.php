@@ -139,6 +139,11 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("index : contenu introuvable pour $cheminRelatif");
         }
         $nom = $multi ? (MultiFichiers::principal($absolu) ?? basename($cheminRelatif)) : basename($cheminRelatif);
+        if ($multi) {
+            // Le service est le SEUL écrivain : `fichier`, `pieces` et `signature` sont toujours posés,
+            // même quand l'appelant (fiche, API, extraction) passe un meta brut.
+            $meta = MultiFichiers::metaIndex($meta, $absolu);
+        }
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
         $this->db->createCommand('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, '
             . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
@@ -180,6 +185,14 @@ final class DepotFichiers implements Depot
 
         $ancienRel = (string) $ligne['chemin_relatif'];
         $ancienAbsolu = $this->cheminAbsolu($ancienRel);
+        // Objet MULTI-FICHIERS : le dossier est le document. Il a son propre chemin d'écriture (le
+        // `.meta.json` vit DEDANS, le nom reste celui de la pièce principale, le déplacement porte le
+        // dossier entier), sinon la mise à jour écrivait un sidecar à côté et renommait « multi.X ».
+        if (MultiFichiers::estDossier($ancienAbsolu)) {
+            $this->mettreAJourObjet($idDocument, $ligne, $metadonnees, $auteur, $compte, $administrateur);
+
+            return;
+        }
         // Sous verrou du dossier, relu depuis le DISQUE (le dossier fait foi) : une clé posée hors
         // application ou par un autre processus n'est jamais écrasée par la copie de l'index. Repli sur
         // l'index seulement si le .meta.json manque ou est illisible.
@@ -226,7 +239,56 @@ final class DepotFichiers implements Depot
     }
 
     /**
-     * F10 — toute écriture qui change le CHEMIN du document exige le niveau `deposer` sur le dossier de
+     * Mise à jour d'un objet MULTI-FICHIERS : le `.meta.json` est écrit DANS le dossier, le nom d'index
+     * reste celui de la pièce principale et le rangement déplace le dossier entier avec ses pièces,
+     * ses versions et son `.meta.json`. Aucune donnée de pièce n'est touchée.
+     *
+     * @param array<string, mixed> $ligne
+     * @param array<string, mixed> $metadonnees
+     */
+    private function mettreAJourObjet(int $idDocument, array $ligne, array $metadonnees, string $auteur, ?int $compte, bool $administrateur): void
+    {
+        $ancienRel = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
+        $ancienAbsolu = $this->cheminAbsolu($ancienRel);
+        // Les clés reconstruites de l'index (`fichier`, `pieces`, `signature`) ne descendent JAMAIS dans
+        // le `.meta.json` du dossier : le disque fait foi, elles se recalculent depuis lui.
+        $actuel = MultiFichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'];
+        unset($actuel['fichier'], $actuel['pieces'], $actuel['signature']);
+        $meta = $this->fusionner($actuel, $metadonnees);
+        // Le dossier de l'objet porte son nom (`multi.<piece>`) : seul son PARENT peut changer.
+        $nouveauRel = $this->surPlace
+            ? $ancienRel
+            : $this->cheminRangement($meta) . '/' . basename($ancienRel);
+        if ($nouveauRel !== $ancienRel) {
+            $this->exigerDroitDeDepot($nouveauRel, $compte, $administrateur);
+            $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminAbsolu($nouveauRel));
+            $nouveauRel = substr(str_replace('\\', '/', $absolu), strlen($this->racine) + 1);
+            $this->tracer($idDocument, $ancienRel, $nouveauRel, 'mise_a_jour', $auteur);
+        }
+
+        $absoluObjet = $this->cheminAbsolu($nouveauRel);
+        MultiFichiers::ecrireMeta($absoluObjet, $meta);
+        $metaIndex = MultiFichiers::metaIndex($meta, $absoluObjet);
+        [$entetes, $valeurs] = Fichiers::colonnesIndex($metaIndex);
+        $nom = MultiFichiers::principal($absoluObjet) ?? basename($nouveauRel);
+        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, meta = ?, '
+            . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
+            [1 => $nouveauRel, $nom, Fichiers::json($metaIndex), ...$valeurs, $idDocument])->execute();
+        $this->rattacherDossierDeDroits($nouveauRel);
+        $this->indexerRecherche($nouveauRel);
+
+        $this->auditer('classement_document', $auteur, [
+            'objet' => 'document:' . $idDocument, 'document' => $idDocument,
+            'ancien_chemin' => $ancienRel, 'nouveau_chemin' => $nouveauRel,
+            'deplace' => $ancienRel !== $nouveauRel,
+            'type' => (string) ($meta['type'] ?? ''), 'emetteur' => (string) ($meta['emetteur'] ?? ''),
+            'statut' => (string) ($meta['statut'] ?? ''),
+            'source_classement' => is_array($meta['classement'] ?? null) ? (string) ($meta['classement']['source'] ?? '') : '',
+        ]);
+    }
+
+    /**
+     * F10 - toute écriture qui change le CHEMIN du document exige le niveau `deposer` sur le dossier de
      * droits d'ARRIVÉE, héritage du parent compris, refus par défaut sans règle ; administrateur
      * (permission `*`) toujours permis. Le compte vient de l'appelant, explicitement ; `null`/`< 1` reste
      * le compte synthétique des oracles, sans ACL à opposer.
@@ -362,7 +424,9 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("purge refusée : chemin hors du fonds ($relatif)");
         }
         $absolu = $this->cheminCorbeille($relatif);
-        $meta = Fichiers::lireMeta($absolu);
+        $meta = MultiFichiers::estDossier($absolu)
+            ? MultiFichiers::lireMeta($absolu)
+            : Fichiers::lireMeta($absolu);
         if (is_array($meta) && (bool) ($meta['gel_juridique'] ?? false)) {
             throw new \RuntimeException("purge refusée : « {$ligne['titre']} » est sous conservation légale");
         }
@@ -384,6 +448,13 @@ final class DepotFichiers implements Depot
     /** Efface le fichier et toutes ses annexes internes (`.meta.json`, `.versions/`, `.scellement/`). */
     private function supprimerAvecAnnexes(string $absolu): void
     {
+        // Objet MULTI-FICHIERS : le document EST le dossier ; le retirer en entier (pièces, `.versions`,
+        // `.meta.json` interne) est le seul geste juste.
+        if (MultiFichiers::estDossier($absolu)) {
+            $this->supprimerDossier($absolu);
+
+            return;
+        }
         if (is_dir($absolu . '/.versions')) {
             $this->supprimerDossier($absolu . '/.versions');
         }
@@ -458,7 +529,15 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException('nouvelle version : fichier téléversé introuvable');
         }
         $absolu = $this->cheminAbsolu((string) $ligne['chemin_relatif']);
-        if (class_exists(\Ged\Archivage\Garde::class)) {
+        // Objet MULTI-FICHIERS : la nouvelle version remplace la PIÈCE PRINCIPALE (l'index décrit
+        // l'objet par son principal), jamais le dossier.
+        if (MultiFichiers::estDossier($absolu)) {
+            $principal = MultiFichiers::cheminPrincipal($absolu);
+            if ($principal === null) {
+                throw new \RuntimeException("nouvelle version : l'objet $idDocument n'a aucune pièce principale");
+            }
+            $absolu = $principal;
+        }        if (class_exists(\Ged\Archivage\Garde::class)) {
             \Ged\Archivage\Garde::interdireMutation($absolu, 'nouvelle version', $idDocument);
         }
         $mimeActuel = Fichiers::mime($absolu);
@@ -532,6 +611,9 @@ final class DepotFichiers implements Depot
         $nomArchive = $this->db->createCommand('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?',
             [1 => $idDocument, $numero])->queryScalar();
         $absolu = $this->cheminAbsolu((string) $ligne['chemin_relatif']);
+        if (MultiFichiers::estDossier($absolu)) {
+            $absolu = MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
+        }
         $archive = Fichiers::dossierVersions($absolu) . '/' . (string) $nomArchive;
         if ($nomArchive === false || !is_file($archive)) {
             throw new \RuntimeException("restauration : archive v$numero introuvable");

@@ -419,7 +419,7 @@ final class Document
         }
 
         $fiche = $this->depot->fiche($id);
-        $absolu = $fiche === null ? '' : $this->depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+        $absolu = $fiche === null ? '' : \Ged\Socle\MultiFichiers::contenu($this->depot->cheminAbsolu((string) $fiche['chemin_relatif']));
         $versions = array_map(static function (array $v) use ($absolu): array {
             $archive = $absolu === '' ? '' : \Ged\Fiche\VersionMeta::cheminArchive($absolu, (string) $v['nom_archive']);
             $meta = $archive === '' ? [] : \Ged\Fiche\VersionMeta::lire($archive);

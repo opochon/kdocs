@@ -125,7 +125,10 @@ final class Verrou
         $absolu = $depot->cheminAbsolu($relatif);
 
         $meta = [];
-        if (is_file($absolu . '.meta.json')) {
+        if (\Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            // Objet MULTI-FICHIERS : les métadonnées (et le verrou) vivent DANS le dossier.
+            $meta = \Ged\Socle\MultiFichiers::lireMeta($absolu) ?? [];
+        } elseif (is_file($absolu . '.meta.json')) {
             $decode = json_decode((string) file_get_contents($absolu . '.meta.json'), true);
             $meta = is_array($decode) ? $decode : [];
         }
@@ -170,7 +173,16 @@ final class Verrou
         $depot = new DepotFichiers($this->config);
         // Même chemin d'écriture que tout le reste des métadonnées (temporaire + renommage + attribut
         // caché remis) : un `.meta.json` posé ici reste invisible dans l'Explorateur sous Windows.
-        Fichiers::ecrireMeta($depot->cheminAbsolu($relatif), Fichiers::json($meta, true));
+        $absolu = $depot->cheminAbsolu($relatif);
+        // Objet MULTI-FICHIERS : le `.meta.json` vit DANS le dossier, et l'index garde ses clés
+        // reconstruites (`fichier`, `pieces`, `signature`) que le verrou ne doit pas effacer.
+        if (\Ged\Socle\MultiFichiers::estDossier($absolu)) {
+            \Ged\Socle\MultiFichiers::ecrireMeta($absolu, $meta);
+            $depot->rapporterMeta($relatif, \Ged\Socle\MultiFichiers::metaIndex($meta, $absolu));
+
+            return;
+        }
+        Fichiers::ecrireMeta($absolu, Fichiers::json($meta, true));
         $depot->rapporterMeta($relatif, $meta);
     }
 

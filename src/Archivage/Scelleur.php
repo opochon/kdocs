@@ -54,7 +54,7 @@ final class Scelleur
         }
 
         $cheminRelatif = (string) $fiche['chemin_relatif'];
-        $absolu = $this->depot->cheminAbsolu($cheminRelatif);
+        $absolu = \Ged\Socle\MultiFichiers::contenu($this->depot->cheminAbsolu($cheminRelatif));
         $existant = Scellement::lire($absolu, $idDocument);
         if (Scellement::estActif($existant)) {
             return [
@@ -120,7 +120,7 @@ final class Scelleur
             return false;
         }
 
-        return Scellement::estActif(Scellement::lire($this->depot->cheminAbsolu((string) $fiche['chemin_relatif']), $idDocument));
+        return Scellement::estActif(Scellement::lire(\Ged\Socle\MultiFichiers::contenu($this->depot->cheminAbsolu((string) $fiche['chemin_relatif'])), $idDocument));
     }
 
     /**

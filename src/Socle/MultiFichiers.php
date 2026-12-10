@@ -102,6 +102,19 @@ final class MultiFichiers
     }
 
     /**
+     * Chemin du CONTENU d'un document : pour un objet, celui de sa PIÈCE PRINCIPALE ; pour un fichier
+     * ordinaire, ce fichier lui-même. Un seul point de décision pour tout ce qui ouvre, lit ou scelle.
+     */
+    public static function contenu(string $absolu): string
+    {
+        if (!is_dir($absolu) || !self::estDossier($absolu)) {
+            return $absolu;
+        }
+
+        return self::cheminPrincipal($absolu) ?? $absolu;
+    }
+
+    /**
      * Annexes = toutes les pièces sauf la principale (ordre stable). La première annexe n'est pas
      * « secondaire » : elle est listée, téléchargeable et versionnée comme le principal.
      *
@@ -137,6 +150,21 @@ final class MultiFichiers
         $decode = json_decode((string) file_get_contents($fichier), true);
 
         return is_array($decode) ? $decode : null;
+    }
+
+    /**
+     * Écrit les métadonnées de l'objet DANS son dossier (`<dossier>/.meta.json`) par le même chemin
+     * technique que tout `.meta.json` du fonds (temporaire, fsync, renommage, attribut caché).
+     *
+     * @param array<string, mixed> $meta
+     */
+    public static function ecrireMeta(string $absolu, array $meta): void
+    {
+        Fichiers::ecrireTechnique(
+            self::cheminMeta($absolu),
+            (string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
+            'meta',
+        );
     }
 
     /**
