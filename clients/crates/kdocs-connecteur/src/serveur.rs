@@ -311,23 +311,65 @@ impl ClientEdition for ClientHttp {
                 )
             })?;
 
-        let mut fichier = std::fs::File::create(destination).map_err(|erreur| {
+        if let Some(dossier) = destination.parent() {
+            std::fs::create_dir_all(dossier).map_err(|erreur| {
+                ErreurServeur::nouveau(
+                    None,
+                    format!(
+                        "le dossier de travail {} ne peut pas être créé : {erreur}",
+                        dossier.display()
+                    ),
+                )
+            })?;
+        }
+        // Écriture dans un temporaire puis renommage : un téléchargement interrompu ne laisse
+        // jamais un document de travail tronqué que Word ouvrirait comme un fichier corrompu.
+        let temporaire = destination.with_file_name(format!(
+            "{}.partiel",
+            destination
+                .file_name()
+                .map(|nom| nom.to_string_lossy().to_string())
+                .unwrap_or_else(|| "document".to_string())
+        ));
+        let mut fichier = std::fs::File::create(&temporaire).map_err(|erreur| {
             ErreurServeur::nouveau(
                 None,
                 format!(
                     "le document de travail {} ne peut pas être créé : {erreur}",
-                    destination.display()
+                    temporaire.display()
                 ),
             )
         })?;
         let corps = reponse.into_body();
         let mut lecteur = corps.into_reader();
-        let octets = std::io::copy(&mut lecteur, &mut fichier).map_err(|erreur| {
-            ErreurServeur::nouveau(None, format!("téléchargement interrompu : {erreur}"))
-        })?;
-        fichier.flush().map_err(|erreur| {
-            ErreurServeur::nouveau(None, format!("document de travail non écrit : {erreur}"))
-        })?;
+        let octets = match std::io::copy(&mut lecteur, &mut fichier) {
+            Ok(octets) => octets,
+            Err(erreur) => {
+                let _ = std::fs::remove_file(&temporaire);
+                return Err(ErreurServeur::nouveau(
+                    None,
+                    format!("téléchargement interrompu : {erreur}"),
+                ));
+            }
+        };
+        if let Err(erreur) = fichier.flush().and_then(|()| fichier.sync_all()) {
+            let _ = std::fs::remove_file(&temporaire);
+            return Err(ErreurServeur::nouveau(
+                None,
+                format!("document de travail non écrit : {erreur}"),
+            ));
+        }
+        drop(fichier);
+        if let Err(erreur) = std::fs::rename(&temporaire, destination) {
+            let _ = std::fs::remove_file(&temporaire);
+            return Err(ErreurServeur::nouveau(
+                None,
+                format!(
+                    "le document de travail {} n’a pas pu être posé : {erreur}",
+                    destination.display()
+                ),
+            ));
+        }
 
         Ok(Telechargement {
             empreinte,

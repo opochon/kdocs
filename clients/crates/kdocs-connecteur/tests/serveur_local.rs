@@ -303,6 +303,10 @@ fn ouvrir_telecharge_puis_chaque_enregistrement_cree_une_version() {
     assert_eq!(std::fs::read(&chemin).expect("contenu"), b"version 1");
     assert_eq!(telechargement.version, 1);
     assert_eq!(telechargement.empreinte, empreinte(b"version 1"));
+    assert!(
+        !dossier.join("Rapport annuel.docx.partiel").exists(),
+        "le téléchargement passe par un temporaire, jamais laissé derrière"
+    );
 
     // Enregistrement : une version, avec sa version de base.
     std::fs::write(&chemin, b"version 2 enregistree").expect("enregistrement");

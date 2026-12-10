@@ -274,7 +274,9 @@ impl Session {
         }
 
         for resultat in self.file.traiter() {
-            if resultat.livre {
+            // La file est commune à tous les documents du poste : seul CE document met à jour
+            // sa version et son empreinte connues.
+            if resultat.livre && resultat.document == self.document {
                 self.version = resultat.version;
                 self.derniere_empreinte = empreinte.to_string();
             }
