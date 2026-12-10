@@ -232,6 +232,19 @@ final class FournisseurMain implements Fournisseur
                 error_log('[GEDv2 maquette Main] champs du document ' . $detailId . ' indisponibles : ' . $e->getMessage());
             }
         }
+        // Droits du dossier ouvert : lien vers l'écran réel `/dossiers/{id}/droits`, calculé par
+        // l'ACL (le chemin fait foi), jamais par un identifiant venu du navigateur.
+        $this->meta['droits_dossier_url'] = '';
+        if ($dossier !== '') {
+            try {
+                $idDossier = (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($dossier);
+                if ($idDossier !== null) {
+                    $this->meta['droits_dossier_url'] = '/dossiers/' . $idDossier . '/droits';
+                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Main] droits du dossier indisponibles : ' . $e->getMessage());
+            }
+        }
         // Bilan de la dernière modification en masse (retour `/documents?masse=<id>`).
         $masse = (int) ($parametres['masse'] ?? 0);
         $this->meta['masse'] = null;

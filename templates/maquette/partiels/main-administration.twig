@@ -2,6 +2,7 @@
    renommage, déplacement, corbeille, création de dossier, partage, modification en masse.
    Mêmes routes que l'ancien écran supprimé ; aucun style en ligne. #}
 <div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" data-testid="commandes-bibliotheque">
+{% if _meta.droits_dossier_url|default('') != '' %}<a class="k-btn kg-deco-none" href="{{ _meta.droits_dossier_url }}" data-testid="lien-droits-dossier">Droits du dossier</a>{% endif %}
 <a class="k-btn kg-deco-none" href="/documents" data-testid="documents-vue-tous">Tous les documents</a>
 <a class="k-btn kg-deco-none" href="/documents" data-testid="documents-filtres-effacer">Effacer les filtres</a>
 <details class="kg-pos-relative">

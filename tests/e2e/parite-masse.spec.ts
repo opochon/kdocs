@@ -234,9 +234,9 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
 
     // Les droits d'un dossier s'ouvrent depuis Documents (dossier actif), pas par URL nue : on
     // descend par les lignes réelles de la liste (geste d'écran), puis le lien suit le dossier ouvert.
-    await page.goto('/explorateur', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
-    await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
+    await page.goto('/documents', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('dossier-parite-masse').click();
+    await page.getByTestId('dossier-parite-masse-Modifiable').click();
     // L'arbre de l'écran historique garde son adresse `/explorateur` ; sur Documents, l'URL est
     // `/documents`. Les deux ouvrent le MÊME dossier réel, seule la vérification suit.
     await expect(page).toHaveURL(/\/(documents|explorateur)\?dossier=/, { timeout: 30_000 });
