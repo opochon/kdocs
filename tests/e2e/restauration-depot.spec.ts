@@ -65,7 +65,7 @@ test.beforeAll(async () => {
   // Routeur de la copie de travail : il rend à Composer les chemins de CETTE copie (le `vendor/`
   // est un lien vers le dépôt principal), puis sert `public/index.php` tel quel. Sans lui, le
   // parcours validerait le `src/` du dépôt principal et le nouveau service ne serait jamais chargé.
-  serveur = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, '-t', 'public', 'tests/e2e/amorce-copie.php'], { cwd: RACINE, env: { ...process.env, ...ENV }, stdio: 'ignore' });
+  serveur = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, '-t', 'public', 'public/index.php'], { cwd: RACINE, env: { ...process.env, ...ENV }, stdio: 'ignore' });
   await attente(base);
   prep = preparer();
 });
