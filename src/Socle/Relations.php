@@ -664,15 +664,9 @@ final class Relations
             $meta['relations'] = $utiles;
         }
 
-        $fichier = $this->depot->cheminAbsolu($chemin) . '.meta.json';
-        $temporaire = $fichier . '.tmp-' . bin2hex(random_bytes(4));
-        if (file_put_contents($temporaire, Fichiers::json($meta, true)) === false) {
-            throw new RuntimeException("relation : écriture des métadonnées impossible ($chemin)");
-        }
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new RuntimeException("relation : publication des métadonnées impossible ($chemin)");
-        }
+        // Chemin UNIQUE d'écriture des métadonnées : temporaire + renommage + attribut caché remis, donc
+        // jamais un `.meta.json` visible dans l'Explorateur sous Windows après un geste de relation.
+        Fichiers::ecrireMeta($this->depot->cheminAbsolu($chemin), Fichiers::json($meta, true));
         $this->metas = null;
         $this->depot->rapporterMeta($chemin, $meta);
     }
