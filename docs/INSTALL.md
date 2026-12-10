@@ -97,12 +97,16 @@ Vérification immédiate :
 curl -fsS http://127.0.0.1:8080/sante | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j["niveaux"] as $n){echo $n["niveau"]," : ",$n["etat"],"\n";}'
 ```
 
-Tâches courtes (cron ; aucun démon obligatoire) :
+Tâches courtes (cron ; aucun démon obligatoire). `--env=<fichier>` désigne la configuration de
+l'instance (même effet que `GED_ENV`), lue avant toute construction de `Config` — c'est la forme que
+posent les tâches créées par le produit, et celle à employer dans une tâche qui n'hérite d'aucun
+environnement :
 
 ```cron
-*/2 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php ingestion
-*/5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/instantanes/relever.php
-0 * * * *   cd /var/www/gedv2 && /usr/bin/php tools/instantanes/prendre.php
+*/2 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php ingestion --env=/var/www/gedv2/instance.env
+*/5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/instantanes/relever.php --env=/var/www/gedv2/instance.env
+0 * * * *   cd /var/www/gedv2 && /usr/bin/php tools/instantanes/prendre.php --env=/var/www/gedv2/instance.env
+*/5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php veille --base=gedv2 --env=/var/www/gedv2/instance.env
 ```
 
 Pare-feu (si le serveur web et les modèles doivent être joignables sur le réseau local) :
@@ -146,13 +150,40 @@ php tools\installer.php gedv2 --admin=admin@example.test --motdepasse=mot-de-pas
 ```
 
 L'installateur pose la tâche `\GED\gedv2-ingestion` toutes les deux minutes et la veille du dépôt
-fichier. Ajouter, si les instantanés sont utilisés, deux tâches planifiées (ou deux lignes équivalentes
-dans le planificateur) :
+fichier. Ces tâches sont enregistrées à partir de leur **définition XML** (`schtasks /Create /XML`) :
+c'est la seule forme qui remette chaque argument tel quel au programme. `/TR` reçoit la commande en
+UN argument, et `escapeshellarg()` en supprime les guillemets internes — défaut du 10.12.2026, la
+tâche enregistrée ne portait plus `set "GED_ENV=…"`, `GED_ENV` recevait le chemin suivi d'espaces et
+la veille sortait en code 1 sans relever le fonds. La commande posée appelle php DIRECTEMENT avec
+`--env="<fichier d'instance>"` (voir `docs/instantanes.md` §5).
+
+Si les instantanés sont utilisés, l'écran « Instantanés » pose les deux tâches de la même façon ;
+à la main, la définition XML est la voie sûre :
 
 ```bat
-schtasks /Create /SC HOURLY  /TN "\GED\gedv2-instantanes" /TR "\"C:\php\php.exe\" \"C:\gedv2\tools\instantanes\prendre.php\"" /F
-schtasks /Create /SC MINUTE /MO 5 /TN "\GED\gedv2-surveillance" /TR "\"C:\php\php.exe\" \"C:\gedv2\tools\instantanes\relever.php\"" /F
+schtasks /Create /TN "\GED\gedv2-instantanes" /XML C:\gedv2\tache-instantanes.xml /F
 ```
+
+Le fichier XML doit être en **Unicode UTF-16** (doc Microsoft `schtasks create`, option `/xml`) et
+porte `<Command>` et `<Arguments>` séparés :
+
+```xml
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers><TimeTrigger><StartBoundary>2026-12-10T08:00:00</StartBoundary>
+    <Repetition><Interval>PT60M</Interval></Repetition></TimeTrigger></Triggers>
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType></Principal></Principals>
+  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>
+  <Actions Context="Author"><Exec>
+    <Command>C:\php\php.exe</Command>
+    <Arguments>"C:\gedv2\tools\instantanes\prendre.php" --env="C:\gedv2\instance.env"</Arguments>
+  </Exec></Actions>
+</Task>
+```
+
+Contrôle : `schtasks /Query /TN "\GED\gedv2-veille" /XML` doit montrer l'exécutable et les arguments
+exacts, et `php tools\tache.php veille --etat --env=C:\gedv2\instance.env` publie le dernier résultat
+de la tâche (`derniere_execution` : code, date, cause nommée si le code n'est pas 0).
 
 6. Vérifier `http://k-ged.localhost/sante` : niveau 0 prêt, niveau 1 prêt si un moteur local est
    configuré, niveau 2 « non configuré » (aucun envoi sur Internet par défaut).
