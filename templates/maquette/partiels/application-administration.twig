@@ -146,7 +146,7 @@
 <section id="s-5" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">E-mail entrant et sortant</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
-<div><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span>{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</div>
+<div data-testid="reglage-ingestion"><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span>{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</div>
 <div><span class="kg-c-var-kg-text-2">Adresse d’ingestion : </span>{{ _meta.ingestion.adresse_configuree|default(false) ? _meta.ingestion.adresse : 'non configurée' }}</div>
 <div><span class="kg-c-var-kg-text-2">Dernière tâche : </span>{{ _meta.ingestion.derniere_tache.affichage|default('—') }}</div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/courrier">Configurer les comptes de courrier</a>
@@ -166,8 +166,8 @@
 <section id="s-8" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Intégrations et API</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
-<div><span class="kg-c-var-kg-text-2">K-Time : </span>{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié (' ~ _meta.connecteurs.ktime.appareils ~ ' appareil(s))' : 'non relié' }}</div>
-<div><span class="kg-c-var-kg-text-2">ClearMyMails : </span>{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié (' ~ _meta.connecteurs.cmm.appareils ~ ' appareil(s))' : 'non relié' }}</div>
+<div data-testid="etat-ktime"><span class="kg-c-var-kg-text-2">K-Time : </span>{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié (' ~ _meta.connecteurs.ktime.appareils ~ ' appareil(s))' : 'non relié' }}</div>
+<div data-testid="etat-cmm"><span class="kg-c-var-kg-text-2">ClearMyMails : </span>{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié (' ~ _meta.connecteurs.cmm.appareils ~ ' appareil(s))' : 'non relié' }}</div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/appareils-relies">Gérer les appareils reliés</a>
 </div>
 </section>

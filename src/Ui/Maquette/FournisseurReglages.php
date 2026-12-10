@@ -94,6 +94,7 @@ final class FournisseurReglages implements Fournisseur
                 'delegues' => (array) ($donnees['delegues'] ?? []),
                 'permissions' => $permissions,
                 'vues' => (array) ($donnees['vues'] ?? []),
+                'message' => (string) ($donnees['message'] ?? ''),
                 'csrf' => Ecrans::jetonCsrf($requete),
                 'enregistrer_url' => '/reglages',
                 'annuler_url' => '/reglages',

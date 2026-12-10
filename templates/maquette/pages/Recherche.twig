@@ -11,6 +11,11 @@
 <input aria-label="Rechercher" value="contrat maintenance" class="kg-border-0 kg-outline-0 kg-flex-1 kg-font-inherit kg-fs-16px kg-minw-0">
 <span class="kg-fs-12px kg-c-var-kg-text-2">23 résultats · 0,08 s</span>
 </label>
+<form method="get" action="/recherche" data-testid="formulaire-filtres" class="kg-d-flex kg-wrap-wrap kg-gap-8px kg-items-flex-end kg-maxw-760px">
+<input type="hidden" name="q" value="{{ _meta.q|default('') }}">
+<label class="k-f kg-minw-180px">Type<select name="type" data-testid="filtre-type"><option value="">Tous les types</option>{% for t in _meta.types|default([]) %}<option value="{{ t }}"{% if _meta.filtres.type|default('') == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<button class="k-btn" type="submit" data-testid="action-filtrer">Filtrer</button>
+</form>
 <div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-items-center">
 <span class="k-chip kg-bg-var-kg-accent-soft kg-border-c-var-kg-accent kg-c-var-kg-accent" >Type : Contrat ✕</span>
 <button class="k-chip" data-testid="{{ gestes['recherche.emetteur'].testid|default('emetteur') }}">Émetteur ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.date'].testid|default('date') }}">Date ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.dossier'].testid|default('dossier') }}">Dossier ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.etiquettes'].testid|default('etiquettes') }}">Étiquettes ▾</button><button class="k-chip" data-testid="{{ gestes['recherche.statut'].testid|default('statut') }}">Statut ▾</button>

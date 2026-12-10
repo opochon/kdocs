@@ -49,7 +49,7 @@ const gestes: Geste[] = [
     libelle: 'Ouvrir sa fiche document et trouver le téléchargement',
     jouer: async (page, preparation) => {
       await page.getByTestId('menu-explorateur').click();
-      await page.getByTestId(`ligne-${preparation.documents.auditeur.id}`).getByRole('link').click();
+      await page.getByTestId(`ligne-${preparation.documents.auditeur.id}`).click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
       await expect(page.getByTestId('action-telecharger')).toBeVisible();

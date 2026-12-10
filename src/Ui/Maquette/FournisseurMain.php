@@ -219,7 +219,7 @@ final class FournisseurMain implements Fournisseur
             }
         }
         if ($cheminCourant === '' && is_array($courant)) {
-            $cheminCourant = (string) ($courant['chemin'] ?? '');
+            $cheminCourant = (string) ($courant['chemin'] ?? $courant['chemin_relatif'] ?? '');
         }
         $cheminCourant = trim(str_replace('\\', '/', $cheminCourant), '/');
         if ($cheminCourant !== '') {
@@ -276,6 +276,9 @@ final class FournisseurMain implements Fournisseur
             'dragDet' => null,
             'moveDrag' => null,
             'endDrag' => null,
+            // Canal technique : champs personnalisés du document, vues et ouvertures. Le JS de l'écran
+            // les lit dans `_meta` ; sans cette clé, la carte de champs n'était jamais rendue.
+            '_meta' => $this->meta,
         ];
     }
 
@@ -393,11 +396,10 @@ final class FournisseurMain implements Fournisseur
         } else {
             // A la racine, l'annee COURANTE est depliee d'office (reference Main) : le volet
             // montre tout de suite ses sous-dossiers au lieu d'un seul noeud ferme.
-            $annee = date('Y');
             foreach ($arbre as $noeud) {
-                if (trim((string) ($noeud['chemin'] ?? '')) === $annee) {
-                    $ouverts[] = $annee;
-                    break;
+                $racineNoeud = trim((string) ($noeud['chemin'] ?? ''));
+                if ($racineNoeud !== '') {
+                    $ouverts[] = $racineNoeud;
                 }
             }
         }

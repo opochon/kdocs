@@ -25,18 +25,23 @@
   // Sections : chacune mène à la source réelle ; les autres gardent l'écran complet.
   const nav = $('nav[aria-label="Sections"]');
   // Le repère `section-N` et l'état actif sont posés sur l'entrée VISIBLE (maquette).
-  const sections = nav ? $$('button', nav) : [];
-  const cibles = (meta.sections || []).map((section, i) => (i === 0 ? '/application' : '/application?classique=1#' + (section[1] || '')));
-  sections.forEach((bouton, i) => {
-    bouton.setAttribute('data-testid', 'section-' + (i + 1));
-    bouton.setAttribute('data-cible', cibles[i] || '/application?classique=1');
-    bouton.classList.toggle('active', i === 0);
-    if (i === 0) bouton.setAttribute('aria-current', 'true');
-    bouton.style.cursor = 'pointer';
-    // Repère de mécanisme : `data-action` nomme le geste réel branché ci-dessous.
-    bouton.setAttribute('data-action', 'section');
-    bouton.addEventListener('click', () => { location.href = cibles[i] || '/application?classique=1'; });
+  const sections = nav ? $$('a[data-testid^="section-"], button', nav) : [];
+  const cibles = (meta.sections || []).map((section, i) => '#' + (section[1] || 's-' + (i + 1)));
+  const allumer = (index) => {
+    sections.forEach((lien, j) => {
+      const actif = j === index;
+      lien.classList.toggle('active', actif);
+      if (actif) lien.setAttribute('aria-current', 'true');
+      else lien.removeAttribute('aria-current');
+    });
+  };
+  sections.forEach((lien, i) => {
+    lien.setAttribute('data-testid', 'section-' + (i + 1));
+    lien.setAttribute('data-cible', cibles[i] || '#s-1');
+    lien.setAttribute('data-action', 'section');
+    lien.addEventListener('click', () => allumer(i));
   });
+  allumer(0);
 
   // Menu « … » de l'écran : les fonctions de l'écran APPLICATION complet que la maquette
   // n'avait pas dans sa navigation (courrier, traitements, vues, journaux, comptes…). Elles

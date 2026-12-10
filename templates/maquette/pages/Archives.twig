@@ -15,7 +15,7 @@
 <span class="kg-fs-13px kg-c-var-kg-text-2">ou cherchez par titre, émetteur, année…</span>
 </div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="archives-liste">
 <div class="kg-d-grid kg-cols-140px-minmax-220px-2fr-minmax-120px-1fr-100px-13 kg-gap-10px kg-p-0-20px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-pos-sticky kg-top-0"><span>N° d’archive</span><span>Document</span><span>Type</span><span>Archivé le</span><span>Conserver jusqu’au</span><span>Format</span></div>
 {% for a in arch %}<div class="kg-row k-row kg-cols-archives {{ a.style|classes }}"><span class="kg-font-consolas-monospace kg-fs-13px">{{a.n}}</span><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{a.t}}">{{a.t}}</span><span>{{a.ty}}</span><span class="kg-c-var-kg-text-2">{{a.le}}</span><span class="{{ a.cc|encre }}">{{a.jusq}}</span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-1px-8px kg-justify-self-start">{{a.f}}</span></div>{% endfor %}
 </div>

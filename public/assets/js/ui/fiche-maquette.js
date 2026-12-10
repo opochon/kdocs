@@ -563,6 +563,24 @@
         boite.append(boutonMenu('Nouvelle version…', 'action-nouvelle-version', classique));
         boite.append(boutonMenu('Réintégrer…', 'action-reintegrer', classique));
         boite.append(boutonMenu('Verrouiller / libérer…', 'action-verrou', classique));
+        const sceller = document.createElement('button');
+        sceller.type = 'button';
+        sceller.textContent = 'Sceller (horodatage)';
+        sceller.setAttribute('data-testid', 'document-sceller');
+        sceller.addEventListener('click', () => {
+          fermerMenu();
+          const formulaire = document.createElement('form');
+          formulaire.method = 'post';
+          formulaire.action = `/documents/${identifiant}/sceller`;
+          const jeton = document.createElement('input');
+          jeton.type = 'hidden';
+          jeton.name = 'csrf';
+          jeton.value = csrf ? csrf.value : '';
+          formulaire.appendChild(jeton);
+          document.body.appendChild(formulaire);
+          formulaire.submit();
+        });
+        boite.append(sceller);
         const cible = url();
         cible.searchParams.set('onglet', 'Versions');
         boite.append(lienMenu(cible.toString(), 'Historique des versions', 'action-historique-versions'));
@@ -588,7 +606,17 @@
     if (!(libelle in routes) || bouton.dataset.action) continue;
     bouton.dataset.action = 'commande-fiche';
     // Repère historique du geste (le même que celui du menu « … »).
-    if (libelle === 'Nouvelle version') bouton.dataset.testid = 'action-nouvelle-version';
+    if (libelle === 'Nouvelle version') {
+      bouton.dataset.testid = 'action-nouvelle-version';
+      // Repère de la fiche historique, posé sur l'enveloppe VISIBLE du bouton (pas dans un volet fermé).
+      if (bouton.parentElement && !bouton.parentElement.hasAttribute('data-nouvelle-version')) {
+        const enveloppe = document.createElement('span');
+        enveloppe.setAttribute('data-nouvelle-version', '');
+        enveloppe.setAttribute('data-testid', 'document-nouvelle-version');
+        bouton.parentElement.insertBefore(enveloppe, bouton);
+        enveloppe.appendChild(bouton);
+      }
+    }
     const cible = routes[libelle];
     if (cible !== null) bouton.addEventListener('click', () => location.assign(cible));
     else bouton.addEventListener('click', classique);

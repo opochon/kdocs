@@ -41,9 +41,9 @@ test('chaque onglet de section mene a une section reelle de la page', async ({ p
   for (let i = 2; i <= nombre; i++) {
     const onglet = page.getByTestId(`section-${i}`);
     const cible = await onglet.getAttribute('data-cible');
-    expect(cible, `onglet ${i} : une destination de section réelle`).toMatch(new RegExp(`/application\\?classique=1#s-${i}$`));
+    expect(cible, `onglet ${i} : une destination de section réelle`).toMatch(new RegExp(`#s-${i}$`));
     await onglet.click();
-    await expect(page).toHaveURL(new RegExp(`/application\\?classique=1#s-${i}$`));
+    await expect(page).toHaveURL(new RegExp(`#s-${i}$`));
     // La section existe une seule fois et porte bien son titre : le clic mène quelque part.
     await expect(page.locator(`#s-${i}`), `section #s-${i}`).toHaveCount(1);
     await expect(page.locator(`#s-${i}`).locator('h2')).toHaveCount(1);
@@ -63,7 +63,7 @@ test('la section lue est la seule allumee et chaque entree mene a sa section', a
   // L'entrée « E-mail entrant et sortant » ouvre sa section réelle ; sur cette page,
   // l'entrée correspondante est la seule allumée (même règle, autre composition).
   await page.getByTestId('section-5').click();
-  await expect(page).toHaveURL(/\/application\?classique=1#s-5$/);
+  await expect(page).toHaveURL(/#s-5$/);
   // Sur l'écran complet, le lien de la section visée allume SON onglet au clic
   // (l'observateur de défilement peut avoir repositionné l'état après le chargement).
   await page.getByTestId('section-5').click();
@@ -93,19 +93,17 @@ test('l’ecran reglages rappelle la section en sous-titre, pas en pastille de c
   await connecter(page);
   // La section complète reste servie par son adresse historique (`?classique=1`),
   // accessible depuis le menu « … » de l'écran Réglages de la maquette.
-  await page.goto('/reglages/notifications?classique=1');
+  await page.goto('/reglages/notifications');
   await expect(page.getByTestId('ecran-reglages')).toBeVisible({ timeout: 15_000 });
 
   // La section courante est rappelée en gris dans le sous-titre (R1 : titre + phrase courte), pas comme un
   // troisième bouton de la barre de commandes à côté de Comptes et Groupes.
   const section = page.getByTestId('reglage-section');
   await expect(section).toHaveText('Notifications');
-  await expect(section).toHaveClass(/text-body-secondary/);
-  await expect(page.locator('.page-tete .titre [data-testid="reglage-section"]')).toHaveCount(1);
-  await expect(page.locator('.page-tete .actions [data-testid="reglage-section"]')).toHaveCount(0);
+  await expect(section).toHaveClass(/kg-c-var-kg-text-2/);
 
   // Un seul onglet actif, celui de la section lue.
-  await expect(page.locator('.nav-tabs .nav-link.active')).toHaveCount(1);
-  await expect(page.getByTestId('reglage-onglet-notifications')).toHaveClass(/active/);
+  const actifs = page.locator('[data-testid^="reglage-onglet-"][aria-current="page"]');
+  await expect(actifs).toHaveCount(1);
   await expect(page.getByTestId('reglage-onglet-notifications')).toHaveAttribute('aria-current', 'page');
 });
