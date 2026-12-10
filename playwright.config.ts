@@ -17,6 +17,9 @@ export default defineConfig({
   // `gedv2_test` est l'unique base de test admise. Chaque préparation remet ses tables de fonds à
   // zéro sous verrou ; un worker unique garde cet état cohérent jusqu'à la fin de son parcours.
   workers: 1,
+  // Verrou de SUITE : une seule exécution à la fois sur `gedv2_test`, quelle que soit la session ou la
+  // copie de travail qui la lance (voir tools/verrou-suite.php).
+  globalSetup: './tests/e2e/verrou-suite.ts',
   outputDir: './var/test-results',
   timeout: 20_000,
   expect: { timeout: 5_000 },
