@@ -89,7 +89,16 @@ final class FournisseurFiche implements Fournisseur
         $this->meta['nom_fichier'] = (string) ($document['fichier'] ?? '');
         $this->meta['relation_succes'] = (string) ($requete->getQueryParams()['relation_succes'] ?? '') === '1';
         $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
-        $this->meta['chemin'] = (string) ($document['chemin_relatif'] ?? $document['chemin'] ?? '');
+        // Chemin RELATIF réel du document (les relations s'adressent par le dossier) : lu de l'index,
+        // car le tableau `Document::donnees` ne porte pas le chemin. Une base muette laisse ''.
+        $this->meta['chemin'] = '';
+        try {
+            $config = new Config($this->racine ?? dirname(__DIR__, 3));
+            $fiche = (new \Ged\Socle\DepotFichiers($config))->fiche($id);
+            $this->meta['chemin'] = (string) ($fiche['chemin_relatif'] ?? '');
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 maquette Fiche] chemin du document ' . $id . ' indisponible : ' . $e->getMessage());
+        }
         $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
         if (!in_array($onglet, self::ONGLETS, true)) {
             $onglet = self::ONGLETS[0];

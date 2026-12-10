@@ -644,9 +644,51 @@
     appliquerMasse.className = 'k-btn k-pri kg-h-28px';
     appliquerMasse.setAttribute('data-testid', 'action-appliquer-masse');
     appliquerMasse.textContent = 'Appliquer';
-    formulaireMasse.append(actionMasse, typeMasse, appliquerMasse);
+    const champMasse = (nom, testid, placeholder) => {
+      const champ = document.createElement('input');
+      champ.name = nom;
+      champ.setAttribute('data-testid', testid);
+      champ.placeholder = placeholder;
+      champ.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-6px';
+      champ.hidden = true;
+      formulaireMasse.appendChild(champ);
+      return champ;
+    };
+    const etiquettesMasse = champMasse('masse_etiquettes', 'masse-etiquettes', 'Étiquettes (séparées par des virgules)');
+    const emetteurMasse = champMasse('masse_emetteur', 'masse-emetteur', 'Émetteur');
+    const dossierMasse = champMasse('masse_dossier', 'masse-dossier', 'Année/Type/Émetteur');
+    const toutResultat = document.createElement('input');
+    toutResultat.type = 'checkbox';
+    toutResultat.name = 'tout_resultat';
+    toutResultat.value = '1';
+    toutResultat.setAttribute('data-testid', 'coche-tout-resultat');
+    const libelleTout = document.createElement('label');
+    libelleTout.className = 'kg-fs-12px kg-d-flex kg-gap-4px kg-items-center';
+    libelleTout.append(toutResultat, document.createTextNode('Tout le résultat filtré'));
+    formulaireMasse.append(actionMasse, typeMasse, etiquettesMasse, emetteurMasse, dossierMasse, libelleTout, appliquerMasse);
+    const montrerMasse = () => {
+      const action = actionMasse.value;
+      typeMasse.hidden = action !== 'type';
+      etiquettesMasse.hidden = !action.startsWith('etiquettes');
+      emetteurMasse.hidden = action !== 'emetteur';
+      dossierMasse.hidden = action !== 'dossier';
+    };
+    actionMasse.addEventListener('change', montrerMasse);
+    montrerMasse();
     formulaireMasse.addEventListener('submit', () => {
       for (const ancien of [...formulaireMasse.querySelectorAll('input[name="documents[]"]')]) ancien.remove();
+      if (toutResultat.checked) {
+        const filtres = new URLSearchParams(window.location.search);
+        for (const [nom, valeur] of filtres) {
+          if (['page', 'sel', 'doc', 'masse', 'details', 'tab'].includes(nom) || valeur === '') continue;
+          const cache = document.createElement('input');
+          cache.type = 'hidden';
+          cache.name = nom;
+          cache.value = valeur;
+          formulaireMasse.appendChild(cache);
+        }
+        return;
+      }
       for (const id of selection) {
         if (!id) continue;
         const champ = document.createElement('input');
