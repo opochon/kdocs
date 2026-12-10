@@ -16,7 +16,8 @@ const RACINE = process.cwd();
 const FONDS = path.join(RACINE, 'var', 'oracles', 'depot-fileserver', 'documents');
 const GARANTIE = path.join(RACINE, 'var', 'oracles', 'depot-fileserver', 'garantie');
 const EXPORT = path.join(RACINE, 'var', 'oracles', 'depot-fileserver', 'export');
-const ENV = { DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS, DEPOT_SEPARE: GARANTIE, DEPOT_EXPORT: EXPORT };
+// EXIGER_VOLUME_SEPARE=0 : poste de test mono-disque, dérogation explicite au garde-fou de la veille.
+const ENV = { DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS, DEPOT_SEPARE: GARANTIE, DEPOT_EXPORT: EXPORT, EXIGER_VOLUME_SEPARE: '0' };
 
 type Preparation = { fonds: string; fichier: string; admin: string; lecteur: string; mot_de_passe: string };
 let serveur: ChildProcess | undefined;

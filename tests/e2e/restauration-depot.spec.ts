@@ -23,6 +23,8 @@ const ENV = {
   APP_ENV: 'test',
   STORAGE_ROOT: FONDS,
   DEPOT_SEPARE: GARANTIE,
+  // Poste de test mono-disque : dérogation explicite au garde-fou « dépôt séparé sur un autre volume ».
+  EXIGER_VOLUME_SEPARE: '0',
   SECURITE_DOSSIER: SECURITE,
 };
 

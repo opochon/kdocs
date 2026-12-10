@@ -5,7 +5,8 @@ const port = Number(process.env.GED_PORT_TESTS ?? 8871);
 // Les budgets de temps se mesurent sur LEUR serveur : `php -S` est mono-processus (et `PHP_CLI_SERVER_WORKERS`
 // ne forke pas sous Windows), donc une requête d'un worker parallèle fait la queue devant la mesure et la fausse.
 const portBudgets = Number(process.env.GED_PORT_BUDGETS ?? 8872);
-const envTests = { DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
+// EXIGER_VOLUME_SEPARE=0 : le poste de test est mono-disque, dérogation explicite au garde-fou de la veille.
+const envTests = { DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents', EXIGER_VOLUME_SEPARE: '0' };
 // OPcache actif mais revalidation à chaque requête : le code testé reste celui du disque, le coût de
 // compilation n'est payé qu'une fois (sans lui, chaque requête de widget repartait de zéro).
 const phpServeur = 'php -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.validate_timestamps=1'
