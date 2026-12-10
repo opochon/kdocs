@@ -1,6 +1,7 @@
 {# Administration réelle des workflows dans le cadre unique : nouveau circuit, gabarits,
    bascule des règles. Mêmes routes que l'ancien écran supprimé. #}
 <section class="kg-p-16px-20px kg-border-t-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-gap-12px" data-testid="workflows-administration">
+<a class="k-btn" href="/workflows/catalogue" data-testid="lien-catalogue">Catalogue des workflows</a>
 <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Circuits, gabarits et règles</h2>
 <form method="post" action="/workflows/circuits" class="k-card kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouveau-circuit">
 <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -237,7 +237,7 @@ final class FournisseurMain implements Fournisseur
         $this->meta['droits_dossier_url'] = '';
         if ($dossier !== '') {
             try {
-                $idDossier = (new \Ged\Securite\DroitsDossiers($this->pdo))->assurerDossierPourChemin($dossier);
+                $idDossier = (new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)))->assurerDossierPourChemin($dossier);
                 if ($idDossier !== null) {
                     $this->meta['droits_dossier_url'] = '/dossiers/' . $idDossier . '/droits';
                 }
