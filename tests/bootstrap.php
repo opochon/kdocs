@@ -54,6 +54,19 @@ if ($chargeurComposer instanceof \Composer\Autoload\ClassLoader) {
     }
 }
 
+/*
+ * Verrou de SUITE (10.12.2026) : PHPUnit attend qu'aucune exécution Playwright ne tienne la base de test
+ * (voir tools/verrou-suite.php). Pris seulement sous PHPUnit et hors d'une suite déjà verrouillée : une
+ * préparation qui charge cette amorce pendant un parcours e2e ne doit pas s'attendre elle-même.
+ */
+if (defined('PHPUNIT_COMPOSER_INSTALL') && getenv('GED_VERROU_SUITE_TENU') !== '1') {
+    $GLOBALS['__verrou_suite_gedv2_test'] = fopen(sys_get_temp_dir() . '/gedv2_test-suite.lock', 'c');
+    if ($GLOBALS['__verrou_suite_gedv2_test'] === false || !flock($GLOBALS['__verrou_suite_gedv2_test'], LOCK_EX)) {
+        fwrite(STDERR, "Verrou de suite de la base de test impossible à prendre (gedv2_test-suite.lock)\n");
+        exit(1);
+    }
+}
+
 $GLOBALS['__verrou_gedv2_test'] = fopen(sys_get_temp_dir() . '/gedv2_test.lock', 'c');
 if ($GLOBALS['__verrou_gedv2_test'] === false || !flock($GLOBALS['__verrou_gedv2_test'], LOCK_EX)) {
     fwrite(STDERR, "Verrou de la base de test impossible à prendre (gedv2_test.lock du dossier temporaire)\n");
