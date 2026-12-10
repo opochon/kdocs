@@ -244,7 +244,13 @@ final class CopieArchivage
             return;
         }
         Fichiers::cacher($dossier);
-        file_put_contents($this->cheminFlanc($absoluDocument), Fichiers::json($bloc, true));
+        // Flanc réécrit à chaque passage : par le chemin commun des fichiers techniques (temporaire +
+        // renommage + attribut caché remis), une écriture directe étant refusée sur un fichier caché.
+        try {
+            Fichiers::ecrireTechnique($this->cheminFlanc($absoluDocument), Fichiers::json($bloc, true), 'pdfa');
+        } catch (\RuntimeException $e) {
+            error_log('pdfa : flanc non écrit pour ' . $absoluDocument . ' — ' . $e->getMessage());
+        }
     }
 
     private function cheminFlanc(string $absoluDocument): string
