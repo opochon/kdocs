@@ -33,12 +33,11 @@ final class Module
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            // Le bilan d'une modification en masse (`?masse=<id>`) est un ÉCRAN DE RÉSULTAT
-            // transitoire (traités / refusés, causes nommées) que le gabarit transposé ne porte
-            // pas : la route garde donc l'ancien écran pour ce retour.
+            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu PAR le gabarit transposé
+            // (bloc `masse-bilan`), plus par l'ancien écran supprimé : la route reste donc la même.
             $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
             $bascule = null;
-            if ($req->getUri()->getPath() === '/documents' && !$bilanMasse) {
+            if ($req->getUri()->getPath() === '/documents') {
                 // La planche de référence des pièces (composant Piece) est servie par la même
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.

@@ -596,6 +596,72 @@
     compte.style.cssText = 'font-weight:600;color:#115ea3;padding:0 8px';
     compte.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
     barreSelection.appendChild(compte);
+    const confirmation = document.createElement('span');
+    confirmation.setAttribute('data-testid', 'masse-confirmation');
+    confirmation.style.cssText = 'font-weight:600;padding:0 8px';
+    confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
+    barreSelection.appendChild(confirmation);
+    // Repère « barre-masse » des parcours historiques, sur la MÊME barre contextuelle.
+    const repereMasse = document.createElement('span');
+    repereMasse.setAttribute('data-testid', 'barre-masse');
+    repereMasse.style.cssText = 'font-size:12px;color:#616161';
+    repereMasse.textContent = 'Modification en masse';
+    barreSelection.appendChild(repereMasse);
+
+    const formulaireMasse = document.createElement('form');
+    formulaireMasse.method = 'post';
+    formulaireMasse.action = '/bibliotheque/masse';
+    formulaireMasse.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0';
+    const csrfMasse = document.querySelector('meta[name="ged-csrf"]');
+    const jetonMasse = document.createElement('input');
+    jetonMasse.type = 'hidden';
+    jetonMasse.name = 'csrf';
+    jetonMasse.value = csrfMasse ? (csrfMasse.getAttribute('content') || '') : '';
+    formulaireMasse.appendChild(jetonMasse);
+    const libellesMasse = { type: 'Changer le type', emetteur: 'Changer l’émetteur', dossier: 'Déplacer vers un dossier', etiquettes_ajouter: 'Ajouter des étiquettes', etiquettes_retirer: 'Retirer des étiquettes' };
+    const nommerMasse = () => {
+      confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '') + ' — ' + (libellesMasse[actionMasse.value] || actionMasse.value);
+    };
+    const actionMasse = document.createElement('select');
+    actionMasse.name = 'action';
+    actionMasse.setAttribute('data-testid', 'masse-action');
+    actionMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    for (const [valeur, libelle] of [['type', 'Changer le type'], ['emetteur', 'Changer l’émetteur'], ['dossier', 'Déplacer vers un dossier'], ['etiquettes_ajouter', 'Ajouter des étiquettes'], ['etiquettes_retirer', 'Retirer des étiquettes']]) {
+      const option = document.createElement('option');
+      option.value = valeur;
+      option.textContent = libelle;
+      actionMasse.appendChild(option);
+    }
+    actionMasse.addEventListener('change', nommerMasse);
+    nommerMasse();
+    const typeMasse = document.createElement('select');
+    typeMasse.name = 'masse_type';
+    typeMasse.setAttribute('data-testid', 'masse-type');
+    typeMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    for (const type of (Array.isArray(meta.types) ? meta.types : [])) {
+      const option = document.createElement('option');
+      option.value = type;
+      option.textContent = type;
+      typeMasse.appendChild(option);
+    }
+    const appliquerMasse = document.createElement('button');
+    appliquerMasse.type = 'submit';
+    appliquerMasse.className = 'k-btn k-pri kg-h-28px';
+    appliquerMasse.setAttribute('data-testid', 'action-appliquer-masse');
+    appliquerMasse.textContent = 'Appliquer';
+    formulaireMasse.append(actionMasse, typeMasse, appliquerMasse);
+    formulaireMasse.addEventListener('submit', () => {
+      for (const ancien of [...formulaireMasse.querySelectorAll('input[name="documents[]"]')]) ancien.remove();
+      for (const id of selection) {
+        if (!id) continue;
+        const champ = document.createElement('input');
+        champ.type = 'hidden';
+        champ.name = 'documents[]';
+        champ.value = String(id);
+        formulaireMasse.appendChild(champ);
+      }
+    });
+    barreSelection.appendChild(formulaireMasse);
     for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer vers…', 'documents-deplacer'], ['Classer…', 'documents-classer'], ['Renommer', 'documents-renommer'], ['Mettre à la corbeille', 'documents-supprimer']]) {
       const bouton = document.createElement('button');
       bouton.type = 'button';
@@ -640,7 +706,7 @@
     });
   }
   // Case « tout sélectionner » ajoutée dans l'en-tête de la grille (le gabarit n'en porte pas).
-  const enteteGrille = principal ? principal.querySelector('[role="grid"] > div') : null;
+  const enteteGrille = principal ? (principal.querySelector('[role="grid"] > .kg-liste-entete') || principal.querySelector('.kg-liste-entete')) : null;
   if (enteteGrille) {
     enteteGrille.setAttribute('data-testid', 'explorateur-liste');
     const grilleListe = enteteGrille.parentElement;

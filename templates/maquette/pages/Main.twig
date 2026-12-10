@@ -11,17 +11,6 @@
    état nommé, pas un écran muet. #}{% if tree is defined %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div data-testid="arbre-dossiers" class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-testid="dossier-{{ n.chemin|replace({'/': '-'}) }}" data-chemin="{{ n.chemin }}" data-libelle="{{ n.label }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="arbre-nom kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ n.label }}">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
 
 <main class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-bg-var-kg-surface">
-<div class="kg-p-16px-20px-4px">
-<div class="kg-d-flex kg-items-center kg-gap-6px kg-fs-14px kg-c-var-kg-text-2">
-<a href="{{ gestes['main.documents'].href|default('#') }}" data-testid="{{ gestes['main.documents'].testid|default('documents') }}">Documents</a><span aria-hidden="true">›</span><a href="{{ gestes['main.2025'].href|default('#') }}" data-testid="{{ gestes['main.2025'].testid|default('2025') }}">2025</a><span aria-hidden="true">›</span><span class="kg-c-var-kg-text kg-fw-600">Facture</span>
-</div>
-<h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
-</div>
-<div class="{{ barStyle|classes }}">
-{% if noSel %}
-<button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
-<button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M8 11V3M5 6l3-3 3 3M2.5 11v2.5h11V11"/></svg>Importer</button>
-{% endif %}
 {% if hasSel %}
 <span class="kg-fw-600 kg-c-var-kg-accent-hover kg-p-0-8px">{{selCount}} document(s) sélectionné(s)</span>
 <button class="k-btn" data-testid="{{ gestes['main.ouvrir'].testid|default('ouvrir') }}">Ouvrir</button><button class="k-btn" data-testid="{{ gestes['main.partager'].testid|default('partager') }}">Partager</button><button class="k-btn" data-testid="{{ gestes['main.telecharger'].testid|default('telecharger') }}">Télécharger</button><button class="k-btn" data-testid="{{ gestes['main.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers…</button><button class="k-btn" data-testid="{{ gestes['main.classer'].testid|default('classer') }}">Classer…</button><button class="k-btn kg-c-var-kg-danger"  data-testid="{{ gestes['main.mettre-a-la-corbeille'].testid|default('mettre-a-la-corbeille') }}">Mettre à la corbeille</button>
@@ -73,6 +62,22 @@
 </div>
 {% endfor %}
 </div>
+{% endif %}
+{% if _meta.masse|default(null) %}
+<div class="kg-m-12px-16px kg-p-10px-14px kg-r-6px kg-bg-var-kg-accent-soft" data-testid="masse-bilan" role="status">
+<div class="kg-fs-13px kg-fw-600" data-testid="masse-bilan-chiffres">Traités : {{ _meta.masse.traites|default(0) }} — Refusés : {{ _meta.masse.refuses|default([])|length }}</div>
+{% if _meta.masse.refuses|default([])|length %}<div class="kg-fs-12px kg-c-var-kg-danger-2" data-testid="masse-refus">{% for refus in _meta.masse.refuses %}{{ refus.raison|default('refus') }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endif %}<div class="kg-p-16px-20px-4px">
+<div class="kg-d-flex kg-items-center kg-gap-6px kg-fs-14px kg-c-var-kg-text-2">
+<a href="{{ gestes['main.documents'].href|default('#') }}" data-testid="{{ gestes['main.documents'].testid|default('documents') }}">Documents</a><span aria-hidden="true">›</span><a href="{{ gestes['main.2025'].href|default('#') }}" data-testid="{{ gestes['main.2025'].testid|default('2025') }}">2025</a><span aria-hidden="true">›</span><span class="kg-c-var-kg-text kg-fw-600">Facture</span>
+</div>
+<h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
+</div>
+<div class="{{ barStyle|classes }}">
+{% if noSel %}
+<button class="k-btn kg-bg-var-kg-accent kg-c-var-kg-surface"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
+<button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M8 11V3M5 6l3-3 3 3M2.5 11v2.5h11V11"/></svg>Importer</button>
 {% endif %}
 </main>
 

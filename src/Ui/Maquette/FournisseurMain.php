@@ -232,6 +232,26 @@ final class FournisseurMain implements Fournisseur
                 error_log('[GEDv2 maquette Main] champs du document ' . $detailId . ' indisponibles : ' . $e->getMessage());
             }
         }
+        // Bilan de la dernière modification en masse (retour `/documents?masse=<id>`).
+        $masse = (int) ($parametres['masse'] ?? 0);
+        $this->meta['masse'] = null;
+        if ($masse > 0) {
+            try {
+                $this->meta['masse'] = (new \Ged\Socle\ModificationMasse($config, $compte, $administrateur))->etat($masse);
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Main] bilan de masse indisponible : ' . $e->getMessage());
+            }
+        }
+        // Types ACTIFS de la nomenclature : options de la barre de modification en masse.
+        try {
+            $this->meta['types'] = array_values(array_map(
+                static fn (array $type): string => (string) $type['nom'],
+                (new \Ged\Socle\Nomenclature(new Config($racine)))->lister(),
+            ));
+        } catch (\Throwable $e) {
+            $this->meta['types'] = [];
+            error_log('[GEDv2 maquette Main] types de la barre de masse indisponibles : ' . $e->getMessage());
+        }
 
         return [
             'navW' => 260,
