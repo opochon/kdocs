@@ -679,6 +679,28 @@ final class Ecrans
                 . $e($erreurSecours) . '</p>';
         }
 
+        $versionSucces = (int) ($donnees['version_succes'] ?? 0);
+        if ($versionSucces > 0) {
+            $html .= '<p data-testid="version-succes">Version v' . $versionSucces . ' créée.</p>';
+        }
+
+        // État d'archivage réel : scellé (avec sa date) ou non, jamais un silence.
+        $archivage = is_array($doc['archivage'] ?? null) ? $doc['archivage'] : [];
+        $scelle = ($archivage['scelle'] ?? false) === true;
+        $html .= '<span data-testid="archivage-etat">'
+            . ($scelle
+                ? 'Scellé le ' . $e((string) ($archivage['scelle_le'] ?? ''))
+                : 'Non scellé')
+            . '</span>';
+        // Épingler / retirer la fiche de l'espace personnel : mêmes routes que l'écran historique.
+        $favori = ($donnees['est_favori'] ?? false) === true;
+        $html .= $favori
+            ? '<form method="post" action="/documents/' . $id . '/favori/retirer" data-testid="favori-form">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<button class="k-btn" type="submit" data-testid="favori-retirer">Retirer des favoris</button></form>'
+            : '<form method="post" action="/documents/' . $id . '/favori" data-testid="favori-form">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<button class="k-btn" type="submit" data-testid="favori-ajouter">Épingler à Mon espace</button></form>';
         // Extraction en cours : ce que l'utilisateur VOIT (qui, jusqu'à quand) et le geste réel de
         // réintégration (même route `/documents/{id}/reintegrer` que l'ancien écran). Le dialogue
         // est un `<details>` natif : il s'ouvre sans script et garde son contenu hors du flux.

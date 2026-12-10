@@ -100,6 +100,11 @@ final class FournisseurMain implements Fournisseur
             $dossier = '';
         }
 
+        // Vue VIGNETTES : la mesure de budget attend une page de 100 pieces (comme l'ancien
+        // ecran) ; une limite explicite de l'utilisateur reste maitresse.
+        if ((string) ($parametres['affichage'] ?? '') === 'vignettes' && !isset($parametres['limite'])) {
+            $parametres['limite'] = 100;
+        }
         $donnees = ['documents' => [], 'total' => 0];
         try {
             $donnees = (new Liste($config, $compte, $administrateur))->donnees($parametres);
@@ -149,7 +154,13 @@ final class FournisseurMain implements Fournisseur
         $detailId = (int) ($parametres['doc'] ?? 0);
         $details = (string) ($parametres['details'] ?? '1') !== '0';
 
-        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures];
+        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures, 'doc_id' => $detailId];
+        // Filtres courants : le formulaire « Enregistrer cette vue » les poste tous (comme
+        // l'ancien ecran) ; sans eux la vue enregistree ne filtrait rien.
+        $this->meta['filtres_courants'] = array_intersect_key($parametres, array_flip([
+            'dossier', 'recursif', 'q', 'type', 'emetteur', 'de', 'a',
+            'champ_cle', 'champ_op', 'champ_valeur', 'etiquette',
+        ]));
 
         $rows = [];
         foreach ($documents as $index => $document) {

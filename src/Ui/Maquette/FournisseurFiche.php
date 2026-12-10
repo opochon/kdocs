@@ -99,6 +99,19 @@ final class FournisseurFiche implements Fournisseur
         $permissionsFiche = is_array($sessionFiche) ? (array) ($sessionFiche['permissions'] ?? []) : [];
         $this->meta['peut_partager_externe'] = in_array('*', $permissionsFiche, true)
             || in_array('documents:partager-externe', $permissionsFiche, true);
+        // Carte dynamique du document : les propriétés typées de sa classe, avec leurs valeurs.
+        // Le script du cadre unique rend le formulaire réel (`POST /documents/champ`).
+        $this->meta['champs'] = [];
+        $cheminChamps = (string) ($this->meta['chemin'] ?? '');
+        if ($cheminChamps !== '') {
+            try {
+                $carte = (new \Ged\ClassesMetadata\Carte(new Config($this->racine ?? dirname(__DIR__, 3))))
+                    ->pourDocument($cheminChamps);
+                $this->meta['champs'] = array_values(array_filter((array) ($carte['proprietes'] ?? []), 'is_array'));
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Fiche] champs du document ' . $id . ' indisponibles : ' . $e->getMessage());
+            }
+        }
         $this->meta['partage_succes'] = (string) ($requete->getQueryParams()['partage_succes'] ?? '') === '1';
         $this->meta['partage_externe_succes'] = (string) ($requete->getQueryParams()['partage_externe'] ?? '') === '1';        $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
         // Chemin RELATIF réel du document (les relations s'adressent par le dossier) : lu de l'index,

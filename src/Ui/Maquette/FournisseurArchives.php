@@ -112,6 +112,24 @@ final class FournisseurArchives implements Fournisseur
             'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
         ] : null;
 
+        // Résultat de la vérification d'intégrité demandée : la tâche vit dans le fonds
+        // (`.archivage/taches/<id>.json`) et son bilan est rendu tel quel.
+        $verification = null;
+        $idVerification = (string) ($query['verification'] ?? '');
+        if (preg_match('/^[a-f0-9]{24}$/', $idVerification) === 1) {
+            $fichierTache = $config->chemin('STORAGE_ROOT', 'storage/documents') . '/.archivage/taches/' . $idVerification . '.json';
+            $contenuTache = is_file($fichierTache) ? file_get_contents($fichierTache) : false;
+            $tache = is_string($contenuTache) ? json_decode($contenuTache, true) : null;
+            if (is_array($tache)) {
+                $verification = [
+                    'id' => $idVerification,
+                    'etat' => (string) ($tache['etat'] ?? ''),
+                    'ok' => ($tache['ok'] ?? false) === true,
+                    'scellements' => (int) ($tache['scellements'] ?? 0),
+                    'ecarts' => array_values(array_map('strval', (array) ($tache['ecarts'] ?? []))),
+                ];
+            }
+        }
         return [
             'arch' => $arch,
             '_meta' => [
@@ -125,6 +143,7 @@ final class FournisseurArchives implements Fournisseur
                 'filtres' => (array) ($donnees['filtres'] ?? []),
                 'selection' => $selection,
                 'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
+                'verification' => $verification,
                 'verifier_url' => '/archives/verifier',
                 'recherche_url' => '/archives',
                 'regles_url' => '/perimetre?onglet=conservation',

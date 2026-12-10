@@ -76,7 +76,7 @@ test('bibliothèque : commandes, menu de ligne, colonnes mémorisées et volet d
   // Choix des colonnes : la colonne Dossier est masquée par défaut, s'affiche et le choix survit au rechargement.
   await page.getByTestId('action-colonnes').click();
   const colonneDossier = page.getByTestId('colonne-dossier');
-  const enteteDossier = page.locator('[data-testid="explorateur-liste"] th[data-colonne="dossier"]');
+  const enteteDossier = page.locator('[data-testid="explorateur-liste"] .kg-liste-entete [data-colonne="dossier"]');
   await expect(colonneDossier).not.toBeChecked();
   await expect(enteteDossier).toBeHidden();
   await colonneDossier.check();
@@ -117,7 +117,7 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await expect(page.getByTestId('filtres')).toBeVisible();
   await expect(page.getByTestId(`resultat-${id}`)).toBeVisible();
   // La métadonnée montre le chemin des DOSSIERS avec des chevrons (maquette), jamais le fichier.
-  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026 › Contrat › Partenaire_Fictif_SA');
+  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026 › Contrat › Partenaire Fictif SA');
   await expect(page.getByTestId(`recherche-chemin-${id}`)).not.toContainText('.pdf');
 
   // Le menu de ligne et le volet de détails d'un résultat.
@@ -130,7 +130,7 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
 
   await page.getByTestId(`resultat-${id}`).locator('[data-colonne="type"]').click();
   await expect(page.getByTestId('details-recherche-titre')).toContainText(prep.jeton);
-  await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire_Fictif_SA');
+  await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire Fictif SA');
 
   // La sélection d'un résultat alimente la barre de commandes (pas une barre flottante) et vise le
   // premier résultat choisi : c'est la grammaire SharePoint, mesurée ici sur le DOM rendu. La case

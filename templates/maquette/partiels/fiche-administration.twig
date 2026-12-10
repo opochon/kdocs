@@ -16,11 +16,14 @@
 <label class="k-f kg-flex-1 kg-minw-200px">Nom du fichier<input name="nom" value="{{ _meta.nom_fichier|default('') }}"></label>
 <button class="k-btn" type="submit" data-testid="nom-fichier-enregistrer">Renommer le fichier</button>
 </form>
-<form method="post" action="/documents/{{ docId }}/versions" enctype="multipart/form-data" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-version">
+<details data-testid="dialogue-nouvelle-version" class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px">
+<summary class="kg-cursor-pointer kg-fw-600 kg-fs-13px">Nouvelle version du fichier</summary>
+<form method="post" action="/documents/{{ docId }}/versions" enctype="multipart/form-data" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap kg-mt-6px" data-testid="formulaire-nouvelle-version">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<label class="k-f kg-flex-1 kg-minw-200px">Nouvelle version<input type="file" name="fichier" required></label>
+<label class="k-f kg-flex-1 kg-minw-200px">Nouvelle version<input type="file" name="fichier" required data-testid="document-fichier-version"></label>
 <button class="k-btn" type="submit" data-testid="document-envoyer-version">Téléverser la version</button>
 </form>
+</details>
 <form method="post" action="/documents/{{ docId }}/sceller" class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="formulaire-sceller">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <span class="kg-fs-12px kg-c-var-kg-text-2">Scellement légal par horodatage (TSA) : la pièce validée et ses métadonnées sont figées.</span>

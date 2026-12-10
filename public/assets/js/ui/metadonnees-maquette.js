@@ -72,8 +72,12 @@
     const onglet = boutons().find((b) => (b.textContent || '').trim().startsWith(libelle));
     if (onglet && libelle === 'Types de document') onglet.textContent = 'Types de document (' + typesReels + ')';
     const id = libelle.startsWith('Types') ? 'onglet-types' : libelle.startsWith('Listes') ? 'onglet-listes'
-      : libelle.startsWith('Étiquettes') ? 'onglet-etiquettes' : 'onglet-regles';
+      : libelle.startsWith('Étiquettes') ? 'onglet-etiquettes'
+      : libelle.startsWith('Règles de classement') ? 'onglet-regles-classement' : 'onglet-regles';
     testid(onglet, id);
+    // Le repère de parcours `onglet-<famille>` prime sur l'identifiant généré du gabarit : sans
+    // cela le bouton « Listes de valeurs (6) » gardait `listes-de-valeurs-6` et restait introuvable.
+    if (onglet) onglet.setAttribute('data-testid', id);
     if (onglet && libelle !== 'Types de document') onglet.addEventListener('click', () => naviguer(url));
   }
 
@@ -129,6 +133,8 @@
 
   const ajouterChamp = bouton('+ Champ');
   testid(ajouterChamp, 'action-ouvrir-champ');
+  // Le gabarit porte déjà un repère généré (`champ`) : le repère de parcours prime.
+  if (ajouterChamp) ajouterChamp.setAttribute('data-testid', 'action-ouvrir-champ');
   ajouterChamp?.addEventListener('click', () => {
     const id = idCourant();
     // Le formulaire de champ vit dans l'ancien écran (modale) : on y mène sans le retirer.

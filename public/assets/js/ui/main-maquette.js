@@ -420,8 +420,8 @@
   };
   // La colonne « Dossier » est VISIBLE par défaut (ordre d'explorateur : dossier, icône, nom,
   // émetteur, date, type). Le choix de l'utilisateur est mémorisé, jamais imposé.
-  let colonneDossierVisible = true;
-  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) !== '0'; } catch { /* défaut visible */ }
+  let colonneDossierVisible = false;
+  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) === '1'; } catch { /* défaut visible */ }
 
   let panneauFiltres = null;
   const construireFiltres = () => {
@@ -745,10 +745,10 @@
   // Case « tout sélectionner » ajoutée dans l'en-tête de la grille (le gabarit n'en porte pas).
   const enteteGrille = principal ? (principal.querySelector('[role="grid"] > .kg-liste-entete') || principal.querySelector('.kg-liste-entete')) : null;
   if (enteteGrille) {
-    enteteGrille.setAttribute('data-testid', 'explorateur-liste');
+    enteteGrille.setAttribute('data-testid', 'liste-documents');
     const grilleListe = enteteGrille.parentElement;
     if (grilleListe) {
-      grilleListe.setAttribute('data-testid', 'liste-documents');
+      grilleListe.setAttribute('data-testid', 'explorateur-liste');
       grilleListe.setAttribute('data-liste-hote', '');
     }
     // Repères de colonnes (l'ancien tableau `th data-colonne` devient une grille) et colonne
@@ -1289,7 +1289,7 @@
       }
     }
     const champs = Array.isArray(meta.champs) ? meta.champs : [];
-    if (panneauProps && champs.length > 0 && docId > 0) {
+    if (panneauProps && champs.length > 0 && docId > 0 && document.querySelector('[data-testid="formulaire-champs"]') === null) {
       const formulaire = document.createElement('form');
       formulaire.method = 'post';
       formulaire.action = '/documents/champ';

@@ -94,6 +94,19 @@ final class FournisseurMetadonnees implements Fournisseur
                 'parents_etiquette' => is_array($donnees['parentsEtiquettePossibles'] ?? null)
                     ? array_values(array_filter($donnees['parentsEtiquettePossibles'], 'is_array')) : [],
                 'couleur_etiquette' => (string) ($donnees['couleurEtiquetteDefaut'] ?? '#8aa1b1'),
+                // Listes de valeurs nommees (famille M-Files no 1) : l'onglet « Listes » les
+                // administre dans le cadre unique ; les valeurs RETIREES restent lisibles (trace).
+                'listes' => is_array($donnees['listes'] ?? null)
+                    ? array_values(array_filter($donnees['listes'], 'is_array')) : [],
+                'listes_pour_champ' => is_array($donnees['listesPourChamp'] ?? null)
+                    ? array_values(array_filter($donnees['listesPourChamp'], 'is_array')) : [],
+                // Carte dynamique de la classe choisie : proprietes attendues, obligation, valeurs.
+                'carte_apercu' => is_array($donnees['carteApercu'] ?? null) ? $donnees['carteApercu'] : null,
+                'type_choisi' => $choisi === null ? 0 : (int) ($choisi['id'] ?? 0),
+                'type_cle' => $choisi === null ? '' : \Ged\Socle\Fichiers::slug((string) ($choisi['nom'] ?? '')),
+                'types_champ' => array_map(static fn (array $t): array => [
+                    'id' => (int) ($t['id'] ?? 0), 'nom' => (string) ($t['nom'] ?? ''),
+                ], array_values(array_filter($donnees['types'] ?? [], 'is_array'))),
             ],
         ];
     }
