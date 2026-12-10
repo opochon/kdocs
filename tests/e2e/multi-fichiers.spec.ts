@@ -11,7 +11,7 @@ import { attendreChargement, connecter } from './connexion';
  *
  * Préparation et nettoyage : tests/e2e/preparer-multi-fichiers.php / nettoyer-multi-fichiers.php
  * (base `gedv2_test`, corpus synthétique, aucun nom de client). Le serveur est celui de
- * `playwright-multi-fichiers.config.ts` : il charge le code de cette copie de travail.
+ * `playwright.config.ts` (configuration commune).
  */
 
 const RACINE = path.resolve(__dirname, '..', '..');
