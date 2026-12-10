@@ -238,6 +238,9 @@ final class Fichiers
         if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             throw new \RuntimeException("version : impossible de créer $dossier");
         }
+        // Le conteneur `.versions/` ET le dossier du document sont des entrées techniques : masqués
+        // tous les deux, sinon `.versions` reste visible à côté des documents sous Windows.
+        self::cacher(dirname($dossier));
         self::cacher($dossier);
         $extension = pathinfo($cheminAbsoluDocument, PATHINFO_EXTENSION);
         $archive = sprintf('%s/v%03d_%s%s', $dossier, $numero, substr($empreinte, 0, 8),
@@ -279,34 +282,55 @@ final class Fichiers
     }
 
     /**
-     * Écrit le `.meta.json` d'un document sans jamais laisser un fichier tronqué : fichier temporaire du
-     * même dossier (même volume), vidage sur disque (`fsync`), puis renommage qui remplace la cible.
-     * Toute étape ratée lève une erreur nommée ; le temporaire est retiré, l'ancien `.meta.json` reste
-     * intact. Le temporaire finit par `.tmp` : l'indexeur ne le prend jamais pour un document.
+     * Écrit le `.meta.json` d'un document : c'est `ecrireTechnique`, le SEUL chemin d'écriture des
+     * métadonnées (verrou, version, relation, correction de fiche y passent aussi).
      */
     public static function ecrireMeta(string $absoluDocument, string $contenu): void
     {
-        $cible = "$absoluDocument.meta.json";
+        self::ecrireTechnique("$absoluDocument.meta.json", $contenu, 'meta');
+    }
+
+    /**
+     * Écrit un fichier TECHNIQUE du fonds (`.meta.json`, sidecar de version, marqueur de file) sans jamais
+     * le laisser tronqué ni VISIBLE, et sans jamais échouer parce que la cible est cachée :
+     *   1. temporaire du même dossier (même volume), vidage sur disque (`fsync`) ;
+     *   2. renommage qui remplace la cible — sous Windows, il RÉUSSIT sur une cible cachée mais lui fait
+     *      perdre l'attribut (CreateFileW, `dwCreationDisposition` = CREATE_ALWAYS, doc Microsoft) ;
+     *   3. attribut caché remis (`cacher`), qui sera posé en fin de processus.
+     * Une écriture DIRECTE sur la cible (`file_put_contents`) est refusée par Windows quand la cible est
+     * cachée (« Permission denied », CreateFileW : CREATE_ALWAYS exige de déclarer les attributs du
+     * fichier existant) : c'est pourquoi tout passe par ici.
+     *
+     * Toute étape ratée lève une erreur NOMMÉE ; le temporaire est retiré, l'ancien contenu reste intact.
+     * Le temporaire finit par `.tmp` : l'indexeur ne le prend jamais pour un document.
+     */
+    public static function ecrireTechnique(string $cible, string $contenu, string $contexte, bool $cacher = true): void
+    {
         $temporaire = $cible . '.' . bin2hex(random_bytes(4)) . '.tmp';
         $flux = @fopen($temporaire, 'xb');
         if ($flux === false) {
-            throw new \RuntimeException("meta : écriture impossible à côté de $absoluDocument");
+            throw new \RuntimeException("$contexte : écriture impossible ($cible)");
         }
         $ecrit = fwrite($flux, $contenu);
         $vide = fflush($flux) && fsync($flux);
         fclose($flux);
         if ($ecrit !== strlen($contenu) || !$vide) {
             @unlink($temporaire);
-            throw new \RuntimeException("meta : écriture incomplète du .meta.json de $absoluDocument");
+            throw new \RuntimeException("$contexte : écriture incomplète ($cible)");
         }
         // Sous Windows, le remplacement échoue tant qu'un lecteur (indexeur, recherche) tient la cible
         // ouverte : quelques essais rapprochés, puis erreur nommée.
         for ($essai = 1; !@rename($temporaire, $cible); $essai++) {
             if ($essai >= 10 || is_dir($cible)) {
                 @unlink($temporaire);
-                throw new \RuntimeException("meta : publication impossible du .meta.json de $absoluDocument");
+                throw new \RuntimeException("$contexte : publication impossible ($cible)");
             }
             usleep(20_000);
+        }
+        // Le renommage a rendu la cible visible ; le fichier de service redevient caché aussitôt
+        // (docs/ARCHIVAGE-FILESERVER.md §5), sinon l'Explorateur le montre après chaque réécriture.
+        if ($cacher) {
+            self::cacher($cible);
         }
     }
 
@@ -388,12 +412,197 @@ final class Fichiers
         }
     }
 
-    /** Attribut caché « façon mac » sous Windows : `.versions/` disparaît de l’Explorateur sans gêner l'application. */
+    /** Attribut « caché » de Windows (FILE_ATTRIBUTE_HIDDEN). */
+    public const ATTRIBUT_CACHE = 0x2;
+
+    /**
+     * Entrées techniques de la GED, à côté des documents : jamais montrées à l'utilisateur. Sous Linux
+     * le point initial suffit ; sous Windows il faut poser l'attribut caché (`cacher()`), et cet outil
+     * le fait à la création puis `tools/cacher-techniques.php` sur un fonds déjà posé.
+     */
+    private const NOMS_TECHNIQUES = ['.versions', '.apercu', '.pdfa', '.scellement', '.corbeille',
+        '.depot-fileserver', '.verrou-meta'];
+
+    /**
+     * Script PowerShell CONSTANT : aucune donnée utilisateur n'y est interpolée. Les chemins arrivent
+     * par la variable d'environnement GED_CACHER (un par ligne) et l'appel est
+     * `[System.IO.File]::SetAttributes`, qui est l'API Windows `SetFileAttributes` (documentation .NET).
+     * Rend le nombre de chemins réellement modifiés : un chemin déjà caché ne compte pas (idempotence).
+     */
+    private const SCRIPT_CACHER = '$n=0; foreach ($p in ($env:GED_CACHER -split [string][char]10)) {'
+        . ' if ($p -eq [string]::Empty) { continue }; try { $a=[System.IO.File]::GetAttributes($p);'
+        . ' if (($a -band [System.IO.FileAttributes]::Hidden) -eq 0) {'
+        . ' [System.IO.File]::SetAttributes($p, $a -bor [System.IO.FileAttributes]::Hidden); $n=$n+1 }'
+        . ' } catch { } }; $n';
+
+    /** Même principe, pour LIRE les attributs d'un chemin (oracles, outil). */
+    private const SCRIPT_ATTRIBUTS = '[int][System.IO.File]::GetAttributes($env:GED_CIBLE)';
+
+    /**
+     * Même principe, pour RETIRER l'attribut caché : c'est le premier geste d'une modification faite HORS
+     * application (un outil tiers qui réécrit un `.meta.json` doit d'abord rendre le fichier visible,
+     * sinon Windows refuse l'ouverture en écriture).
+     */
+    private const SCRIPT_DECACHER = '$n=0; foreach ($p in ($env:GED_CACHER -split [string][char]10)) {'
+        . ' if ($p -eq [string]::Empty) { continue }; try { $a=[System.IO.File]::GetAttributes($p);'
+        . ' if (($a -band [System.IO.FileAttributes]::Hidden) -ne 0) {'
+        . ' [System.IO.File]::SetAttributes($p, $a -bxor [System.IO.FileAttributes]::Hidden); $n=$n+1 }'
+        . ' } catch { } }; $n';
+
+    /**
+     * Chemins en attente de l'attribut caché. Sous Windows, lancer un processus par fichier coûte des
+     * centaines de millisecondes (création + antivirus) : on regroupe et on solde en fin de processus,
+     * un PowerShell par paquet.
+     *
+     * @var array<string, true>
+     */
+    private static array $aCacher = [];
+
+    private static bool $arretEnregistre = false;
+
+    /** Longueur d'environnement visée par paquet : Windows plafonne le bloc à 32 767 caractères. */
+    private const LONGUEUR_MAX_PAQUET = 16000;
+
+    /** Attribut caché « façon mac » sous Windows : `.versions/` disparaît de l'Explorateur sans gêner l'application. */
     public static function cacher(string $cheminAbsolu): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            @exec('attrib +H ' . escapeshellarg($cheminAbsolu) . ' 2>NUL');
+        if (PHP_OS_FAMILY !== 'Windows' || $cheminAbsolu === '' || isset(self::$aCacher[$cheminAbsolu])) {
+            return;
         }
+        if (!file_exists($cheminAbsolu)) {
+            return;
+        }
+        self::$aCacher[$cheminAbsolu] = true;
+        if (!self::$arretEnregistre) {
+            self::$arretEnregistre = true;
+            // Fin de requête (ou de test) : les fichiers techniques créés sont masqués avant de rendre
+            // la main. Rien ne dépend de l'attribut pour fonctionner : un échec est tracé, jamais fatal.
+            register_shutdown_function([self::class, 'flushCaches']);
+        }
+        if (strlen(implode("\n", array_keys(self::$aCacher))) >= self::LONGUEUR_MAX_PAQUET) {
+            self::flushCaches();
+        }
+    }
+
+    /**
+     * Masque les chemins en attente. Rend le nombre de chemins qui ne l'étaient pas encore (0 au second
+     * passage : l'opération est idempotente). Best effort : une panne de PowerShell est tracée et ne
+     * remet jamais en cause l'écriture qui a demandé le masquage.
+     */
+    public static function flushCaches(): int
+    {
+        $chemins = array_keys(self::$aCacher);
+        self::$aCacher = [];
+        if ($chemins === [] || PHP_OS_FAMILY !== 'Windows') {
+            return 0;
+        }
+        $masques = 0;
+        $paquet = [];
+        $longueur = 0;
+        foreach ($chemins as $chemin) {
+            if ($paquet !== [] && $longueur + strlen($chemin) + 1 > self::LONGUEUR_MAX_PAQUET) {
+                $masques += self::masquerPaquet($paquet);
+                $paquet = [];
+                $longueur = 0;
+            }
+            $paquet[] = $chemin;
+            $longueur += strlen($chemin) + 1;
+        }
+        $masques += self::masquerPaquet($paquet);
+
+        return $masques;
+    }
+
+    /** Un chemin porte-t-il déjà l'attribut caché ? `false` hors Windows ou si la lecture échoue. */
+    public static function estCache(string $cheminAbsolu): bool
+    {
+        if (PHP_OS_FAMILY !== 'Windows' || !file_exists($cheminAbsolu)) {
+            return false;
+        }
+        $env = getenv();
+        $env['GED_CIBLE'] = $cheminAbsolu;
+        $sortie = self::lancerPowerShell(self::SCRIPT_ATTRIBUTS, $env);
+        if ($sortie === null || !preg_match('/-?\d+/', $sortie, $trouve)) {
+            return false;
+        }
+
+        return ((int) $trouve[0] & self::ATTRIBUT_CACHE) !== 0;
+    }
+
+    /** Une entrée technique de la GED (à masquer) : `*.meta.json` ou un dossier réservé ci-dessus. */
+    public static function estTechnique(string $nom): bool
+    {
+        return str_ends_with(strtolower($nom), '.meta.json') || in_array($nom, self::NOMS_TECHNIQUES, true);
+    }
+
+    /**
+     * Retire l'attribut caché d'un chemin, tout de suite (sans passer par la file : l'appelant va ouvrir
+     * le fichier en écriture DIRECTE, ce que Windows refuse tant que l'attribut est posé). Rend `true`
+     * quand le chemin est visible à la sortie (déjà visible, hors Windows, absent, ou attribut retiré) ;
+     * `false` si PowerShell n'a pas pu le faire.
+     *
+     * C'est le premier geste d'une modification faite HORS application ; le produit, lui, n'écrit jamais
+     * un fichier technique autrement que par `ecrireTechnique`, qui remet l'attribut.
+     */
+    public static function decacher(string $cheminAbsolu): bool
+    {
+        unset(self::$aCacher[$cheminAbsolu]);
+        if (PHP_OS_FAMILY !== 'Windows' || !file_exists($cheminAbsolu)) {
+            return true;
+        }
+        $env = getenv();
+        $env['GED_CACHER'] = $cheminAbsolu;
+        if (self::lancerPowerShell(self::SCRIPT_DECACHER, $env) === null) {
+            error_log('[GEDv2 fichiers] attribut caché non retiré : ' . $cheminAbsolu);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @param list<string> $chemins */
+    private static function masquerPaquet(array $chemins): int
+    {
+        $env = getenv();
+        $env['GED_CACHER'] = implode("\n", $chemins);
+        $sortie = self::lancerPowerShell(self::SCRIPT_CACHER, $env);
+        if ($sortie === null) {
+            return 0;
+        }
+
+        return max(0, (int) trim($sortie));
+    }
+
+    /**
+     * Exécute un script PowerShell CONSTANT (aucune interpolation) avec l'environnement fourni, sans
+     * passer par un shell (`proc_open` reçoit un tableau d'arguments, jamais une ligne de commande).
+     * Rend la sortie standard, ou null si le processus n'a pas pu être lancé ou a échoué.
+     *
+     * @param array<string, string> $env
+     */
+    private static function lancerPowerShell(string $script, array $env): ?string
+    {
+        $descripteurs = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $processus = @proc_open(['powershell', '-NoProfile', '-NonInteractive', '-Command', $script],
+            $descripteurs, $tuyaux, null, $env);
+        if (!is_resource($processus)) {
+            error_log('[GEDv2 fichiers] PowerShell indisponible : attribut caché non posé');
+
+            return null;
+        }
+        $sortie = (string) stream_get_contents($tuyaux[1]);
+        $erreur = (string) stream_get_contents($tuyaux[2]);
+        fclose($tuyaux[1]);
+        fclose($tuyaux[2]);
+        $code = proc_close($processus);
+        if ($code !== 0) {
+            error_log('[GEDv2 fichiers] attribut caché non posé (PowerShell ' . $code . ') : ' . trim($erreur));
+
+            return null;
+        }
+
+        return $sortie;
     }
 
     /**
@@ -412,10 +621,15 @@ final class Fichiers
         }
         // Le .meta.json fait foi : un document arrivé sans lui perdrait ses métadonnées. Si le .meta.json ne
         // peut pas suivre, le document est remis à sa place et l'erreur est nommée (jamais avalée).
-        if (is_file("$avant.meta.json") && !@rename("$avant.meta.json", "$apres.meta.json")) {
-            $remis = @rename($apres, $avant);
-            throw new \RuntimeException("déplacement : le .meta.json de $avant ne peut pas suivre vers $apres"
-                . ($remis ? ' ; document remis à sa place' : " ; ATTENTION document resté en $apres"));
+        if (is_file("$avant.meta.json")) {
+            if (!@rename("$avant.meta.json", "$apres.meta.json")) {
+                $remis = @rename($apres, $avant);
+                throw new \RuntimeException("déplacement : le .meta.json de $avant ne peut pas suivre vers $apres"
+                    . ($remis ? ' ; document remis à sa place' : " ; ATTENTION document resté en $apres"));
+            }
+            // Le renommage réussit sur une cible cachée mais lui fait perdre l'attribut : le sidecar est
+            // remis en fichier de service, comme à sa publication.
+            self::cacher("$apres.meta.json");
         }
         $versionsAvant = self::dossierVersions($avant);
         if (is_dir($versionsAvant)) {
@@ -424,6 +638,7 @@ final class Fichiers
                 throw new \RuntimeException('déplacement : impossible de créer le dossier .versions');
             }
             @rename($versionsAvant, $versionsApres);
+            self::cacher(dirname($versionsApres));
         }
 
         return $apres;

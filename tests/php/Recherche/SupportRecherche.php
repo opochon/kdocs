@@ -147,6 +147,9 @@ trait SupportRecherche
             mkdir(dirname($absolu), 0775, true);
         }
         copy($source, $absolu);
+        // Repose le `.meta.json` depuis un outil hors application : l'attribut caché tombe d'abord,
+        // sinon Windows refuse l'écriture directe.
+        Fichiers::decacher($absolu . '.meta.json');
         file_put_contents($absolu . '.meta.json', Fichiers::json($meta, true));
     }
 

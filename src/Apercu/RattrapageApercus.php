@@ -293,6 +293,7 @@ final class RattrapageApercus
         if (!is_dir($this->cache) && !mkdir($this->cache, 0777, true) && !is_dir($this->cache)) {
             throw new \RuntimeException('rattrapage des aperçus : dossier de cache impossible à créer');
         }
+        \Ged\Socle\Fichiers::cacher($this->cache);
         $fichier = $this->cache . '/' . self::ETAT_FICHIER;
         $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
         if (@file_put_contents($temporaire, (string) json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) === false

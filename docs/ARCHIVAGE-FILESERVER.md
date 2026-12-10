@@ -38,28 +38,50 @@ continue de travailler directement sur le serveur de fichiers.
 
 _(Spécification dictée par Olivier Pochon le 13.10.2026 - à affiner en lots.)_
 
-## 5. Pose sur un serveur existant : quatre préalables (relevé le 09.12.2026)
+## 5. Pose sur un serveur existant : ce qui est réglé, ce qui reste (10.12.2026)
 
-La doctrine ci-dessus est la bonne cible. En lisant le code avant une pose chez un client, quatre
-points doivent être réglés **avant** les lots HE-057 à HE-059 :
+La doctrine ci-dessus est la bonne cible. Quatre points doivent être réglés **avant** les lots
+HE-057 à HE-059. État après le lot `pose-sur-place` :
 
-1. **Ne rien déplacer.** Aujourd'hui l'ingestion range chaque pièce selon un modèle de chemin
-   (`GabaritChemin`), d'où des dossiers comme « 2010/Police d'assurance/Emetteur_a_identifier ».
-   Sur un serveur existant, **l'arborescence du client fait foi** : la GED doit indexer **sur
-   place** et ne ranger que les nouvelles arrivées. Preuve à faire sur une vraie copie : relevé de
-   l'arborescence **avant et après**, aucune différence.
-2. **Fichiers techniques hors du partage.** `.meta.json`, `.versions`, `.apercu` et `.pdfa` sont
-   écrits à côté des documents. Sous Linux le point initial les masque ; sous Windows **aucun
-   attribut caché n'est posé** : les utilisateurs les verraient partout. Les mettre dans un
-   **dépôt parallèle, hors du partage**, et laisser le partage intact.
-3. **Droits du partage respectés.** La GED gère ses droits en base et **ne lit pas les ACL** du
-   partage : un collaborateur pourrait voir dans la GED un dossier qu'il ne peut pas ouvrir sur le
-   serveur. Dans une étude d'avocats, c'est rédhibitoire. Reprendre les **ACL NTFS et les groupes
-   de l'AD** comme portée de lecture.
-4. **Volume éprouvé.** Les essais portent sur 133 PDF ; un serveur de client compte des dizaines de
-   milliers de fichiers Word, Excel ou FrameMaker. Le premier passage (empreintes, texte, aperçus)
-   prend des heures ou des jours : **boucles courtes, reprenables, jamais silencieuses**, et suivi
-   des modifications faites directement sur le partage par le **journal des modifications NTFS
+1. **Ne rien déplacer — RÉGLÉ.** Réglage `RANGEMENT` dans `.env` ou l'environnement de l'instance :
+   - `RANGEMENT=sur_place` (**défaut**) : c'est le mode d'une pose sur un serveur existant.
+     Corriger un type, un émetteur, une date ou un titre réécrit le `.meta.json` et l'index, **ne
+     déplace ni ne renomme jamais** le fichier ; les `.meta.json` déjà présents sont relus (le dossier
+     fait foi). Seules les **nouvelles arrivées** (dépôt, scanner, courrier) sont rangées
+     `année/type/émetteur` par le gabarit. Un déplacement reste possible, mais seulement par un geste
+     explicite de l'utilisateur (Explorateur : déplacer), qui exige le niveau `deposer` sur la
+     destination (F10).
+   - `RANGEMENT=gabarit` : ancien comportement, pour un fonds **neuf** entièrement géré par la GED
+     (une correction de métadonnées reclasse la pièce). Toute valeur inconnue retombe sur `sur_place`.
+   Preuve : `tests/php/Socle/RangementTest.php` compare le relevé complet **chemins + SHA-256** des
+   documents avant et après une série de corrections (type, émetteur, date, dossier, titre) → identique,
+   aucune ligne de `document_deplacements`.
+
+2. **Fichiers techniques — RÉGLÉ pour la visibilité, OUVERT pour le dépôt parallèle.**
+   Sous Windows, le point initial ne cache rien. Désormais **tout** ce que la GED crée de technique
+   reçoit l'attribut caché **dès sa création** : `*.meta.json`, `.versions/` (conteneur et dossier du
+   document), `.apercu/`, `.pdfa/`, `.scellement/`, `.corbeille/`, `.depot-fileserver/`,
+   `.verrou-meta`. L'API est `Socle\Fichiers::cacher()` : scripts PowerShell **constants** (aucune
+   donnée interpolée, chemins par variable d'environnement), appel `[System.IO.File]::SetAttributes`
+   (l'API `SetFileAttributes` de Windows), lancé en **tableau d'arguments** sans shell ; les demandes
+   sont groupées et soldées en fin de processus (un PowerShell par paquet). Sur un fonds **déjà posé** :
+   `php tools/cacher-techniques.php [--base=<base>]` (idempotent : second passage = 0 nouvellement
+   masquée). Preuves : `tests/php/Socle/CacherTechniquesTest.php`.
+   **Reste ouvert** : l'attribut caché n'est pas un droit — un utilisateur qui affiche les fichiers
+   cachés les voit, et un outil de sauvegarde les copie. La cible de la doctrine (dépôt parallèle
+   **hors du partage** pour `.meta.json`, `.versions`, `.apercu`, `.pdfa`) n'est pas faite : elle change
+   la structure du fonds et demande sa propre conception (chemins, réversibilité, restauration). Tant
+   qu'elle n'est pas faite, la pose se fait avec l'attribut caché, en le disant au client.
+
+3. **Droits du partage respectés — OUVERT.** La GED gère ses droits en base et **ne lit pas les ACL**
+   du partage : un collaborateur pourrait voir dans la GED un dossier qu'il ne peut pas ouvrir sur le
+   serveur. Dans une étude d'avocats, c'est rédhibitoire. Reprendre les **ACL NTFS et les groupes de
+   l'AD** comme portée de lecture.
+
+4. **Volume éprouvé — OUVERT.** Les essais portent sur 133 PDF ; un serveur de client compte des
+   dizaines de milliers de fichiers Word, Excel ou FrameMaker. Le premier passage (empreintes, texte,
+   aperçus) prend des heures ou des jours : **boucles courtes, reprenables, jamais silencieuses**, et
+   suivi des modifications faites directement sur le partage par le **journal des modifications NTFS
    (USN)** + le journal d'audit (qui a fait quoi).
 
 Séquence : **lecture seule d'abord chez Olivier** (compte en lecture sur `F:\DATA` ou le NAS) pour

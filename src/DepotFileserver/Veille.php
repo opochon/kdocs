@@ -406,6 +406,7 @@ final class Veille
     {
         $dossier = $this->racine() . '/' . Arborescence::INTERNE;
         Arborescence::assurerDossier($dossier);
+        Arborescence::cacher($dossier);
         if ($evenements !== []) {
             $lignes = '';
             foreach ($evenements as $evenement) {

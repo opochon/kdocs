@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Apercu;
 
 use Ged\Config;
+use Ged\Socle\Fichiers;
 
 /**
  * File des aperçus à convertir : un petit marqueur par document, dans `.apercu/.file/`.
@@ -36,11 +37,14 @@ final class FileApercus
 
             return;
         }
+        // `.apercu/` est une entrée technique : masquée aussi sous Windows (le point initial n'y suffit pas).
+        Fichiers::cacher(Miniature::dossierDepuisRacine($config->chemin('STORAGE_ROOT', 'storage/documents')));
+        Fichiers::cacher($dossier);
         $contenu = (string) json_encode(['id' => $id, 'demande_le' => gmdate(DATE_ATOM), 'essais' => 0], JSON_UNESCAPED_UNICODE);
-        $temporaire = $dossier . '/.' . $id . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (@file_put_contents($temporaire, $contenu) === false || !@rename($temporaire, $dossier . '/' . $id . '.json')) {
-            @unlink($temporaire);
-            error_log('[GEDv2 apercu] demande de conversion non inscrite pour le document ' . $id);
+        try {
+            Fichiers::ecrireTechnique($dossier . '/' . $id . '.json', $contenu, 'apercu');
+        } catch (\RuntimeException $e) {
+            error_log('[GEDv2 apercu] demande de conversion non inscrite pour le document ' . $id . ' — ' . $e->getMessage());
         }
     }
 
@@ -77,7 +81,12 @@ final class FileApercus
         return ['essais' => max(0, (int) ($donnees['essais'] ?? 0)), 'demande_le' => (string) ($donnees['demande_le'] ?? '')];
     }
 
-    /** Note une tentative infructueuse sans perdre la demande (le passage suivant réessaie). */
+    /**
+     * Note une tentative infructueuse sans perdre la demande (le passage suivant réessaie).
+     * Réécriture ATOMIQUE par le chemin commun des fichiers techniques : `file_put_contents` sur la
+     * cible est refusé par Windows dès que le marqueur porte l'attribut caché, et un lecteur ne doit
+     * jamais voir un marqueur à moitié écrit.
+     */
     public static function noterEchec(Config $config, int $id): void
     {
         $fichier = self::dossier($config) . '/' . $id . '.json';
@@ -88,7 +97,13 @@ final class FileApercus
         $donnees = is_array($donnees) ? $donnees : ['id' => $id];
         $donnees['essais'] = max(0, (int) ($donnees['essais'] ?? 0)) + 1;
         $donnees['derniere_tentative'] = gmdate(DATE_ATOM);
-        @file_put_contents($fichier, (string) json_encode($donnees, JSON_UNESCAPED_UNICODE));
+        try {
+            Fichiers::ecrireTechnique($fichier, (string) json_encode($donnees, JSON_UNESCAPED_UNICODE), 'apercu');
+        } catch (\RuntimeException $e) {
+            // Jamais en silence : la demande reste en file et le prochain passage réessaie, mais la
+            // cause est au journal (une conversion qui échoue sans trace ne se diagnostique pas).
+            error_log('[GEDv2 apercu] échec de conversion non noté pour le document ' . $id . ' — ' . $e->getMessage());
+        }
     }
 
     public static function retirer(Config $config, int $id): void

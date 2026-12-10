@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Socle;
 
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use Ged\Socle\Registre;
 use Ged\Socle\Relations;
 use PHPUnit\Framework\TestCase;
@@ -25,8 +26,13 @@ final class RelationsTest extends TestCase
     private Relations $relations;
     private DepotFichiers $depot;
 
+    /** Le déplacement d'objet n'existe qu'en mode gabarit (sur un serveur existant, rien ne bouge). */
+    private string|false $rangementAvant;
+
     protected function setUp(): void
     {
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->setUpRelations();
         $this->relations = new Relations($this->config);
         $this->depot = new DepotFichiers($this->config);
@@ -35,6 +41,7 @@ final class RelationsTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         $this->tearDownRelations();
     }
 
@@ -236,6 +243,31 @@ final class RelationsTest extends TestCase
 
         // Les VALEURS vivent dans le .meta.json : elles survivent à la reconstruction de la définition.
         self::assertCount(1, $this->relations->pourDocument($a), 'les valeurs restent portées par le dossier');
+    }
+
+    /**
+     * ORACLE DU CORRECTIF pose-sur-place : un geste de relation réécrit le `.meta.json` du document, et
+     * ce fichier reste CACHÉ sous Windows. Le renommage du temporaire réussit sur une cible cachée mais
+     * lui fait perdre l'attribut : la relation passe par `Fichiers::ecrireMeta`, qui le remet.
+     */
+    public function testUnGesteDeRelationLaisseLeMetaJsonCache(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('attribut caché : notion Windows seulement');
+        }
+        [, $a] = $this->deposer('Facture A', 'Facture');
+        [, $b] = $this->deposer('Contrat B', 'Contrat');
+        $meta = $this->racine . '/fonds/' . $a . '.meta.json';
+        Fichiers::flushCaches();
+        self::assertTrue(Fichiers::estCache($meta), 'un .meta.json fraîchement déposé est caché');
+
+        $id = $this->relations->lier($a, $b, 'reference');
+        Fichiers::flushCaches();
+        self::assertTrue(Fichiers::estCache($meta), 'poser une relation laisse le .meta.json caché');
+
+        $this->relations->retirer($a, $id, 'bob@gedv2.test');
+        Fichiers::flushCaches();
+        self::assertTrue(Fichiers::estCache($meta), 'retirer une relation laisse le .meta.json caché');
     }
 
     /**

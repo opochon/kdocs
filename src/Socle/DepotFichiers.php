@@ -18,7 +18,10 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  * tout ce qui doit survivre à une reconstruction vit dans le dossier (le dossier fait foi).
  *
  * Le nom du fichier est fixé AU DÉPÔT (issu du titre ou du nom d'origine) : changer un titre ne déplace
- * jamais un document, seul le rangement année/type/émetteur bouge. La trace des déplacements suit.
+ * jamais un document. Sur un serveur de fichiers existant (`RANGEMENT=sur_place`, défaut), corriger les
+ * métadonnées ne déplace RIEN : l'arborescence du client fait foi et seules les nouvelles arrivées sont
+ * rangées. Dans le mode `gabarit` (fonds neuf géré par la GED), une correction reclasse la pièce
+ * année/type/émetteur. La trace des déplacements suit dans les deux cas.
  */
 final class DepotFichiers implements Depot
 {
@@ -29,6 +32,9 @@ final class DepotFichiers implements Depot
     private readonly PDO $pdo;
     private readonly ConnectionInterface $db;
     private readonly JournalAudit $audit;
+
+    /** `RANGEMENT=sur_place` : une mise à jour de métadonnées ne déplace jamais le fichier. */
+    private readonly bool $surPlace;
 
     /**
      * Présence du schéma d'ACL (`securite_dossiers`), vérifiée à la première écriture. Vrai est mémorisé
@@ -46,6 +52,7 @@ final class DepotFichiers implements Depot
         // (DroitsDossiers, IndexPleinTexte). Les requêtes de cette classe passent par $this->db.
         $this->pdo = BaseYii::pdo($config);
         $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
+        $this->surPlace = $config->rangementSurPlace();
     }
 
     /** Racine documentaire absolue (séparateurs /). */
@@ -178,8 +185,12 @@ final class DepotFichiers implements Depot
         // l'index seulement si le .meta.json manque ou est illisible.
         [$meta, $nouveauRel] = Fichiers::sousVerrouMeta($ancienAbsolu, function () use ($ligne, $metadonnees, $ancienRel, $ancienAbsolu, $idDocument, $auteur, $compte, $administrateur): array {
             $meta = $this->fusionner(Fichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'], $metadonnees);
-            // Le nom du fichier ne bouge pas (fixé au dépôt) : seul le rangement peut changer.
-            $nouveauRel = $this->cheminRangement($meta) . '/' . basename($ancienRel);
+            // Sur un serveur existant, l'arborescence du client fait foi : le chemin ne bouge pas, même
+            // si le type, l'émetteur ou la date changent. En mode gabarit, seul le rangement peut changer
+            // (le nom du fichier reste celui fixé au dépôt).
+            $nouveauRel = $this->surPlace
+                ? $ancienRel
+                : $this->cheminRangement($meta) . '/' . basename($ancienRel);
 
             if ($nouveauRel !== $ancienRel) {
                 // F10 : le contrôle vit ICI, dans le service, AVANT le premier octet déplacé. Un changement de

@@ -49,6 +49,7 @@ final class Manifeste
     public function ecrire(array $fichiers, ?string $instant): void
     {
         Arborescence::assurerDossier(dirname($this->cheminFichier()));
+        Arborescence::cacher(dirname($this->cheminFichier()));
         $contenu = Arborescence::json(['genere_le' => $instant, 'fichiers' => $fichiers], true) . "\n";
         $temporaire = $this->cheminFichier() . '.tmp';
         if (file_put_contents($temporaire, $contenu) === false || !@rename($temporaire, $this->cheminFichier())) {

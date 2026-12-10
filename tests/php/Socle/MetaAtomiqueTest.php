@@ -125,6 +125,9 @@ final class MetaAtomiqueTest extends TestCase
         // Le dossier fait foi : une main (ou un secteur) pose une clé sur le disque, l'index ne l'a pas encore vue.
         $disque = json_decode((string) file_get_contents("$absolu.meta.json"), true);
         $disque['note_manuelle'] = 'posée hors application';
+        // Modification HORS application : l'attribut caché tombe d'abord, sinon Windows refuse
+        // l'écriture directe dans le `.meta.json`.
+        Fichiers::decacher("$absolu.meta.json");
         file_put_contents("$absolu.meta.json", Fichiers::json($disque, true));
 
         $this->depot->mettreAJour($id, ['emetteur' => 'Banque Exemple'], 'oracle');

@@ -42,10 +42,14 @@ final class ModificationMasseTest extends TestCase
     private int $compteur = 0;
     private string $bac;
     private string|false $storageAvant;
+    private string|false $rangementAvant;
 
     protected function setUp(): void
     {
         $this->suffixe = bin2hex(random_bytes(5));
+        // La trace de déplacement n'existe qu'en mode gabarit : sur un serveur existant, rien ne bouge.
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $this->config = new Config(dirname(__DIR__, 3));
         Base::assurerBase($this->config);
         $this->pdo = Base::pdo($this->config);
@@ -86,6 +90,7 @@ final class ModificationMasseTest extends TestCase
         $this->pdo->prepare('DELETE FROM securite_groupes WHERE nom LIKE ?')->execute(['masse-%' . $this->suffixe]);
         $this->pdo->prepare('DELETE FROM comptes WHERE id = ?')->execute([$this->compte]);
         $this->storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageAvant);
+        $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
         \Ged\Socle\Registre::oublier();
         $this->supprimerRecursif($this->bac);
     }
