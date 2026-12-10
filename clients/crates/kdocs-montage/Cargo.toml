@@ -1,0 +1,15 @@
+[package]
+name = "kdocs-montage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kdocs-mount-core.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "kdocs-montage"
+path = "src/main.rs"

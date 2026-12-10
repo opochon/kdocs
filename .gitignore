@@ -34,3 +34,6 @@ tests/corpus/**/.apercu/
 
 # Lot v5-edition-poste : paquet publie de l agent (exe unique + installateur), jamais versionne.
 /dist/
+
+# Clients Rust : sortie de compilation.
+/clients/target/

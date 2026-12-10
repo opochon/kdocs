@@ -1,17 +1,21 @@
 # Clients, versions et cache — décisions du 10.12.2026
 
-## Deux clients, pas trois
+## Trois logiciels, deux socles
 
-| Client | Rôle | Session | Service | Pilote |
+| Logiciel | Rôle | Session | Service | Pilote |
 |---|---|---|---|---|
 | **Connecteur** | lien avec l'app en ligne, `kdocs://`, ouverture Office, versions, purge | oui | non | non |
-| **Montage** | dossier **ou** lettre, cache chiffré, épinglage hors ligne | oui | **oui** (SYSTEM) | Dokan (LGPL) |
+| **Montage en dossier** | monte le fonds dans `C:\K`, cache chiffré, épinglage | oui | **oui** (SYSTEM) | Dokan (LGPL) |
+| **Montage en lettre** | monte le fonds sur `M:`, même socle, même cache | oui | **oui** (SYSTEM) | Dokan (LGPL) |
 
-Pourquoi deux et pas trois : un « dossier synchronisé » qui contient de **vrais fichiers** ne peut pas
-être chiffré — les applications doivent lire ces fichiers. Le cache chiffré étant non négociable, le
-mode « dossier » est un **point de montage**, pas une copie locale. Donc « équivalent OneDrive » et
-« disque » sont **le même produit, deux modes de montage**. Un vrai dossier synchronisé en clair
-serait un troisième produit : refusé pour l'instant.
+Trois binaires, **deux socles** : le connecteur ne partage rien avec le montage ; les deux montages
+partagent `kdocs-mount-core` (même code, deux points de montage). C'est ce qui évite le job en
+doublon.
+
+Pourquoi le mode « dossier » est un montage et non une copie : un dossier synchronisé qui contient de
+**vrais fichiers** ne peut pas être chiffré — les applications doivent les lire. Le cache chiffré
+étant non négociable, le dossier est un **point de montage**. Un vrai dossier synchronisé en clair
+serait un quatrième logiciel : refusé pour l'instant.
 
 Le connecteur ne partage rien du montage : ni clé de cache, ni pilote, ni accès au chiffré. C'est
 aussi ce qui le rend petit et sans risque.

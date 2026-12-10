@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kdocs-core",
+    "crates/kdocs-mount-core",
+    "crates/kdocs-connecteur",
+    "crates/kdocs-montage",
+    "crates/kdocs-disque",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+authors = ["Karbonic"]
+
+[workspace.dependencies]
+sha2 = "0.10"
+kdocs-core = { path = "crates/kdocs-core" }
+kdocs-mount-core = { path = "crates/kdocs-mount-core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -14,8 +14,9 @@ lisible sans l'application, la base n'est qu'un index reconstructible
 | **Nomade** (secondaire) | **Montage** | Dokan en lettre ou en dossier, cache chiffré, épinglage | à préparer |
 | **Nomade, logiciel qui exige `K:\`** | aucun (VPN + SMB) | cas rare | existe |
 
-**Deux clients, pas trois** : un dossier synchronisé avec de vrais fichiers ne peut pas être chiffré,
-donc le mode « dossier » est un point de montage. Détail et téléchargement : `clients-et-versions.md`.
+**Trois logiciels, deux socles** : le connecteur ne partage rien avec le montage ; les deux montages
+(dossier, lettre) partagent le même code. Détail et téléchargement : `clients-et-versions.md`.
+Le code Rust vit dans `clients/`.
 
 ## Le cœur
 

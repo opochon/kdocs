@@ -1,0 +1,5 @@
+# La toolchain GNU est choisie pour ce poste : la toolchain MSVC par défaut n'a pas de linker
+# (`link.exe` absent, pas de Visual Studio Build Tools). Voir `AGENTS.md`.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnu"
+components = ["rustfmt", "clippy"]
