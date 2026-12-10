@@ -13,6 +13,13 @@ final class PlanificationTest extends TestCase
 {
     use SupportInstantanes;
 
+    /**
+     * Définitions XML de tâche capturées par `capturerXml()`, dans l'ordre des poses Windows.
+     *
+     * @var list<string>
+     */
+    private array $xml = [];
+
     protected function setUp(): void
     {
         $this->setUpInstantanes();
@@ -34,6 +41,28 @@ final class PlanificationTest extends TestCase
         return [$executeur, new Planification($this->config(), $executeur, $depot)];
     }
 
+    /**
+     * Capture les définitions XML que la pose Windows écrit avant `schtasks /Create /XML` : la tâche
+     * enregistrée n'est plus une ligne `/TR` (dont les guillemets étaient perdus), c'est le XML qui
+     * porte la commande et ses arguments. Le fichier existe le temps de l'appel.
+     */
+    private function capturerXml(ExecuteurFactice $executeur): void
+    {
+        $this->xml = [];
+        $executeur->repondreMotif('schtasks /Create', function (array $commande): \Ged\Instantanes\Resultat {
+            $index = array_search('/XML', $commande, true);
+            if (!is_int($index) || !isset($commande[$index + 1])) {
+                return new \Ged\Instantanes\Resultat(1, '', 'aucun /XML dans la commande');
+            }
+            $fichier = $commande[$index + 1];
+            // Le XML de tâche doit être en Unicode UTF-16 (doc schtasks /xml) : on relit en UTF-8.
+            $brut = (string) file_get_contents($fichier);
+            $this->xml[] = (string) mb_convert_encoding(substr($brut, 2), 'UTF-8', 'UTF-16LE');
+
+            return new \Ged\Instantanes\Resultat(0, 'SUCCESS');
+        });
+    }
+
     public function testLinuxPoseUneLigneCronSansDoublon(): void
     {
         [$executeur, $planification] = $this->planification('Linux');
@@ -53,13 +82,19 @@ final class PlanificationTest extends TestCase
     public function testWindowsPoseUneTachePlanifiee(): void
     {
         [$executeur, $planification] = $this->planification('Windows');
+        $this->capturerXml($executeur);
         $resultat = $planification->poser('quotidienne', 'olivia');
 
         self::assertTrue($resultat['ok'], $resultat['message']);
         $commande = implode(' ', $executeur->commandes()[0]);
         self::assertStringContainsString('schtasks /Create', $commande);
-        self::assertStringContainsString('/SC DAILY', $commande);
+        self::assertStringContainsString('/XML', $commande);
         self::assertStringContainsString('gedv2_test-instantanes', $commande);
+        self::assertStringNotContainsString('/TR', $commande, 'la commande ne passe plus par /TR');
+        self::assertCount(2, $this->xml, 'instantané puis relevé : deux définitions XML');
+        self::assertStringContainsString('<Interval>PT1440M</Interval>', $this->xml[0], 'une fois par jour');
+        self::assertStringContainsString('prendre.php', $this->xml[0]);
+        self::assertStringContainsString('<Command>', $this->xml[0]);
     }
 
 
@@ -95,6 +130,7 @@ final class PlanificationTest extends TestCase
     public function testWindowsPlanifieAussiLeReleveDeSurveillance(): void
     {
         [$executeur, $planification] = $this->planification('Windows');
+        $this->capturerXml($executeur);
         $resultat = $planification->poser('horaire', 'olivia');
 
         self::assertTrue($resultat['ok'], $resultat['message']);
@@ -102,9 +138,10 @@ final class PlanificationTest extends TestCase
         $surveillance = array_values(array_filter($commandes, static fn (string $c): bool =>
             str_contains($c, 'schtasks /Create') && str_contains($c, '-surveillance')));
         self::assertCount(1, $surveillance, implode("\n", $commandes));
-        self::assertStringContainsString('/SC MINUTE', $surveillance[0]);
-        self::assertStringContainsString('/MO 5', $surveillance[0]);
-        self::assertStringContainsString('relever.php', $surveillance[0]);
+        self::assertStringContainsString('/XML', $surveillance[0]);
+        self::assertCount(2, $this->xml);
+        self::assertStringContainsString('<Interval>PT5M</Interval>', $this->xml[1]);
+        self::assertStringContainsString('relever.php', $this->xml[1]);
     }
 
     public function testManuelleRetireAussiLeReleveDeSurveillance(): void
@@ -157,13 +194,49 @@ final class PlanificationTest extends TestCase
                 'instantané ET relevé de surveillance reçoivent la configuration');
 
             [$executeurs, $planificationWindows] = $this->planification('Windows');
+            $this->capturerXml($executeurs);
             self::assertTrue($planificationWindows->poser('horaire', 'olivia')['ok']);
             $commandes = array_map(static fn (array $c): string => implode(' ', $c), $executeurs->commandes());
             $posees = array_values(array_filter($commandes, static fn (string $c): bool =>
-                str_contains($c, 'schtasks /Create') && str_contains($c, 'prendre.php')));
+                str_contains($c, 'schtasks /Create') && str_contains($c, '-instantanes')));
             self::assertCount(1, $posees, implode("\n", $commandes));
-            self::assertStringContainsString('cmd /c set "GED_ENV=' . $instance . '" && ', $posees[0],
-                'forme documentée d’une variable d’environnement dans une tâche schtasks');
+            // La tâche Windows reçoit `--env="…"` : un argument, pas `cmd /c set` (dont les
+            // guillemets internes disparaissaient à l'enregistrement le 10.12.2026).
+            self::assertCount(2, $this->xml);
+            // Le XML porte les guillemets échappés (`&quot;`) ; schtasks les redonne tels quels.
+            self::assertStringContainsString('--env=&quot;' . $instance . '&quot;', $this->xml[0]);
+            self::assertStringNotContainsString('cmd /c', $this->xml[0]);
+        } finally {
+            $avant === false ? putenv('GED_ENV') : putenv('GED_ENV=' . $avant);
+        }
+    }
+
+    /**
+     * ORACLE du correctif du 10.12.2026 : `--env=<fichier>` est l'équivalent de `GED_ENV`, LU AVANT
+     * `Config` (voir `Config::declarerInstance`). Une tâche planifiée n'a ni shell ni environnement :
+     * c'est cet argument qui fait lire le fonds du client et non le `.env` du dépôt de code. Un
+     * fichier annoncé et absent est refusé en le nommant, jamais ignoré en silence.
+     */
+    public function testLArgumentEnvDeclareLaConfigurationDeLInstance(): void
+    {
+        $instance = $this->depotRoot() . '/instance-argument.env';
+        // Clé propre à ce test : l'environnement du processus PHPUnit impose déjà DB_NAME,
+        // STORAGE_ROOT et INSTANTANES_ROOT, et `Config` leur donne la priorité.
+        file_put_contents($instance, "NOM_INSTANCE_ARGUMENT=fonds-du-client\nSTORAGE_ROOT=" . $this->racine() . "\n");
+        $avant = getenv('GED_ENV');
+        putenv('GED_ENV');
+        try {
+            \Ged\Config::declarerInstance('"' . $instance . '"');
+            self::assertSame($instance, getenv('GED_ENV'), 'les guillemets de l’argument sont retirés');
+            $config = new \Ged\Config(dirname(__DIR__, 3));
+            self::assertSame($instance, $config->fichierInstance());
+            self::assertSame('fonds-du-client', $config->get('NOM_INSTANCE_ARGUMENT', ''),
+                'le fichier désigné par --env est bien lu');
+            self::assertSame($this->racine(), $config->chemin('STORAGE_ROOT', 'storage/documents'));
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('introuvable');
+            \Ged\Config::declarerInstance($this->depotRoot() . '/inexistant.env');
         } finally {
             $avant === false ? putenv('GED_ENV') : putenv('GED_ENV=' . $avant);
         }

@@ -15,6 +15,9 @@ final class OrdonnanceurEspion implements Ordonnanceur
     /** @var array<string, array{commande:string, intervalle:int}> */
     private array $taches = [];
 
+    /** @var array<string, array{presente:bool, code:?int, le:?string, cause:?string}> */
+    private array $resultats = [];
+
     /** @var list<string> */
     public array $appels = [];
 
@@ -40,6 +43,20 @@ final class OrdonnanceurEspion implements Ordonnanceur
     public function installee(string $nom): bool
     {
         return isset($this->taches[$nom]);
+    }
+
+    public function dernierResultat(string $nom): array
+    {
+        return $this->resultats[$nom]
+            ?? ['presente' => isset($this->taches[$nom]), 'code' => null, 'le' => null, 'cause' => null];
+    }
+
+    /** Règle ce que le planificateur répondra pour la tâche nommée (`veille --etat`). */
+    public function reglerResultat(string $nom, bool $presente, ?int $code, ?string $le = null, ?string $cause = null): self
+    {
+        $this->resultats[$nom] = ['presente' => $presente, 'code' => $code, 'le' => $le, 'cause' => $cause];
+
+        return $this;
     }
 
     public function nombre(): int
