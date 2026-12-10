@@ -2,6 +2,8 @@
 
 use sha2::{Digest, Sha256};
 use std::fmt;
+use std::io::Read;
+use std::path::Path;
 
 /// Empreinte d'un contenu, sous forme hexadécimale minuscule (64 caractères).
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -31,13 +33,7 @@ impl Empreinte {
     pub fn calculer(contenu: &[u8]) -> Self {
         let mut hacheur = Sha256::new();
         hacheur.update(contenu);
-        let digest = hacheur.finalize();
-        let mut texte = String::with_capacity(digest.len() * 2);
-        for octet in digest {
-            use fmt::Write as _;
-            let _ = write!(texte, "{octet:02x}");
-        }
-        Self(texte)
+        Self::hexadecimal(&hacheur.finalize())
     }
 
     /// Relit une empreinte venue du serveur ou d'un fichier `.meta.json`.
@@ -47,6 +43,36 @@ impl Empreinte {
             return Err(EmpreinteInvalide);
         }
         Ok(Self(texte.to_ascii_lowercase()))
+    }
+
+    /// Empreinte d'un fichier, lue en flux : un document de 300 Mo n'est jamais chargé en mémoire.
+    ///
+    /// L'ouverture est en lecture partagée (`std::fs::File::open`) : Word peut garder le fichier
+    /// ouvert pendant qu'on lit l'image stable, sans jamais demander l'exclusivité.
+    pub fn calculer_fichier(chemin: &Path) -> std::io::Result<Self> {
+        let mut fichier = std::fs::File::open(chemin)?;
+        let mut hacheur = Sha256::new();
+        let mut tampon = vec![0u8; 64 * 1024];
+        loop {
+            let lus = match fichier.read(&mut tampon) {
+                Ok(0) => break,
+                Ok(lus) => lus,
+                Err(erreur) if erreur.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(erreur) => return Err(erreur),
+            };
+            hacheur.update(&tampon[..lus]);
+        }
+        Ok(Self::hexadecimal(&hacheur.finalize()))
+    }
+
+    /// Forme hexadécimale minuscule d'un condensat SHA-256 (partagée avec l'empreinte de contenu).
+    pub(crate) fn hexadecimal(digest: &[u8]) -> Self {
+        let mut texte = String::with_capacity(digest.len() * 2);
+        for octet in digest {
+            use fmt::Write as _;
+            let _ = write!(texte, "{octet:02x}");
+        }
+        Self(texte)
     }
 
     pub fn as_str(&self) -> &str {
@@ -88,5 +114,27 @@ mod tests {
     fn normalise_en_minuscules() {
         let haute = Empreinte::depuis_hex(&"A".repeat(64)).expect("hexadécimal valide");
         assert_eq!(haute.as_str(), "a".repeat(64));
+    }
+
+    #[test]
+    fn hache_un_fichier_comme_son_contenu() {
+        let dossier = std::env::temp_dir().join("kdocs-test-empreinte-fichier");
+        std::fs::create_dir_all(&dossier).expect("dossier de test");
+        let chemin = dossier.join("document.docx");
+        let contenu = b"contenu stable d'un document de travail".repeat(4096);
+        std::fs::write(&chemin, &contenu).expect("écriture du fichier de test");
+
+        let par_fichier = Empreinte::calculer_fichier(&chemin).expect("empreinte du fichier");
+        assert_eq!(par_fichier, Empreinte::calculer(&contenu));
+
+        std::fs::remove_file(&chemin).expect("nettoyage du fichier de test");
+        let _ = std::fs::remove_dir(&dossier);
+    }
+
+    #[test]
+    fn un_fichier_absent_est_une_erreur_nommee() {
+        let absent = std::env::temp_dir().join("kdocs-test-empreinte-absent.docx");
+        let _ = std::fs::remove_file(&absent);
+        assert!(Empreinte::calculer_fichier(&absent).is_err());
     }
 }

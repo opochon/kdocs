@@ -15,6 +15,23 @@ rust-version = "1.97"
 
 [workspace.dependencies]
 sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# ZIP en lecture seule, pour l'empreinte de contenu des paquets OOXML et ODF (docx, xlsx, odt…).
+# Licence MIT (https://docs.rs/zip/9.9.0/zip/), aucune GPL. Un seul décodeur : DEFLATE par zlib-rs
+# (Rust pur), le seul dont les paquets Office aient besoin avec Stored. Ni bzip2, ni zstd, ni zopfli.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# TLS : native-tls s'appuie sur SChannel sous Windows (magasin de certificats de l'entreprise),
+# jamais sur une bibliothèque embarquée. MIT/Apache, aucune GPL.
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 kdocs-core = { path = "crates/kdocs-core" }
 kdocs-mount-core = { path = "crates/kdocs-mount-core" }
 

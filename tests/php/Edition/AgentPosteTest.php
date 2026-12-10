@@ -57,6 +57,98 @@ final class AgentPosteTest extends TestCase
         self::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/', $archive['modifie_le']);
     }
 
+    public function testLeConnecteurAbsentNEstJamaisUnLienMort(): void
+    {
+        self::assertNull(
+            $this->agent()->connecteur(),
+            'sans manifeste publié, l’écran propose l’agent C# et nomme la cause',
+        );
+    }
+
+    public function testLeConnecteurPublieEstDecritParSonManifeste(): void
+    {
+        [$exe, $sha] = $this->publierConnecteur("MZ-connecteur-de-test\n", null);
+
+        $connecteur = $this->agent()->connecteur();
+
+        self::assertNotNull($connecteur);
+        self::assertSame($exe, $connecteur['chemin']);
+        self::assertSame(AgentPoste::NOM_CONNECTEUR, $connecteur['nom']);
+        self::assertSame('0.1.0', $connecteur['version']);
+        self::assertSame('Windows 10 ou ultérieur (64 bits)', $connecteur['systeme']);
+        self::assertSame($sha, $connecteur['sha256']);
+        self::assertSame(strlen("MZ-connecteur-de-test\n"), $connecteur['taille']);
+    }
+
+    public function testUnManifesteDontLEmpreinteNeCorrespondPasEstRefuse(): void
+    {
+        $this->publierConnecteur("MZ-connecteur-de-test\n", str_repeat('0', 64));
+
+        self::assertNull(
+            $this->agent()->connecteur(),
+            'un exécutable dont on ne peut pas prouver l’identité n’est jamais proposé',
+        );
+    }
+
+    public function testUnManifesteSansVersionEstRefuse(): void
+    {
+        $this->publierConnecteur("MZ-connecteur-de-test\n", null, ['version' => '']);
+
+        self::assertNull($this->agent()->connecteur());
+    }
+
+    /** Un manifeste écrit par un éditeur Windows peut porter un BOM : il reste lisible. */
+    public function testUnManifesteAvecBomEstLuQuandMeme(): void
+    {
+        $this->publierConnecteur("MZ-connecteur-de-test\n", null);
+        $chemin = $this->distribution . '/' . AgentPoste::NOM_MANIFESTE;
+        file_put_contents($chemin, "\xEF\xBB\xBF" . (string) file_get_contents($chemin));
+
+        self::assertNotNull($this->agent()->connecteur());
+    }
+
+    public function testLaCommandeDuConnecteurNePorteJamaisLeJeton(): void
+    {
+        $commande = $this->agent()->commandeConnecteur(
+            'https://ged.exemple.test/',
+            'CODE-UNIQUE',
+            'K7M-4QX',
+            'POSTE-03',
+        );
+
+        self::assertStringContainsString('kdocs-connecteur.exe installer', $commande);
+        self::assertStringContainsString('--serveur "https://ged.exemple.test"', $commande);
+        self::assertStringContainsString('--code "CODE-UNIQUE"', $commande);
+        self::assertStringContainsString('--verification "K7M-4QX"', $commande);
+        self::assertStringContainsString('--poste "POSTE-03"', $commande);
+        self::assertStringNotContainsString($this->jeton, $commande, 'le jeton d’appareil ne sort jamais');
+    }
+
+    /**
+     * Publie un exécutable et son manifeste. Rend le chemin et l'empreinte réelle.
+     *
+     * @param array<string, mixed> $remplacements champs du bloc « connecteur » à remplacer
+     * @return array{string, string}
+     */
+    private function publierConnecteur(string $contenu, ?string $sha256, array $remplacements = []): array
+    {
+        $exe = $this->distribution . '/' . AgentPoste::NOM_CONNECTEUR;
+        file_put_contents($exe, $contenu);
+        $bloc = array_merge([
+            'nom' => AgentPoste::NOM_CONNECTEUR,
+            'version' => '0.1.0',
+            'systeme' => 'Windows 10 ou ultérieur (64 bits)',
+            'taille' => strlen($contenu),
+            'sha256' => $sha256 ?? hash('sha256', $contenu),
+        ], $remplacements);
+        file_put_contents(
+            $this->distribution . '/' . AgentPoste::NOM_MANIFESTE,
+            (string) json_encode(['connecteur' => $bloc]),
+        );
+
+        return [$exe, (string) $bloc['sha256']];
+    }
+
     public function testLesAppareilsViennentDesJetonsKdocsActifsDuCompte(): void
     {
         $agent = $this->agent();

@@ -48,7 +48,13 @@ Décisions : `decision-coffre-local.md` (document de travail, auto-version, mont
    jamais d'écrasement » s'applique aux deux chemins.
 2. **Le document ouvert est en clair par choix** ; il est purgé après synchronisation. Ce qui reste
    chiffré, c'est le cache du montage secondaire.
-3. **La purge attend la fermeture d'Office** et la confirmation de l'empreinte par le serveur.
+3. **La purge attend la fermeture d'Office** et la confirmation du **contenu** par le serveur (pas
+   la simple ressemblance des octets : un réenregistrement réécrit les métadonnées du paquet). La
+   fermeture se constate par **plusieurs lectures exclusives réussies et espacées** (trois à deux
+   secondes), jamais sur une seule : Word relâche et reprend son verrou pendant un enregistrement.
+   Un fichier qu'aucune application n'a tenu n'est jamais purgé (correctif du 10.12.2026) : la
+   session attend le démarrage de l'application trois minutes par défaut, puis conserve le document
+   de travail et l'écrit au journal.
 4. **Aucune GPL** dans le produit (`docs/SECURITE.md`) ; LGPL admise par `tools/banc/licences.php`.
 5. **Chemins courts** pour le montage secondaire : `C:\K`, pas sous `C:\Users\…` (environ 30
    caractères gagnés) ; le document de travail, lui, vit dans `%LOCALAPPDATA%\K-Docs\Travail`.

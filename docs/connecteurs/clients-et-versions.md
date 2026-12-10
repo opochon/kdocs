@@ -38,9 +38,18 @@ aussi ce qui le rend petit et sans risque.
   Office, donc « fermer sans enregistrer » fonctionne toujours.
 - **À la réouverture**, c'est la dernière version qui est téléchargée, et elle est **consultable
   comme les autres** : aperçu, téléchargement, restauration.
-- **Zéro delta** : si l'empreinte du contenu est identique à la version précédente, **aucune version
-  n'est créée** ; le journal note « zéro delta » (compteur), et la passe suivante repart de là. Pas de
-  doublon, pas de bruit.
+- **Zéro delta** : l'égalité se juge sur l'**empreinte de contenu**, jamais sur les octets du
+  fichier. Word, Excel et LibreOffice réécrivent leurs métadonnées d'enregistrement (date de
+  modification, durée d'édition, révision) à chaque enregistrement : les octets changent toujours.
+  Pour un paquet OOXML (`docx`, `xlsm`, `pptx`…) ou ODF (`odt`, `ods`, `odp`), l'empreinte porte sur
+  les entrées du ZIP triées par nom (nom + contenu décompressé), **sans** les parties de métadonnées
+  d'enregistrement : `docProps/core.xml` et `docProps/app.xml` (ECMA-376 Part 2 §10.1.5 « Core
+  Properties Part » et Part 1 §15.2 « Extended Properties »), et `meta.xml` pour ODF (OASIS ODF 1.2
+  Part 1 §3.2 `<office:meta>`). Un réenregistrement sans changement donne donc la même empreinte :
+  **aucune version n'est créée**, le journal note « zéro delta », et le document de travail reste
+  purgeable. La version envoyée garde, elle, le SHA-256 des octets attendu par le serveur. Tout autre
+  format — et tout paquet que la bibliothèque ZIP ne sait pas lire — retombe sur le SHA-256 des
+  octets : jamais d'erreur bloquante, jamais de faux « zéro delta ».
 - **Rolling** : on garde **tous les enregistrements manuels** ; des autos, on ne garde que la
   **dernière de la session** (et la première comme point de reprise). Au-delà d'un seuil (N versions
   ou D jours), les autos intermédiaires sont compactées.
@@ -67,3 +76,25 @@ aussi ce qui le rend petit et sans risque.
 - Le mode « dossier » est-il le défaut, ou la lettre ?
 - Épinglage hors ligne automatique par dossier, ou geste explicite ?
 - Emplacement du cache : volume dédié ou dossier utilisateur ?
+
+## Ce qui est implémenté (lot `connecteur`, 10.12.2026)
+
+Le connecteur Rust n'est plus un squelette : il fait le trajet complet, sans pilote ni service.
+
+| Contrat ci-dessus | Où c'est appliqué |
+|---|---|
+| `kdocs://` strict | `kdocs_core::lien` + `kdocs-connecteur analyser` |
+| Installation sans droits administrateur | `HKCU\Software\Classes\kdocs`, copie dans `%LOCALAPPDATA%\K-Docs\Connecteur` |
+| Jeton d'appareil jamais en clair | `CryptProtectData` (portée utilisateur), fichier `jeton.bin` |
+| Document de travail en clair + purge | `%LOCALAPPDATA%\K-Docs\Travail\<id>`, purge après fermeture **durable** (trois lectures exclusives espacées) et confirmation (`kdocs_core::purge`) ; jamais si aucune application n'a tenu le fichier |
+| Une version par enregistrement, conflit = version parallèle | file d'envoi persistante, `version_base` transmise, réponse `conflit` du serveur |
+| Zéro delta | empreinte de **contenu** (OOXML/ODF : entrées triées, métadonnées d'enregistrement
+exclues ; sinon SHA-256 des octets) comparée à la dernière version connue, journal « zéro delta » |
+| Hors ligne, rien de perdu | entrées sur disque, instantané figé, renvoi ordonné avec la version rendue par le serveur |
+| Manifeste signé (nom, version, système, taille, SHA-256) | `dist/clients.json` écrit par `clients/publier.ps1`, lu et vérifié par `Ged\Edition\AgentPoste::connecteur` |
+| Deux liens sur « Appareils » | « Installer le connecteur » quand le manifeste est publié, sinon « Installer l'agent » (C#) |
+
+Reste : la **signature Authenticode** (obligatoire avant diffusion de parc) et l'**auto-version des
+5 minutes** prise sur une copie (`SaveCopyAs`/COM). Les oracles du client sont
+`clients/crates/kdocs-connecteur/tests/serveur_local.rs` (faux serveur HTTP local) et les tests
+unitaires des règles (`cargo test --all`, `clients\verifier.ps1`).

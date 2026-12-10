@@ -8,7 +8,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(erreur) => {
-            eprintln!("refus : {erreur:?}");
+            eprintln!("refus : {erreur}");
             ExitCode::from(2)
         }
     }

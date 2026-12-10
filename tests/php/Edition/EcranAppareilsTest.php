@@ -99,6 +99,56 @@ final class EcranAppareilsTest extends TestCase
         self::assertStringContainsString('Publiez l’agent', $corps);
     }
 
+    public function testLeConnecteurPublieEstServiAuTelechargement(): void
+    {
+        $contenu = "MZ-connecteur-" . $this->sel;
+        $this->publierConnecteur($contenu, hash('sha256', $contenu));
+        // La commande d'installation n'est affichée qu'avec un code d'appairage (une seule fois).
+        $this->verifierProfil();
+        $this->ecran()->ouvrirAppairage($this->requete('POST', '/reglages/appareils/appairage'), new Response());
+
+        $html = $this->rendre($this->requete('GET', '/reglages/appareils'));
+        self::assertStringContainsString('data-testid="appareils-installer-connecteur"', $html);
+        self::assertStringContainsString('data-testid="appareils-connecteur-etat"', $html);
+        self::assertStringContainsString('kdocs-connecteur.exe installer', $html, 'la commande est celle du connecteur');
+
+        $reponse = $this->ecran()->telechargerConnecteur(
+            $this->requete('GET', '/reglages/appareils/connecteur'),
+            new Response(),
+        );
+        self::assertSame(200, $reponse->getStatusCode());
+        self::assertStringContainsString(AgentPoste::NOM_CONNECTEUR, $reponse->getHeaderLine('Content-Disposition'));
+        self::assertSame('0.1.0', $reponse->getHeaderLine('X-Ged-Version'));
+        self::assertSame($contenu, (string) $reponse->getBody());
+    }
+
+    public function testLeConnecteurAbsentRendUneErreurNommeePasUnLienMort(): void
+    {
+        $reponse = $this->ecran()->telechargerConnecteur(
+            $this->requete('GET', '/reglages/appareils/connecteur'),
+            new Response(),
+        );
+        self::assertSame(404, $reponse->getStatusCode());
+        $corps = (string) $reponse->getBody();
+        self::assertStringContainsString('n’est pas publié', $corps);
+        self::assertStringContainsString('publier.ps1', $corps, 'la cause dit comment publier');
+    }
+
+    /** Publie un connecteur et son manifeste dans le dossier de distribution du test. */
+    private function publierConnecteur(string $contenu, string $sha256): void
+    {
+        file_put_contents($this->distribution . '/' . AgentPoste::NOM_CONNECTEUR, $contenu);
+        file_put_contents($this->distribution . '/' . AgentPoste::NOM_MANIFESTE, (string) json_encode([
+            'connecteur' => [
+                'nom' => AgentPoste::NOM_CONNECTEUR,
+                'version' => '0.1.0',
+                'systeme' => 'Windows 10 ou ultérieur (64 bits)',
+                'taille' => strlen($contenu),
+                'sha256' => $sha256,
+            ],
+        ]));
+    }
+
     public function testRevoquerUnAppareilCoupeSonAcces(): void
     {
         $appareil = $this->agent()->appareils($this->compteId, $this->identifiant)[0];

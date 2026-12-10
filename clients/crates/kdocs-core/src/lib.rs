@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod chiffrement;
+pub mod contenu;
 pub mod delta;
 pub mod empreinte;
 pub mod lien;

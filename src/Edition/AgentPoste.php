@@ -30,6 +30,12 @@ final class AgentPoste
     /** Nom de l'exécutable à l'intérieur du paquet. */
     public const NOM_EXE = 'Kdocs.AgentPoste.exe';
 
+    /** Nom de l'exécutable du connecteur Rust (binaire unique, sans installateur). */
+    public const NOM_CONNECTEUR = 'kdocs-connecteur.exe';
+
+    /** Manifeste de publication des clients (`dist/clients.json`) : version et SHA-256. */
+    public const NOM_MANIFESTE = 'clients.json';
+
     public function __construct(private readonly Config $config, private readonly Jetons $jetons)
     {
     }
@@ -63,6 +69,84 @@ final class AgentPoste
             'taille_lisible' => self::taille($taille),
             'modifie_le' => date('d.m.Y H:i', (int) filemtime($chemin)),
         ];
+    }
+
+    /**
+     * Le connecteur Rust réellement publié, ou `null` s'il ne l'est pas (aucun lien mort).
+     *
+     * Le manifeste `dist/clients.json` fait foi : il porte le nom, la version, la taille et
+     * l'empreinte SHA-256. Un manifeste absent, illisible, ou dont l'empreinte ne correspond pas au
+     * fichier publié est refusé — on ne propose jamais un exécutable dont on ne peut pas prouver
+     * l'identité.
+     *
+     * @return array{chemin:string, nom:string, version:string, systeme:string, taille:int, taille_lisible:string, sha256:string, modifie_le:string}|null
+     */
+    public function connecteur(): ?array
+    {
+        $dossier = $this->dossierDistribution();
+        $manifeste = $dossier . '/' . self::NOM_MANIFESTE;
+        if (!is_file($manifeste)) {
+            return null;
+        }
+        // Un manifeste copié depuis un éditeur Windows peut commencer par un BOM : il ne doit pas
+        // faire échouer la lecture.
+        $brut = (string) preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($manifeste));
+        $donnees = json_decode($brut, true);
+        if (!is_array($donnees)) {
+            error_log('[GEDv2 edition] dist/clients.json n’est pas un JSON valide');
+
+            return null;
+        }
+        $bloc = $donnees['connecteur'] ?? null;
+        if (!is_array($bloc)) {
+            return null;
+        }
+        $nom = (string) ($bloc['nom'] ?? self::NOM_CONNECTEUR);
+        $version = trim((string) ($bloc['version'] ?? ''));
+        $sha256 = strtolower(trim((string) ($bloc['sha256'] ?? '')));
+        $chemin = $dossier . '/' . $nom;
+        if ($version === '' || $sha256 === '' || !is_file($chemin)) {
+            return null;
+        }
+        $taille = (int) filesize($chemin);
+        if ($taille < 1) {
+            return null;
+        }
+        $reel = strtolower((string) hash_file('sha256', $chemin));
+        if (!hash_equals($sha256, $reel)) {
+            error_log('[GEDv2 edition] le connecteur publié ne correspond pas à son manifeste (SHA-256)');
+
+            return null;
+        }
+
+        return [
+            'chemin' => $chemin,
+            'nom' => $nom,
+            'version' => $version,
+            'systeme' => (string) ($bloc['systeme'] ?? 'Windows 10 ou ultérieur (64 bits)'),
+            'taille' => $taille,
+            'taille_lisible' => self::taille($taille),
+            'sha256' => $reel,
+            'modifie_le' => date('d.m.Y H:i', (int) filemtime($chemin)),
+        ];
+    }
+
+    /**
+     * Commande d'installation du connecteur Rust : elle porte le code d'appairage, jamais un jeton.
+     */
+    public function commandeConnecteur(string $serveur, string $code, string $verification, string $poste): string
+    {
+        $args = [
+            self::NOM_CONNECTEUR . ' installer',
+            '--serveur "' . rtrim(trim($serveur), '/') . '"',
+            '--code "' . trim($code) . '"',
+            '--verification "' . trim($verification) . '"',
+        ];
+        if (trim($poste) !== '') {
+            $args[] = '--poste "' . trim($poste) . '"';
+        }
+
+        return implode(' ', $args);
     }
 
     /**

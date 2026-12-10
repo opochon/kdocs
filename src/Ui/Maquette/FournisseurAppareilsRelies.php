@@ -49,6 +49,7 @@ final class FournisseurAppareilsRelies implements Fournisseur
 
         $appareils = [];
         $agent = null;
+        $connecteur = null;
         $appairage = null;
         $commande = '';
         $erreurLecture = null;
@@ -57,15 +58,25 @@ final class FournisseurAppareilsRelies implements Fournisseur
             $agentPoste = new AgentPoste($config, $jetons);
             $appareils = $agentPoste->appareils($compteId, $identifiant);
             $agent = $agentPoste->archive();
+            $connecteur = $agentPoste->connecteur();
             $appairage = (new CodeAppairage($config))->consommer($this->sessionId($requete));
             $serveur = $this->serveur($config, $requete);
             if ($appairage !== null) {
-                $commande = $agentPoste->commande(
-                    $serveur,
-                    (string) $appairage['code'],
-                    (string) $appairage['verification'],
-                    (string) gethostname(),
-                );
+                // Le connecteur Rust, quand il est publié, remplace l'agent C# : la commande
+                // affichée est celle du binaire réellement proposé au téléchargement.
+                $commande = $connecteur !== null
+                    ? $agentPoste->commandeConnecteur(
+                        $serveur,
+                        (string) $appairage['code'],
+                        (string) $appairage['verification'],
+                        (string) gethostname(),
+                    )
+                    : $agentPoste->commande(
+                        $serveur,
+                        (string) $appairage['code'],
+                        (string) $appairage['verification'],
+                        (string) gethostname(),
+                    );
             }
         } catch (Throwable $e) {
             // Une base ou un service indisponible est une cause NOMMÉE : l'écran
@@ -96,7 +107,9 @@ final class FournisseurAppareilsRelies implements Fournisseur
         return [
             'appareils' => $appareils,
             'agent' => $agent,
+            'connecteur' => $connecteur,
             'nom_archive' => AgentPoste::NOM_ARCHIVE,
+            'nom_connecteur' => AgentPoste::NOM_CONNECTEUR,
             'appairage' => $appairage,
             'commande' => $commande,
             'serveur' => $serveur,
@@ -107,6 +120,10 @@ final class FournisseurAppareilsRelies implements Fournisseur
                 'appareils.installer-lagent' => [
                     'href' => '/reglages/appareils/agent',
                     'testid' => 'appareils-installer-agent',
+                ],
+                'appareils.installer-le-connecteur' => [
+                    'href' => '/reglages/appareils/connecteur',
+                    'testid' => 'appareils-installer-connecteur',
                 ],
                 'appareils.creer-un-code-dappairage' => [
                     'action' => '/reglages/appareils/appairage',
