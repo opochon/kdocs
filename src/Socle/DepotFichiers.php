@@ -320,6 +320,12 @@ final class DepotFichiers implements Depot
      */
     public function purger(int $idDocument, string $auteur): void
     {
+        // Même réglage produit que `Archivage\Destruction` : la purge qui efface réellement est
+        // DÉSACTIVÉE PAR DÉFAUT (`DESTRUCTION_ACTIVE=0`). Le refus est nommé, rien n'est touché.
+        if ($this->config->get('DESTRUCTION_ACTIVE', '0') !== '1') {
+            throw new \RuntimeException('purge refusée : destruction légale désactivée par défaut (DESTRUCTION_ACTIVE=0) '
+                . '— aucun contenu n’a été effacé. Pour l’activer, posez DESTRUCTION_ACTIVE=1 dans la configuration de l’instance.');
+        }
         $ligne = $this->fiche($idDocument);
         if ($ligne === null) {
             throw new \RuntimeException("purge : document $idDocument inconnu");
