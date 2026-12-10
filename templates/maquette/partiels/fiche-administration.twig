@@ -32,16 +32,6 @@
 <label class="k-f kg-flex-1 kg-minw-140px">Libellé<input name="libelle"></label>
 <button class="k-btn" type="submit" data-testid="lien-enregistrer">Lier</button>
 </form>
-<details class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px">
-<summary class="kg-fw-600 kg-cursor-pointer" data-testid="onglet-relations">Relations typées</summary>
-<p class="kg-fs-12px kg-c-var-kg-text-2">Une relation relie ce document à un autre avec un type explicite (« avenant », « annexe »…). Le dossier fait foi : la relation est écrite dans les deux .meta.json.</p>
-<form method="post" action="/documents/{{ docId }}/relations" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-relation">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
-<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required></label>
-<label class="k-f kg-flex-1 kg-minw-140px">Type de relation<input name="type" placeholder="p. ex. avenant"></label>
-<button class="k-btn" type="submit" data-testid="relation-enregistrer">Créer la relation</button>
-</form>
-</details>
 <form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-interne">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
 <label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>
@@ -58,3 +48,32 @@
 <p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les actions de la fiche sont indisponibles.</p>
 {% endif %}
 </details>
+{% if docId > 0 %}
+{# Relations typées : onglet propre de la fiche (atteignable d'un clic, hors du volet « Plus d'actions »).
+   Le dossier fait foi : la relation est écrite dans les deux .meta.json. #}
+<details class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="panneau-relations">
+<summary class="kg-fw-600 kg-cursor-pointer" data-testid="onglet-relations">Relations typées</summary>
+{% if _relation_succes|default(false) %}<p class="kg-c-var-kg-text-2" data-testid="relation-succes">Relation enregistrée.</p>{% endif %}
+{% if _relation_erreur|default('') != '' %}<p class="kg-c-var-kg-danger" data-testid="relation-erreur">Relation refusée : {{ _relation_erreur }}</p>{% endif %}
+<p class="kg-fs-12px kg-c-var-kg-text-2">Une relation relie ce document à un autre avec un type explicite (« avenant », « annexe »…).</p>
+<form method="post" action="/documents/{{ docId }}/relations" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-relation">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
+<label class="k-f">Type de relation<select name="type" data-testid="relation-type">{% for t in _relations_types|default([]) %}<option value="{{ t.cle }}">{{ t.nom }}</option>{% endfor %}</select></label>
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required data-testid="relation-cible"></label>
+<button class="k-btn" type="submit" data-testid="relation-enregistrer">Lier</button>
+</form>
+<ul class="kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-8px" data-testid="panneau-relations-liste">
+{% for r in _relations|default([]) %}
+<li class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="relation-{{ r.id }}">
+<strong>{{ r.type_nom }}</strong>
+{% if r.cible_id %}<a href="/documents/{{ r.cible_id }}" data-testid="relation-{{ r.id }}-objet">{{ r.cible_titre }}</a>{% else %}<span data-testid="relation-{{ r.id }}-objet">{{ r.cible_titre }}</span>{% endif %}
+<span class="kg-c-var-kg-text-2">{{ r.sens == 'sortante' ? 'lie vers' : 'lié depuis' }} · {{ r.etat_libelle }}</span>
+<form method="post" action="/documents/{{ docId }}/relations"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="proprietaire" value="{{ r.proprietaire }}"><input type="hidden" name="relation" value="{{ r.id }}"><button class="k-btn" type="submit" data-testid="relation-retirer-{{ r.id }}">Retirer</button></form>
+{% if r.nature == 'sous-objet' %}<form method="post" action="/documents/{{ docId }}/relations"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="detacher"><input type="hidden" name="proprietaire" value="{{ r.proprietaire }}"><input type="hidden" name="cible" value="{{ r.cible }}"><button class="k-btn" type="submit" data-testid="relation-detacher-{{ r.id }}">Détacher</button></form>{% endif %}
+</li>
+{% else %}
+<li class="kg-c-var-kg-text-2" data-testid="relations-vides">Aucune relation.</li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
