@@ -67,6 +67,9 @@ struct Observation {
     empreinte: String,
 }
 
+/// Cadence du signal qui prolonge l'ouverture côté serveur (bail de `Edition\Ouvertures` : 10 min).
+pub const SIGNAL_S: u64 = 300;
+
 /// Session ouverte pour un document.
 pub struct Session {
     document: u32,
@@ -76,6 +79,7 @@ pub struct Session {
     client: Arc<dyn ClientEdition>,
     file: GestionnaireFileEnvoi,
     journal: JournalPartage,
+    horloge: HorlogePartagee,
     /// Dernière empreinte connue du serveur (ou dernière livrée).
     derniere_empreinte: String,
     /// Dernière version confirmée par le serveur.
@@ -84,6 +88,8 @@ pub struct Session {
     observation: Option<Observation>,
     /// Vrai dès qu'Office n'est plus détecté comme tenant le document.
     ferme: bool,
+    /// Instant du dernier signal d'ouverture envoyé (le bail serveur dure 10 minutes).
+    dernier_signal_ms: u64,
 }
 
 impl Session {
@@ -156,10 +162,12 @@ impl Session {
             client,
             file,
             journal,
+            horloge,
             derniere_empreinte: telechargement.empreinte,
             version: telechargement.version,
             observation: None,
             ferme: false,
+            dernier_signal_ms: etat_local.ouvert_le_ms,
         })
     }
 
@@ -384,7 +392,7 @@ impl Session {
         })
     }
 
-    /// Boucle de veille : bloque jusqu'à la fermeture d'Office (ou jusqu'à `arret`).
+    /// Boucle de veille : bloque jusqu'à la fermeture d'Office.
     pub fn veiller(&mut self) -> Result<Option<Bilan>, ErreurCli> {
         // Une seule lecture au départ : le document vient d'être téléchargé.
         self.observation = signature(&self.chemin).map(|(longueur, date)| Observation {
@@ -399,8 +407,28 @@ impl Session {
                 Controle::Disparu | Controle::Ferme => return Ok(Some(self.terminer()?)),
                 Controle::EnCours | Controle::Enregistre | Controle::ZeroDelta => {}
             }
+            self.prolonger_ouverture();
             self.purger_orphelins();
             std::thread::sleep(CADENCE);
+        }
+    }
+
+    /// Repousse le bail d'ouverture côté serveur (10 minutes) toutes les 5 minutes.
+    ///
+    /// Sans ce battement, la fiche cesserait d'afficher « en cours d'édition » au bout de dix
+    /// minutes alors que l'utilisateur travaille encore. Un échec est nommé, jamais bloquant.
+    fn prolonger_ouverture(&mut self) {
+        let maintenant = self.horloge.millis();
+        if maintenant.saturating_sub(self.dernier_signal_ms) < SIGNAL_S * 1_000 {
+            return;
+        }
+        self.dernier_signal_ms = maintenant;
+        if let Err(erreur) = self.client.signaler(self.document, Geste::Signal) {
+            self.journal.noter(
+                Niveau::Avertissement,
+                "ouverture",
+                &format!("signal de maintien non enregistré : {erreur}"),
+            );
         }
     }
 
@@ -483,7 +511,6 @@ fn signature(chemin: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
 mod tests {
     use super::*;
     use crate::file_envoi::GestionnaireFileEnvoi;
-    use crate::horloge::HorlogePartagee;
     use crate::journal::JournalMemoire;
     use crate::serveur::{Appairage, Depot, ErreurServeur, Telechargement};
     use std::sync::Mutex;
@@ -614,8 +641,24 @@ mod tests {
         racine: PathBuf,
         emplacements: Emplacements,
         journal: Arc<JournalMemoire>,
-        horloge: HorlogePartagee,
+        horloge: Arc<HorlogeDeBanc>,
         client: Arc<ClientDeBanc>,
+    }
+
+    /// Horloge de banc : avance à la demande (rejouer cinq minutes sans attendre).
+    struct HorlogeDeBanc(std::sync::atomic::AtomicU64);
+
+    impl crate::horloge::Horloge for HorlogeDeBanc {
+        fn millis(&self) -> u64 {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl HorlogeDeBanc {
+        fn avancer(&self, millis: u64) {
+            self.0
+                .fetch_add(millis, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 
     impl Banc {
@@ -628,7 +671,9 @@ mod tests {
                 racine,
                 emplacements,
                 journal: Arc::new(JournalMemoire::default()),
-                horloge: Arc::new(crate::horloge::HorlogeSysteme),
+                horloge: Arc::new(HorlogeDeBanc(std::sync::atomic::AtomicU64::new(
+                    1_700_000_000_000,
+                ))),
                 client: ClientDeBanc::nouveau(contenu),
             }
         }
@@ -728,6 +773,35 @@ mod tests {
         assert_eq!(bilan.envois_en_attente, 1);
         assert!(session.chemin().is_file(), "le travail est conservé");
         assert!(banc.journal.contient("CONSERVÉ"));
+
+        banc.nettoyer();
+    }
+
+    /** Le bail d'ouverture serveur dure 10 minutes : le connecteur le repousse toutes les 5. */
+    #[test]
+    fn l_ouverture_est_prolongee_toutes_les_cinq_minutes() {
+        let banc = Banc::nouveau("maintien", b"version 1");
+        let mut session = banc.session();
+        assert_eq!(banc.client.gestes(), vec![Geste::Ouverture]);
+
+        // Un premier tour sans attente ne renvoie pas de signal.
+        session.controler(true).expect("contrôle");
+        session.prolonger_ouverture();
+        assert_eq!(banc.client.gestes(), vec![Geste::Ouverture]);
+
+        // Cinq minutes plus tard, le bail est repoussé.
+        banc.horloge.avancer(300_000);
+        session.prolonger_ouverture();
+        assert_eq!(
+            banc.client.gestes(),
+            vec![Geste::Ouverture, Geste::Signal],
+            "l’ouverture est maintenue côté serveur"
+        );
+
+        // Deux tours dans la même minute n'en renvoient pas deux.
+        banc.horloge.avancer(1_000);
+        session.prolonger_ouverture();
+        assert_eq!(banc.client.gestes().len(), 2);
 
         banc.nettoyer();
     }
