@@ -69,6 +69,43 @@
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px-20px" data-testid="instantanes-restaurer">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Revenir à un instant</h2>
 <p class="kg-fs-13px kg-c-var-kg-text-2">Choisissez un instantané du dépôt : « Parcourir » montre son contenu sans rien restaurer.</p>
+{# DÉPÔT SÉPARÉ (lot restauration-depot) : les états ANTÉRIEURS que la veille garantit hors GED — la
+   version d'avant une modification faite hors application et le contenu d'un fichier disparu — avec
+   leur date et leur empreinte, chacun restaurable par un POST réel. Le contenu déjà en place n'est
+   pas listé (ce n'est pas un état à retrouver). Aucune ligne inventée : liste vide = état nommé. #}
+<section class="kg-d-flex kg-dir-column kg-gap-8px kg-border-t-1px-solid-var-kg-border kg-pt-12px" data-testid="instantanes-depot-separe">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Revenir sur un changement fait hors GED</h2>
+<p class="kg-fs-13px kg-c-var-kg-text-2 kg-m-0">Le dépôt séparé conserve chaque contenu par son empreinte sha256. Restaurer copie d’abord le fichier en place, écrit un temporaire puis renomme, et vérifie l’empreinte ; un fichier disparu revient à son emplacement d’origine, jamais par-dessus un autre.</p>
+<form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-end kg-wrap-wrap kg-m-0" data-testid="formulaire-depot-separe">
+<input type="hidden" name="onglet" value="restaurer">
+<label class="k-f">Chemin exact<input name="chemin" value="{{ _meta.depot_separe.chemin|default('') }}" class="kg-h-32px" data-testid="depot-separe-chemin"></label>
+<label class="k-f">ou dossier<input name="dossier" value="{{ _meta.depot_separe.dossier|default('') }}" class="kg-h-32px" data-testid="depot-separe-dossier"></label>
+<button class="k-btn kg-h-32px" type="submit" data-testid="depot-separe-lister">Lister</button>
+</form>
+{% if _meta.depot_separe.erreur|default('') != '' %}<p role="alert" class="kg-fs-13px kg-m-0" data-testid="depot-separe-erreur">{{ _meta.depot_separe.erreur }}</p>{% endif %}
+{% if _meta.depot_separe.entrees|default([])|length == 0 %}
+<p class="kg-fs-13px kg-m-0" data-testid="depot-separe-vide">Aucune version antérieure ni fichier disparu pour ce filtre : rien à restaurer. Lancez un relevé du dépôt surveillé pour constater les changements faits hors GED.</p>
+{% else %}
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+{% for e in _meta.depot_separe.entrees %}<div class="kg-d-flex kg-gap-10px kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px kg-items-center" data-testid="depot-separe-entree-{{ loop.index }}">
+<span class="kg-badge kg-badge--info">{{ e.libelle }}</span>
+<span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ e.chemin }}">{{ e.chemin }}</span>
+<span class="kg-c-var-kg-text-2">{{ e.date_affichage }}</span>
+<span class="kg-c-var-kg-text-2 kg-font-variant-numeric-tabular-nums" title="sha256 {{ e.empreinte }}">{{ e.empreinte_courte }}</span>
+<form method="post" action="/depot-fileserver/restaurer" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{# Le geste n'agit que sur confirmation explicite (`Module::confirme`) : un POST forgé sans ce
+   champ est refusé et l'erreur est nommée à l'écran. #}
+<input type="hidden" name="confirmation" value="1">
+<input type="hidden" name="empreinte" value="{{ e.empreinte }}">
+<input type="hidden" name="chemin" value="{{ e.chemin }}">
+<input type="hidden" name="dossier" value="{{ _meta.depot_separe.dossier|default('') }}">
+<button class="k-btn kg-h-28px" type="submit" data-testid="depot-separe-restaurer-{{ loop.index }}"{% if not e.restaurable %} disabled{% endif %}>Restaurer cette version</button>
+</form>
+</div>{% endfor %}
+</div>
+{% endif %}
+</section>
 {% if _meta.instantanes|default([])|length == 0 %}
 <p class="kg-fs-13px" data-testid="instantanes-restaurer-vide">Aucun instantané dans le dépôt : prenez-en un avant de vouloir revenir en arrière.</p>
 {% else %}

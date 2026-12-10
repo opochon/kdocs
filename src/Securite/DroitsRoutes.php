@@ -266,6 +266,8 @@ final class DroitsRoutes
         'POST /depot-fileserver/deposer' => 'application:administrer',
         'POST /depot-fileserver/scanner' => 'application:administrer',
         'POST /depot-fileserver/verifier' => 'application:administrer',
+        // Lot restauration-depot : restaurer un contenu du dépôt séparé ÉCRIT dans le fonds.
+        'POST /depot-fileserver/restaurer' => 'application:administrer',
         'POST /depot-fileserver/exporter' => 'application:administrer',
         'POST /depot-fileserver/source' => 'application:administrer',
         'POST /depot-fileserver/veille' => 'application:administrer',

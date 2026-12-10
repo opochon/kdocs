@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ui\Maquette;
 
 use Ged\Config;
+use Ged\DepotFileserver\Restauration;
 use Ged\Instantanes\EcranInstantanes;
 use Ged\Ui\Ecrans;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -36,11 +37,14 @@ final class FournisseurInstantanes implements Fournisseur
     /**
      * `$service` (lot v5-brancher-admin2) permet à l'oracle d'injecter un
      * exécuteur d'instantanés factice ; en production le service est construit
-     * depuis la racine.
+     * depuis la racine. `$restauration` (lot restauration-depot) donne l'onglet
+     * « Revenir » : ce que le dépôt séparé garantit, et de quoi le remettre en
+     * place depuis l'écran.
      */
     public function __construct(
         private readonly ?string $racine = null,
         private readonly ?EcranInstantanes $service = null,
+        private readonly ?Restauration $restauration = null,
     ) {
     }
 
@@ -58,6 +62,21 @@ final class FournisseurInstantanes implements Fournisseur
         } catch (Throwable $e) {
             // Une source absente est NOMMÉE dans `_meta` ; l'écran reste rendable.
             $erreur = 'instantanés indisponibles : ' . $e->getMessage();
+        }
+
+        // Onglet « Revenir à un instant » : ce que le DÉPÔT SÉPARÉ garantit (versions conservées,
+        // fichiers disparus hors GED, avec date et empreinte) et de quoi les remettre en place. Lu
+        // seulement sur cet onglet : l'activité ne paie pas le parcours des correspondances.
+        $depotSepare = ['chemin' => '', 'dossier' => '', 'entrees' => [], 'erreur' => null];
+        if ((string) ($donnees['onglet'] ?? $query['onglet'] ?? '') === 'restaurer') {
+            try {
+                $depotSepare = ($this->restauration ?? Restauration::depuisConfig($config))->inventaire(
+                    (string) ($query['chemin'] ?? ''),
+                    (string) ($query['dossier'] ?? ''),
+                );
+            } catch (Throwable $e) {
+                $depotSepare['erreur'] = 'dépôt séparé illisible : ' . $e->getMessage();
+            }
         }
 
         $frise = (array) ($donnees['frise'] ?? []);
@@ -129,9 +148,13 @@ final class FournisseurInstantanes implements Fournisseur
             'ticks' => $ticks,
             'ev' => $ev,
             '_meta' => [
-                'erreur' => $erreur,
+                'erreur' => $erreur ?? (is_string($query['erreur'] ?? null) ? (string) $query['erreur'] : ''),
                 'rows' => $rows,
-                'message' => (string) ($donnees['message'] ?? ''),
+                // Retour du geste (restauration depuis le dépôt séparé, prise d'instantané) : rendu
+                // par le SERVEUR, y compris quand le service des instantanés est indisponible.
+                'message' => (string) (($donnees['message'] ?? '') !== '' ? $donnees['message']
+                    : (is_string($query['succes'] ?? null) ? $query['succes'] : '')),
+                'depot_separe' => $depotSepare,
                 'audit' => (array) ($donnees['audit'] ?? []),
                 'pastilles' => (array) ($donnees['pastilles'] ?? []),
                 'onglet' => (string) ($donnees['onglet'] ?? 'activite'),

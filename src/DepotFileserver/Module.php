@@ -110,6 +110,36 @@ final class Module
             }
         });
 
+        // RESTAURATION depuis le dépôt séparé (onglet « Revenir » de l'écran Instantanés) : le
+        // contenu conservé revient à son emplacement d'origine. Le service copie d'abord le fichier
+        // vivant, écrit un temporaire puis renomme, vérifie l'empreinte et journalise ; un fichier
+        // disparu n'est jamais recouvert (`Restauration`). Le message de résultat est rendu par le
+        // serveur, jamais inventé par le script.
+        $app->post('/depot-fileserver/restaurer', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            if (!self::confirme($req)) {
+                return self::rediriger($rep, '/instantanes', [
+                    'onglet' => 'restaurer', 'erreur' => 'Restauration : confirmation absente.',
+                ], false);
+            }
+            $corps = $req->getParsedBody();
+            $empreinte = is_array($corps) ? trim((string) ($corps['empreinte'] ?? '')) : '';
+            $chemin = is_array($corps) ? trim((string) ($corps['chemin'] ?? '')) : '';
+            $dossier = is_array($corps) ? trim((string) ($corps['dossier'] ?? '')) : '';
+            $retour = ['onglet' => 'restaurer'];
+            if ($dossier !== '') {
+                $retour['dossier'] = $dossier;
+            }
+            try {
+                $bilan = Restauration::depuisConfig($config)->restaurer($empreinte, $chemin, self::auteur($req));
+
+                return self::rediriger($rep, '/instantanes', $retour + ['succes' => $bilan['message']], false);
+            } catch (Throwable $e) {
+                error_log('[GEDv2 depot-fileserver] POST /depot-fileserver/restaurer : ' . $e->getMessage());
+
+                return self::rediriger($rep, '/instantanes', $retour + ['erreur' => 'Restauration : ' . $e->getMessage()], false);
+            }
+        });
+
         $app->post('/depot-fileserver/exporter', function (Requete $req, Reponse $rep) use ($config): Reponse {
             if (!self::confirme($req)) {
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Export : confirmation absente.']);
@@ -169,6 +199,15 @@ final class Module
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Veille : ' . $e->getMessage()]);
             }
         });
+    }
+
+    /** Auteur de l'action, lu dans la session : le journal d'audit nomme toujours qui a restauré. */
+    private static function auteur(Requete $req): string
+    {
+        $session = $req->getAttribute('ged.session');
+        $auteur = is_array($session) ? trim((string) ($session['utilisateur'] ?? '')) : '';
+
+        return $auteur !== '' ? $auteur : 'inconnu';
     }
 
     /** Le geste n'agit que sur confirmation explicite : une charge malveillante ne déclenche jamais un scan. */
