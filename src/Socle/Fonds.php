@@ -6,9 +6,6 @@ namespace Ged\Socle;
 
 use Ged\Config;
 use PDO;
-use RecursiveCallbackFilterIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 
 /**
  * Lecture du fonds (V2-04). Deux chemins, deux usages :
@@ -37,8 +34,9 @@ final class Fonds
      * Tous les documents vivants du fonds, par chemin croissant (ordre stable, déterministe).
      *
      * @param PDO|null $pdo index optionnel : identifiants stables des documents rangés par l'application
-     * @return list<array{id:int, chemin:string, nom:string, titre:string, type:?string, emetteur:?string,
-     *               date:?string, montant:?float, etiquettes:list<string>, champs:array<string, mixed>}>
+     * @return list<array{id:int, chemin:string, nom:string, fichier:string, multi:bool, pieces:list<string>,
+     *               titre:string, type:?string, emetteur:?string, date:?string, montant:?float,
+     *               etiquettes:list<string>, champs:array<string, mixed>}>
      */
     public function tous(?PDO $pdo = null): array
     {
@@ -46,9 +44,12 @@ final class Fonds
         $docs = [];
         foreach ($this->fichiers() as $relatif) {
             $absolu = $this->racine . '/' . $relatif;
-            $meta = is_file("$absolu.meta.json")
-                ? (json_decode((string) file_get_contents("$absolu.meta.json"), true) ?: [])
-                : Fichiers::metaMinimale(basename($relatif));
+            // Objet multi-fichiers : ses métadonnées vivent DANS le dossier (`.meta.json`).
+            $meta = MultiFichiers::estDossier($absolu)
+                ? (MultiFichiers::lireMeta($absolu) ?? MultiFichiers::metaMinimale($absolu))
+                : (is_file("$absolu.meta.json")
+                    ? (json_decode((string) file_get_contents("$absolu.meta.json"), true) ?: [])
+                    : Fichiers::metaMinimale(basename($relatif)));
 
             $docs[] = $this->fiche($meta, $relatif, $ids[$relatif] ?? null);
         }
@@ -64,8 +65,9 @@ final class Fonds
      * `absent_depuis` (reconstructeur, F12). Le dossier fait foi AU POINT D'USAGE : le document
      * retenu est relu de son `.meta.json`, et `parId` exige son fichier avant toute écriture.
      *
-     * @return list<array{id:int, chemin:string, nom:string, titre:string, type:?string, emetteur:?string,
-     *               date:?string, montant:?float, etiquettes:list<string>, champs:array<string, mixed>}>
+     * @return list<array{id:int, chemin:string, nom:string, fichier:string, multi:bool, pieces:list<string>,
+     *               titre:string, type:?string, emetteur:?string, date:?string, montant:?float,
+     *               etiquettes:list<string>, champs:array<string, mixed>}>
      */
     public function indexes(PDO $pdo): array
     {
@@ -96,8 +98,9 @@ final class Fonds
                 $trouve = $ligne->fetch();
                 if ($trouve !== false) {
                     $chemin = str_replace('\\', '/', (string) $trouve['chemin_relatif']);
-                    if (!is_file($this->racine . '/' . $chemin)) {
-                        return null;   // le dossier fait foi : sans fichier, pas de document
+                    $absolu = $this->racine . '/' . $chemin;
+                    if (!is_file($absolu) && !MultiFichiers::estDossier($absolu)) {
+                        return null;   // le dossier fait foi : sans fichier (ni objet multi-fichiers), pas de document
                     }
 
                     return $this->fiche(json_decode((string) $trouve['meta'], true) ?: [], $chemin, (int) $trouve['id']);
@@ -147,16 +150,29 @@ final class Fonds
      * Une fiche de document, de la même forme qu'elle vienne du `.meta.json` ou de sa copie indexée.
      *
      * @param array<string, mixed> $meta métadonnées canoniques (le dossier fait foi, l'index en est la copie)
-     * @return array{id:int, chemin:string, nom:string, titre:string, type:?string, emetteur:?string,
-     *               date:?string, montant:?float, etiquettes:list<string>, champs:array<string, mixed>}
+     * @return array{id:int, chemin:string, nom:string, fichier:string, multi:bool, pieces:list<string>,
+     *               titre:string, type:?string, emetteur:?string, date:?string, montant:?float,
+     *               etiquettes:list<string>, champs:array<string, mixed>}
      */
     private function fiche(array $meta, string $relatif, ?int $id): array
     {
+        // Objet MULTI-FICHIERS : le document est le DOSSIER ; `nom`/`fichier` désignent la pièce
+        // principale et `pieces` la liste lue du dossier (le dossier fait foi, pas l'index).
+        $absolu = $this->racine . '/' . $relatif;
+        $multi = is_dir($absolu) && MultiFichiers::estDossier($absolu);
+        $principal = $multi ? MultiFichiers::principal($absolu) : null;
+        $titreDefaut = $principal !== null
+            ? pathinfo($principal, PATHINFO_FILENAME)
+            : pathinfo($relatif, PATHINFO_FILENAME);
+
         return [
             'id' => $id ?? (is_numeric($meta['id'] ?? null) ? (int) $meta['id'] : 0),
             'chemin' => $relatif,
-            'nom' => basename($relatif),
-            'titre' => (string) ($meta['titre'] ?? pathinfo($relatif, PATHINFO_FILENAME)),
+            'nom' => $principal ?? basename($relatif),
+            'fichier' => $principal ?? basename($relatif),
+            'multi' => $multi,
+            'pieces' => $multi ? MultiFichiers::fichiers($absolu) : [],
+            'titre' => (string) ($meta['titre'] ?? $titreDefaut),
             'type' => isset($meta['type']) && is_string($meta['type']) ? $meta['type'] : null,
             'emetteur' => isset($meta['emetteur']) && is_string($meta['emetteur']) ? $meta['emetteur'] : null,
             'date' => isset($meta['date']) && is_string($meta['date']) ? $meta['date'] : null,
@@ -168,35 +184,14 @@ final class Fonds
     }
 
     /**
-     * Chemins relatifs (séparateurs /) de tous les documents du fonds, triés.
+     * Chemins relatifs (séparateurs /) de tous les documents du fonds, triés. Un dossier `multi.*`
+     * compte pour UN document : ses pièces ne sont jamais listées séparément.
      *
      * @return list<string>
      */
     private function fichiers(): array
     {
-        if (!is_dir($this->racine)) {
-            return [];
-        }
-        $fichiers = [];
-        $it = new RecursiveIteratorIterator(
-            new RecursiveCallbackFilterIterator(
-                new RecursiveDirectoryIterator($this->racine, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME),
-                // Annexes (dossiers cachés : .versions, .corbeille, .apercu…), .meta.json et poubelles d'OS.
-                static function (string $chemin): bool {
-                    $nom = basename($chemin);
-
-                    return !str_starts_with($nom, '.') && !str_ends_with($nom, '.meta.json') && !Fichiers::estInterne($nom);
-                }
-            )
-        );
-        foreach ($it as $chemin) {
-            if (is_file($chemin)) {
-                $fichiers[] = str_replace('\\', '/', substr($chemin, strlen($this->racine) + 1));
-            }
-        }
-        sort($fichiers);
-
-        return $fichiers;
+        return array_keys(MultiFichiers::parcourir($this->racine));
     }
 
     /**

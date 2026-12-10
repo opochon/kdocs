@@ -124,11 +124,19 @@ final class DepotFichiers implements Depot
     public function enregistrer(string $cheminRelatif, array $meta, ?string $absolu = null): int
     {
         $absolu ??= $this->cheminAbsolu($cheminRelatif);
+        // Objet MULTI-FICHIERS : l'index décrit le DOSSIER, mais l'empreinte, la taille et le type
+        // sont ceux de la PIÈCE PRINCIPALE (le contenu du document) ; `nom` porte son nom.
+        $multi = MultiFichiers::estDossier($absolu);
+        $source = $multi ? MultiFichiers::cheminPrincipal($absolu) : $absolu;
+        if ($source === null || !is_file($source)) {
+            throw new \RuntimeException("index : contenu introuvable pour $cheminRelatif");
+        }
+        $nom = $multi ? (MultiFichiers::principal($absolu) ?? basename($cheminRelatif)) : basename($cheminRelatif);
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
         $this->db->createCommand('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, '
             . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
-            [1 => $cheminRelatif, basename($cheminRelatif), Fichiers::empreinte($absolu), (int) filesize($absolu),
-                Fichiers::mime($absolu), Fichiers::json($meta), ...$valeurs])->execute();
+            [1 => $cheminRelatif, $nom, Fichiers::empreinte($source), (int) filesize($source),
+                Fichiers::mime($source), Fichiers::json($meta), ...$valeurs])->execute();
 
         $id = (int) $this->db->getLastInsertId();
         // Rattachement au dossier de droits (secteur Droits/Sécurité, lot R1) : sans lui, la garde
@@ -299,12 +307,14 @@ final class DepotFichiers implements Depot
         }
         $relatif = (string) $ligne['chemin_relatif'];
         $absoluCorbeille = $this->cheminCorbeille($relatif);
-        if (!is_file($absoluCorbeille)) {
+        if (!is_file($absoluCorbeille) && !MultiFichiers::estDossier($absoluCorbeille)) {
             throw new \RuntimeException("restauration : fichier introuvable dans la corbeille ($relatif)");
         }
         $absolu = Fichiers::deplacerAvecAnnexes($absoluCorbeille, $this->cheminAbsolu($relatif));
+        // Un objet multi-fichiers restaure son DOSSIER entier : `nom` reste celui de sa pièce principale.
+        $nom = MultiFichiers::estDossier($absolu) ? (MultiFichiers::principal($absolu) ?? basename($absolu)) : basename($absolu);
         $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL'
-            . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), basename($absolu), $idDocument])->execute();
+            . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), $nom, $idDocument])->execute();
         $this->rattacherDossierDeDroits($relatif);
     }
 

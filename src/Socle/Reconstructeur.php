@@ -70,6 +70,19 @@ final class Reconstructeur
      */
     private function indexer(string $relatif, string $absolu): array
     {
+        // Objet MULTI-FICHIERS : le document est le dossier, l'index porte la pièce principale, la
+        // liste des pièces et la signature du dossier. Les versions vivent PAR PIÈCE dans
+        // `.versions/<pièce>/` (fichiers) : rien à poser dans `document_versions`, donc rien à
+        // reconstruire — et la reconstruction rend exactement le même index.
+        if (MultiFichiers::estDossier($absolu)) {
+            $meta = MultiFichiers::metaIndex(
+                MultiFichiers::lireMeta($absolu) ?? MultiFichiers::metaMinimale($absolu),
+                $absolu,
+            );
+
+            return [$this->depot->enregistrer($relatif, $meta, $absolu), 0];
+        }
+
         $meta = is_file("$absolu.meta.json") ? (json_decode((string) file_get_contents("$absolu.meta.json"), true) ?: [])
             : Fichiers::metaMinimale(basename($relatif));
         $id = $this->depot->enregistrer($relatif, $meta, $absolu);
@@ -90,29 +103,13 @@ final class Reconstructeur
     }
 
     /**
-     * Les fichiers documents d'une racine (règles de l'indexeur : internes et `.meta.json` exclus).
+     * Les documents d'une racine (règles de l'indexeur : internes et `.meta.json` exclus). Un dossier
+     * `multi.*` est UN document, et ses pièces ne sont jamais rendues séparément.
      *
      * @return array<string, string> chemin relatif => chemin absolu
      */
     private function lireFonds(string $racine): array
     {
-        $fichiers = [];
-        if (!is_dir($racine)) {
-            return $fichiers;
-        }
-        $it = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
-            new \RecursiveDirectoryIterator($racine, \FilesystemIterator::SKIP_DOTS),
-            static fn (\SplFileInfo $f) => !Fichiers::estInterne($f->getFilename()),
-        ));
-        foreach ($it as $f) {
-            /** @var \SplFileInfo $f */
-            if ($f->isFile() && !str_ends_with($f->getFilename(), '.meta.json')) {
-                $absolu = str_replace('\\', '/', $f->getPathname());
-                $fichiers[substr($absolu, strlen($racine) + 1)] = $absolu;
-            }
-        }
-        ksort($fichiers);
-
-        return $fichiers;
+        return MultiFichiers::parcourir($racine);
     }
 }

@@ -201,17 +201,19 @@ final class Fichiers
     /**
      * Un nom encore libre dans un dossier : « nom », « nom-2 », « nom-3 »… Le premier essai ne
      * regarde ni `.meta.json` ni `.versions/` : ils suivent leur fichier, ils n'occupent pas un nom.
+     * Un DOSSIER qui porte déjà le nom l'occupe aussi (objet multi-fichiers : la restauration ne
+     * renomme jamais le dossier d'un autre document).
      */
     public static function nomDisponible(string $dossier, string $nom): string
     {
-        if (!is_file("$dossier/$nom")) {
+        if (!is_file("$dossier/$nom") && !is_dir("$dossier/$nom")) {
             return $nom;
         }
         $base = pathinfo($nom, PATHINFO_FILENAME);
         $extension = pathinfo($nom, PATHINFO_EXTENSION);
         for ($i = 2; ; $i++) {
             $essai = $extension !== '' ? "$base-$i.$extension" : "$base-$i";
-            if (!is_file("$dossier/$essai")) {
+            if (!is_file("$dossier/$essai") && !is_dir("$dossier/$essai")) {
                 return $essai;
             }
         }

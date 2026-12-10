@@ -27,6 +27,14 @@ final class MultiFichiers
 {
     public const PREFIXE = 'multi.';
 
+    /** Vrai si le CHEMIN RELATIF est celui d'un objet (`multi.<nom>`, nom non vide), sans toucher au disque. */
+    public static function estChemin(string $relatif): bool
+    {
+        $base = basename(str_replace('\\', '/', rtrim($relatif, '/\\')));
+
+        return str_starts_with($base, self::PREFIXE) && strlen($base) > strlen(self::PREFIXE);
+    }
+
     /** Vrai si `$absolu` est un dossier `multi.<nom>` non vide en fichiers visibles. */
     public static function estDossier(string $absolu): bool
     {
@@ -112,5 +120,199 @@ final class MultiFichiers
     public static function cheminMeta(string $absolu): string
     {
         return rtrim($absolu, '/\\') . '/.meta.json';
+    }
+
+    /**
+     * Métadonnées d'un objet lues du disque : `<dossier>/.meta.json` ; null si absentes ou illisibles.
+     * (Un fichier ordinaire garde `<fichier>.meta.json`, lu par `Fichiers::lireMeta`.)
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function lireMeta(string $absolu): ?array
+    {
+        $fichier = self::cheminMeta($absolu);
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $decode = json_decode((string) file_get_contents($fichier), true);
+
+        return is_array($decode) ? $decode : null;
+    }
+
+    /**
+     * Métadonnées minimales d'un objet sans `.meta.json` : le titre est le nom de la PIÈCE PRINCIPALE
+     * (sans extension), jamais le nom du dossier (`multi.` n'est pas un titre lisible).
+     *
+     * @return array{titre: string}
+     */
+    public static function metaMinimale(string $absolu): array
+    {
+        $principal = self::principal($absolu);
+        $titre = $principal !== null ? pathinfo($principal, PATHINFO_FILENAME) : self::nomObjet($absolu);
+
+        return ['titre' => $titre];
+    }
+
+    /**
+     * Métadonnées de l'INDEX d'un objet : les clés du `.meta.json` (le dossier fait foi) PLUS ce que
+     * l'index doit porter pour décrire l'objet sans rouvrir ses pièces — `fichier` (pièce principale),
+     * `pieces` (liste triée) et `signature` (taille/date de chaque pièce). Rien n'est écrit dans le
+     * `.meta.json` : ces trois clés sont reconstructibles depuis le dossier seul.
+     *
+     * @param array<string, mixed> $meta
+     * @return array<string, mixed>
+     */
+    public static function metaIndex(array $meta, string $absolu): array
+    {
+        $principal = self::principal($absolu);
+        if ($principal === null) {
+            return $meta;
+        }
+        $meta['fichier'] = $principal;
+        $meta['pieces'] = self::fichiers($absolu);
+        $meta['signature'] = self::signature($absolu);
+
+        return $meta;
+    }
+
+    /**
+     * Signature composite de l'objet : nom, taille et date de modification de chaque pièce. Un ajout,
+     * un retrait ou une réécriture — même à taille égale — la change ; deux relevés identiques la
+     * laissent identique. Sert à l'indexeur (stabilité) et à l'index (détection d'un changement).
+     */
+    public static function signature(string $absolu): string
+    {
+        $lignes = [];
+        foreach (self::fichiers($absolu) as $nom) {
+            $chemin = rtrim($absolu, '/\\') . '/' . $nom;
+            $lignes[] = $nom . '|' . (string) (@filesize($chemin) ?: 0) . '|' . (string) (@filemtime($chemin) ?: 0);
+        }
+
+        return hash('sha256', implode("\n", $lignes));
+    }
+
+    /**
+     * Les pièces de l'objet, principale en tête, avec ce que la fiche affiche. `versions` compte les
+     * archives réellement présentes dans `.versions/<pièce>/` (jamais un nombre inventé).
+     *
+     * @return list<array{nom:string, principal:bool, chemin:string, taille:int, mime:string, versions:int}>
+     */
+    public static function pieces(string $absolu): array
+    {
+        $racine = rtrim($absolu, '/\\');
+        $principal = self::principal($absolu);
+        $pieces = [];
+        foreach (self::fichiers($absolu) as $nom) {
+            $chemin = $racine . '/' . $nom;
+            $pieces[] = [
+                'nom' => $nom,
+                'principal' => $nom === $principal,
+                'chemin' => $chemin,
+                'taille' => (int) (@filesize($chemin) ?: 0),
+                'mime' => Fichiers::mime($chemin),
+                'versions' => count(self::versionsPiece($chemin)),
+            ];
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * Archives de versions d'une PIÈCE : `.versions/<pièce>/vNNN_*.ext` (même modèle que celui du
+     * fichier simple, appliqué pièce par pièce). Triées par nom.
+     *
+     * @return list<string> chemins absolus
+     */
+    public static function versionsPiece(string $absoluPiece): array
+    {
+        $dossier = Fichiers::dossierVersions($absoluPiece);
+        $archives = array_values(array_filter(glob($dossier . '/v*') ?: [],
+            static fn (string $f): bool => (bool) preg_match('#/v\d{3}_[0-9a-f]+#', str_replace('\\', '/', $f))));
+        sort($archives);
+
+        return $archives;
+    }
+
+    /**
+     * Archive le contenu ACTUEL d'une pièce comme version suivante, si ce contenu n'est pas déjà
+     * archivé (adressage par empreinte). Rend le numéro posé, ou null quand il n'y avait rien à
+     * faire. Le mécanisme est celui du Socle (`Fichiers::archiver`) : nom `vNNN_<empreinte8>.<ext>`,
+     * aucun service, aucun format propriétaire.
+     */
+    public static function archiverPiece(string $absoluPiece): ?int
+    {
+        if (!is_file($absoluPiece)) {
+            return null;
+        }
+        $empreinte = Fichiers::empreinte($absoluPiece);
+        $prefixe = substr($empreinte, 0, 8);
+        $numero = 1;
+        foreach (self::versionsPiece($absoluPiece) as $archive) {
+            if (str_contains(basename($archive), '_' . $prefixe)) {
+                return null;   // ce contenu a déjà son archive : jamais de doublon
+            }
+            if (preg_match('#/v(\d{3,})_#', str_replace('\\', '/', $archive), $m) === 1) {
+                $numero = max($numero, (int) $m[1] + 1);
+            }
+        }
+        Fichiers::archiver($absoluPiece, $numero, $empreinte);
+
+        return $numero;
+    }
+
+    /** Archive chaque pièce qui ne l'est pas encore ; rend le nombre de versions posées. */
+    public static function assurerVersions(string $absolu): int
+    {
+        $posees = 0;
+        foreach (self::fichiers($absolu) as $nom) {
+            if (self::archiverPiece(rtrim($absolu, '/\\') . '/' . $nom) !== null) {
+                ++$posees;
+            }
+        }
+
+        return $posees;
+    }
+
+    /**
+     * Parcours du fonds : chemin relatif => chemin absolu. Un dossier `multi.<nom>` non vide est UN
+     * document (son dossier), et l'itérateur n'entre JAMAIS dedans : ses pièces ne sont pas des
+     * documents séparés. Les fichiers internes (point initial, `.meta.json`, temporaires) sont exclus.
+     *
+     * @return array<string, string>
+     */
+    public static function parcourir(string $racine): array
+    {
+        $racine = rtrim(str_replace('\\', '/', $racine), '/');
+        $documents = [];
+        if (is_dir($racine)) {
+            self::descendre($racine, '', $documents);
+        }
+        ksort($documents);
+
+        return $documents;
+    }
+
+    /** @param array<string, string> $documents */
+    private static function descendre(string $racine, string $relatif, array &$documents): void
+    {
+        $absolu = $relatif === '' ? $racine : $racine . '/' . $relatif;
+        $noms = scandir($absolu) ?: [];
+        sort($noms, SORT_NATURAL | SORT_FLAG_CASE);
+        foreach ($noms as $nom) {
+            if ($nom === '.' || $nom === '..' || Fichiers::estInterne($nom) || str_ends_with($nom, '.meta.json')) {
+                continue;
+            }
+            $cheminRelatif = $relatif === '' ? $nom : $relatif . '/' . $nom;
+            $cheminAbsolu = $absolu . '/' . $nom;
+            if (is_dir($cheminAbsolu)) {
+                if (self::estDossier($cheminAbsolu)) {
+                    $documents[$cheminRelatif] = $cheminAbsolu;   // l'objet : une seule entrée, aucune descente
+                    continue;
+                }
+                self::descendre($racine, $cheminRelatif, $documents);
+                continue;
+            }
+            $documents[$cheminRelatif] = $cheminAbsolu;
+        }
     }
 }
