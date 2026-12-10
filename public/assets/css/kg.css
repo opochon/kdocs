@@ -1367,3 +1367,10 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 /* L'attribut HTML `hidden` prime sur les classes de disposition (voiles, volets, panneaux). */
 [hidden] { display: none !important; }
 
+
+/* Menu de LIGNE dans un tableau : le panneau s'ouvre DANS la cellule (jamais sous une autre ligne). */
+.kg-table .kg-menu--ligne .kg-menu__liste {
+  position: static;
+  margin-top: 4px;
+  box-shadow: none;
+}
