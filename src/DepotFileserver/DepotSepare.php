@@ -128,6 +128,64 @@ final class DepotSepare
     }
 
     /**
+     * Contenus conservés, avec l'emplacement d'origine auquel ils correspondent : c'est ce que le
+     * dépôt séparé peut RENDRE, sans le relire ni le réécrire.
+     *
+     * `$chemin` filtre sur un emplacement exact, `$dossier` sur un dossier et ses descendants
+     * (séparateurs `/`, comme les chemins du manifeste) ; sans filtre, tout le dépôt est listé.
+     * Le parcours est borné par `$limite` : l'écran n'a jamais besoin de charger un fonds entier en
+     * mémoire pour afficher les derniers contenus garantis.
+     *
+     * @return list<array{empreinte:string, chemin_origine:string, taille:int, vu_le:?string,
+     *                     meta:array<string,mixed>, objet_present:bool}>
+     */
+    public function versions(?string $chemin = null, ?string $dossier = null, int $limite = 2000): array
+    {
+        $dossier = $dossier !== null ? rtrim(str_replace('\\', '/', $dossier), '/') : null;
+        $versions = [];
+        foreach (glob($this->racine() . '/correspondance/*.json') ?: [] as $fichier) {
+            $contenu = file_get_contents($fichier);
+            $donnees = $contenu === false ? null : json_decode($contenu, true);
+            if (!is_array($donnees)) {
+                continue;
+            }
+            $empreinte = (string) ($donnees['empreinte'] ?? '');
+            if ($empreinte === '') {
+                continue;
+            }
+            $meta = is_array($donnees['meta'] ?? null) ? $donnees['meta'] : [];
+            $taille = (int) ($donnees['taille'] ?? 0);
+            $present = $this->aCopie($empreinte);
+            foreach (is_array($donnees['vues'] ?? null) ? $donnees['vues'] : [] as $vue) {
+                if (!is_array($vue)) {
+                    continue;
+                }
+                $origine = (string) ($vue['chemin_origine'] ?? '');
+                if ($origine === '' || ($chemin !== null && $origine !== $chemin)) {
+                    continue;
+                }
+                if ($dossier !== null && $dossier !== '' && $origine !== $dossier
+                    && !str_starts_with($origine, $dossier . '/')) {
+                    continue;
+                }
+                $versions[] = [
+                    'empreinte' => $empreinte,
+                    'chemin_origine' => $origine,
+                    'taille' => (int) ($vue['taille'] ?? $taille),
+                    'vu_le' => isset($vue['vu_le']) ? (string) $vue['vu_le'] : null,
+                    'meta' => $meta,
+                    'objet_present' => $present,
+                ];
+                if (count($versions) >= $limite) {
+                    return $versions;
+                }
+            }
+        }
+
+        return $versions;
+    }
+
+    /**
      * Emplacements d'origine connus pour une empreinte : « où est parti ce fichier ».
      *
      * @return list<string>
