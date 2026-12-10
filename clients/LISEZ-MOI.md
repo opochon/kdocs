@@ -28,7 +28,9 @@ kdocs-connecteur.exe kdocs://ouvrir/42
   ouvert par l'application associée ; chaque enregistrement part en version avec sa version de base.
 - File d'envoi persistante : hors ligne, rien n'est perdu ; au retour, renvoi dans l'ordre, avec la
   version rendue par le serveur. Un conflit devient une version parallèle, jamais un écrasement ; un
-  contenu identique est un « zéro delta » (aucune version).
+  contenu identique est un « zéro delta » (aucune version). L'égalité se juge sur l'**empreinte de
+  contenu** (`kdocs_core::contenu`) : pour un docx, un xlsx, un pptx, un odt… les métadonnées
+  d'enregistrement que l'application réécrit (dates, durée d'édition, révision) ne comptent pas.
 - Purge du document de travail seulement après fermeture d'Office **et** confirmation du serveur
   (`kdocs_core::purge`). Sans confirmation, le document reste sur le poste et le journal le nomme.
 - Journal lisible : `%LOCALAPPDATA%\K-Docs\Connecteur\journal.log`.
@@ -42,7 +44,8 @@ document reste « non enregistré » côté Office), et la **signature Authentic
 
 ## Socle partagé
 
-- `kdocs-core` : empreinte SHA-256 (la même que le serveur), décision « créer une version / zéro
+- `kdocs-core` : empreinte SHA-256 des octets (la même que le serveur), **empreinte de contenu** des
+  paquets OOXML/ODF (métadonnées d'enregistrement exclues) qui décide du « créer une version / zéro
   delta », rolling, purge, analyse stricte de `kdocs://`, coffre, révocation.
 - `kdocs-mount-core` : point de montage (lettre ou dossier, racine de volume refusée), emplacement du
   cache (toujours chiffré).

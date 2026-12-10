@@ -48,7 +48,8 @@ Décisions : `decision-coffre-local.md` (document de travail, auto-version, mont
    jamais d'écrasement » s'applique aux deux chemins.
 2. **Le document ouvert est en clair par choix** ; il est purgé après synchronisation. Ce qui reste
    chiffré, c'est le cache du montage secondaire.
-3. **La purge attend la fermeture d'Office** et la confirmation de l'empreinte par le serveur. La
+3. **La purge attend la fermeture d'Office** et la confirmation du **contenu** par le serveur (pas
+   la simple ressemblance des octets : un réenregistrement réécrit les métadonnées du paquet). La
    fermeture se constate par **plusieurs lectures exclusives réussies et espacées** (trois à deux
    secondes), jamais sur une seule : Word relâche et reprend son verrou pendant un enregistrement.
    Un fichier qu'aucune application n'a tenu n'est jamais purgé (correctif du 10.12.2026) : la

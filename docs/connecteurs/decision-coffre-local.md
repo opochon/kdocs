@@ -82,7 +82,9 @@ chiffré.
 
 ## Oracles
 
-1. `Ctrl+S` → version, empreinte identique.
+1. `Ctrl+S` après une modification → version, contenu identique à celui du document de travail ;
+   `Ctrl+S` sans changement → **zéro delta**, aucune version, journal à l'appui (l'empreinte de
+   contenu ignore les métadonnées d'enregistrement du paquet).
 2. Auto-version à 5 min : version marquée `auto`, document toujours « non enregistré » côté Word,
    « fermer sans enregistrer » fonctionne encore.
 3. Hors ligne : deux enregistrements, redémarrage, reprise, ordre conservé, rien d'écrasé.
