@@ -6,6 +6,7 @@ namespace Ged\Tests\Socle;
 
 use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use Ged\Socle\Indexeur;
 use PHPUnit\Framework\TestCase;
 
@@ -156,6 +157,9 @@ final class IndexeurTest extends TestCase
         $rel = '2026/divers/Emetteur_a_identifier/Titre déposé.pdf';
         $meta = $this->meta($rel);
         $meta['titre'] = 'Titre corrigé à la main';
+        // Modification HORS application : l'attribut caché tombe d'abord, sinon Windows refuse
+        // l'écriture directe dans le `.meta.json`.
+        Fichiers::decacher($this->racine . '/fonds/' . $rel . '.meta.json');
         file_put_contents($this->racine . '/fonds/' . $rel . '.meta.json',
             json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 

@@ -229,6 +229,9 @@ final class ChampsTest extends TestCase
         $absolu = $this->racine . '/fonds/' . $chemin;
         $meta = json_decode((string) file_get_contents($absolu . '.meta.json'), true) ?: [];
         $meta['champs']['echeance'] = '2026-11-15';
+        // Modification HORS application : l'attribut caché tombe d'abord, sinon Windows refuse
+        // l'écriture directe dans le `.meta.json`.
+        \Ged\Socle\Fichiers::decacher($absolu . '.meta.json');
         file_put_contents($absolu . '.meta.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
         $indexeur = new Indexeur($this->config);

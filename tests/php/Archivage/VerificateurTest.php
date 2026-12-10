@@ -80,6 +80,9 @@ final class VerificateurTest extends TestCase
         $absolu = $this->absolu($id);
         $meta = json_decode((string) file_get_contents($absolu . '.meta.json'), true) ?: [];
         $meta['titre'] = 'Titre réécrit hors application';
+        // Une VRAIE modification hors application commence par retirer l'attribut caché : sous Windows,
+        // écrire directement dans un `.meta.json` caché échoue (« Permission denied », CreateFileW).
+        \Ged\Socle\Fichiers::decacher($absolu . '.meta.json');
         file_put_contents($absolu . '.meta.json', json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
         $bilan = (new Verificateur($this->racine))->verifierFonds();

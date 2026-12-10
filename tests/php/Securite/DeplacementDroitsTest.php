@@ -358,6 +358,9 @@ final class DeplacementDroitsTest extends TestCase
         $meta['type'] = $type;
         $this->pdo->prepare('UPDATE documents SET meta = ? WHERE id = ?')
             ->execute([(string) json_encode($meta, JSON_UNESCAPED_UNICODE), $id]);
+        // Simulation d'une modification HORS application : l'attribut caché tombe d'abord, sinon Windows
+        // refuse l'écriture directe dans le `.meta.json`.
+        \Ged\Socle\Fichiers::decacher($this->racine . '/' . $chemin . '.meta.json');
         file_put_contents($this->racine . '/' . $chemin . '.meta.json', (string) json_encode($meta, JSON_UNESCAPED_UNICODE));
     }
 
