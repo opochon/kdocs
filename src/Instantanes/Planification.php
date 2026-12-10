@@ -125,7 +125,10 @@ final class Planification
 
     public function ligneCron(string $frequence): string
     {
-        $commande = 'cd ' . escapeshellarg($this->config->racine()) . ' && ' . escapeshellarg(PHP_BINARY)
+        // La configuration de l'instance (`GED_ENV`) voyage AVEC la commande : une tâche cron hérite
+        // d'un environnement minimal et lirait sinon le `.env` du dépôt de code, donc un autre fonds.
+        $commande = 'cd ' . escapeshellarg($this->config->racine()) . ' && '
+            . $this->config->prefixeEnvironnementCron() . escapeshellarg(PHP_BINARY)
             . ' tools/instantanes/prendre.php';
         $planification = match ($frequence) {
             'horaire' => '0 * * * *',
@@ -139,7 +142,8 @@ final class Planification
     /** Relevé comparatif court : aucun démon, la ligne cron suffit sur hébergement mutualisé. */
     public function ligneReleve(): string
     {
-        return self::RELEVE_CRON . ' cd ' . escapeshellarg($this->config->racine()) . ' && ' . escapeshellarg(PHP_BINARY)
+        return self::RELEVE_CRON . ' cd ' . escapeshellarg($this->config->racine()) . ' && '
+            . $this->config->prefixeEnvironnementCron() . escapeshellarg(PHP_BINARY)
             . ' tools/instantanes/relever.php';
     }
 
@@ -153,14 +157,29 @@ final class Planification
         return 'GED\\' . $this->config->get('DB_NAME', 'gedv2') . '-surveillance';
     }
 
+    /**
+     * Commande d'une tâche Windows : configuration d'instance d'abord (`cmd /c set "GED_ENV=…" && …`),
+     * puis le programme. Sans instance, la commande reste celle d'avant.
+     *
+     * @param string $script chemin relatif à la racine, séparateurs `/`
+     */
+    private function commandeWindows(string $script): string
+    {
+        $commande = '"' . PHP_BINARY . '" "' . rtrim(str_replace('/', '\\', $this->config->racine()), '\\')
+            . '\\' . str_replace('/', '\\', $script) . '"';
+        $prefixe = $this->config->prefixeEnvironnementCmd();
+
+        return $prefixe === '' ? $commande : 'cmd /c ' . $prefixe . $commande;
+    }
+
     private function commandeScript(): string
     {
-        return '"' . PHP_BINARY . '" "' . $this->config->racine() . '\\tools\\instantanes\\prendre.php"';
+        return $this->commandeWindows('tools/instantanes/prendre.php');
     }
 
     private function commandeReleve(): string
     {
-        return '"' . PHP_BINARY . '" "' . $this->config->racine() . '\\tools\\instantanes\\relever.php"';
+        return $this->commandeWindows('tools/instantanes/relever.php');
     }
 
     /** @return list<string> */
