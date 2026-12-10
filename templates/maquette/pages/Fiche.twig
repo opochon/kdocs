@@ -44,7 +44,7 @@
 {% endif %}
 {% if tAcces %}
 <div class="kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités du dossier <strong>2026 › Contrat</strong></div>
-{% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span class="kg-avatar--m {{ a.coul|fond }}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span></div>{% endfor %}
+{% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span class="kg-avatar--m {{ a.coul|fond }}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span>{% if a.etat %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="partage-etat-{{ loop.index0 }}">{{a.etat}}</span>{% endif %}</div>{% endfor %}
 <button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>
 {% endif %}
 {% if tActivite %}

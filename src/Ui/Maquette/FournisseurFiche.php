@@ -282,19 +282,30 @@ final class FournisseurFiche implements Fournisseur
      * le libellé réel de l'index est conservé (« compte #12 »).
      *
      * @param array<string, mixed> $document
-     * @return list<array{nom:string, niveau:string, ini:string, coul:string}>
+     * @return list<array{nom:string, niveau:string, etat:string, ini:string, coul:string}>
      */
     private function acces(array $document): array
     {
         $acces = [];
         $index = 0;
         foreach ((array) ($document['partages'] ?? []) as $partage) {
-            if (!is_array($partage) || ($partage['revoque_le'] ?? null) !== null) {
+            if (!is_array($partage)) {
                 continue;
             }
             $cible = (string) ($partage['cible'] ?? '');
             $nom = $this->nomCible($cible);
             $type = (string) ($partage['type'] ?? '');
+            // Un partage révoqué ou expiré RESTE listé avec son état daté : il n'est pas actif, mais
+            // l'écran ne le cache pas (le journal et la décision restent lisibles).
+            $revoque = $partage['revoque_le'] ?? null;
+            $expire = $partage['expire_le'] ?? null;
+            $etat = '';
+            if (is_string($revoque) && $revoque !== '') {
+                $etat = 'révoqué le ' . self::quand($revoque);
+            } elseif (is_string($expire) && $expire !== '' && strtotime($expire) !== false
+                && (int) strtotime($expire) < time()) {
+                $etat = 'expiré le ' . self::quand($expire);
+            }
             $acces[] = [
                 'nom' => $nom,
                 'niveau' => match (true) {
@@ -302,6 +313,7 @@ final class FournisseurFiche implements Fournisseur
                     $type === 'externe' => 'Lien externe',
                     default => 'Lecture',
                 },
+                'etat' => $etat,
                 'ini' => Contexte::initiales($nom),
                 'coul' => self::COULEURS[$index % count(self::COULEURS)],
             ];

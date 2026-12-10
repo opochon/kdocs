@@ -87,6 +87,13 @@ final class FournisseurMetadonnees implements Fournisseur
                 'test_regle' => (string) ($donnees['testRegle'] ?? ''),
                 'test_pieces' => (int) ($donnees['testPieces'] ?? 0),
                 'regle_modifiee' => (string) ($donnees['regleModifiee'] ?? ''),
+                // Étiquettes RÉELLES (actives et en veille) et leur parenté : l'onglet « Étiquettes »
+                // garde son administration dans le cadre unique (création, couleur, parent, veille).
+                'etiquettes' => is_array($donnees['etiquettes'] ?? null)
+                    ? array_values(array_filter($donnees['etiquettes'], 'is_array')) : [],
+                'parents_etiquette' => is_array($donnees['parentsEtiquettePossibles'] ?? null)
+                    ? array_values(array_filter($donnees['parentsEtiquettePossibles'], 'is_array')) : [],
+                'couleur_etiquette' => (string) ($donnees['couleurEtiquetteDefaut'] ?? '#8aa1b1'),
             ],
         ];
     }

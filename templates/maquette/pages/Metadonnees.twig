@@ -59,8 +59,39 @@
 </div>
 {% endif %}
 </section>
+{% elseif _meta.onglet|default('types') == 'etiquettes' %}
+{# �tiquettes R�ELLES (mod�le Paperless Tag) : cr�ation avec couleur et parent�, renommage,
+   recoloration, changement de parent et mise en veille. Une �tiquette n'est jamais supprim�e. #}
+<section data-testid="etiquettes-admin" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">�tiquettes</h2>
+<div data-testid="etiquettes-liste" class="kg-d-flex kg-dir-column kg-gap-6px">
+{% if _meta.etiquettes|default([])|length == 0 %}
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Aucune �tiquette enregistr�e pour le moment.</p>
+{% else %}
+{% for e in _meta.etiquettes %}
+<div class="kg-d-flex kg-gap-10px kg-items-center kg-wrap-wrap kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px" data-testid="etiquette-{{ e.id }}">
+<span class="kg-puce" data-testid="etiquette-couleur-{{ e.id }}" data-couleur="{{ e.couleur|default('#8aa1b1') }}"></span>
+<span class="kg-fw-600 kg-flex-1 kg-minw-120px">{{ e.nom }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">parent : {% if e.parent %}{% for p in _meta.etiquettes %}{% if p.id == e.parent %}{{ p.nom }}{% endif %}{% endfor %}{% else %}racine{% endif %}</span>
+<span class="kg-badge {{ e.actif|default(true) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}" data-testid="etiquette-etat-{{ e.id }}">{{ e.actif|default(true) ? 'active' : 'en veille' }}</span>
+<form method="post" action="/metadonnees/etiquette" class="kg-d-flex kg-gap-6px kg-items-center kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="renommer"><input type="hidden" name="id" value="{{ e.id }}"><input name="nom" value="{{ e.nom }}" aria-label="Nouveau nom" class="kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-6px"><button class="k-btn kg-h-28px" type="submit" data-testid="etiquette-renommer-{{ e.id }}">Renommer</button></form>
+<form method="post" action="/metadonnees/etiquette" class="kg-d-flex kg-gap-6px kg-items-center kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="couleur"><input type="hidden" name="id" value="{{ e.id }}"><input type="color" name="couleur" value="{{ e.couleur|default('#8aa1b1') }}" aria-label="Couleur" class="kg-h-28px kg-w-40px"><button class="k-btn kg-h-28px" type="submit" data-testid="etiquette-couleur-enregistrer-{{ e.id }}">Couleur</button></form>
+<form method="post" action="/metadonnees/etiquette" class="kg-d-flex kg-gap-6px kg-items-center kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="parent"><input type="hidden" name="id" value="{{ e.id }}"><select name="parent" aria-label="Parent" class="kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px"><option value="0">racine</option>{% for p in _meta.parents_etiquette|default([]) %}{% if p.id != e.id %}<option value="{{ p.id }}"{% if e.parent == p.id %} selected{% endif %}>{{ p.nom }}</option>{% endif %}{% endfor %}</select><button class="k-btn kg-h-28px" type="submit" data-testid="etiquette-parent-enregistrer-{{ e.id }}">Parent</button></form>
+<form method="post" action="/metadonnees/etiquette" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="actif"><input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="valeur" value="{{ e.actif|default(true) ? '0' : '1' }}"><button class="k-btn kg-h-28px" type="submit" data-testid="etiquette-{{ e.id }}-basculer">{{ e.actif|default(true) ? 'Mettre en veille' : 'R�activer' }}</button></form>
+</div>
+{% endfor %}
 {% endif %}
-{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances'] %}
+</div>
+<form method="post" action="/metadonnees/etiquette" data-testid="formulaire-etiquette" class="kg-d-flex kg-gap-10px kg-items-flex-end kg-wrap-wrap kg-p-10px-12px kg-bg-var-kg-surface-2 kg-r-4px">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<label class="k-f kg-flex-1 kg-minw-180px">Nom<input name="nom" data-testid="etiquette-nom" required></label>
+<label class="k-f">Couleur<input type="color" name="couleur" value="{{ _meta.couleur_etiquette|default('#8aa1b1') }}" data-testid="etiquette-couleur"></label>
+<label class="k-f">Parent<select name="parent" data-testid="etiquette-parent"><option value="0">racine</option>{% for p in _meta.parents_etiquette|default([]) %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></label>
+<button class="k-btn k-pri" type="submit" data-testid="etiquette-ajouter">Ajouter l'�tiquette</button>
+</form>
+</section>
+{% endif %}
+{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes'] %}
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
 <div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}">+ Type</button><input aria-label="Filtrer les types" placeholder="Filtrer" class="kg-flex-1 kg-minw-0 kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>

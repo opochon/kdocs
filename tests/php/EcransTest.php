@@ -120,7 +120,7 @@ final class EcransTest extends TestCase
      */
     public function testApplicationDiagnostiqueLeMoteurDeRetouche(): void
     {
-        [, $html] = $this->get('/application?classique=1');
+        [, $html] = $this->get('/application');
         self::assertStringContainsString('data-testid="reglage-editeur-pdf"', $html);
         self::assertStringContainsString('PyMuPDF', $html);
     }
@@ -134,7 +134,7 @@ final class EcransTest extends TestCase
      */
     public function testLesEcransExposentLesReferentielsEtLaHierarchieDEtiquettes(): void
     {
-        [, $application] = $this->get('/application?classique=1');
+        [, $application] = $this->get('/application');
         foreach (['reglage-referentiels', 'formulaire-emetteur', 'emetteur-ajouter', 'emetteurs-liste',
             'formulaire-emplacement', 'emplacement-ajouter', 'emplacements-liste',
             'formulaire-configuration', 'configuration-titre', 'configuration-enregistrer'] as $testid) {
@@ -189,12 +189,27 @@ final class EcransTest extends TestCase
         self::assertStringNotContainsString('ARC-2026-00412', $html);
     }
 
+    /**
+     * Le panneau des accès de la fiche NOMME les états d'un partage : un partage révoqué ou expiré
+     * n'est pas caché, il est listé avec sa date. Le gabarit transposé porte le marqueur d'état, et le
+     * fournisseur calcule le libellé depuis les dates RÉELLES de la collaboration.
+     */
     public function testPanneauPartagesNommeLesEtatsRevoqueEtExpire(): void
     {
-        $gabarit = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/ecrans/document.twig');
+        $fournisseur = new \Ged\Ui\Maquette\FournisseurFiche(dirname(__DIR__, 2));
+        $methode = new \ReflectionMethod($fournisseur, 'acces');
+        $acces = $methode->invoke($fournisseur, ['partages' => [
+            ['cible' => 'compte #1', 'type' => 'interne', 'revoque_le' => null, 'expire_le' => null],
+            ['cible' => 'lien externe', 'type' => 'externe', 'revoque_le' => '2026-11-01 10:00:00', 'expire_le' => null],
+            ['cible' => 'lien externe', 'type' => 'externe', 'revoque_le' => null, 'expire_le' => '2020-01-01 00:00:00'],
+        ]]);
 
-        self::assertStringContainsString('révoqué le', $gabarit);
-        self::assertStringContainsString('expiré le', $gabarit);
+        self::assertCount(3, $acces, 'révoqué ou expiré : listé, jamais caché');
+        self::assertSame('', $acces[0]['etat'], 'un partage vivant n\'a pas d\'état');
+        self::assertStringContainsString('révoqué le', $acces[1]['etat']);
+        self::assertStringContainsString('expiré le', $acces[2]['etat']);
+
+        $gabarit = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/maquette/pages/Fiche.twig');
         self::assertStringContainsString('data-testid="partage-etat-', $gabarit);
     }
 

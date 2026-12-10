@@ -26,13 +26,20 @@ final class DocumentsApiTest extends TestCase
 {
     use SupportJonctions;
 
+    /** RANGEMENT du processus avant un oracle de DÉPLACEMENT (rendu à la fin du test). */
+    private string|false|null $rangementAvant = null;
+
     protected function setUp(): void
     {
+        $this->rangementAvant = null;
         $this->setUpJonctions();
     }
 
     protected function tearDown(): void
     {
+        if ($this->rangementAvant !== null) {
+            $this->rangementAvant === false ? putenv('RANGEMENT') : putenv('RANGEMENT=' . $this->rangementAvant);
+        }
         $this->tearDownJonctions();
     }
 
@@ -149,6 +156,10 @@ final class DocumentsApiTest extends TestCase
 
     public function testEcritureModifieLesMetadonneesEtRefuseLeDeplacementSansDroit(): void
     {
+        // Le refus de déplacement prouve le contrôle F10 : il n'a de sens qu'en mode GABARIT, le seul
+        // où une mise à jour peut effectivement changer le chemin (sur_place ne déplace jamais rien).
+        $this->rangementAvant = getenv('RANGEMENT');
+        putenv('RANGEMENT=gabarit');
         $app = Kernel::creer(dirname(__DIR__, 3));
         $donnees = $this->compteEtDossiers();
         $id = $this->deposerDans($donnees['ecriture'], 'Titre initial', 'meta-' . $this->sel, 'Emetteur');

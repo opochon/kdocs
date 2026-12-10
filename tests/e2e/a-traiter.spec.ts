@@ -109,6 +109,19 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
     await expect(page.getByTestId('file-a-traiter')).toContainText('Facture oracle 1');
     await expect(page.getByTestId(`file-item-${prep.ids[0]}`)).toHaveAttribute('aria-current', 'true');
 
+    // Récapitulatif EN HAUT : état de stockage réel, raison du non-classement, et actions immédiates.
+    const recap = page.getByTestId('atraiter-recap');
+    await expect(recap).toBeVisible();
+    await expect(page.getByTestId('atraiter-etat')).toContainText('déjà dans le fonds');
+    await expect(page.getByTestId('atraiter-pourquoi-pas-classe')).toContainText('Pourquoi pas encore classée');
+    await expect(recap.getByTestId('action-valider')).toBeVisible();
+    await expect(recap.getByTestId('action-passer')).toBeVisible();
+    await expect(recap.getByTestId('action-ecarter')).toBeVisible();
+    // Les actions sont AU-DESSUS du détail du classement (travail rapide sans faire défiler).
+    const yRecap = (await recap.boundingBox())?.y ?? 0;
+    const ySuggere = (await page.getByTestId('bloc-suggere').boundingBox())?.y ?? 0;
+    expect(yRecap, 'le récapitulatif précède le détail').toBeLessThan(ySuggere);
+
     // « Classement proposé » pré-rempli par ce que le Classeur a proposé : source (règle) et raison.
     await expect(page.getByTestId('formulaire-validation').locator('.source').first()).toContainText('Règle');
     await expect(page.getByTestId('raison-controle')).toContainText('confiance IA insuffisante');

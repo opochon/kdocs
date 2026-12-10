@@ -2,7 +2,7 @@
    Mêmes routes et mêmes gestes que l'ancien écran (supprimé) : configuration du fonds,
    émetteurs, emplacements, reconstruction de l'index et sauvegardes. Aucun style en ligne. #}
 {% set c = _meta.csrf|default(csrf|default('')) %}
-<section id="s-2" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
+<section id="s-2" data-testid="reglage-referentiels" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Général</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px">
 <div class="kg-fw-600">Identité de l’application</div>
@@ -67,7 +67,7 @@
 
 <section id="s-3" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Stockage et sauvegardes</h2>
-<div class="k-card kg-d-flex kg-dir-column kg-gap-6px">
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px" data-testid="reglage-stockage">
 <div><span class="kg-c-var-kg-text-2">Racine documentaire : </span><span class="kg-font-consolas-monospace" data-testid="reglage-racine">{{ _meta.stockage.racine|default('—') }}</span> — le dossier fait foi</div>
 <div><span class="kg-c-var-kg-text-2">Rangement : </span><span class="kg-font-consolas-monospace" data-testid="reglage-rangement">{{ _meta.stockage.rangement|default('—') }} · sans type : {{ _meta.stockage.sans_type|default('—') }}</span></div>
 </div>
@@ -137,9 +137,9 @@
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Reconnaissance (OCR, classement)</h2>
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
 <div><span class="kg-c-var-kg-text-2">Fournisseur : </span>{{ _meta.ia.fournisseur|default('—') }} <span class="kg-badge {{ _meta.ia.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}">{{ _meta.ia.actif|default(false) ? 'actif' : 'non activé' }}</span></div>
-<div><span class="kg-c-var-kg-text-2">Modèle : </span><span class="kg-font-consolas-monospace">{{ _meta.ia.modele|default('—') }}</span> · délai {{ _meta.ia.delai|default('—') }} s</div>
+<div><span class="kg-c-var-kg-text-2">Modèle : </span><span class="kg-font-consolas-monospace" data-testid="reglage-modele-ia">{{ _meta.ia.modele|default('-') }}</span> · délai {{ _meta.ia.delai|default('—') }} s</div>
 <div><span class="kg-c-var-kg-text-2">Seuil de classement automatique : </span><strong>{{ _meta.ia.seuil|default('—') }} %</strong></div>
-<div><span class="kg-c-var-kg-text-2">Édition PDF : </span>{{ _meta.edition_pdf.message|default('—') }}</div>
+<div><span class="kg-c-var-kg-text-2">Édition PDF : </span><span data-testid="reglage-editeur-pdf">{{ _meta.edition_pdf.message|default('-') }}{% if _meta.edition_pdf.moteur|default('') != '' %} · <span class="kg-font-consolas-monospace">{{ _meta.edition_pdf.moteur }} {{ _meta.edition_pdf.version|default('') }}</span>{% endif %}</span></div>
 </div>
 </section>
 
