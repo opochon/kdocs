@@ -245,38 +245,56 @@ final class Fichiers
     }
 
     /**
-     * Écrit le `.meta.json` d'un document sans jamais laisser un fichier tronqué : fichier temporaire du
-     * même dossier (même volume), vidage sur disque (`fsync`), puis renommage qui remplace la cible.
-     * Toute étape ratée lève une erreur nommée ; le temporaire est retiré, l'ancien `.meta.json` reste
-     * intact. Le temporaire finit par `.tmp` : l'indexeur ne le prend jamais pour un document.
+     * Écrit le `.meta.json` d'un document : c'est `ecrireTechnique`, le SEUL chemin d'écriture des
+     * métadonnées (verrou, version, relation, correction de fiche y passent aussi).
      */
     public static function ecrireMeta(string $absoluDocument, string $contenu): void
     {
-        $cible = "$absoluDocument.meta.json";
+        self::ecrireTechnique("$absoluDocument.meta.json", $contenu, 'meta');
+    }
+
+    /**
+     * Écrit un fichier TECHNIQUE du fonds (`.meta.json`, sidecar de version, marqueur de file) sans jamais
+     * le laisser tronqué ni VISIBLE, et sans jamais échouer parce que la cible est cachée :
+     *   1. temporaire du même dossier (même volume), vidage sur disque (`fsync`) ;
+     *   2. renommage qui remplace la cible — sous Windows, il RÉUSSIT sur une cible cachée mais lui fait
+     *      perdre l'attribut (CreateFileW, `dwCreationDisposition` = CREATE_ALWAYS, doc Microsoft) ;
+     *   3. attribut caché remis (`cacher`), qui sera posé en fin de processus.
+     * Une écriture DIRECTE sur la cible (`file_put_contents`) est refusée par Windows quand la cible est
+     * cachée (« Permission denied », CreateFileW : CREATE_ALWAYS exige de déclarer les attributs du
+     * fichier existant) : c'est pourquoi tout passe par ici.
+     *
+     * Toute étape ratée lève une erreur NOMMÉE ; le temporaire est retiré, l'ancien contenu reste intact.
+     * Le temporaire finit par `.tmp` : l'indexeur ne le prend jamais pour un document.
+     */
+    public static function ecrireTechnique(string $cible, string $contenu, string $contexte, bool $cacher = true): void
+    {
         $temporaire = $cible . '.' . bin2hex(random_bytes(4)) . '.tmp';
         $flux = @fopen($temporaire, 'xb');
         if ($flux === false) {
-            throw new \RuntimeException("meta : écriture impossible à côté de $absoluDocument");
+            throw new \RuntimeException("$contexte : écriture impossible ($cible)");
         }
         $ecrit = fwrite($flux, $contenu);
         $vide = fflush($flux) && fsync($flux);
         fclose($flux);
         if ($ecrit !== strlen($contenu) || !$vide) {
             @unlink($temporaire);
-            throw new \RuntimeException("meta : écriture incomplète du .meta.json de $absoluDocument");
+            throw new \RuntimeException("$contexte : écriture incomplète ($cible)");
         }
         // Sous Windows, le remplacement échoue tant qu'un lecteur (indexeur, recherche) tient la cible
         // ouverte : quelques essais rapprochés, puis erreur nommée.
         for ($essai = 1; !@rename($temporaire, $cible); $essai++) {
             if ($essai >= 10 || is_dir($cible)) {
                 @unlink($temporaire);
-                throw new \RuntimeException("meta : publication impossible du .meta.json de $absoluDocument");
+                throw new \RuntimeException("$contexte : publication impossible ($cible)");
             }
             usleep(20_000);
         }
-        // Le `.meta.json` est un fichier de service : masqué dès sa publication, l'utilisateur ne le
-        // voit jamais dans l'Explorateur (docs/ARCHIVAGE-FILESERVER.md §5).
-        self::cacher($cible);
+        // Le renommage a rendu la cible visible ; le fichier de service redevient caché aussitôt
+        // (docs/ARCHIVAGE-FILESERVER.md §5), sinon l'Explorateur le montre après chaque réécriture.
+        if ($cacher) {
+            self::cacher($cible);
+        }
     }
 
     /**
@@ -384,6 +402,17 @@ final class Fichiers
     private const SCRIPT_ATTRIBUTS = '[int][System.IO.File]::GetAttributes($env:GED_CIBLE)';
 
     /**
+     * Même principe, pour RETIRER l'attribut caché : c'est le premier geste d'une modification faite HORS
+     * application (un outil tiers qui réécrit un `.meta.json` doit d'abord rendre le fichier visible,
+     * sinon Windows refuse l'ouverture en écriture).
+     */
+    private const SCRIPT_DECACHER = '$n=0; foreach ($p in ($env:GED_CACHER -split [string][char]10)) {'
+        . ' if ($p -eq [string]::Empty) { continue }; try { $a=[System.IO.File]::GetAttributes($p);'
+        . ' if (($a -band [System.IO.FileAttributes]::Hidden) -ne 0) {'
+        . ' [System.IO.File]::SetAttributes($p, $a -bxor [System.IO.FileAttributes]::Hidden); $n=$n+1 }'
+        . ' } catch { } }; $n';
+
+    /**
      * Chemins en attente de l'attribut caché. Sous Windows, lancer un processus par fichier coûte des
      * centaines de millisecondes (création + antivirus) : on regroupe et on solde en fin de processus,
      * un PowerShell par paquet.
@@ -469,6 +498,32 @@ final class Fichiers
         return str_ends_with(strtolower($nom), '.meta.json') || in_array($nom, self::NOMS_TECHNIQUES, true);
     }
 
+    /**
+     * Retire l'attribut caché d'un chemin, tout de suite (sans passer par la file : l'appelant va ouvrir
+     * le fichier en écriture DIRECTE, ce que Windows refuse tant que l'attribut est posé). Rend `true`
+     * quand le chemin est visible à la sortie (déjà visible, hors Windows, absent, ou attribut retiré) ;
+     * `false` si PowerShell n'a pas pu le faire.
+     *
+     * C'est le premier geste d'une modification faite HORS application ; le produit, lui, n'écrit jamais
+     * un fichier technique autrement que par `ecrireTechnique`, qui remet l'attribut.
+     */
+    public static function decacher(string $cheminAbsolu): bool
+    {
+        unset(self::$aCacher[$cheminAbsolu]);
+        if (PHP_OS_FAMILY !== 'Windows' || !file_exists($cheminAbsolu)) {
+            return true;
+        }
+        $env = getenv();
+        $env['GED_CACHER'] = $cheminAbsolu;
+        if (self::lancerPowerShell(self::SCRIPT_DECACHER, $env) === null) {
+            error_log('[GEDv2 fichiers] attribut caché non retiré : ' . $cheminAbsolu);
+
+            return false;
+        }
+
+        return true;
+    }
+
     /** @param list<string> $chemins */
     private static function masquerPaquet(array $chemins): int
     {
@@ -529,10 +584,15 @@ final class Fichiers
         }
         // Le .meta.json fait foi : un document arrivé sans lui perdrait ses métadonnées. Si le .meta.json ne
         // peut pas suivre, le document est remis à sa place et l'erreur est nommée (jamais avalée).
-        if (is_file("$avant.meta.json") && !@rename("$avant.meta.json", "$apres.meta.json")) {
-            $remis = @rename($apres, $avant);
-            throw new \RuntimeException("déplacement : le .meta.json de $avant ne peut pas suivre vers $apres"
-                . ($remis ? ' ; document remis à sa place' : " ; ATTENTION document resté en $apres"));
+        if (is_file("$avant.meta.json")) {
+            if (!@rename("$avant.meta.json", "$apres.meta.json")) {
+                $remis = @rename($apres, $avant);
+                throw new \RuntimeException("déplacement : le .meta.json de $avant ne peut pas suivre vers $apres"
+                    . ($remis ? ' ; document remis à sa place' : " ; ATTENTION document resté en $apres"));
+            }
+            // Le renommage réussit sur une cible cachée mais lui fait perdre l'attribut : le sidecar est
+            // remis en fichier de service, comme à sa publication.
+            self::cacher("$apres.meta.json");
         }
         $versionsAvant = self::dossierVersions($avant);
         if (is_dir($versionsAvant)) {
