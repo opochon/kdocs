@@ -50,6 +50,7 @@
       </summary>
       <div class="kg-menu__liste">
         <a href="/reglages" data-testid="avatar-reglages">Mes réglages</a>
+        <a href="/asn" data-testid="avatar-asn">Ouvrir par n° d’archive</a>
         {% for v in vues|default([]) %}
         <a href="/documents?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug|default(v.id) }}">{{ v.nom }}</a>
         {% endfor %}

@@ -73,6 +73,7 @@
     if (onglet && libelle === 'Types de document') onglet.textContent = 'Types de document (' + typesReels + ')';
     const id = libelle.startsWith('Types') ? 'onglet-types' : libelle.startsWith('Listes') ? 'onglet-listes'
       : libelle.startsWith('Étiquettes') ? 'onglet-etiquettes'
+      : libelle.startsWith('Correspondances') ? 'onglet-correspondances'
       : libelle.startsWith('Règles de classement') ? 'onglet-regles-classement' : 'onglet-regles';
     testid(onglet, id);
     // Le repère de parcours `onglet-<famille>` prime sur l'identifiant généré du gabarit : sans

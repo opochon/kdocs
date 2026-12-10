@@ -1374,3 +1374,5 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
   margin-top: 4px;
   box-shadow: none;
 }
+
+@media (max-width: 600px) { [data-testid="menu-asn"] { display: none; } }
