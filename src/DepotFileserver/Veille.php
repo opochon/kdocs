@@ -107,12 +107,17 @@ final class Veille
             $chemin = '/';
         }
         $existant = $chemin;
-        while ($existant !== '' && $existant !== '/' && !file_exists($existant)) {
-            $existant = str_replace('\\', '/', dirname($existant));
+        while ($existant !== '/' && !file_exists($existant)) {
+            $parent = str_replace('\\', '/', dirname($existant));
+            if ($parent === $existant) {
+                $existant = '/';
+                break;
+            }
+            $existant = $parent;
         }
-        $etat = @stat($existant === '' ? '/' : $existant);
+        $etat = @stat($existant);
 
-        return is_array($etat) && isset($etat['dev']) ? (string) $etat['dev'] : '';
+        return is_array($etat) ? (string) $etat['dev'] : '';
     }
 
     /** Deux racines de volume désignent-elles le même support ? (comparaison sans accès disque) */
