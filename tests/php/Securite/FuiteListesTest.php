@@ -187,6 +187,49 @@ final class FuiteListesTest extends TestCase
         self::assertNotSame($dossierJoker, $dossierVoisin, 'le dossier ACL du document voisin est le sien, jamais « P_Q »');
         self::assertFalse($this->droits->autorise($this->compte, (int) $dossierVoisin, 'lire'), 'le contrôle unitaire refuse la lecture sur « PZQ »');
     }
+    /**
+     * La fiche complète (`?doc=<id>` de l'écran Documents, `/documents/{id}`) ne doit jamais livrer le
+     * titre, l'émetteur, le montant ni les versions d'un document hors droits : elle rend `null`, comme
+     * un document introuvable. Le rôle administrateur garde la vue complète.
+     */
+    public function testLaFicheNeLivrePasLesMetadonneesDUnePieceHorsDroits(): void
+    {
+        $document = \Ged\Ui\Document::depuisRacine($this->config->racine());
+
+        self::assertNull($document->donnees($this->documentB, $this->compte, false),
+            'la fiche d’un document hors droits ne rend rien (ni titre, ni émetteur, ni montant)');
+        self::assertNull((new \Ged\Ui\Document($this->config))->donnees($this->documentB, $this->compte),
+            'appel direct par la classe : même refus, le contrôle ne dépend pas de l’écran');
+
+        $autorise = $document->donnees($this->documentA, $this->compte, false);
+        self::assertIsArray($autorise, 'un document du dossier autorisé reste lisible');
+        self::assertSame($this->documentA, $autorise['id']);
+
+        $admin = $document->donnees($this->documentB, $this->compte, true);
+        self::assertIsArray($admin, 'le rôle administrateur garde la vue complète');
+        self::assertSame($this->documentB, $admin['id']);
+    }
+
+    /**
+     * L'onglet « Accès » d'un document hors droits répond 404 nommé : ni chemin complet, ni titre, ni
+     * noms des groupes. Le document autorisé du même compte reste consultable.
+     */
+    public function testLOngletAccesNeLivrePasUnDocumentHorsDroits(): void
+    {
+        $acces = new \Ged\Explorateur\Acces($this->config, $this->compte, false, false);
+
+        try {
+            $acces->donnees(null, $this->documentB);
+            self::fail('l’accès d’un document hors droits doit être refusé');
+        } catch (\Ged\Explorateur\ErreurExplorateur $e) {
+            self::assertSame(404, $e->statut, 'un document hors droits est introuvable, jamais 403 (ne pas confirmer son existence)');
+        }
+
+        $autorise = $acces->donnees(null, $this->documentA);
+        self::assertSame($this->documentA, $autorise['cible']['document']);
+        self::assertNotSame('', $autorise['cible']['chemin'], 'le document autorisé livre son chemin');
+    }
+
     /** @return array{0:int, 1:string} */
     private function creerDocument(string $dossier): array
     {

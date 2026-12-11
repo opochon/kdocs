@@ -55,6 +55,19 @@ final class Document
             return null;
         }
 
+        // Un compte RÉEL ne lit que les documents de son périmètre : le titre, l'émetteur, le montant et
+        // les versions d'un document interdit ne doivent jamais sortir, même quand l'identifiant vient
+        // de l'URL (`?doc=`, `/documents/{id}`). Sans base, on refuse (défaut par défaut). L'admin (rôle
+        // `*`) et l'oracle sans compte (`$compte === null`) gardent la vue complète.
+        if ($compte !== null && !$administrateur) {
+            if ($pdo === null) {
+                return null;
+            }
+            if (!(new \Ged\Explorateur\Portee($pdo, $compte, false, $this->config))->documentLisible($id)) {
+                return null;
+            }
+        }
+
         $chemin = (string) $doc['chemin'];
         $absolu = $fonds->racine() . '/' . $chemin;
         // Objet MULTI-FICHIERS : le dossier EST le document ; tout ce qui lit un FICHIER (aperçu,

@@ -62,6 +62,13 @@ final class Acces
             if (!is_array($doc)) {
                 throw new ErreurExplorateur(404, 'accès', 'document introuvable');
             }
+            // Même périmètre que la fiche et les listes : un document hors droits n'existe pas pour ce
+            // compte. On répond 404 (jamais 403) pour ne pas confirmer son existence ni livrer chemin,
+            // titre ou groupes.
+            if ($this->compte !== null && !$this->administrateur
+                && !(new Portee($this->pdo, $this->compte, false, $this->config))->documentLisible($document)) {
+                throw new ErreurExplorateur(404, 'accès', 'document introuvable');
+            }
             $chemin = trim(str_replace('\\', '/', (string) $doc['chemin_relatif']), '/');
             $titre = (string) ($doc['titre'] !== '' ? $doc['titre'] : $doc['nom']);
             $dossierId = (new DroitsDossiers($this->pdo))->dossierPourChemin($chemin);

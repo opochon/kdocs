@@ -103,6 +103,24 @@ final class Portee
         return [$nomme, $params];
     }
 
+    /**
+     * Le document `$id` est-il dans le périmètre de lecture de ce compte ? Même requête que les listes :
+     * document vivant, ACL de dossier et visibilité conditionnelle. Sert aux points d'entrée qui lisent
+     * un document par son identifiant (fiche de l'écran Documents, onglet Accès) : un identifiant fourni
+     * par l'URL ne doit jamais ouvrir un document hors droits.
+     */
+    public function documentLisible(int $id): bool
+    {
+        [$clauses, $params] = $this->clauses('d');
+        $params['id_document'] = $id;
+        $sql = 'SELECT 1 FROM documents d WHERE d.id = :id_document AND ' . implode(' AND ', $clauses);
+        self::verifier($sql);
+        $requete = $this->pdo->prepare($sql);
+        $requete->execute($params);
+
+        return $requete->fetchColumn() !== false;
+    }
+
     /** Un `?` résiduel signalerait une clause non convertie : on refuse plutôt que de lier au hasard. */
     public static function verifier(string $sql): void
     {

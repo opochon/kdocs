@@ -208,7 +208,10 @@ final class FournisseurMain implements Fournisseur
 
         $this->apercu = [];
         $courant = $this->courant($documents, $detailId, $compte, $administrateur, $config);
-        if ($courant === null && $rows !== []) {
+        if ($courant === null && $detailId < 1 && $rows !== []) {
+            // Sans document demandé, l'écran montre l'aperçu de la première ligne (comportement d'accueil).
+            // Avec `?doc=<id>`, AUCUN repli : un identifiant hors périmètre ou inconnu laisse le volet vide,
+            // sinon l'URL d'un document interdit afficherait les métadonnées d'un autre document.
             $courant = $this->courantDepuisLigne($rows[0]);
         }
         if ($courant !== null && !array_key_exists('titre', $this->apercu)) {
