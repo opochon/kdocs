@@ -71,14 +71,21 @@ final class Historique
             . ' FROM document_deplacements WHERE document_id = ?');
         $requete->execute([$idDocument]);
 
-        return array_map(static fn (array $d): array => [
-            'quand' => (string) $d['date_deplacement'],
-            'quoi' => (string) $d['cause'] === 'restauration'
-                ? 'Restauration : nouvelle version créée (' . (string) $d['auteur'] . ')'
-                : 'Déplacé : ' . (string) $d['chemin_avant'] . ' → ' . (string) $d['chemin_apres']
-                    . ' (' . (string) $d['cause'] . ', ' . (string) $d['auteur'] . ')',
-            'nature' => 'deplacement',
-        ], $requete->fetchAll());
+        // Langage courant, jamais de code interne (`mise_a_jour`, `rejeu-ia`…) ni de nom d'archive :
+        // « Déplacé de « X » vers « Y » par Marie ». Le constat 5 de la recette lisait du jargon.
+        return array_map(static function (array $d): array {
+            $auteur = self::auteurLisible((string) ($d['auteur'] ?? ''));
+            $quoi = (string) ($d['cause'] ?? '') === 'restauration'
+                ? 'Version restaurée' . ($auteur === '' ? '' : ' par ' . $auteur)
+                : 'Déplacé de « ' . (string) $d['chemin_avant'] . ' » vers « ' . (string) $d['chemin_apres'] . ' »'
+                    . ($auteur === '' ? '' : ' par ' . $auteur);
+
+            return [
+                'quand' => (string) $d['date_deplacement'],
+                'quoi' => $quoi,
+                'nature' => 'deplacement',
+            ];
+        }, $requete->fetchAll());
     }
 
     /**
@@ -88,11 +95,52 @@ final class Historique
     {
         $requete = $pdo->prepare('SELECT numero, nom_archive, cree_le FROM document_versions WHERE document_id = ?');
         $requete->execute([$idDocument]);
+        $dossier = $this->dossierDuDocument($idDocument);
 
-        return array_map(static fn (array $v): array => [
-            'quand' => (string) $v['cree_le'],
-            'quoi' => 'Version v' . (int) $v['numero'] . ' archivée (' . (string) $v['nom_archive'] . ')',
-            'nature' => 'version',
-        ], $requete->fetchAll());
+        return array_map(static function (array $v) use ($dossier): array {
+            $archive = $dossier === '' ? '' : VersionMeta::cheminArchive($dossier, (string) $v['nom_archive']);
+            $meta = $archive === '' ? [] : VersionMeta::lire($archive);
+            $auteur = self::auteurLisible((string) ($meta['auteur'] ?? ''));
+            $commentaire = trim((string) ($meta['commentaire'] ?? ''));
+            $quoi = 'Version ' . (int) $v['numero'] . ' enregistrée' . ($auteur === '' ? '' : ' par ' . $auteur);
+            if ($commentaire !== '') {
+                $quoi .= ' — ' . $commentaire;
+            }
+
+            return [
+                'quand' => (string) $v['cree_le'],
+                'quoi' => $quoi,
+                'nature' => 'version',
+            ];
+        }, $requete->fetchAll());
+    }
+
+    /** Contenu absolu du document (objet multi-fichiers : sa pièce principale), ou '' si introuvable. */
+    private function dossierDuDocument(int $idDocument): string
+    {
+        try {
+            $fiche = (new \Ged\Socle\DepotFichiers($this->config))->fiche($idDocument);
+            if ($fiche === null) {
+                return '';
+            }
+            $absolu = (new \Ged\Socle\DepotFichiers($this->config))->cheminAbsolu((string) $fiche['chemin_relatif']);
+
+            return \Ged\Socle\MultiFichiers::contenu($absolu);
+        } catch (Throwable $e) {
+            error_log(sprintf('[GEDv2 fiche] auteur de version illisible pour le document %d : %s', $idDocument, $e->getMessage()));
+
+            return '';
+        }
+    }
+
+    /** Un auteur « système » ou vide n'apprend rien à l'utilisateur : on ne l'affiche pas. */
+    private static function auteurLisible(string $auteur): string
+    {
+        $auteur = trim($auteur);
+        if ($auteur === '' || in_array(mb_strtolower($auteur), ['systeme', 'système', 'inconnu'], true)) {
+            return '';
+        }
+
+        return $auteur;
     }
 }

@@ -457,7 +457,9 @@ final class FournisseurFiche implements Fournisseur
             return 'hier' . ($heure !== '' ? ' ' . $heure : '');
         }
 
-        return $date;
+        // « Qui a fait quoi et QUAND » : une date seule ne dit pas à quelle heure un dépôt ou un
+        // déplacement a eu lieu (constat 5). L'heure reste affichée au-delà d'hier.
+        return $affiche;
     }
 
     /** Identifiant du document depuis le chemin `/documents/{id}` (ou `?id=` en mesure). */

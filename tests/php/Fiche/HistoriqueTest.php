@@ -37,15 +37,21 @@ final class HistoriqueTest extends TestCase
     {
         $depot = new DepotFichiers($this->config);
         $id = $this->deposerFiche('contrat.txt', 'Contrat synthétique', 'version une');
-        $depot->remplacerContenu($id, $this->pieceADeposer('contrat-v2.txt', 'version deux'), 'alice@exemple.test');
+        $version = $depot->remplacerContenu($id, $this->pieceADeposer('contrat-v2.txt', 'version deux'), 'alice@exemple.test');
+        // Le geste de la fiche écrit le sidecar d'auteur (constat 5) ; ici on l'écrit comme le fait la
+        // route pour vérifier que l'historique le lit.
+        (new \Ged\Fiche\Extraction($this->config))->ecrireVersionMeta($id, $version, 'alice@exemple.test',
+            'Nouvelle version déposée depuis la fiche');
         $depot->mettreAJour($id, ['type' => 'Contrat'], 'alice@exemple.test');
 
         $historique = (new Historique($this->config))->pour($id);
 
         self::assertNotEmpty($historique, 'l’historique doit porter les gestes réels du document');
         $quois = implode(' | ', array_column($historique, 'quoi'));
-        self::assertStringContainsString('Version v', $quois, 'chaque version archivée doit être listée');
-        self::assertStringContainsString('Déplacé', $quois, 'le changement de rangement doit être tracé');
+        self::assertStringContainsString('Version ' . $version . ' enregistrée', $quois, 'chaque version archivée doit être listée');
+        self::assertStringContainsString('par alice@exemple.test', $quois, 'l’auteur de la version est nommé, pas « système »');
+        self::assertStringNotContainsString('v001_', $quois, 'aucun nom d’archive technique à l’écran');
+        self::assertStringContainsString('Déplacé de «', $quois, 'le changement de rangement est tracé en langage courant');
         self::assertContains('version', array_column($historique, 'nature'));
         self::assertContains('deplacement', array_column($historique, 'nature'));
 

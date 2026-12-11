@@ -97,6 +97,14 @@ final class Module
                 }
                 $fichier->moveTo($temporaire);
                 $version = (new \Ged\Socle\DepotFichiers($config))->remplacerContenu($id, $temporaire, $auteur);
+                // Qui a déposé cette version : sans le sidecar, l'onglet Versions affichait « système »
+                // pour un dépôt fait par un utilisateur nommé (constat 5 de la recette).
+                try {
+                    (new \Ged\Fiche\Extraction($config))->ecrireVersionMeta($id, $version, $auteur,
+                        'Nouvelle version déposée depuis la fiche');
+                } catch (\Throwable $e) {
+                    error_log(sprintf('[GEDv2 versions] auteur de la version %d non écrit : %s', $version, $e->getMessage()));
+                }
 
                 return $rep->withHeader('Location', '/documents/' . $id . '?version_succes=' . $version)->withStatus(303);
             } catch (\Ged\Archivage\ErreurScellement $e) {
@@ -119,7 +127,14 @@ final class Module
             $session = $req->getAttribute('ged.session');
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
             try {
-                $nouvelle = (new \Ged\Socle\DepotFichiers($config))->restaurerVersion($id, (int) ($args['numero'] ?? 0), $auteur);
+                $ancienne = (int) ($args['numero'] ?? 0);
+                $nouvelle = (new \Ged\Socle\DepotFichiers($config))->restaurerVersion($id, $ancienne, $auteur);
+                try {
+                    (new \Ged\Fiche\Extraction($config))->ecrireVersionMeta($id, $nouvelle, $auteur,
+                        'Version ' . $ancienne . ' restaurée');
+                } catch (\Throwable $e) {
+                    error_log(sprintf('[GEDv2 versions] auteur de la version %d non écrit : %s', $nouvelle, $e->getMessage()));
+                }
                 return $rep->withHeader('Location', '/documents/' . $id . '?version_succes=' . $nouvelle)->withStatus(303);
             } catch (\Ged\Archivage\ErreurScellement $e) {
                 return $vue->rendre($rep, 'erreur.twig', ['code' => 403, 'etape' => 'POST /documents/{id}/versions/{n}/restaurer',
