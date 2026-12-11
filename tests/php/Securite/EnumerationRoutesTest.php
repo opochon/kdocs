@@ -172,7 +172,22 @@ final class EnumerationRoutesTest extends TestCase
             if (!$publique) {
                 // Sans session, une route sensible est refusée AVANT le métier : elle ne peut donc
                 // jamais produire de 500, ni révéler quoi que ce soit de son traitement.
-                self::assertSame(403, $code, "Route sensible non refusée sans session : $definition");
+                if (str_starts_with($chemin, '/api/')) {
+                    // Une API garde un refus machine : jamais une page de connexion dans un client.
+                    self::assertContains($code, [401, 403],
+                        "API sensible non refusée sans session : $definition ($code)");
+                    self::assertSame('', $reponse->getHeaderLine('Location'),
+                        "Une API ne redirige jamais vers une page : $definition");
+                    continue;
+                }
+                // Point 13 : une PAGE anonyme est redirigée vers /connexion EN NOMMANT la page
+                // demandée ; la redirection ne rend aucun contenu protégé (corps vide).
+                self::assertSame(303, $code, "Route sensible non refusée sans session : $definition");
+                self::assertSame('/connexion?next=' . rawurlencode($chemin), $reponse->getHeaderLine('Location'),
+                    "Redirection anonyme qui ne ramène pas à la page demandée : $definition");
+                self::assertSame('', trim((string) $reponse->getBody()),
+                    "Une redirection anonyme ne rend aucun contenu protégé : $definition");
+
                 continue;
             }
             if ($code < 400) {

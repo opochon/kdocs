@@ -122,11 +122,32 @@ final class AuditValeurProbanteTest extends TestCase
 
         $reponse = $garde->process($requete, new GestionnaireTemoin());
 
-        self::assertSame(403, $reponse->getStatusCode());
+        // Point 13 : une PAGE anonyme est redirigée vers la connexion, sans jamais rendre son contenu.
+        self::assertSame(303, $reponse->getStatusCode(), 'une page anonyme redirige vers la connexion');
+        self::assertSame('/connexion?next=%2Fa-traiter', $reponse->getHeaderLine('Location'),
+            'la redirection nomme la page demandée pour y revenir après connexion');
+        self::assertSame('', trim((string) $reponse->getBody()),
+            'aucun contenu protégé n’est rendu avant l’authentification');
+
+        // La redirection reste un refus d'accès : le journal garde auteur, IP et objet.
         $refus = $this->premiere($this->entrees(), 'refus');
         self::assertSame('anonyme', $refus['utilisateur'], 'jamais « ? » pour un refus non connecté');
         self::assertSame('192.0.2.44', $refus['contexte']['ip'] ?? null, 'l’adresse IP accompagne l’anonyme');
         self::assertSame('route:/a-traiter', $refus['contexte']['objet'] ?? null, 'le refus nomme son objet');
+
+        // Les API ne reçoivent jamais la page de connexion : elles gardent le refus machine, journalisé.
+        $api = $garde->process(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/api/v1/workflows/structure', ['REMOTE_ADDR' => '192.0.2.44'])
+                ->withHeader('X-GED-Teste-Garde', '1'),
+            new GestionnaireTemoin(),
+        );
+        self::assertSame(403, $api->getStatusCode(), 'une API anonyme reste un refus machine');
+        $refusApi = $this->derniere($this->entrees(), 'refus');
+        self::assertSame('anonyme', $refusApi['utilisateur'], 'le refus API nomme aussi son auteur');
+        self::assertSame('192.0.2.44', $refusApi['contexte']['ip'] ?? null, 'le refus API porte son IP');
+        self::assertSame('route:/api/v1/workflows/structure', $refusApi['contexte']['objet'] ?? null,
+            'le refus API nomme son objet');
     }
 
     public function testUnAuteurNulNeLaisseJamaisUnPointDInterrogation(): void
