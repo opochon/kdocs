@@ -244,8 +244,8 @@ final class EnteteDocument
             return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }
         // Un grand livre est un état INTERNE : la société nommée en tête le tient, elle ne l'émet
-        // pas. Lire ce nom comme émetteur rangeait « Karbonic » comme fournisseur de son propre
-        // grand livre (constat 12:15). Aucun émetteur externe ne s'y lit.
+        // pas. Lire ce nom comme émetteur rangeait la société qui le tient comme fournisseur de son
+        // propre grand livre (constat 12:15). Aucun émetteur externe ne s'y lit.
         if (Regles::estGrandLivre($texte)) {
             return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }

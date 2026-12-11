@@ -739,7 +739,7 @@ final class DepotFichiers implements Depot
         }
         // Le nom vient d'une lecture automatique : la même garde que le reclassement, pour que le
         // dry-run annonce exactement ce que l'application fera. Un émetteur crédible nomme son
-        // dossier (Credit Agricole, Leroy Merlin, Jumbo…) ; une phrase, un libellé de service ou un
+        // dossier (Banque Exemple, Bricolux, Mégamart…) ; une phrase, un libellé de service ou un
         // fragment ne le nomme jamais.
         return Regles::emetteurPeutNommerDossier($nom);
     }

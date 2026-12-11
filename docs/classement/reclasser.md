@@ -58,7 +58,7 @@ Options :
   lecteur que l'ingestion (`-layout` conserve la disposition physique, `-enc UTF-8` fixe l'encodage).
 - Le rangement prévu en dry-run est celui que l'application écrit : le dépôt et la simulation
   partagent la même garde (`Regles::emetteurPeutNommerDossier`) — un émetteur crédible nomme son
-  dossier (Credit Agricole, Leroy Merlin, Jumbo), une phrase ou un libellé de service ne le nomme
+  dossier (Banque Exemple, Bricolux, Mégamart), une phrase ou un libellé de service ne le nomme
   jamais (repli `Emetteur_a_identifier`).
 - **Un titre existant lisible n'est jamais remplacé par un repli générique** (« Contrat 2016-04-27 »,
   « Autre 2022-03-04 »). On ne remplace que « 005 », une référence seule, ou un nom de fichier brut

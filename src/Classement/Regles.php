@@ -1904,8 +1904,8 @@ final class Regles
      * (`Reclassement::cheminPrevu`) : ce que la simulation annonce est exactement ce que
      * l'application écrit.
      *
-     * Oui pour une raison sociale crédible, y compris sans forme juridique (« Credit Agricole »,
-     * « Leroy Merlin ») et pour une marque d'un seul mot (« Jumbo »). Non pour une phrase, un
+     * Oui pour une raison sociale crédible, y compris sans forme juridique (« Banque Exemple »,
+     * « Bricolux ») et pour une marque d'un seul mot (« Mégamart »). Non pour une phrase, un
      * libellé de service, un fragment ou une ligne qui commence par une préposition ou un pronom.
      */
     public static function emetteurPeutNommerDossier(string $nom): bool
@@ -1950,7 +1950,7 @@ final class Regles
             return true;
         }
         // Une QUALITÉ DE PERSONNE suivie d'un rattachement n'est pas une raison sociale : « associé de
-        // la société Karbonic Sàrl » (relevé du 09.12 sur une décision MPUC) était accepté parce que
+        // la société Exemple Sàrl » (constat du 09.12) était accepté parce que
         // « société » faisait croire à une institution et que la phrase restait courte. Un nom
         // d'entreprise ne se lit jamais « Associé de… », « Gérant de… », « Avocat de… ».
         if (preg_match('/^(?:l |la |le )?(associe|associee|gerant|gerante|administrateur|administratrice'

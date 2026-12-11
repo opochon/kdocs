@@ -120,7 +120,7 @@ final class EnteteDocumentTest extends TestCase
     }
 
     /**
-     * Constat 12:15 : une confirmation de commande Leroy Merlin était typée « Courrier » parce que
+     * Constat 12:15 : une confirmation de commande d'un magasin était typée « Courrier » parce que
      * la lecture d'en-tête la rangeait dans la famille des courriers. C'est une pièce métier.
      */
     public function testUneConfirmationDeCommandeNEstJamaisUnSimpleCourrier(): void

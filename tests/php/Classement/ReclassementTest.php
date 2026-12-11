@@ -139,11 +139,11 @@ final class ReclassementTest extends TestCase
 
     /**
      * Un émetteur crédible SANS forme juridique nomme son dossier, comme dans le dépôt : le dry-run
-     * doit annoncer le même chemin que l'application (Credit Agricole, Leroy Merlin, Jumbo).
+     * doit annoncer le même chemin que l'application (Banque Exemple, Bricolux, Mégamart).
      */
     public function testCheminPrevuSuitUnEmetteurCredibleSansFormeJuridique(): void
     {
-        foreach (['CREDIT AGRICOLE FRANCHE-COMTE', 'LEROY MERLIN', 'Jumbo'] as $emetteur) {
+        foreach (['BANQUE EXEMPLE', 'BRICOLUX', 'Mégamart'] as $emetteur) {
             $chemin = Reclassement::cheminPrevu(
                 ['titre' => 'Pièce', 'type' => 'Facture', 'emetteur' => $emetteur, 'date' => '2026-01-05'],
                 '2026/Facture/facture.pdf',
