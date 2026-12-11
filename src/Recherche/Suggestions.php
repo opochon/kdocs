@@ -81,28 +81,26 @@ final class Suggestions
     /** @return list<string> */
     private function candidats(): array
     {
+        // Fragments de périmètre choisis dans une liste blanche (jamais une saisie) : sans compte ou
+        // administrateur, l'index est lu seul ; sinon il est joint à `documents` sous le prédicat de
+        // lecture du secteur Sécurité. Les valeurs (identifiant du compte) restent des paramètres liés.
         $jointure = '';
-        $conditions = ['t.absent_le IS NULL'];
+        $condition = 't.absent_le IS NULL';
         $parametres = [];
         if ($this->compte !== null && !$this->administrateur) {
-            [$predicat, $acl] = DroitsDossiers::predicatLecture('d', $this->compte);
+            [$predicat, $parametres] = DroitsDossiers::predicatLecture('d', $this->compte);
             $jointure = ' INNER JOIN documents d ON d.id = t.document_id';
-            $conditions[] = $predicat;
-            $parametres = $acl;
+            $condition .= ' AND ' . $predicat;
         }
-        $where = implode(' AND ', $conditions);
 
         // On compare MOT À MOT : une faute dans « Horizon » doit se corriger même quand l'émetteur
         // complet est « Atelier Horizon SA ». La valeur rendue reste le mot d'origine (casse lisible),
         // que le lien de suggestion substitue au terme fautif.
         $candidats = [];
         foreach ([
-            "SELECT DISTINCT t.emetteur AS valeur FROM recherche_textes t$jointure WHERE $where"
-                . " AND COALESCE(t.emetteur, '') <> '' LIMIT " . self::CANDIDATS_MAX,
-            "SELECT DISTINCT t.type AS valeur FROM recherche_textes t$jointure WHERE $where"
-                . " AND COALESCE(t.type, '') <> '' LIMIT 200",
-            "SELECT DISTINCT t.titre AS valeur FROM recherche_textes t$jointure WHERE $where"
-                . " AND COALESCE(t.titre, '') <> '' LIMIT " . self::CANDIDATS_MAX,
+            self::requete('t.emetteur', $jointure, $condition, self::CANDIDATS_MAX),
+            self::requete('t.type', $jointure, $condition, 200),
+            self::requete('t.titre', $jointure, $condition, self::CANDIDATS_MAX),
         ] as $sql) {
             $requete = $this->pdo->prepare($sql);
             $requete->execute($parametres);
@@ -116,6 +114,22 @@ final class Suggestions
         }
 
         return array_values($candidats);
+    }
+
+    /**
+     * Gabarit de requête : la colonne, la jointure et la condition viennent de constantes du code (liste
+     * blanche), jamais d'une saisie ; les valeurs restent des paramètres liés passés à `execute`.
+     */
+    private static function requete(string $colonne, string $jointure, string $condition, int $limite): string
+    {
+        return sprintf(
+            "SELECT DISTINCT %s AS valeur FROM recherche_textes t%s WHERE %s AND COALESCE(%s, '') <> '' LIMIT %d",
+            $colonne,
+            $jointure,
+            $condition,
+            $colonne,
+            $limite,
+        );
     }
 
     private static function seuil(string $terme): int
