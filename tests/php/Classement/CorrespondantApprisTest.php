@@ -61,4 +61,34 @@ final class CorrespondantApprisTest extends TestCase
 
         self::assertSame('Bricolux Modele SARL', $r['emetteur']);
     }
+
+    /** HE-062 : la forme juridique et les espaces ne créent pas un second correspondant. */
+    public function testLaFormeJuridiqueNeCreePasUnDoublon(): void
+    {
+        $h = new Habitudes($this->pdo);
+        $h->retenirChoix('Bricolux Modèle', Habitudes::CHAMP_EMETTEUR, 'Bricolux Modèle', 'doc-2');
+
+        $r = $this->classeur()->proposer(
+            "FACTURE N° 9\nDate : 05.01.2026\n\nBricolux Modèle Sàrl\n2300 La Chaux-de-Fonds\n",
+            [],
+            'facture.pdf',
+        );
+
+        self::assertSame('Bricolux Modèle', $r['emetteur']);
+    }
+
+    /** HE-062 : « BRICO DEPOT SAS » rejoint le correspondant validé « Brico Dépôt ». */
+    public function testUnNomSansEspaceRejointLeCorrespondantValide(): void
+    {
+        $h = new Habitudes($this->pdo);
+        $h->retenirChoix('Brico Dépôt', Habitudes::CHAMP_EMETTEUR, 'Brico Dépôt', 'doc-3');
+
+        $r = $this->classeur()->proposer(
+            "CONFIRMATION DE COMMANDE\nDate : 05.01.2026\n\nBRICO DEPOT SAS\nRue du Magasin 1\n",
+            [],
+            'confirmation.pdf',
+        );
+
+        self::assertSame('Brico Dépôt', $r['emetteur']);
+    }
 }

@@ -45,4 +45,27 @@ final class DatesEmissionTest extends TestCase
         self::assertSame('2025-03-31', Regles::dateArrete("Date d'arrêté : 31.03.2025\n"));
         self::assertNull(Regles::dateArrete("Periode du 01.01.2022 au 17.01.2025\n"));
     }
+
+    /** HE-061 : les décisions MPUC portent « Arrêté le » / « Notifié le » plutôt qu'une date d'en-tête. */
+    public function testUneDecisionPrendSaDateDArreteOuDeNotification(): void
+    {
+        self::assertSame('2025-03-03', Regles::dateDocument("DECISION\nArrêté le 3 mars 2025\n", 'Décision'));
+        self::assertSame('2025-03-04', Regles::dateDocument("DECISION\nNotifié le 4 mars 2025\n", 'Décision'));
+    }
+
+    /** HE-061 : sans date en tête, le pied « Jugement du … » fait foi. */
+    public function testUneDecisionSansDateDEnTetePrendLaDateDuPied(): void
+    {
+        $texte = "JUGEMENT\n\nLe tribunal a examiné la requête.\n"
+            . "Les parties ont conclu lors de l'audience du 8 juin 2023.\n\n"
+            . "Jugement du 12 septembre 2024\n";
+
+        self::assertSame('2024-09-12', Regles::dateDocument($texte, 'Décision'));
+    }
+
+    /** Une citation d'audience seule ne devient jamais la date d'une décision. */
+    public function testUneAudienceCiteeNeDonnePasDeDate(): void
+    {
+        self::assertNull(Regles::dateDocument("Le tribunal a entendu les parties lors de l'audience du 8 juin 2023.\n", 'Décision'));
+    }
 }

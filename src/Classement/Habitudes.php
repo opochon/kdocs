@@ -196,16 +196,19 @@ final class Habitudes
             if ($cle === '') {
                 continue;
             }
-            $cles[] = $cle;
+            $canonique = Regles::cleCorrespondant($cle);
+            if ($canonique !== '') {
+                $cles[] = $canonique;
+            }
             // Le nom VALIDÉ par l'humain fait foi : toutes les pièces du même correspondant sont
             // rangées sous la même forme, jamais sous la variante lue ce jour-là.
             if (($ligne['champ'] ?? '') === self::CHAMP_EMETTEUR && trim((string) ($ligne['valeur'] ?? '')) !== '') {
-                $canoniques[$cle] = trim((string) $ligne['valeur']);
+                $canoniques[$canonique] = trim((string) $ligne['valeur']);
             }
         }
         foreach (preg_split('/\R/', mb_substr($texte, 0, 2000)) ?: [] as $ligne) {
             $nom = trim((string) preg_replace('/[`*#_>|]+/', ' ', $ligne));
-            $cle = Regles::normaliser($nom);
+            $cle = Regles::cleCorrespondant($nom);
             if ($cle !== '' && in_array($cle, $cles, true)) {
                 return $canoniques[$cle] ?? $nom;
             }

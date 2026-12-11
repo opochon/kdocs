@@ -199,7 +199,7 @@
       }
       if (libelleNotes) {
         let suivant = libelleNotes.nextElementSibling;
-        while (suivant !== null) {
+        while (suivant !== null && suivant.getAttribute('data-testid') !== 'fiche-actions') {
           const apres = suivant.nextElementSibling;
           suivant.remove();
           suivant = apres;

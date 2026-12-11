@@ -166,6 +166,24 @@ final class Regles
         return array_values(array_unique(array_merge(Nomenclature::TYPES_DEFAUT, array_keys(self::INDICES))));
     }
 
+    /**
+     * Clé canonique d'un CORRESPONDANT (HE-062) : au-delà de la casse et des accents, on enlève les
+     * formes juridiques finales (SA, Sàrl, SAS, AG, GmbH, SRL…) et les espaces/ponctuations. « Brico
+     * Dépôt », « Bricodepot » et « BRICO DÉPÔT SAS » désignent ainsi le même correspondant, sans
+     * fusionner deux noms réellement différents.
+     */
+    public static function cleCorrespondant(string $nom): string
+    {
+        $n = self::normaliser($nom);
+        $n = (string) preg_replace('/[^a-z0-9]+/', ' ', $n);
+        $mots = array_values(array_filter(explode(' ', trim($n)), static fn (string $m): bool => $m !== ''));
+        $formes = ['sa', 'sarl', 'sas', 'sasu', 'eurl', 'snc', 'ag', 'gmbh', 'srl', 'ltd', 'limited', 'inc'];
+        while ($mots !== [] && in_array((string) end($mots), $formes, true)) {
+            array_pop($mots);
+        }
+
+        return implode('', $mots);
+    }
     /** Minuscules, sans accents, espaces simples — pour comparer noms et indices. */
     public static function normaliser(string $s): string
     {
@@ -2489,7 +2507,7 @@ final class Regles
             return self::dateEnTeteStricte($texte, 10);
         }
         if (self::memeType($type, 'Décision')) {
-            return self::dateEnTeteStricte($texte, 25);
+            return self::dateEnTeteStricte($texte, 25) ?? self::datePiedDecision($texte);
         }
         $emission = self::dateEmission($texte);
         $fin = self::dateFinPeriode($texte);
@@ -2563,6 +2581,16 @@ final class Regles
                 }
             }
             // Titre de décision/contrat suivi de « du <date> » sur la ligne suivante.
+            // Formes propres aux decisions : « Arrete le 3 mars 2025 », « Notifie le 4 mars 2025 »,
+            // « Seance du 3 mars 2025 ». La ligne doit etre COURTE : une phrase de corps qui cite
+            // une seance ou une notification n'est pas la date de l'acte.
+            if (mb_strlen($ligne) <= 100
+                && preg_match('/\b(arr[e\x{00EA}\x{00E9}]t[e\x{00E9}]|notifi[e\x{00E9}]e?|s[e\x{00E9}]ance)\b[^\n]{0,45}?\b(?:le|du)\s+(.+)$/ui', $ligne, $qualifiee) === 1) {
+                $date = self::dateDansLigne($qualifiee[2]);
+                if ($date !== null) {
+                    return $date;
+                }
+            }
             if (preg_match('/^\s*du\s+\d{1,2}/ui', $ligne) === 1
                 && preg_match('/\b(decision|jugement|arret|ordonnance|contrat|convention)\b/', $precedente) === 1) {
                 $date = self::dateDansLigne($ligne);
@@ -2589,6 +2617,31 @@ final class Regles
      * premières lignes. C'est LA date du document : le début de la période couverte ne l'est jamais,
      * et elle prime sur la fin de période (« du 01.01.2022 au 17.01.2025 »).
      */
+    /**
+     * Date du PIED d'une décision (HE-061) : les jugements MPUC portent souvent « Jugement du
+     * 12 septembre 2024 » ou « Arrêté le … » dans les dernières lignes, sans date en tête. On ne lit
+     * que les qualificatifs d'acte sur les dernières lignes, jamais une citation du corps.
+     */
+    public static function datePiedDecision(string $texte): ?string
+    {
+        $lignes = preg_split('/\R/', mb_substr($texte, -4000)) ?: [];
+        foreach (array_slice($lignes, -14) as $ligne) {
+            $ligne = str_replace(['**', '__'], '', $ligne);
+            if (trim($ligne) === '' || self::referenceSansDate(self::normaliser($ligne))) {
+                continue;
+            }
+            if (preg_match('/\b(jugement|arr[e\x{00E9}]t|d[e\x{00E9}]cision|ordonnance)\b[^\n]{0,80}?\bdu\s+(.+)$/ui', $ligne, $m) !== 1
+                && preg_match('/\b(arr[e\x{00EA}\x{00E9}]t[e\x{00E9}]|notifi[e\x{00E9}]e?|s[e\x{00E9}]ance)\b[^\n]{0,60}?\b(?:le|du)\s+(.+)$/ui', $ligne, $m) !== 1) {
+                continue;
+            }
+            $date = self::dateDansLigne($m[2]);
+            if ($date !== null && self::datePlausible($date)) {
+                return $date;
+            }
+        }
+
+        return null;
+    }
     public static function dateArrete(string $texte): ?string
     {
         foreach (array_slice(preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [], 0, 25) as $ligne) {

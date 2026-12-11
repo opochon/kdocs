@@ -324,7 +324,12 @@ final class Ecrans
                 $apercu = [
                     'url' => (string) ($meta['apercu_url'] ?? ''),
                     'categorie' => (string) ($meta['apercu_categorie'] ?? ''),
-                    'pages' => (int) ($meta['apercu_pages'] ?? ($meta['pages'] ?? 0)),
+                    // Le nombre de pages de l'APERCU (PDF rendu) prime ; s'il est inconnu (0), le
+                    // compte lu a l'ingestion (`pages`) evite le « Page 1 / — ».
+                    'pages' => (static function () use ($meta): int {
+                        $apercu = (int) ($meta['apercu_pages'] ?? 0);
+                        return $apercu > 0 ? $apercu : (int) ($meta['pages'] ?? 0);
+                    })(),
                     'titre' => (string) ($meta['titre'] ?? ''),
                     'type' => (string) ($meta['type'] ?? ''),
                     'barre' => false,
@@ -344,12 +349,12 @@ final class Ecrans
                     // Le gabarit Fiche porte déjà `data-testid="ecran-document"` : un marqueur
                     // de bascule en plus produirait deux repères identiques (strict mode des
                     // parcours). On garde celui du gabarit, le seul visible.
-                    'avant' => self::compatibiliteFiche($id, $donnees, $req, $fiche),
                     // État RÉEL de la copie PDF/A, rendu par le serveur dans le panneau de droite
                     // (lot v5-e2e-documents) : la fiche transposée l'avait perdu à la bascule.
                     // Objet multi-fichiers : la liste des pièces (téléchargement de chacune, ajout
                     // d'une annexe) est rendue par le serveur, sans retoucher le gabarit généré.
-                    'apres' => self::pdfaFiche($id, $donnees) . self::piecesFiche($id, $donnees, $req),
+                    'apres' => self::compatibiliteFiche($id, $donnees, $req, $fiche)
+                        . self::pdfaFiche($id, $donnees) . self::piecesFiche($id, $donnees, $req),
                     'apercu' => $apercu,
                 ];
             },

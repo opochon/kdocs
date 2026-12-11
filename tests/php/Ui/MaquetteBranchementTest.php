@@ -165,4 +165,32 @@ final class MaquetteBranchementTest extends TestCase
 
         return $meta;
     }
+
+    /**
+     * Le volet de la fiche ouvre sur les propriétés, et l'état d'archivage / le favori restent DANS
+     * le volet (jamais au-dessus de l'en-tête, défaut constaté le 11.12).
+     */
+    public function testLeVoletOuvreSurLesProprietesEtLesMarqueursRestentDedans(): void
+    {
+        [$code, $html] = $this->get('/documents/' . $this->document);
+
+        self::assertSame(200, $code);
+        // Le repère JS `panneau-proprietes` n'existe qu'après exécution du script ; ici on lit
+        // le contenu rendu par le serveur : le bouton Enregistrer des propriétés.
+        $proprietes = strpos($html, 'data-testid="enregistrer"');
+        $actions = strpos($html, 'data-testid="fiche-actions"');
+        $archivage = strpos($html, 'data-testid="archivage-etat"');
+        $asideOuverture = strpos($html, '<aside');
+        $asideFermeture = strrpos($html, '</aside>');
+
+        self::assertNotFalse($proprietes);
+        self::assertNotFalse($actions);
+        self::assertNotFalse($archivage);
+        self::assertNotFalse($asideOuverture);
+        self::assertNotFalse($asideFermeture);
+        self::assertLessThan($actions, $proprietes, 'les propriétés précèdent le bloc Plus d’actions');
+        self::assertGreaterThan($actions, $archivage, 'l’état d’archivage est après les actions');
+        self::assertGreaterThan($asideOuverture, $archivage, 'l’état vit DANS le volet, pas avant l’en-tête');
+        self::assertLessThan($asideFermeture, $archivage);
+    }
 }

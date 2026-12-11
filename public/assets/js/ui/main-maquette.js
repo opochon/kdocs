@@ -423,6 +423,10 @@
   let colonneDossierVisible = false;
   try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) === '1'; } catch { /* défaut visible */ }
 
+  // Applique le choix memorise DES le chargement : sans cela la grille restait sur l'ancienne
+  // regle et les colonnes etaient decalees tant que le volet Filtrer n'avait pas ete ouvert.
+  appliquerColonneDossier(colonneDossierVisible);
+
   let panneauFiltres = null;
   const construireFiltres = () => {
     if (panneauFiltres !== null) return panneauFiltres;
