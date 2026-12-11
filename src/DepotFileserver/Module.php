@@ -85,10 +85,18 @@ final class Module
             }
             try {
                 $stats = Veille::depuisConfig($config)->passer();
+                $index = 0;
+                try {
+                    $bilan = Reconciliation::depuisConfig($config)->appliquer();
+                    $index = $bilan['absents'] + $bilan['retablis'] + $bilan['modifies'];
+                } catch (\Throwable $e) {
+                    error_log('[GEDv2 depot-fileserver] index non réconcilié : ' . $e->getMessage());
+                }
 
                 return self::rediriger($rep, '/depot-fileserver', [
                     'fait' => 'scan', 'fichiers' => $stats['fichiers'], 'nouveaux' => $stats['nouveaux'],
                     'modifies' => $stats['modifies'], 'deplaces' => $stats['deplaces'], 'supprimes' => $stats['supprimes'],
+                    'index' => $index,
                 ]);
             } catch (Throwable $e) {
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Scan : ' . $e->getMessage()]);

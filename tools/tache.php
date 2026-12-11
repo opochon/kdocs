@@ -117,7 +117,17 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
                 }
             },
         );
-        echo json_encode(['tache' => 'veille'] + $stats, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+        // PONT vers l'index : sans lui, un fichier supprimé restait listé et une modification hors GED
+        // n'apparaissait pas dans l'onglet Versions (constats 3 et 4 de la recette). Une base muette ne
+        // fait jamais échouer la veille : le relevé disque est déjà écrit.
+        $index = null;
+        try {
+            $index = \Ged\DepotFileserver\Reconciliation::depuisConfig($config)->appliquer();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 veille] index non réconcilié : ' . $e->getMessage());
+            $index = ['erreur' => 'index non réconcilié : ' . $e->getMessage()];
+        }
+        echo json_encode(['tache' => 'veille', 'index' => $index] + $stats, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
     } catch (Throwable $e) {
         fwrite(STDERR, 'veille : ' . $e->getMessage() . "\n");
         exit(1);
