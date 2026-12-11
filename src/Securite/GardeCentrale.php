@@ -110,14 +110,7 @@ final class GardeCentrale implements MiddlewareInterface
     private function refuser(ServerRequestInterface $requete, string $cause, string $nonceCsp, ?string $utilisateur = null): ResponseInterface
     {
         $acteur = trim((string) $utilisateur);
-        $contexte = [
-            'methode' => $requete->getMethod(),
-            'chemin' => $requete->getUri()->getPath(),
-            'cause' => $cause,
-            'objet' => 'route:' . $requete->getUri()->getPath(),
-            'ip' => self::adresseIp($requete),
-        ];
-        $this->audit->ajouter('refus', $acteur !== '' ? $acteur : JournalAudit::ACTEUR_ANONYME, $contexte);
+        $this->consignerRefus($requete, $cause, $acteur);
         return $this->securiser($this->vue->rendre(new \Slim\Psr7\Response(), 'connexion/refus.twig', [
             'etape' => $requete->getMethod() . ' ' . $requete->getUri()->getPath(), 'cause' => $cause,
             // Un utilisateur DÉJÀ connecté ne doit pas lire « Se connecter » (constat de recette) :
@@ -129,11 +122,13 @@ final class GardeCentrale implements MiddlewareInterface
 
     /**
      * Visiteur anonyme sur une page : redirection 303 vers /connexion, avec la page demandée
-     * (chemin ET chaîne de requête) pour y revenir après authentification. Une redirection n'est pas
-     * un refus : elle n'écrit pas au journal d'audit, qui ne garde que les vrais refus d'accès.
+     * (chemin ET chaîne de requête) pour y revenir après authentification. La redirection ne rend
+     * aucun contenu protégé, mais elle reste un refus d'accès : elle est journalisée avec l'auteur
+     * (« anonyme ») et l'adresse IP, pour garder la valeur probante du journal.
      */
     private function redirigerConnexion(ServerRequestInterface $requete, string $nonceCsp): ResponseInterface
     {
+        $this->consignerRefus($requete, 'session absente ou expirée');
         $uri = $requete->getUri();
         $demande = $uri->getPath();
         if ($uri->getQuery() !== '') {
@@ -144,6 +139,23 @@ final class GardeCentrale implements MiddlewareInterface
         return $this->securiser((new \Slim\Psr7\Response())
             ->withHeader('Location', $destination)
             ->withStatus(303), $nonceCsp);
+    }
+
+    /**
+     * Toute décision de refus laisse une trace : acteur nommé (le compte, sinon « anonyme »), objet
+     * lisible et adresse IP. Appelée aussi par la redirection vers la connexion, qui est un refus
+     * d'accès même si elle ne rend pas de page 403.
+     */
+    private function consignerRefus(ServerRequestInterface $requete, string $cause, ?string $utilisateur = null): void
+    {
+        $acteur = trim((string) $utilisateur);
+        $this->audit->ajouter('refus', $acteur !== '' ? $acteur : JournalAudit::ACTEUR_ANONYME, [
+            'methode' => $requete->getMethod(),
+            'chemin' => $requete->getUri()->getPath(),
+            'cause' => $cause,
+            'objet' => 'route:' . $requete->getUri()->getPath(),
+            'ip' => self::adresseIp($requete),
+        ]);
     }
 
     /**
