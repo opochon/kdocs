@@ -20,6 +20,7 @@
     {% endif %}
     <form action="/connexion" method="post" data-testid="formulaire-connexion" class="kg-d-flex kg-dir-column kg-gap-10px">
       <input type="hidden" name="csrf" value="{{ csrf }}" data-testid="csrf-connexion">
+      {% if next|default('') != '' %}<input type="hidden" name="next" value="{{ next }}" data-testid="next-connexion">{% endif %}
       <label class="kg-field" for="identifiant">Identifiant
         <input class="kg-input" id="identifiant" name="identifiant" type="email" autocomplete="username" required data-testid="identifiant-connexion"></label>
       <label class="kg-field" for="mot_de_passe">Mot de passe

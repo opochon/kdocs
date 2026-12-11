@@ -105,12 +105,13 @@ test.afterAll(() => {
 test('un document rangé par le Pilote a un dossier de droits et son aperçu s’ouvre pour un compte réel', async ({ browser }) => {
   test.setTimeout(90_000);   // la préparation attend le verrou de gedv2_test (base partagée entre agents)
 
-  // Sans session, l'aperçu est refusé : la garde ne laisse jamais passer un anonyme.
+  // Sans session, l'aperçu renvoie vers la connexion (point 13) : la garde ne laisse jamais
+  // passer un anonyme, et la destination demandée est conservée.
   const anonyme = await browser.newContext({ baseURL: base });
   const pageAnonyme = await anonyme.newPage();
-  const refus = await pageAnonyme.goto(`/documents/${prep.document}/apercu`);
-  expect(refus?.status()).toBe(403);
-  await expect(pageAnonyme.getByTestId('refus-acces')).toBeVisible();
+  await pageAnonyme.goto(`/documents/${prep.document}/apercu`);
+  await expect(pageAnonyme).toHaveURL(new RegExp(`/connexion\\?next=%2Fdocuments%2F${prep.document}%2Fapercu$`));
+  await expect(pageAnonyme.getByTestId('ecran-connexion')).toBeVisible();
   await anonyme.close();
 
   const { page, fermer } = await pageConnectee(browser);

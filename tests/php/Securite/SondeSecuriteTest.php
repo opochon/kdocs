@@ -128,7 +128,9 @@ final class SondeSecuriteTest extends TestCase
         $app = Kernel::creer(dirname(__DIR__, 3));
         $factory = new ServerRequestFactory();
 
-        $https = $app->handle($factory->createServerRequest('GET', 'http://localhost/documents/1')
+        // Une API sans session reste un refus machine 403 (point 13 : les API ne sont jamais
+        // redirigées vers une page de connexion).
+        $https = $app->handle($factory->createServerRequest('GET', 'http://localhost/api/v1/workflows/structure')
             ->withHeader('X-GED-Teste-Garde', '1')
             ->withHeader('X-Forwarded-Proto', 'https'));
         self::assertSame(403, $https->getStatusCode());
@@ -138,6 +140,56 @@ final class SondeSecuriteTest extends TestCase
             ->withHeader('X-Forwarded-Proto', 'http'));
         self::assertSame(308, $clair->getStatusCode());
         self::assertSame('https://localhost/connexion?depuis=test', $clair->getHeaderLine('Location'));
+    }
+
+    /**
+     * Point 13 de la checklist : un visiteur non connecté qui ouvre une page est redirigé vers
+     * /connexion (avec la page demandée), puis ramené à cette page après connexion. Les API, elles,
+     * gardent le refus 403 — jamais une page HTML dans un client.
+     */
+    public function testUnVisiteurAnonymeVaVersLaConnexionPuisRevientALaPageDemandee(): void
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+        $factory = new ServerRequestFactory();
+
+        $page = $app->handle($factory->createServerRequest('GET', 'https://localhost/documents?dossier=2024')
+            ->withHeader('X-GED-Teste-Garde', '1')
+            ->withHeader('X-Forwarded-Proto', 'https'));
+        self::assertSame(303, $page->getStatusCode(), 'une page anonyme est redirigée, pas refusée en 403');
+        self::assertSame('/connexion?next=%2Fdocuments%3Fdossier%3D2024', $page->getHeaderLine('Location'));
+
+        $anonymeApi = $app->handle($factory->createServerRequest('GET', 'https://localhost/api/v1/workflows/structure')
+            ->withHeader('X-GED-Teste-Garde', '1'));
+        self::assertSame(403, $anonymeApi->getStatusCode(), 'une API anonyme reste un refus machine');
+
+        $connexion = $app->handle($factory->createServerRequest('GET', 'https://localhost/connexion?next=%2Fdocuments')
+            ->withHeader('X-GED-Teste-Garde', '1'));
+        self::assertSame(200, $connexion->getStatusCode());
+        $html = (string) $connexion->getBody();
+        self::assertStringContainsString('name="next" value="/documents"', $html,
+            'la page demandée est conservée par le formulaire');
+        self::assertSame(1, preg_match('/name="csrf" value="([^"]+)"/', $html, $jeton), 'jeton CSRF du formulaire');
+        $cookies = $connexion->getHeader('Set-Cookie');
+        $cookieCsrf = '';
+        foreach ($cookies as $cookie) {
+            if (preg_match('/^gedv2_csrf=([^;]+)/', $cookie, $trouve) === 1) {
+                $cookieCsrf = $trouve[1];
+            }
+        }
+        self::assertNotSame('', $cookieCsrf);
+
+        $post = $app->handle($factory->createServerRequest('POST', 'https://localhost/connexion')
+            ->withHeader('X-GED-Teste-Garde', '1')
+            ->withCookieParams(['gedv2_csrf' => $cookieCsrf])
+            ->withParsedBody([
+                'identifiant' => 'testeur@gedv2.test',
+                'mot_de_passe' => 'MotDePasse-Test-2026!',
+                'csrf' => $jeton[1],
+                'next' => '/documents?dossier=2024',
+            ]));
+        self::assertSame(303, $post->getStatusCode());
+        self::assertSame('/documents?dossier=2024', $post->getHeaderLine('Location'),
+            'après connexion, le visiteur revient à la page demandée');
     }
 
     private function supprimerDossier(string $dossier): void

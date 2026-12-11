@@ -25,7 +25,10 @@ final class ConnexionController
     public function formulaire(Requete $requete, Reponse $reponse): Reponse
     {
         $csrf = $this->sessions->ouvrirJetonConnexion();
-        return $this->vue->rendre($reponse, 'connexion/connexion.twig', ['erreur' => null, 'csrf' => $csrf])
+        $next = $this->destinationLocale($requete->getQueryParams()['next'] ?? null) ?? '';
+
+        return $this->vue->rendre($reponse, 'connexion/connexion.twig',
+            ['erreur' => null, 'csrf' => $csrf, 'next' => $next])
             ->withAddedHeader('Set-Cookie', $this->cookieCsrf($csrf, $this->https($requete)));
     }
 
@@ -101,7 +104,11 @@ final class ConnexionController
         $session = $this->sessions->ouvrir($utilisateur['identifiant'], $utilisateur['permissions'], null, $utilisateur['id']);
         $this->audit->ajouter('connexion', $utilisateur['identifiant'], ['objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete)]);
 
-        return $reponse->withHeader('Location', '/a-traiter')->withStatus(303)
+        // Retour à la page demandée par le visiteur (point 13 de la checklist), jamais une adresse
+        // externe : seule une destination locale est acceptée, sinon /a-traiter comme avant.
+        $destination = $this->destination($corps['next'] ?? null);
+
+        return $reponse->withHeader('Location', $destination)->withStatus(303)
             ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($session['id'], $this->https($requete)));
     }
 
@@ -120,13 +127,38 @@ final class ConnexionController
     private function formulaireErreur(Requete $requete, Reponse $reponse, string $erreur, string $cause): Reponse
     {
         $csrf = $this->sessions->ouvrirJetonConnexion();
+        $corps = is_array($requete->getParsedBody()) ? $requete->getParsedBody() : [];
+        $next = $this->destinationLocale($corps['next'] ?? $requete->getQueryParams()['next'] ?? null) ?? '';
         return $this->vue->rendre($reponse, 'connexion/connexion.twig', [
             'erreur' => $erreur,
             'etape' => 'connexion',
             'cause' => $cause,
             'csrf' => $csrf,
+            'next' => $next,
         ], 403)
             ->withAddedHeader('Set-Cookie', $this->cookieCsrf($csrf, $this->https($requete)));
+    }
+
+    /**
+     * Destination locale après connexion : uniquement un chemin de ce site, commençant par « / »,
+     * sans « // » (autre hôte) ni antislash ou saut de ligne (contournements d'open redirect).
+     * Tout le reste revient au comportement historique : /a-traiter.
+     */
+    private function destination(mixed $next): string
+    {
+        return $this->destinationLocale($next) ?? '/a-traiter';
+    }
+
+    /** Chemin local sûr, ou null quand la valeur n'est pas une destination de ce site. */
+    private function destinationLocale(mixed $next): ?string
+    {
+        $next = trim((string) $next);
+        if ($next === '' || $next[0] !== '/' || str_starts_with($next, '//')
+            || str_contains($next, '\\') || str_contains($next, "\r") || str_contains($next, "\n")) {
+            return null;
+        }
+
+        return $next;
     }
 
     private function cookieCsrf(string $jeton, bool $securise): string

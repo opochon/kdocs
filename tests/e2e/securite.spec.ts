@@ -11,12 +11,21 @@ async function connecter(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/a-traiter$/);
 }
 
-test('connexion : une session durcie protège les écrans', async ({ page }) => {
-  const refus = await page.goto('/bibliotheque');
-  expect(refus?.status()).toBe(403);
-  await expect(page.getByTestId('refus-acces')).toBeVisible();
+test('connexion : un visiteur anonyme va vers la connexion puis revient à la page demandée', async ({ page }) => {
+  // Point 13 : une PAGE demandée sans session redirige vers /connexion, avec la destination.
+  const redirection = await page.goto('/a-traiter');
+  expect(redirection?.status()).toBe(200, 'la redirection est suivie jusqu’à la page de connexion');
+  await expect(page).toHaveURL(/\/connexion\?next=%2Fa-traiter$/);
+  await expect(page.getByTestId('ecran-connexion')).toBeVisible();
+  // La destination est conservée par le formulaire, pas seulement dans l'URL.
+  await expect(page.getByTestId('next-connexion')).toHaveValue('/a-traiter');
 
-  await connecter(page);
+  await page.getByTestId('identifiant-connexion').fill(identifiant);
+  await page.getByTestId('mot-de-passe-connexion').fill(motDePasse);
+  await page.getByTestId('action-connexion').click();
+
+  // Après connexion, retour à la page demandée.
+  await expect(page).toHaveURL(/\/a-traiter$/);
   await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
   const cookie = (await page.context().cookies()).find((item) => item.name === 'gedv2_session');
   expect(cookie?.httpOnly).toBe(true);
@@ -33,8 +42,10 @@ test('déconnexion : POST et CSRF sont obligatoires', async ({ page }) => {
   const deconnexion = await page.request.post('/deconnexion', { headers: { 'X-CSRF-Token': csrf! }, maxRedirects: 0 });
   expect(deconnexion.status()).toBe(303);
 
-  const refus = await page.goto('/a-traiter');
-  expect(refus?.status()).toBe(403);
+  // La session est bien fermée côté serveur : la page protégée renvoie vers la connexion.
+  await page.goto('/a-traiter');
+  await expect(page).toHaveURL(/\/connexion\?next=%2Fa-traiter$/);
+  await expect(page.getByTestId('ecran-connexion')).toBeVisible();
 });
 
 test('déconnexion : le menu du compte propose « Se déconnecter » et ferme vraiment la session', async ({ page }) => {
@@ -47,9 +58,11 @@ test('déconnexion : le menu du compte propose « Se déconnecter » et ferme vr
   await expect(page).toHaveURL(/\/connexion$/);
   await expect(page.getByTestId('identifiant-connexion')).toBeVisible();
 
-  // Oracle : la session est fermée côté serveur, pas seulement l'écran changé.
-  const refus = await page.goto('/a-traiter');
-  expect(refus?.status()).toBe(403);
+  // Oracle : la session est fermée côté serveur, pas seulement l'écran changé — la page
+  // protégée redirige vers la connexion avec sa destination.
+  await page.goto('/a-traiter');
+  await expect(page).toHaveURL(/\/connexion\?next=%2Fa-traiter$/);
+  await expect(page.getByTestId('identifiant-connexion')).toBeVisible();
 });
 
 test('menu du compte : « Outils du poste » mène à la page des outils à installer', async ({ page }) => {

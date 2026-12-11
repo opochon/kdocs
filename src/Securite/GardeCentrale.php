@@ -56,7 +56,14 @@ final class GardeCentrale implements MiddlewareInterface
         $id = (string) ($requete->getCookieParams()['gedv2_session'] ?? '');
         $session = $this->sessions->lire($id);
         if ($session === null) {
-            return $this->refuser($requete, 'session absente ou expirée', $nonceCsp);
+            // Point 13 de la checklist : un visiteur qui ouvre une PAGE est envoyé vers la connexion
+            // (puis ramené à la page demandée), au lieu de lire un 403. Les API gardent le refus
+            // machine 403 : un client sous jeton ne doit jamais recevoir une page de connexion.
+            if (str_starts_with($chemin, '/api/')) {
+                return $this->refuser($requete, 'session absente ou expirée', $nonceCsp);
+            }
+
+            return $this->redirigerConnexion($requete, $nonceCsp);
         }
         // Le rail (menu) compte comme les listes : le badge « À traiter » ne voit que les dossiers du compte.
         // Il reçoit aussi les permissions : la section Administration n'apparaît qu'aux rôles qui y ont droit.
@@ -118,6 +125,25 @@ final class GardeCentrale implements MiddlewareInterface
             'connecte' => $acteur !== '',
             'utilisateur' => $acteur,
         ], 403), $nonceCsp);
+    }
+
+    /**
+     * Visiteur anonyme sur une page : redirection 303 vers /connexion, avec la page demandée
+     * (chemin ET chaîne de requête) pour y revenir après authentification. Une redirection n'est pas
+     * un refus : elle n'écrit pas au journal d'audit, qui ne garde que les vrais refus d'accès.
+     */
+    private function redirigerConnexion(ServerRequestInterface $requete, string $nonceCsp): ResponseInterface
+    {
+        $uri = $requete->getUri();
+        $demande = $uri->getPath();
+        if ($uri->getQuery() !== '') {
+            $demande .= '?' . $uri->getQuery();
+        }
+        $destination = '/connexion?next=' . rawurlencode($demande);
+
+        return $this->securiser((new \Slim\Psr7\Response())
+            ->withHeader('Location', $destination)
+            ->withStatus(303), $nonceCsp);
     }
 
     /**

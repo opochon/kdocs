@@ -140,8 +140,9 @@ test('appairage : de Mon profil au courriel, échange CMM, appareils reliés et 
   expect(apres.status()).toBe(401);
 });
 
-test('profil : sans session, la GED refuse et nomme', async ({ page }) => {
-  const refus = await page.goto('/profil');
-  expect(refus?.status()).toBe(403);
-  await expect(page.getByTestId('refus-acces')).toBeVisible();
+test('profil : sans session, la GED redirige vers la connexion avec la destination', async ({ page }) => {
+  await page.goto('/profil');
+  await expect(page).toHaveURL(/\/connexion\?next=%2Fprofil$/);
+  await expect(page.getByTestId('ecran-connexion')).toBeVisible();
+  await expect(page.getByTestId('next-connexion')).toHaveValue('/profil');
 });
