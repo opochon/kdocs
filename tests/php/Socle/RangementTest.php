@@ -299,6 +299,48 @@ final class RangementTest extends TestCase
         self::assertSame('Archives/2026', is_array($metaDossier) ? ($metaDossier['dossier'] ?? null) : null);
     }
 
+    /**
+     * L'exception au sur_place : une pièce posée par la GED sous `Emetteur_a_identifier` (l'émetteur
+     * manquait) SUIT son émetteur dès qu'il est connu ou corrigé, même sur un serveur existant. Le
+     * déplacement est tracé, les versions suivent, et une collision de nom est suffixée — rien n'est
+     * écrasé.
+     */
+    public function testSurPlaceUnePieceSousEmetteurAIdentifierSuitSonEmetteurCorrige(): void
+    {
+        // Une pièce déjà à sa place d'arrivée : elle provoquera une collision de nom.
+        $this->depot->deposer($this->pieceADeposer('deja.pdf', 'deja rangee'), [
+            'titre' => 'Facture AN-5002', 'type' => 'Facture', 'emetteur' => 'Crédit Agricole',
+            'date' => '2026-09-29',
+        ]);
+
+        // La pièce à corriger : déposée sans émetteur, donc sous le dossier neutre de la GED.
+        $id = $this->depot->deposer($this->pieceADeposer('sans-emetteur.pdf', 'contenu a deplacer'), [
+            'titre' => 'Facture AN-5002', 'type' => 'Facture', 'date' => '2026-09-29',
+            'statut' => 'a_controler', 'classement' => ['source' => 'ia'],
+        ]);
+        $avant = '2026/Facture/Emetteur_a_identifier/Facture AN-5002.pdf';
+        self::assertFileExists($this->racine . '/fonds/' . $avant, 'la pièce attend sous le dossier neutre');
+
+        // Correction de l'émetteur : le chemin doit suivre, sans écraser la pièce déjà présente.
+        $this->depot->mettreAJour($id, ['emetteur' => 'Crédit Agricole'], 'olivia');
+
+        $apres = (string) $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn();
+        self::assertSame('2026/Facture/Crédit Agricole/Facture AN-5002-2.pdf', $apres,
+            'le rangement suit l’émetteur corrigé et la collision est suffixée');
+        self::assertFileDoesNotExist($this->racine . '/fonds/' . $avant);
+        self::assertFileExists($this->racine . '/fonds/' . $apres);
+        self::assertFileExists($this->racine . '/fonds/' . $apres . '.meta.json', 'les métadonnées suivent');
+        self::assertSame(['v001_' . substr(hash('sha256', 'contenu a deplacer'), 0, 8) . '.pdf'],
+            $this->versions($apres), 'les versions suivent le déplacement');
+        self::assertSame('deja rangee', file_get_contents($this->racine . '/fonds/2026/Facture/Crédit Agricole/Facture AN-5002.pdf'),
+            'la pièce déjà rangée n’est pas écrasée');
+
+        $trace = $this->pdo->query('SELECT * FROM document_deplacements WHERE document_id = ' . $id)->fetch();
+        self::assertSame($avant, $trace['chemin_avant']);
+        self::assertSame($apres, $trace['chemin_apres']);
+        self::assertSame('olivia', $trace['auteur']);
+    }
+
     /** Les NOUVELLES arrivées restent rangées par le gabarit, même en sur_place (seules elles bougent). */
     public function testSurPlaceLesNouvellesArriveesSontRangeesParLeGabarit(): void
     {

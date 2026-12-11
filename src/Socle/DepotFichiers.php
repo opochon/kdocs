@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Socle;
 
 use Ged\Base;
+use Ged\Classement\Reclassement;
 use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Contrats\Depot;
@@ -199,11 +200,13 @@ final class DepotFichiers implements Depot
         [$meta, $nouveauRel] = Fichiers::sousVerrouMeta($ancienAbsolu, function () use ($ligne, $metadonnees, $ancienRel, $ancienAbsolu, $idDocument, $auteur, $compte, $administrateur): array {
             $meta = $this->fusionner(Fichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'], $metadonnees);
             // Sur un serveur existant, l'arborescence du client fait foi : le chemin ne bouge pas, même
-            // si le type, l'émetteur ou la date changent. En mode gabarit, seul le rangement peut changer
-            // (le nom du fichier reste celui fixé au dépôt).
-            $nouveauRel = $this->surPlace
-                ? $ancienRel
-                : $this->cheminRangement($meta) . '/' . basename($ancienRel);
+            // si le type, l'émetteur ou la date changent. Exception : une pièce que la GED a elle-même
+            // posée sous `Emetteur_a_identifier` n'est PAS un choix du client ; dès que son émetteur
+            // est connu ou corrigé, son rangement doit suivre (voir doitSuivreRangement()).
+            // En mode gabarit, seul le rangement peut changer (le nom du fichier reste celui du dépôt).
+            $nouveauRel = $this->doitSuivreRangement($ancienRel)
+                ? $this->cheminRangement($meta) . '/' . basename($ancienRel)
+                : $ancienRel;
 
             if ($nouveauRel !== $ancienRel) {
                 // F10 : le contrôle vit ICI, dans le service, AVANT le premier octet déplacé. Un changement de
@@ -256,9 +259,9 @@ final class DepotFichiers implements Depot
         unset($actuel['fichier'], $actuel['pieces'], $actuel['signature']);
         $meta = $this->fusionner($actuel, $metadonnees);
         // Le dossier de l'objet porte son nom (`multi.<piece>`) : seul son PARENT peut changer.
-        $nouveauRel = $this->surPlace
-            ? $ancienRel
-            : $this->cheminRangement($meta) . '/' . basename($ancienRel);
+        $nouveauRel = $this->doitSuivreRangement($ancienRel)
+            ? $this->cheminRangement($meta) . '/' . basename($ancienRel)
+            : $ancienRel;
         if ($nouveauRel !== $ancienRel) {
             $this->exigerDroitDeDepot($nouveauRel, $compte, $administrateur);
             $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminAbsolu($nouveauRel));
@@ -671,6 +674,25 @@ final class DepotFichiers implements Depot
     }
 
     /**
+     * Le chemin doit-il être recalculé après une correction de métadonnées ?
+     *
+     * En mode `gabarit`, oui toujours. En `sur_place` (serveur existant), l'arborescence du client
+     * fait foi et le chemin ne bouge pas — SAUF si la pièce vit sous le dossier neutre
+     * `Emetteur_a_identifier` : ce dossier est un marqueur de la GED (l'émetteur manquait au
+     * classement), pas un choix du client. Dès que l'émetteur est connu ou corrigé, la pièce suit
+     * son rangement. Le déplacement garde la trace `document_deplacements` et suffixe en cas de
+     * collision de nom (`Fichiers::nomDisponible`).
+     */
+    private function doitSuivreRangement(string $ancienRel): bool
+    {
+        if (!$this->surPlace) {
+            return true;
+        }
+
+        return Reclassement::sousEmetteurAIdentifier($ancienRel);
+    }
+
+    /**
      * Chemin de rangement `année/type[/émetteur]` ; sans type connu : `année/À classer`.
      * Un `dossier` explicite (dépôt direct par l'API dans un dossier autorisé) l'emporte, tel quel.
      * @param array<string, mixed> $meta
@@ -715,20 +737,11 @@ final class DepotFichiers implements Depot
         if ($source === '' || $source === 'humain') {
             return !Regles::emetteurRessemblePhrase($nom) || self::nomDejaCanoniqueManuel($nom);
         }
-        if (Regles::emetteurRessemblePhrase($nom)) {
-            return false;
-        }
-        $normalise = mb_strtolower($nom, 'UTF-8');
-        if (mb_strlen($nom) < 3 || mb_strlen($nom) > 100 || preg_match('/\d|@|https?:/u', $nom) === 1
-            || preg_match('/^(si|la|le|les|nous|vous|nom du destinataire|adresse|page|de|du|des|en|pour|avec|a|au|aux|chez|par|sur)\b/iu', $normalise) === 1) {
-            return false;
-        }
-        $mots = preg_split('/\s+/', $normalise) ?: [];
-        if (count($mots) < 2 || preg_match('/^(service\s+(?:relation\s+)?client(?:ele|s)?|contact\s+cent(?:er|re)|contact\s+cent(?:er|re)\s+service)\b/iu', $normalise) === 1) {
-            return false;
-        }
-
-        return preg_match('/\b(sa|sarl|sagl|ag|gmbh|association|fondation|commune|canton|service|office|banque|assurance|energie|energies|poste|tribunal|etude|administration|caisse|mutuelle|fiduciaire|atelier)\b/iu', $normalise) === 1;
+        // Le nom vient d'une lecture automatique : la même garde que le reclassement, pour que le
+        // dry-run annonce exactement ce que l'application fera. Un émetteur crédible nomme son
+        // dossier (Credit Agricole, Leroy Merlin, Jumbo…) ; une phrase, un libellé de service ou un
+        // fragment ne le nomme jamais.
+        return Regles::emetteurPeutNommerDossier($nom);
     }
 
     /** Un nom manuel court et propre (« Atelier X ») reste acceptable, même sans marqueur institutionnel. */

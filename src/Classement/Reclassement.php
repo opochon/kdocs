@@ -157,7 +157,7 @@ final class Reclassement
         $type = isset($meta['type']) && $meta['type'] !== ''
             ? Fichiers::assainirSegment((string) $meta['type']) : Fichiers::assainirSegment('A classer');
         $emetteur = isset($meta['emetteur']) && $meta['emetteur'] !== ''
-            && Regles::emetteurCredible((string) $meta['emetteur'])
+            && Regles::emetteurPeutNommerDossier((string) $meta['emetteur'])
             ? Fichiers::assainirSegment((string) $meta['emetteur'])
             : 'Emetteur_a_identifier';
 

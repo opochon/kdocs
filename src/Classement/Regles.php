@@ -1861,6 +1861,33 @@ final class Regles
     }
 
     /**
+     * Un nom d'émetteur peut-il NOMMER un dossier de rangement ? Règle unique, partagée par le
+     * dépôt (`DepotFichiers::cheminRangement`) et le reclassement à blanc
+     * (`Reclassement::cheminPrevu`) : ce que la simulation annonce est exactement ce que
+     * l'application écrit.
+     *
+     * Oui pour une raison sociale crédible, y compris sans forme juridique (« Credit Agricole »,
+     * « Leroy Merlin ») et pour une marque d'un seul mot (« Jumbo »). Non pour une phrase, un
+     * libellé de service, un fragment ou une ligne qui commence par une préposition ou un pronom.
+     */
+    public static function emetteurPeutNommerDossier(string $nom): bool
+    {
+        $nom = trim($nom);
+        if (!self::emetteurCredible($nom)) {
+            return false;
+        }
+        $normalise = mb_strtolower($nom, 'UTF-8');
+        if (preg_match('/^(si|la|le|les|nous|vous|nom du destinataire|adresse|page|de|du|des|en|pour|avec|a|au|aux|chez|par|sur)\b/iu', $normalise) === 1) {
+            return false;
+        }
+        if (preg_match('/^(service\s+(?:relation\s+)?client(?:ele|s)?|contact\s+cent(?:er|re)|contact\s+cent(?:er|re)\s+service)\b/iu', $normalise) === 1) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Une ligne qui ressemble à une phrase (verbe conjugué, longueur, ponctuation de phrase, pronoms)
      * n'est jamais une raison sociale. Le filtre est volontairement large : mieux vaut un émetteur vide.
      */

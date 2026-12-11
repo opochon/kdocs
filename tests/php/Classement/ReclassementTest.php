@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Tests\Classement;
 
 use Ged\Classement\Reclassement;
+use Ged\Socle\Fichiers;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -126,6 +127,22 @@ final class ReclassementTest extends TestCase
 
         self::assertStringContainsString('/Bricolux', $chemin);
         self::assertStringNotContainsString('Emetteur_a_identifier', $chemin);
+    }
+
+    /**
+     * Un émetteur crédible SANS forme juridique nomme son dossier, comme dans le dépôt : le dry-run
+     * doit annoncer le même chemin que l'application (Credit Agricole, Leroy Merlin, Jumbo).
+     */
+    public function testCheminPrevuSuitUnEmetteurCredibleSansFormeJuridique(): void
+    {
+        foreach (['CREDIT AGRICOLE FRANCHE-COMTE', 'LEROY MERLIN', 'Jumbo'] as $emetteur) {
+            $chemin = Reclassement::cheminPrevu(
+                ['titre' => 'Pièce', 'type' => 'Facture', 'emetteur' => $emetteur, 'date' => '2026-01-05'],
+                '2026/Facture/facture.pdf',
+            );
+            self::assertStringNotContainsString('Emetteur_a_identifier', $chemin, $emetteur);
+            self::assertStringContainsString(Fichiers::assainirSegment($emetteur), $chemin, $emetteur);
+        }
     }
 
     public function testCheminPrevuNEcritPasUnDossierDepuisUnePhrase(): void
