@@ -118,8 +118,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Créer un abonnement : POST /api/v1/abonnements (administrateur, URL anti-SSRF, secret rendu une fois)."
   },
   "sp:apis-webhooks-lists-delete-subscription": {
    "titre": "Delete subscription",
@@ -127,8 +130,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Révoquer un abonnement : DELETE /api/v1/abonnements/{id} (204, secret invalidé)."
   },
   "sp:apis-webhooks-lists-get-subscription": {
    "titre": "Get subscription",
@@ -136,8 +142,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Lire un abonnement : GET /api/v1/abonnements/{id} (propriétaire ou administrateur)."
   },
   "sp:apis-webhooks-lists-overview-sharepoint-list-webhooks": {
    "titre": "List webhooks",
@@ -145,8 +154,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Les changements sont détectés par veille disque (USN/relevé), pas par webhooks."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Lister les abonnements : GET /api/v1/abonnements ; livraison signée HMAC par la CLI, journal des livraisons."
   },
   "sp:apis-webhooks-lists-update-subscription": {
    "titre": "Update subscription",
@@ -154,8 +166,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Remplacer ou modifier un abonnement : PUT/PATCH /api/v1/abonnements/{id}."
   },
   "sp:features-hub-site-rest-synchubsitetheme-method": {
    "titre": "SyncHubSiteTheme",
