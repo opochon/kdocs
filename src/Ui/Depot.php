@@ -265,8 +265,9 @@ final class Depot
                 $connu = $this->verifier((string) $empreinte);
                 // 11.12 : un original que CE compte ne peut pas lire n'est jamais révélé (ni titre, ni dossier,
                 // ni existence) : le dépôt suit son cours comme un fichier nouveau pour lui.
-                if ($connu['document'] !== null && !self::permission($permissions, '*')
-                    && !$this->lectureCheminAutorisee($compte, (string) ($connu['document']['chemin'] ?? ''))) {
+                $masque = $connu['document'] !== null && !self::permission($permissions, '*')
+                    && !$this->lectureCheminAutorisee($compte, (string) ($connu['document']['chemin'] ?? ''));
+                if ($masque) {
                     $connu = ['doublon' => false, 'document' => null, 'travail' => null] + $connu;
                 }
                 // Où est l'original ? Dans CE dossier, ou ailleurs (dit en clair à l'écran).
@@ -290,7 +291,9 @@ final class Depot
                     continue;
                 }
 
-                if ($destination === 'dossier' || $connu['doublon']) {
+                // Original masqué : le dépôt est FORCÉ comme un fichier nouveau (second document), sinon la
+                // couche de rangement retrouverait l'original par son empreinte et le renverrait.
+                if ($destination === 'dossier' || $connu['doublon'] || $masque) {
                     $cible = $destination === 'dossier' ? self::sousDossier($dossier, $sousChemin) : '';
                     $document = $depotDossier->deposer(
                         new UploadedFile($temporaire, $nom, null, (int) filesize($temporaire)),
@@ -298,7 +301,7 @@ final class Depot
                         ['source' => 'interface', 'auteur' => $auteur, 'depot_interface' => $destination],
                         $cible,
                         'POST /deposer',
-                        $connu['doublon'],
+                        $connu['doublon'] || $masque,
                     );
                     $resultats[] = [
                         'nom' => $nomComplet, 'statut' => 'recu', 'empreinte' => (string) $empreinte,
