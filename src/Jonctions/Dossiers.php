@@ -66,6 +66,21 @@ final class Dossiers
         return $id !== null && $this->droits->autorise($compteId, $id, 'modifier');
     }
 
+    /** Le compte peut-il LIRE ce qui est rangé à ce chemin ? Refus par défaut (chemin inconnu, aucune règle). */
+    public function lectureAutorisee(?int $compteId, string $chemin): bool
+    {
+        if ($compteId === null) {
+            return false;
+        }
+        $chemin = $this->normaliser($chemin);
+        if ($chemin === '' || str_contains($chemin, '..')) {
+            return false;
+        }
+        $id = $this->droits->dossierPourChemin($chemin);
+
+        return $id !== null && $this->droits->autorise($compteId, $id, 'lire');
+    }
+
     /** @return array<string, int> chemin => identifiant de dossier ACL, pour les dossiers autorisés */
     private function autorises(int $compteId): array
     {

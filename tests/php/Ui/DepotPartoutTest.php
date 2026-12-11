@@ -145,6 +145,64 @@ final class DepotPartoutTest extends TestCase
         self::assertNotEmpty($this->versions((string) $fonds->fiche($idSecond)['chemin_relatif']));
     }
 
+    public function testUnDoublonDitSIlEstDansCeDossierOuAilleursEtNommeLeDossierDOrigine(): void
+    {
+        // 11.12 : « existe déjà » sans dire OÙ était étrange quand on dépose ailleurs.
+        $origine = 'Tests/Doublon-Origine';
+        $ailleurs = 'Tests/Doublon-Ailleurs';
+        $this->creerDossierFonds($origine);
+        $this->creerDossierFonds($ailleurs);
+        $depot = new Depot($this->config);
+        $contenu = "%PDF-1.4 doublon lieu " . bin2hex(random_bytes(4)) . "\n";
+
+        $premier = $this->envoyer($depot, $origine, 'Lieu.pdf', $contenu, 'refuser');
+        self::assertSame('recu', $premier['statut']);
+
+        $ici = $this->envoyer($depot, $origine, 'Lieu.pdf', $contenu, 'refuser');
+        self::assertSame('doublon', $ici['statut']);
+        self::assertTrue($ici['document']['meme_dossier'] ?? null, 'même dossier : dit « déjà dans ce dossier »');
+
+        $la = $this->envoyer($depot, $ailleurs, 'Lieu.pdf', $contenu, 'refuser');
+        self::assertSame('doublon', $la['statut']);
+        self::assertFalse($la['document']['meme_dossier'] ?? null, 'autre dossier : dit où est l’original');
+        self::assertSame($origine, $la['document']['dossier'] ?? null, 'le dossier d’origine est nommé');
+        self::assertArrayNotHasKey('chemin', $la['document'], 'le chemin interne ne sort pas vers l’écran');
+    }
+
+    public function testUnOriginalQueLeCompteNePeutPasLireNEstJamaisRevele(): void
+    {
+        // Sécurité : un dépôt ne doit pas apprendre le titre ni le dossier d'un document hors droits.
+        $secret = 'Tests/Doublon-Secret';
+        $public = 'Tests/Doublon-Public';
+        $this->creerDossierFonds($secret);
+        $this->creerDossierFonds($public);
+        $depot = new Depot($this->config);
+        $contenu = "%PDF-1.4 doublon secret " . bin2hex(random_bytes(4)) . "\n";
+        $original = $this->envoyer($depot, $secret, 'Secret.pdf', $contenu, 'refuser');
+        self::assertSame('recu', $original['statut']);
+
+        $suffixe = bin2hex(random_bytes(4));
+        $compte = $this->creerCompte('doublon-secret-' . $suffixe . '@gedv2.test', 'contributeur');
+        $droits = new DroitsDossiers($this->pdo);
+        $groupe = $droits->creerGroupe('doublon-secret-' . $suffixe, 'contributeur');
+        $droits->ajouterCompteAuGroupe($compte, $groupe);
+        $droits->poserDossier(770101, null, $secret);            // aucun droit pour ce groupe
+        $droits->poserDossier(770102, null, $public);
+        foreach (['lire', 'deposer', 'modifier'] as $niveau) {
+            $droits->poserRegle(770102, $groupe, $niveau, true);
+        }
+
+        $source = $this->pieceADeposer($suffixe . '-Secret.pdf', $contenu);
+        $resultat = $depot->recevoirGlobal(
+            [new UploadedFile($source, 'Secret.pdf', 'application/pdf', (int) filesize($source))],
+            'test', $compte, ['documents:deposer', 'documents:lire'], 'dossier', $public, 'refuser',
+        )[0] ?? [];
+        self::assertSame('recu', $resultat['statut'] ?? null, 'pour ce compte, le fichier est nouveau');
+        $json = (string) json_encode($resultat, JSON_UNESCAPED_UNICODE);
+        self::assertStringNotContainsString('Doublon-Secret', $json, 'le dossier hors droits n’apparaît pas');
+        self::assertNotSame($original['document']['id'] ?? -1, $resultat['document']['id'] ?? null);
+    }
+
     public function testLaRouteDeContexteEstDeclareeEtRefuseSansSession(): void
     {
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/depot/contexte'));

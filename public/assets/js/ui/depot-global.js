@@ -284,11 +284,17 @@ function demanderDoublon(fichier, resultat) {
     if (!boiteDoublon) { resolve('ignorer'); return; }
     const texte = boiteDoublon.querySelector('[data-depot-doublon-texte]');
     const titre = resultat && resultat.document && resultat.document.titre;
+    const original = (resultat && resultat.document) || {};
+    const lieu = String(original.dossier || '').split('/').filter(Boolean).join(' › ') || 'Documents';
     if (texte) {
-      texte.textContent = titre
-        ? `« ${fichier.name} » a le même contenu que « ${titre} ». Aucun fichier n’est écrasé : choisissez.`
-        : `« ${fichier.name} » est déjà connu de la GED. Aucun fichier n’est écrasé : choisissez.`;
+      texte.textContent = !titre
+        ? `« ${fichier.name} » est déjà en cours de traitement dans la GED. Rien n’est écrasé.`
+        : (original.meme_dossier
+          ? `« ${fichier.name} » est déjà dans ce dossier, sous le nom « ${titre} ». Rien n’est écrasé.`
+          : `Le même fichier existe déjà dans « ${lieu} », sous le nom « ${titre} ». Vous pouvez l’ouvrir là-bas ou l’ajouter aussi ici.`);
     }
+    const boutonGarder = boiteDoublon.querySelector('[data-depot-doublon-choix="garder"]');
+    if (boutonGarder) boutonGarder.textContent = original.meme_dossier || !titre ? 'Garder les deux' : 'Ajouter aussi ici';
     const boutonOuvrir = boiteDoublon.querySelector('[data-depot-doublon-choix="ouvrir"]');
     if (boutonOuvrir) boutonOuvrir.disabled = !(resultat && resultat.document && resultat.document.id);
     const boutons = [...boiteDoublon.querySelectorAll('[data-depot-doublon-choix]')];
@@ -399,8 +405,8 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
     if (resultat.statut === 'doublon') {
       envoi.statut = 'doublon';
       envoi.detail = resultat.document && resultat.document.titre
-        ? `Déjà connu : « ${resultat.document.titre} »`
-        : 'Contenu déjà connu de la GED';
+        ? `Déjà dans la GED : « ${resultat.document.titre} »`
+        : 'Déjà en cours de traitement dans la GED';
       rendrePanneau();
       const choix = await demanderDoublon(fichier, resultat);
       // Contenu IDENTIQUE : une nouvelle version ne changerait rien. On ouvre l'original (rien n'est importÃ©).

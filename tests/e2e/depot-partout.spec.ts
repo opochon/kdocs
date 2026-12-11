@@ -207,6 +207,8 @@ test('doublon : un seul fichier identique propose « Ouvrir l’original », san
   const boite = page.getByTestId('depot-doublon');
   await expect(boite).toBeVisible({ timeout: 20_000 });
   await expect(boite.getByTestId('depot-doublon-version')).toHaveCount(0);
+  await expect(boite, 'même dossier : on le dit').toContainText('est déjà dans ce dossier');
+  await expect(boite.getByTestId('depot-doublon-garder')).toHaveText('Garder les deux');
   await expect(page.getByTestId('bilan-import'), 'pas de bilan pour un seul doublon').toHaveCount(0);
   await boite.getByTestId('depot-doublon-ouvrir').click();
   await expect(page).toHaveURL(new RegExp(`/documents/${(original as { id: number }).id}$`));
@@ -214,6 +216,27 @@ test('doublon : un seul fichier identique propose « Ouvrir l’original », san
   // Aucun second document n'a été créé.
   const apres = (await documentsDuDossier(page, amorce.dossier_autorise)).filter((d) => d.titre === 'E2E Doublon ouvrir');
   expect(apres.length).toBe(1);
+});
+
+test('doublon déposé AILLEURS : la boîte dit où est l’original et propose « Ajouter aussi ici »', async ({ page }) => {
+  // 11.12 (Olivier) : « je dépose dans un autre dossier et on me dit “existe déjà” : étrange ».
+  const nom = 'E2E Doublon ailleurs.pdf';
+  const contenu = `%PDF-1.4\n% doublon ailleurs ${amorce.jeton}\n%%EOF\n`;
+  await page.goto(`/documents?dossier=${encodeURIComponent(amorce.dossier_autorise)}`);
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+  await glisser(page, '[data-liste-hote]', nom, contenu);
+  await expect(page.locator('[data-testid="depot-envoi"][data-statut="recu"]').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.goto('/a-traiter');
+  await glisser(page, 'main', nom, contenu);
+  const boite = page.getByTestId('depot-doublon');
+  await expect(boite).toBeVisible({ timeout: 20_000 });
+  const lieu = amorce.dossier_autorise.split('/').filter(Boolean).join(' › ');
+  await expect(boite, 'le dossier de l’original est nommé').toContainText(`existe déjà dans « ${lieu} »`);
+  await expect(boite.getByTestId('depot-doublon-garder')).toHaveText('Ajouter aussi ici');
+  await expect(boite).not.toContainText('Déjà connu');
+  await boite.getByTestId('depot-doublon-ignorer').click();
+  await expect(page.locator('[data-testid="depot-envoi"][data-statut="ignore"]').first()).toBeVisible();
 });
 
 test('bilan d’import : panneau mis en forme (compteurs en grille, flottant), jamais du HTML brut', async ({ page }) => {

@@ -100,7 +100,7 @@ final class Depot
      * Destination proposée par l'écran courant, et si elle est autorisée pour CE compte.
      *
      * @param list<string> $permissions permissions de session
-     * @return array{type:string, dossier:string, document:?array{id:int,titre:string}, autorise:bool, libelle:string, cause:string}
+     * @return array{type:string, dossier:string, document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, autorise:bool, libelle:string, cause:string}
      * @throws ErreurDepot
      */
     public function contexte(?int $compte, array $permissions, string $dossier, int $document): array
@@ -164,7 +164,7 @@ final class Depot
     /**
      * Empreinte déjà connue ? Rend le document (ou le travail en cours) qui la porte, sans rien écrire.
      *
-     * @return array{empreinte:string, doublon:bool, document:?array{id:int,titre:string}, travail:?int, nom:string}
+     * @return array{empreinte:string, doublon:bool, document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, travail:?int, nom:string}
      */
     public function verifier(string $empreinte): array
     {
@@ -199,7 +199,7 @@ final class Depot
      * @param list<string> $permissions
      * @param list<string> $chemins chemins d'origine (webkitdirectory), alignés sur `$fichiers`
      * @return list<array{nom:string, statut:string, empreinte:?string, travail:?int,
-     *                    document:?array{id:int,titre:string}, erreur:?string, dossier:string}>
+     *                    document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, erreur:?string, dossier:string}>
      * @throws ErreurDepot
      */
     public function recevoirGlobal(
@@ -263,6 +263,18 @@ final class Depot
                 }
 
                 $connu = $this->verifier((string) $empreinte);
+                // 11.12 : un original que CE compte ne peut pas lire n'est jamais révélé (ni titre, ni dossier,
+                // ni existence) : le dépôt suit son cours comme un fichier nouveau pour lui.
+                if ($connu['document'] !== null && !self::permission($permissions, '*')
+                    && !$this->lectureCheminAutorisee($compte, (string) ($connu['document']['chemin'] ?? ''))) {
+                    $connu = ['doublon' => false, 'document' => null, 'travail' => null] + $connu;
+                }
+                // Où est l'original ? Dans CE dossier, ou ailleurs (dit en clair à l'écran).
+                if ($connu['document'] !== null) {
+                    $connu['document']['meme_dossier'] = $destination === 'dossier'
+                        && self::normaliserDossier((string) ($connu['document']['dossier'] ?? '')) === $dossier;
+                    unset($connu['document']['chemin']);
+                }
                 if ($connu['doublon'] && $doublon !== 'garder') {
                     // Le fichier est GARDÉ pour que le bilan puisse proposer « Importer quand même ».
                     // Aucune donnée utilisateur n'est supprimée ; le temporaire disparaît à la fin.
@@ -356,6 +368,22 @@ final class Depot
         return in_array('*', $permissions, true) || in_array($permission, $permissions, true);
     }
 
+    private function lectureCheminAutorisee(?int $compte, string $chemin): bool
+    {
+        if ($compte === null || $compte < 1 || $chemin === '') {
+            return false;
+        }
+        try {
+            $pdo = Base::pdo($this->config);
+
+            return (new Dossiers($pdo, new DroitsDossiers($pdo)))->lectureAutorisee($compte, $chemin);
+        } catch (Throwable $e) {
+            error_log('[GEDv2 depot] droits de lecture de « ' . $chemin . ' » indisponibles : ' . $e->getMessage());
+
+            return false;   // refus par défaut : l'original n'est pas révélé
+        }
+    }
+
     private function ecritureDossierAutorisee(?int $compte, string $dossier): bool
     {
         if ($compte === null || $compte < 1) {
@@ -377,7 +405,7 @@ final class Depot
     private function documentParEmpreinte(PDO $pdo, string $empreinte): array
     {
         try {
-            $requete = $pdo->prepare('SELECT id, titre, nom FROM documents WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+            $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
             $requete->execute([$empreinte]);
             $ligne = $requete->fetch(PDO::FETCH_ASSOC);
         } catch (\PDOException) {
@@ -388,7 +416,10 @@ final class Depot
         }
         $titre = trim((string) ($ligne['titre'] ?? '')) ?: (string) ($ligne['nom'] ?? '');
 
-        return [['id' => (int) $ligne['id'], 'titre' => $titre], $titre];
+        $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
+        $dossier = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
+
+        return [['id' => (int) $ligne['id'], 'titre' => $titre, 'dossier' => $dossier, 'chemin' => $chemin], $titre];
     }
 
     /** @return array{id:int, nom:string, document:?array{id:int,titre:string}}|null */
