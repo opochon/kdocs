@@ -36,3 +36,18 @@ test('déconnexion : POST et CSRF sont obligatoires', async ({ page }) => {
   const refus = await page.goto('/a-traiter');
   expect(refus?.status()).toBe(403);
 });
+
+test('déconnexion : le menu du compte propose « Se déconnecter » et ferme vraiment la session', async ({ page }) => {
+  await connecter(page);
+  await page.getByTestId('utilisateur').click();
+  const bouton = page.getByTestId('avatar-deconnecter');
+  await expect(bouton).toBeVisible();
+  await expect(bouton).toHaveText('Se déconnecter');
+  await bouton.click();
+  await expect(page).toHaveURL(/\/connexion$/);
+  await expect(page.getByTestId('identifiant-connexion')).toBeVisible();
+
+  // Oracle : la session est fermée côté serveur, pas seulement l'écran changé.
+  const refus = await page.goto('/a-traiter');
+  expect(refus?.status()).toBe(403);
+});

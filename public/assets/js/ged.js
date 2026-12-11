@@ -12,6 +12,23 @@ document.querySelector('[data-action="theme"]')?.addEventListener('click', () =>
   try { localStorage.setItem('ged-theme', racine.dataset.theme); } catch (e) { /* stockage indisponible */ }
 });
 
+// Se déconnecter (menu du compte) : POST protégé par le jeton CSRF de la page (ou du cookie), puis écran de connexion.
+document.querySelector('[data-action="deconnecter"]')?.addEventListener('click', async (e) => {
+  const bouton = e.currentTarget;
+  const jeton = document.querySelector('meta[name="ged-csrf"]')?.getAttribute('content')
+    || (document.cookie.match(/(?:^|;\s*)gedv2_csrf=([^;]+)/) || [])[1] || '';
+  let reponse = null;
+  try {
+    reponse = await fetch('/deconnexion', { method: 'POST', credentials: 'same-origin', redirect: 'manual',
+      headers: { 'X-CSRF-Token': decodeURIComponent(jeton) } });
+  } catch (erreur) { /* réseau coupé : on le dit ci-dessous */ }
+  // Succès = redirection 303 (opaque en mode manuel) : la session est fermée côté serveur.
+  if (reponse && (reponse.type === 'opaqueredirect' || reponse.ok)) {
+    window.location.assign('/connexion');
+  } else {
+    bouton.textContent = 'Déconnexion refusée : rechargez la page puis réessayez';
+  }
+});
 // Ctrl+K : la recherche, depuis n'importe quel écran.
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

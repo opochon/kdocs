@@ -55,6 +55,7 @@
         <a href="/documents?vue={{ v.id }}" data-testid="menu-vue-{{ v.slug|default(v.id) }}">{{ v.nom }}</a>
         {% endfor %}
         <button type="button" data-action="theme" data-testid="bouton-theme">Thème clair / sombre</button>
+        <button type="button" data-action="deconnecter" data-testid="avatar-deconnecter">Se déconnecter</button>
       </div>
     </details>
   </div>
