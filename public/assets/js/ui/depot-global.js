@@ -392,8 +392,8 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
     });
     oublierJeton();
     // Bilan consultable dès la fin de l'envoi (le panneau de droite de la maquette).
-    // Un SEUL fichier deja connu : la boite de choix suffit (pas de bilan qui repete la meme chose).
-    const seulDoublon = reponse.bilan && Number(reponse.bilan.recus) === 1 && Number(reponse.bilan.doublons) === 1;
+    // Le bilan sert aux LOTS. Un fichier seul a deja son resultat dans « Envois » (et sa boite de choix s'il est connu).
+    const seulDoublon = reponse.bilan && Number(reponse.bilan.recus) <= 1; // un fichier seul : la file « Envois » suffit
     if (reponse.import_id && reponse.bilan && !seulDoublon) afficherBilanImport(reponse.import_id, reponse.bilan, contexte);
     const resultat = (reponse.resultats && reponse.resultats[0]) || {};
     if (resultat.statut === 'doublon') {
