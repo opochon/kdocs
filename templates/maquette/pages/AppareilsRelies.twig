@@ -1,137 +1,125 @@
-{# Lot v5-ecran-appareils — « Appareils reliés » sur le cadre commun de la maquette.
-   Page composée avec les composants du framework (Entete, Rail, .page, .actions,
-   .card, table.table, menu « … ») : aucun HTML de maquette recopié,
-   aucun style en ligne, aucune couleur nouvelle. Les données viennent du
-   fournisseur `Ged\Ui\Maquette\FournisseurAppareilsRelies` (postes appairés,
-   paquet réel de l'agent, code d'appairage de session). #}
-<div data-testid="ecran-appareils" class="ecran-appareils d-flex flex-column min-vh-100">
+{# « Outils du poste » (ex-« Appareils reliés ») sur le cadre commun. 11.12 : la page était écrite en classes
+   Bootstrap, qui ne sont plus chargées : elle s'affichait en HTML brut sous le rail. Classes du cadre
+   unique (kg.css) uniquement, aucun style en ligne. Données : `Ged\Ui\Maquette\FournisseurAppareilsRelies`
+   (paquet réel publié, code d'appairage de session, postes appairés). Les repères `data-testid` historiques
+   sont conservés. #}
+<div data-testid="ecran-appareils" class="kg-minh-100vh kg-d-flex kg-dir-column kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div class="ecran-appareils-corps d-flex flex-wrap">
+<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main class="ecran-appareils-main page">
-  <div class="page-tete">
-    <div class="titre"><h1>Appareils reliés</h1></div>
-    <div class="muted text-body-secondary">Ouvrez les documents Office de la GED dans Word, Excel ou PowerPoint, sur votre poste.</div>
+<main class="kg-flex-999-1-560px kg-minw-0 kg-p-20px-24px-32px kg-d-flex kg-dir-column kg-gap-16px outils-poste">
+  <div>
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600">Outils du poste</h1>
+    <div class="kg-c-var-kg-text-2 kg-mt-2px">Ouvrir les documents de la GED dans Word, Excel ou PowerPoint, et bientôt les parcourir comme un disque. Aucun droit administrateur n’est nécessaire.</div>
   </div>
 
-  {% if message %}
-    <div class="alert alert-success" role="status" data-testid="appareils-message">{{ message }}</div>
-  {% endif %}
+  {% if message %}<div class="kg-alerte kg-alerte--ok kg-m-0" role="status" data-testid="appareils-message">{{ message }}</div>{% endif %}
   {% if erreur %}
-    <div class="alert alert-danger" role="alert" data-testid="appareils-erreur">
-      <strong>Appareils reliés</strong> · <span data-testid="appareils-erreur-cause">{{ erreur }}</span>
+    <div class="kg-alerte kg-alerte--erreur kg-m-0" role="alert" data-testid="appareils-erreur">
+      <strong>Outils du poste</strong> · <span data-testid="appareils-erreur-cause">{{ erreur }}</span>
     </div>
   {% endif %}
 
-  <div class="actions" role="toolbar" aria-label="Client local">
-    {% if connecteur %}
-      {# Le connecteur Rust est publié : c'est le client proposé. L'agent C# reste disponible
-         pour les postes qui l'ont déjà, et pour les formules où le connecteur n'est pas déployé. #}
-      <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-le-connecteur'].href|default('/reglages/appareils/connecteur') }}" data-testid="{{ gestes['appareils.installer-le-connecteur'].testid|default('appareils-installer-connecteur') }}">Installer le connecteur</a>
-      <a class="btn btn-sm btn-outline-secondary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
-      <span class="muted text-body-secondary" data-testid="appareils-connecteur-etat">{{ nom_connecteur|default('kdocs-connecteur.exe') }} {{ connecteur.version }} · {{ connecteur.taille_lisible }} · {{ connecteur.systeme }} · SHA-256 <span class="mono" data-testid="appareils-connecteur-sha256">{{ connecteur.sha256 }}</span> · publié le {{ connecteur.modifie_le }}</span>
-    {% else %}
-      <a class="btn btn-sm btn-primary" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
-      {% if agent %}
-        <span class="muted text-body-secondary" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</span>
+  <div class="outils-grille">
+    {# 1. Ouverture dans Office : le seul outil publié aujourd'hui. #}
+    <section class="k-card outils-carte" data-testid="outil-office">
+      <div class="outils-carte-tete">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="3" fill="#ebf3fc" stroke="#0f6cbd"/><path d="M8 10h12M8 14h12M8 18h8" stroke="#0f6cbd" stroke-width="1.6"/></svg>
+        <div><h2>Ouvrir dans Office</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">Connecteur K-Docs · Windows 10 ou ultérieur</div></div>
+        {% if connecteur %}<span class="outils-etat outils-etat--ok">Disponible</span>{% else %}<span class="outils-etat">Non publié</span>{% endif %}
+      </div>
+      <p class="kg-m-0">Un clic sur « Ouvrir dans Word » ouvre le document sur votre poste ; chaque enregistrement revient dans la GED comme nouvelle version. Une coupure réseau ne perd rien.</p>
+      <div class="outils-actions" role="toolbar" aria-label="Client local">
+        {% if connecteur %}
+          <a class="k-btn k-pri" href="{{ gestes['appareils.installer-le-connecteur'].href|default('/reglages/appareils/connecteur') }}" data-testid="{{ gestes['appareils.installer-le-connecteur'].testid|default('appareils-installer-connecteur') }}">Télécharger le connecteur</a>
+          <a class="k-btn" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Ancien agent</a>
+        {% else %}
+          <a class="k-btn k-pri" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>
+        {% endif %}
+      </div>
+      {% if connecteur %}
+        <div class="outils-detail" data-testid="appareils-connecteur-etat">{{ nom_connecteur|default('kdocs-connecteur.exe') }} · version {{ connecteur.version }} · {{ connecteur.taille_lisible }} · publié le {{ connecteur.modifie_le }}<br><span class="kg-c-var-kg-text-3">SHA-256 <span class="outils-mono" data-testid="appareils-connecteur-sha256">{{ connecteur.sha256 }}</span></span></div>
+      {% elseif agent %}
+        <div class="outils-detail" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</div>
       {% else %}
-        <span class="muted text-body-secondary" data-testid="appareils-archive-absente">L’agent n’est pas encore publié sur ce serveur.</span>
+        <div class="outils-detail" data-testid="appareils-archive-absente">L’agent n’est pas encore publié sur ce serveur.</div>
       {% endif %}
-    {% endif %}
+      <ol class="outils-etapes">
+        <li>Téléchargez le connecteur.</li>
+        <li>Créez un code d’appairage ci-dessous : il lie ce poste à votre compte, une seule fois.</li>
+        <li>Lancez la commande affichée. Ouvrez ensuite n’importe quel document Office depuis sa fiche.</li>
+      </ol>
+    </section>
+
+    {# 2 et 3 : annoncés honnêtement, sans lien tant qu'aucun binaire n'est publié. #}
+    <section class="k-card outils-carte" data-testid="outil-disque">
+      <div class="outils-carte-tete">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="7" width="22" height="14" rx="3" fill="#f5f5f5" stroke="#616161"/><circle cx="20" cy="14" r="1.6" fill="#616161"/></svg>
+        <div><h2>Disque K-Docs</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">Le fonds dans l’Explorateur Windows (M:\)</div></div>
+        <span class="outils-etat">En préparation</span>
+      </div>
+      <p class="kg-m-0">Parcourir les dossiers de la GED comme un lecteur réseau, avec les mêmes droits, et emporter des dossiers hors ligne, chiffrés.</p>
+    </section>
+
+    <section class="k-card outils-carte" data-testid="outil-extension">
+      <div class="outils-carte-tete">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10" fill="#f5f5f5" stroke="#616161"/><path d="M14 4v10l8.5 5" stroke="#616161" stroke-width="1.6" fill="none"/></svg>
+        <div><h2>Extension Chrome et Edge</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">Signale ce qui est installé ou à mettre à jour</div></div>
+        <span class="outils-etat">En préparation</span>
+      </div>
+      <p class="kg-m-0">Vérifie que le connecteur et le disque sont installés et à jour, et propose la mise à jour en un clic.</p>
+    </section>
   </div>
 
-  <section class="card" data-testid="appareils-appairage">
-    <div class="card-header">Relier un poste</div>
-    <div class="card-body d-flex flex-column gap-2">
-      {% if appairage %}
-        <dl class="row mb-0">
-          <dt class="col-sm-3 muted text-body-secondary">Code unique</dt>
-          <dd class="col-sm-9 mono text-break" data-testid="appairage-code">{{ appairage.code }}</dd>
-          <dt class="col-sm-3 muted text-body-secondary">Code de vérification</dt>
-          <dd class="col-sm-9 mono" data-testid="appairage-verification">{{ appairage.verification }}</dd>
-          <dt class="col-sm-3 muted text-body-secondary">Expire le</dt>
-          <dd class="col-sm-9 mono" data-testid="appairage-expire">{{ appairage.expire_le }}</dd>
-          <dt class="col-sm-3 muted text-body-secondary">Adresse vérifiée</dt>
-          <dd class="col-sm-9 mono text-break">{{ appairage.adresse }}</dd>
-        </dl>
-        <p class="muted text-body-secondary mb-0">Le code n’est affiché qu’une fois : il sert à lier ce poste à votre compte.</p>
-        <div class="ecran-appareils-commande">
-          <label class="form-label" for="appareils-commande">Commande d’installation (dans le dossier décompressé)</label>
-          <code class="d-block text-break" id="appareils-commande" data-testid="appairage-commande">{{ commande }}</code>
-        </div>
-      {% else %}
-        <p class="muted text-body-secondary mb-0">Un code unique et un code de vérification, à usage unique : l’agent se lie à votre compte une seule fois.</p>
-        <form method="{{ gestes['appareils.creer-un-code-dappairage'].method|default('post') }}" action="{{ gestes['appareils.creer-un-code-dappairage'].action|default('/reglages/appareils/appairage') }}" class="actions">
-          <input type="hidden" name="csrf" value="{{ gestes['appareils.creer-un-code-dappairage'].csrf|default(csrf) }}">
-          <button class="btn btn-sm btn-outline-secondary" type="submit" data-testid="{{ gestes['appareils.creer-un-code-dappairage'].testid|default('appareils-creer-appairage') }}">Créer un code d’appairage</button>
-        </form>
-      {% endif %}
-    </div>
-  </section>
-
-  <section class="card" data-testid="appareils-liste">
-    <div class="card-header">Appareils de votre compte</div>
-    {% if appareils is empty %}
-      <div class="card-body">
-        <p class="muted text-body-secondary mb-0" data-testid="appareils-vide">Aucun appareil relié pour l’instant.</p>
-      </div>
+  <section class="k-card outils-carte" data-testid="appareils-appairage">
+    <h2>Relier ce poste</h2>
+    {% if appairage %}
+      <dl class="outils-codes">
+        <dt>Code unique</dt><dd class="outils-mono" data-testid="appairage-code">{{ appairage.code }}</dd>
+        <dt>Code de vérification</dt><dd class="outils-mono" data-testid="appairage-verification">{{ appairage.verification }}</dd>
+        <dt>Expire le</dt><dd class="outils-mono" data-testid="appairage-expire">{{ appairage.expire_le }}</dd>
+        <dt>Adresse vérifiée</dt><dd class="outils-mono">{{ appairage.adresse }}</dd>
+      </dl>
+      <p class="kg-m-0 kg-c-var-kg-text-2">Le code n’est affiché qu’une fois : il sert à lier ce poste à votre compte.</p>
+      <label class="kg-fs-12px kg-c-var-kg-text-2" for="appareils-commande">Commande d’installation</label>
+      <code class="outils-commande" id="appareils-commande" data-testid="appairage-commande">{{ commande }}</code>
     {% else %}
-      <div class="table-responsive">
-        <table class="table table-sm align-middle">
-          <thead>
-            <tr>
-              <th scope="col">Appareil</th>
-              <th scope="col">Application</th>
-              <th scope="col">Relié le</th>
-              <th scope="col">Dernier usage</th>
-              <th scope="col">État</th>
-              <th scope="col" class="col-actions"><span class="visually-hidden">Action</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for a in appareils %}
-              <tr data-testid="appareil-ligne-{{ a.id }}">
-                <th scope="row" class="mono">{{ a.appareil }}</th>
-                <td>Agent K-Docs</td>
-                <td class="mono">{{ a.cree_le }}</td>
-                <td class="mono">{{ a.derniere_utilisation ?: 'jamais' }}</td>
-                <td>
-                  {% if a.actif %}<span class="chip badge text-bg-success" data-testid="appareil-actif-{{ a.id }}">actif</span>
-                  {% else %}<span class="chip badge badge-neutre" data-testid="appareil-revoque-{{ a.id }}">révoqué</span>{% endif %}
-                </td>
-                <td class="text-end col-actions">
-                  {% if a.actif %}
-                    <div class="dropdown">
-                      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-testid="appareil-menu-{{ a.id }}" aria-label="Actions de l’appareil {{ a.appareil }}">…</button>
-                      <ul class="dropdown-menu dropdown-menu-end">
-                        <li>
-                          <form method="{{ gestes['appareils.revoquer'].method|default('post') }}" action="{{ gestes['appareils.revoquer'].action|default('/reglages/appareils') }}/{{ a.id }}/revoquer">
-                            <input type="hidden" name="csrf" value="{{ gestes['appareils.revoquer'].csrf|default(csrf) }}">
-                            <button class="dropdown-item" type="submit" data-testid="appareil-revoquer-{{ a.id }}">Révoquer</button>
-                          </form>
-                        </li>
-                      </ul>
-                    </div>
-                  {% endif %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      <p class="kg-m-0 kg-c-var-kg-text-2">Un code unique et un code de vérification, à usage unique : le poste se lie à votre compte une seule fois.</p>
+      <form method="{{ gestes['appareils.creer-un-code-dappairage'].method|default('post') }}" action="{{ gestes['appareils.creer-un-code-dappairage'].action|default('/reglages/appareils/appairage') }}" class="outils-actions">
+        <input type="hidden" name="csrf" value="{{ gestes['appareils.creer-un-code-dappairage'].csrf|default(csrf) }}">
+        <button class="k-btn" type="submit" data-testid="{{ gestes['appareils.creer-un-code-dappairage'].testid|default('appareils-creer-appairage') }}">Créer un code d’appairage</button>
+      </form>
     {% endif %}
   </section>
 
-  <section class="card" data-testid="appareils-aide">
-    <div class="card-header">Ce que fait l’agent</div>
-    <div class="card-body">
-      <ul class="mb-0">
-        <li>Il ouvre une <strong>copie locale</strong> du document : Word n’écrit jamais directement dans la GED.</li>
-        <li>Chaque <strong>Ctrl+S</strong> devient une version, avec l’empreinte du fichier enregistré.</li>
-        <li>Une coupure réseau ne perd rien : la file d’envoi reprend au rétablissement ou au redémarrage.</li>
-        <li>Une modification concurrente crée une <strong>version parallèle</strong>, jamais un écrasement.</li>
-      </ul>
-    </div>
+  <section class="k-card outils-carte" data-testid="appareils-liste">
+    <h2>Postes reliés à votre compte</h2>
+    {% if appareils is empty %}
+      <p class="kg-m-0 kg-c-var-kg-text-2" data-testid="appareils-vide">Aucun poste relié pour l’instant.</p>
+    {% else %}
+      <table class="outils-table">
+        <thead><tr><th scope="col">Poste</th><th scope="col">Outil</th><th scope="col">Relié le</th><th scope="col">Dernier usage</th><th scope="col">État</th><th scope="col"><span class="kg-sr-only">Action</span></th></tr></thead>
+        <tbody>
+          {% for a in appareils %}
+            <tr data-testid="appareil-ligne-{{ a.id }}">
+              <th scope="row" class="outils-mono">{{ a.appareil }}</th>
+              <td>Connecteur K-Docs</td>
+              <td class="outils-mono">{{ a.cree_le }}</td>
+              <td class="outils-mono">{{ a.derniere_utilisation ?: 'jamais' }}</td>
+              <td>{% if a.actif %}<span class="outils-etat outils-etat--ok" data-testid="appareil-actif-{{ a.id }}">actif</span>{% else %}<span class="outils-etat" data-testid="appareil-revoque-{{ a.id }}">révoqué</span>{% endif %}</td>
+              <td>
+                {% if a.actif %}
+                  <form method="{{ gestes['appareils.revoquer'].method|default('post') }}" action="{{ gestes['appareils.revoquer'].action|default('/reglages/appareils') }}/{{ a.id }}/revoquer" class="kg-m-0">
+                    <input type="hidden" name="csrf" value="{{ gestes['appareils.revoquer'].csrf|default(csrf) }}">
+                    <button class="k-btn" type="submit" data-testid="appareil-revoquer-{{ a.id }}" aria-label="Révoquer le poste {{ a.appareil }}">Révoquer</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
   </section>
 </main>
 </div>
