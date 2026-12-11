@@ -40,6 +40,14 @@ final class ReclassementTest extends TestCase
         self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('003', 'Relevé de compte 2026', '003.pdf'));
     }
 
+    public function testUnTitreReduitAuTypeEstRemplaceParLeTitreLu(): void
+    {
+        self::assertSame(
+            'Confirmation de commande Bricodépôt 2026-09-18',
+            Reclassement::titreRetenu('Courrier', 'Confirmation de commande Bricodépôt 2026-09-18', 'Courrier.pdf'),
+        );
+    }
+
     public function testUnTitreGeneriqueExistantPeutEtreAmeliore(): void
     {
         self::assertSame('Relevé de compte 2026', Reclassement::titreRetenu('Autre 2022-03-04', 'Relevé de compte 2026', 'a.pdf'));

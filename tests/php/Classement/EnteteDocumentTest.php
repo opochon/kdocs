@@ -119,6 +119,35 @@ final class EnteteDocumentTest extends TestCase
         self::assertTrue(Regles::memeType($avecActivation['type'], 'Relevé'));
     }
 
+    /**
+     * Constat 12:15 : une confirmation de commande Leroy Merlin était typée « Courrier » parce que
+     * la lecture d'en-tête la rangeait dans la famille des courriers. C'est une pièce métier.
+     */
+    public function testUneConfirmationDeCommandeNEstJamaisUnSimpleCourrier(): void
+    {
+        $entete = new EnteteDocument();
+        $texte = "ATELIER FICTIF SA\nCONFIRMATION DE COMMANDE N° 2026-4471\nDate : 18.09.2026\nTotal 219,00 €\n";
+
+        self::assertSame('Confirmation de commande', $entete->lire($texte, 'Courrier_2026-09-18.pdf')['type']);
+        self::assertSame('Confirmation de commande', Regles::typeEtPreuve($texte)['type'] ?? null);
+    }
+
+    /**
+     * Constat 12:15 : un grand livre est un état INTERNE. La société nommée en tête le tient ; elle
+     * n'est pas un fournisseur, et le mot « facture » des colonnes ne fait pas du grand livre une
+     * facture.
+     */
+    public function testUnGrandLivreNEmETPasLaSocieteQuiLeTientEtNEstPasUneFacture(): void
+    {
+        $entete = new EnteteDocument();
+        $texte = "Karbonic Fictif Sàrl – extrait du grand livre 2025 (WinBiz), comptes 2350 et 2560\n"
+            . "FACTURE Date Libellé Débit Crédit\n31.01.2025 Facture 4471 219,00\n";
+
+        $lecture = $entete->lire($texte, 'Extrait_Grand_Livre_2025.pdf');
+        self::assertNull($lecture['emetteur'], 'la société qui tient le grand livre n’est pas un émetteur externe');
+        self::assertSame('Autre', Regles::typeEtPreuve($texte)['type'] ?? null, 'un grand livre n’est pas une facture');
+    }
+
     public function testLEmetteurRecolleUneRaisonSocialeCoupeeParLesColonnesDeLEnTete(): void
     {
         $entete = new EnteteDocument();

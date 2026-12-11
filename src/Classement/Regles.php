@@ -46,6 +46,9 @@ final class Regles
 
     /** Sous-cas dont le libellé désigne la pièce, même si une colonne OCR cite un autre type. */
     private const INDICES_PRECIS = [
+        // Un grand livre est un état comptable interne, pas une facture : le mot « facture » des
+        // colonnes ne doit pas le typer. Le libellé exact passe avant tous les autres indices.
+        'Autre' => ['extrait du grand livre', 'extrait de grand livre', 'grand livre'],
         'Facture' => ['facture veterinaire', 'facture vétérinaire'],
         // Une confirmation de commande passe AVANT le contrat : les conditions générales de vente
         // qui l'accompagnent citent « conditions generales de vente » sans faire de la pièce un
@@ -775,6 +778,10 @@ final class Regles
      */
     public static function lireEmetteur(string $texte, string $proprietaire = '', array $destinatairesConnus = [], array $emetteursConnus = []): ?string
     {
+        // Un grand livre est un état interne : la société en tête n'est pas un émetteur externe.
+        if (self::estGrandLivre($texte)) {
+            return null;
+        }
         // Seule la première page compte, et seulement sa zone haute (en-tête) ou son pied de page :
         // une phrase du corps n'est jamais une raison sociale. Un émetteur vide vaut mieux qu'un faux.
         $page = explode("\f", $texte, 2)[0];
@@ -1858,6 +1865,26 @@ final class Regles
         }
 
         return preg_match('/^\p{Lu}[\p{L}\'’\-]{2,}$/u', $nom) === 1;
+    }
+
+    /**
+     * La pièce est-elle un grand livre (état comptable interne) ? La société nommée en tête le
+     * tient, elle ne l'émet pas : ce nom n'est jamais un émetteur externe.
+     *
+     * Seule la PREMIÈRE ligne non vide compte : une lettre qui cite « l'extrait du grand livre
+     * 2026 » au milieu de son texte reste une lettre. Le nom de fichier et le titre sont testés par
+     * l'appelant (une extraction de grand livre peut commencer directement par son tableau).
+     */
+    public static function estGrandLivre(string $texte): bool
+    {
+        foreach (preg_split('/\R/u', mb_substr($texte, 0, 2000)) ?: [] as $ligne) {
+            $ligne = self::normaliser($ligne);
+            if ($ligne !== '') {
+                return preg_match('/\b(?:extrait (?:du|de) )?grand livre\b/u', $ligne) === 1;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -3341,7 +3368,19 @@ final class Regles
     public static function titreGenerique(?string $titre): bool
     {
         $titre = trim((string) $titre);
-        if ($titre === '' || preg_match('/\s+\d{4}-\d{2}-\d{2}$/u', $titre) !== 1) {
+        if ($titre === '') {
+            return false;
+        }
+        // Un titre RÉDUIT au nom d'un type (« Courrier », « Facture ») ne dit rien de la pièce :
+        // c'est un repli, remplaçable par un titre lu (constat 12:15 : un document n'avait que
+        // « Courrier » pour titre).
+        $seul = self::normaliser($titre);
+        foreach (array_unique(array_merge(Nomenclature::TYPES_DEFAUT, self::typesConnus())) as $type) {
+            if ($seul !== '' && $seul === self::normaliser($type)) {
+                return true;
+            }
+        }
+        if (preg_match('/\s+\d{4}-\d{2}-\d{2}$/u', $titre) !== 1) {
             return false;
         }
         $prefixe = trim((string) preg_replace('/\s+\d{4}-\d{2}-\d{2}$/u', '', $titre));
@@ -3351,7 +3390,9 @@ final class Regles
         $normalise = self::normaliser($prefixe);
         foreach (array_unique(array_merge(Nomenclature::TYPES_DEFAUT, self::typesConnus())) as $type) {
             $typeNormalise = self::normaliser($type);
-            if ($typeNormalise !== '' && ($normalise === $typeNormalise || str_starts_with($normalise, $typeNormalise . ' '))) {
+            // Seul « Type » nu est un repli. « Confirmation de commande Bricodépôt 2026-09-18 »
+            // commence par un type mais porte un émetteur : c'est un vrai titre.
+            if ($typeNormalise !== '' && $normalise === $typeNormalise) {
                 return true;
             }
         }

@@ -154,6 +154,7 @@ final class ReglesReelTest extends TestCase
             'titre de contenu' => ['Confirmation de commande et CGV Modeleville', false],
             'générique type + date' => ['Contrat 2016-04-27', true],
             'générique autre + date' => ['Autre 2022-03-04', true],
+            'titre réduit au type' => ['Courrier', true],
             'date réelle dans un titre' => ['Récapitulatif prestations 2022-2024', false],
         ];
     }

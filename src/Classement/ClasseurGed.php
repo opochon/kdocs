@@ -335,6 +335,22 @@ final class ClasseurGed implements Classeur
             $typeCorrobore = true;
         }
 
+        // Un GRAND LIVRE est un état comptable INTERNE : le mot « facture » de ses colonnes ne le
+        // type pas, et la société qui le tient n'est pas un émetteur externe (constat 12:15). Le
+        // nom de fichier est testé aussi : une extraction peut commencer par son tableau.
+        if (Regles::estGrandLivre($texte) || Regles::estGrandLivre($nomFichier)) {
+            $type = 'Autre';
+            $source = 'entete';
+            $preuve = 'grand livre';
+            $confiance = max($confiance, 0.9);
+            $valide = false;
+            $typeCorrobore = false;
+            $emetteur = null;
+            $emetteurSource = 'aucun';
+            $emetteurCorrobore = false;
+            $raison = 'état comptable interne (grand livre) : aucun émetteur externe';
+        }
+
         // Une décision a une juridiction pour émetteur. Si l'en-tête la nomme, elle remplace une
         // société citée dans le corps (le dossier de la décision n'est pas celui d'une partie).
         if (Regles::memeType($type, 'Décision') && $enteteLecture['emetteur'] !== null

@@ -185,6 +185,15 @@ foreach ($pieces as $piece) {
     }
 
     $type = $proposition['type'] ?? null;
+    // Un grand livre est un état comptable interne : le mot « facture » de ses colonnes ne le type
+    // pas, et la société qui le tient n'est pas un émetteur externe. Le nom de fichier et le titre
+    // comptent aussi (une extraction peut commencer par son tableau).
+    if (Regles::estGrandLivre($piece['texte']) || Regles::estGrandLivre($nomFichier)
+        || Regles::estGrandLivre((string) ($meta['titre'] ?? ''))) {
+        $type = 'Autre';
+        $emetteur = null;
+        $raison = 'état comptable interne (grand livre) : aucun émetteur externe';
+    }
     if (is_string($type) && trim($type) !== '') {
         $typesLus[] = $type;
     }

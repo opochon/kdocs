@@ -181,8 +181,10 @@ final class EnteteDocument
             ['Police d’assurance', 0.95, 'synthese de la souscription', 'synthèse de souscription', null],
             ['Contrat', 0.96, 'conditions generales', 'conditions générales', null],
             ['Courrier', 0.95, 'information annuelle sur la faculte de resiliation', 'information annuelle de résiliation', null],
-            ['Courrier', 0.95, 'confirmation de votre commande', 'confirmation de commande', null],
-            ['Courrier', 0.94, 'confirmation de commande', 'confirmation de commande', null],
+            // Une confirmation de commande est une pièce métier, pas un simple courrier : la typer
+            // « Courrier » ici faisait perdre le type précis que les règles venaient de lire.
+            ['Confirmation de commande', 0.95, 'confirmation de votre commande', 'confirmation de commande', null],
+            ['Confirmation de commande', 0.94, 'confirmation de commande', 'confirmation de commande', null],
             ['Courrier', 0.94, 'avocats & notaire', 'étude d’avocats', null],
             ['Courrier', 0.93, 'objet :', 'courriel (objet)', null],
             ['Courrier', 0.93, 'renouvellement du forfait', 'renouvellement de forfait', null],
@@ -239,6 +241,12 @@ final class EnteteDocument
             }
         }
         if ($propres === []) {
+            return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
+        }
+        // Un grand livre est un état INTERNE : la société nommée en tête le tient, elle ne l'émet
+        // pas. Lire ce nom comme émetteur rangeait « Karbonic » comme fournisseur de son propre
+        // grand livre (constat 12:15). Aucun émetteur externe ne s'y lit.
+        if (Regles::estGrandLivre($texte)) {
             return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }
 
