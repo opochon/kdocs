@@ -120,3 +120,28 @@ test('recherche : l’en-tête suggère les documents réels et ouvre la fiche',
   await expect(page).toHaveURL(/\/documents\/204$/);
 });
 
+
+test('recherche : liste compacte (miniature 56 × 76) et aperçu assez large pour être lu', async ({ page }) => {
+  // 11.12 : en Liste, une miniature à sa taille réelle (~280 × 400) faisait d'un résultat un écran entier,
+  // et l'aperçu figé à 380 px rendait la page illisible.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/recherche?q=facture&affichage=liste');
+  const liste = page.getByTestId('recherche-resultats');
+  await expect(liste).toBeVisible();
+  const media = liste.locator('.resultat-media').first();
+  await expect(media).toBeVisible();
+  const boite = await media.boundingBox();
+  expect(boite?.height ?? 999, 'miniature de liste au format maquette').toBeLessThanOrEqual(80);
+  expect(boite?.width ?? 999).toBeLessThanOrEqual(60);
+
+  const apercu = page.getByTestId('recherche-apercu');
+  const largeur = (await apercu.boundingBox())?.width ?? 0;
+  expect(largeur, 'volet d’aperçu ≥ 40 % de 1440 px').toBeGreaterThanOrEqual(576);
+  // Les gestes du volet restent visibles (l'en-tête passe à la ligne au lieu de les couper).
+  for (const testid of ['details-recherche-ouvrir', 'details-recherche-telecharger']) {
+    const geste = page.getByTestId(testid);
+    if (await geste.count() === 0) continue;
+    const g = await geste.boundingBox();
+    expect((g?.x ?? 0) + (g?.width ?? 0), `${testid} entièrement dans le volet`).toBeLessThanOrEqual(1440);
+  }
+});
