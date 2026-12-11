@@ -33,9 +33,9 @@ final class Module
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu par le même cadre :
-            // le partiel de la bibliothèque l'affiche (traités / refusés, causes nommées).
-            $idMasse = (int) ($parametres['masse'] ?? 0);
+            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu PAR le gabarit transposé
+            // (bloc `masse-bilan`), plus par l'ancien écran supprimé : la route reste donc la même.
+            $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
             $bascule = null;
             if ($req->getUri()->getPath() === '/documents') {
                 // La planche de référence des pièces (composant Piece) est servie par la même
@@ -50,17 +50,8 @@ final class Module
                     $req,
                     $ecran,
                     $config,
-                    static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req, $config, $idMasse): array {
+                    static function (\Ged\Ui\Maquette\Fournisseur $fournisseur) use ($req): array {
                         $valeurs = $fournisseur->valeurs($req);
-                        // Modification en masse : types proposés à la barre et bilan du dernier traitement.
-                        $valeurs['_types'] = \Ged\Ui\Maquette::TYPES;
-                        if ($idMasse > 0) {
-                            try {
-                                $valeurs['_masse'] = (new \Ged\Socle\ModificationMasse($config))->etat($idMasse);
-                            } catch (\Throwable $e) {
-                                error_log('[GEDv2 documents] bilan de masse indisponible : ' . $e->getMessage());
-                            }
-                        }
                         $meta = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
                             ? $fournisseur->meta : [];
                         $apercu = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurMain
