@@ -74,13 +74,26 @@ final class Historique
         // Langage courant, jamais de code interne (`mise_a_jour`, `rejeu-ia`…), de chemin brut
         // (`2024/Facture/…`) ni de nom d'archive : « Déplacé de « 2024 › Facture » vers « … » par
         // Alice ». Le constat 5 de la recette lisait du jargon et des chemins techniques.
+        //
+        // Deux pièges vus sur k-ged2 (documents 96 et 125) : un compte technique (`he060-noms`) n'est
+        // pas une personne, et une normalisation de dossier (`Police_d’assurance` → `Police
+        // d’assurance`) produit un « déplacement » dont l'origine et la destination s'affichent à
+        // l'identique. On nomme alors le geste réel, jamais deux fois le même dossier.
         return array_map(function (array $d): array {
             $auteur = self::auteurLisible((string) ($d['auteur'] ?? ''));
-            $quoi = (string) ($d['cause'] ?? '') === 'restauration'
-                ? 'Version restaurée' . ($auteur === '' ? '' : ' par ' . $auteur)
-                : 'Déplacé de « ' . self::dossierLisible((string) $d['chemin_avant']) . ' » vers « '
-                    . self::dossierLisible((string) $d['chemin_apres']) . ' »'
-                    . ($auteur === '' ? '' : ' par ' . $auteur);
+            $cause = (string) ($d['cause'] ?? '');
+            $avant = self::dossierLisible((string) $d['chemin_avant']);
+            $apres = self::dossierLisible((string) $d['chemin_apres']);
+
+            if ($cause === 'restauration') {
+                $quoi = 'Version restaurée' . self::par($auteur);
+            } elseif ($cause === 'renommage') {
+                $quoi = 'Renommé' . self::par($auteur);
+            } elseif ($avant === $apres) {
+                $quoi = 'Reclassé dans « ' . $apres . ' »' . self::par($auteur);
+            } else {
+                $quoi = 'Déplacé de « ' . $avant . ' » vers « ' . $apres . ' »' . self::par($auteur);
+            }
 
             return [
                 'quand' => (string) $d['date_deplacement'],
@@ -98,13 +111,24 @@ final class Historique
         $requete = $pdo->prepare('SELECT numero, nom_archive, cree_le FROM document_versions WHERE document_id = ?');
         $requete->execute([$idDocument]);
         $dossier = $this->dossierDuDocument($idDocument);
+        $auteurDocument = $this->auteurDuDocument($idDocument);
 
-        return array_map(static function (array $v) use ($dossier): array {
+        return array_map(static function (array $v) use ($dossier, $auteurDocument): array {
             $archive = $dossier === '' ? '' : VersionMeta::cheminArchive($dossier, (string) $v['nom_archive']);
             $meta = $archive === '' ? [] : VersionMeta::lire($archive);
+            $numero = (int) $v['numero'];
             $auteur = self::auteurLisible((string) ($meta['auteur'] ?? ''));
+            // Une archive d'avant les sidecars n'a pas d'auteur : pour la v1, le `.meta.json` du
+            // document dit qui l'a déposée (souvent « ingestion »). Sinon, on l'écrit en mots — jamais
+            // « Version 1 enregistrée » tout court.
+            if ($auteur === '' && $numero === 1) {
+                $auteur = self::auteurLisible($auteurDocument);
+            }
             $commentaire = trim((string) ($meta['commentaire'] ?? ''));
-            $quoi = 'Version ' . (int) $v['numero'] . ' enregistrée' . ($auteur === '' ? '' : ' par ' . $auteur);
+            $mention = $auteur !== ''
+                ? ' par ' . $auteur
+                : ($numero === 1 ? ' à l’import' : ' par un traitement automatique');
+            $quoi = 'Version ' . $numero . ' enregistrée' . $mention;
             if ($commentaire !== '') {
                 $quoi .= ' — ' . $commentaire;
             }
@@ -135,16 +159,42 @@ final class Historique
         }
     }
 
-    /** @var list<string> Comptes de service : ils n'apprennent rien à l'utilisateur, on ne les affiche pas. */
+    /** Acteur du `.meta.json` du document (repli de la v1 quand l'archive n'a pas de sidecar). */
+    private function auteurDuDocument(int $idDocument): string
+    {
+        try {
+            $fiche = (new \Ged\Socle\DepotFichiers($this->config))->fiche($idDocument);
+            $meta = is_array($fiche['meta'] ?? null) ? $fiche['meta'] : [];
+            foreach (['auteur', 'depose_par', 'utilisateur'] as $cle) {
+                $valeur = trim((string) ($meta[$cle] ?? ''));
+                if ($valeur !== '' && $valeur !== '?') {
+                    return $valeur;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log(sprintf('[GEDv2 fiche] auteur du document illisible pour le document %d : %s', $idDocument, $e->getMessage()));
+        }
+
+        return '';
+    }
+
+    /** « par Alice », ou en mots quand aucun nom de personne n'est disponible. */
+    private static function par(string $auteur): string
+    {
+        return $auteur === '' ? ' par un traitement automatique' : ' par ' . $auteur;
+    }
+
+    /** @var list<string> Comptes de service et codes de traitement : jamais un nom de personne. */
     private const AUTEURS_TECHNIQUES = ['systeme', 'système', 'system', 'inconnu', 'inconnue',
         'ingestion', 'lecture-bureautique', 'reclassement', 'rattrapage', 'tache', 'tâche', 'batch',
         'cron', 'worker', 'scheduler', 'migration', 'veille', 'installateur', 'api', 'webhook',
-        'serveur', 'agent', 'automate', 'noreply', 'no-reply'];
+        'serveur', 'agent', 'automate', 'noreply', 'no-reply', 'rejeu-ia', 'indexeur', 'types',
+        'types2', 'devise', 'garde-emetteur'];
 
     /**
      * Nom de PERSONNE affiché dans l'activité : un identifiant de compte devient un nom lisible
-     * (« alice@exemple.test » → « Alice »), un compte technique n'est jamais montré (la ligne dit
-     * simplement le geste, sans « par reclassement-12h15 »).
+     * (« alice@exemple.test » → « Alice »), un compte technique ou un simple identifiant de connexion
+     * (« he060-noms », « he053 ») n'est JAMAIS montré : l'appelant écrit alors le geste en mots.
      */
     private static function auteurLisible(string $auteur): string
     {
@@ -163,6 +213,12 @@ final class Historique
             }
 
             return mb_convert_case($local, MB_CASE_TITLE, 'UTF-8');
+        }
+        // Identifiant de connexion sans nom de personne : tout en minuscules, avec un chiffre ou un
+        // séparateur de compte. Un vrai nom affiché (« Alice », « Jean-Luc ») garde ses majuscules.
+        if (preg_match('/^[a-z0-9._-]+$/u', $auteur) === 1
+            && (preg_match('/[0-9]/', $auteur) === 1 || str_contains($auteur, '.') || str_contains($auteur, '_'))) {
+            return '';
         }
 
         return $auteur;
