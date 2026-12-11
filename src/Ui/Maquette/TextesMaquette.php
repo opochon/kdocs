@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Ged\Ui\Maquette;
 
 /**
- * Textes de DONNÉES figés dans les gabarits transposés.
+ * Textes de DONNÉES figés dans les gabarits de la maquette.
  *
- * Les pages de `templates/maquette/pages/` sont générées depuis les maquettes. Elles
+ * Les pages de `templates/maquette/pages/` sont la source de l'interface. Elles
  * contiennent des libellés d'interface (à garder) et des valeurs d'exemple (comptes,
  * dates, montants, états système) qui ne doivent JAMAIS s'afficher comme des données
  * réelles sur un écran branché.

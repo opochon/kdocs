@@ -25,7 +25,7 @@ final class Module
     {
         $ecran = function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             // Point de bascule commun des écrans : dès que le Registre porte un fournisseur
-            // « SourcesDistantes », le gabarit transposé répond ; sinon l'ancien écran reste.
+            // « SourcesDistantes », le gabarit de la maquette répond ; sinon l'ancien écran reste.
             if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'SourcesDistantes', $config)) !== null) {
                 return $bascule;
             }

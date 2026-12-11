@@ -45,6 +45,36 @@ final class MaquetteSocleBasculeTest extends TestCase
         }
     }
 
+    /**
+     * Le cadre commun est un CONTRAT des gabarits : chaque page inclut l'en-tête et le rail
+     * (`composants/Entete.twig`, `composants/Rail.twig`). Vérifié sur les gabarits eux-mêmes,
+     * qui sont la source de l'interface : aucun générateur ne peut le garantir à leur place.
+     */
+    public function testChaquePageInclutLEnteteEtLeRailCommuns(): void
+    {
+        $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
+        self::assertNotEmpty($fichiers);
+        foreach ($fichiers as $fichier) {
+            $nom = basename($fichier, '.twig');
+            if ($nom === 'Pieces') {
+                // Planche de composants de référence (mesure et `?ecran=pieces`) : pas de cadre.
+                continue;
+            }
+            if ($nom === 'MatricePermissions') {
+                // Alias de la page validée : le cadre vient de l'inclusion de Personnes.
+                self::assertStringContainsString(
+                    "include 'pages/Personnes.twig'",
+                    (string) file_get_contents($fichier),
+                    'MatricePermissions : la page validée porte le cadre',
+                );
+                continue;
+            }
+            $source = (string) file_get_contents($fichier);
+            self::assertStringContainsString("include 'composants/Entete.twig'", $source, $nom . ' : en-tête commun');
+            self::assertStringContainsString("include 'composants/Rail.twig'", $source, $nom . ' : rail commun');
+        }
+    }
+
     public function testDocumentsInclutLesComposantsCommunsEtGardeSonArbre(): void
     {
         $main = (string) file_get_contents($this->racine . '/templates/maquette/pages/Main.twig');
@@ -83,11 +113,11 @@ final class MaquetteSocleBasculeTest extends TestCase
     public function testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur(): void
     {
         // Cinq écrans sont déjà branchés à la main sur leur fournisseur (valeurs
-        // et routes directes) : leur gabarit n'est pas le produit brut du
-        // transposeur. Tous les autres DOIVENT exposer la carte `gestes`, sinon
-        // enregistrer un fournisseur au Registre ne rendrait pas ses gestes
-        // actionnables (constat n°2 du lot).
-        // Deux pages composées du lot v5-brancher-reste ne sont pas le produit brut du transposeur.
+        // et routes directes) : leur gabarit est paramétré finement. Tous les
+        // autres DOIVENT exposer la carte `gestes`, sinon enregistrer un
+        // fournisseur au Registre ne rendrait pas ses gestes actionnables
+        // (constat n°2 du lot).
+        // Deux pages composées du lot v5-brancher-reste n'ont pas de source de maquette.
         $branches = ['Journaux', 'Corbeille', 'Main', 'Conflit', 'Pieces', 'MatricePermissions', 'SourcesDistantes', 'Simple', 'Reglages'];
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
         self::assertNotEmpty($fichiers);
@@ -108,11 +138,11 @@ final class MaquetteSocleBasculeTest extends TestCase
     /**
      * Le point de bascule ne sert à rien si une route d'écran ne l'appelle pas : ajouter un
      * fournisseur au Registre doit suffire, sans retoucher la route (constat n°1 du lot).
-     * Chaque écran de `tools/ui/maquettes.json` qui a un gabarit transposé doit donc être nommé
+     * Chaque écran de `tools/ui/maquettes.json` qui a un gabarit de la maquette doit donc être nommé
      * dans un fichier de `src/` qui appelle `Bascule::repondre` (Main/Pieces passent par la
      * variable `$ecran` de l'Explorateur, d'où la recherche dans le fichier entier).
      */
-    public function testChaqueEcranTransposeEstBrancheSurLePointUnique(): void
+    public function testChaqueEcranMaquetteEstBrancheSurLePointUnique(): void
     {
         $maquettes = json_decode((string) file_get_contents($this->racine . '/tools/ui/maquettes.json'), true);
         self::assertIsArray($maquettes);
@@ -127,7 +157,7 @@ final class MaquetteSocleBasculeTest extends TestCase
         foreach (array_keys($maquettes) as $ecran) {
             $ecran = (string) $ecran;
             if (!is_file($this->racine . '/templates/maquette/pages/' . $ecran . '.twig')) {
-                // Gabarit pas encore transposé (MatricePermissions, SourcesDistantes) : rien à brancher.
+                // Gabarit absent (MatricePermissions, SourcesDistantes) : rien à brancher.
                 continue;
             }
             $trouve = false;

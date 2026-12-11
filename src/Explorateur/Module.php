@@ -29,11 +29,11 @@ final class Module
     {
         $page = function (Requete $req, Reponse $rep) use ($vue, $config): Reponse {
             $parametres = $req->getQueryParams();
-            // Lot v5-brancher-documents : /documents rend le gabarit TRANSPOSÉ de la maquette
+            // Lot v5-brancher-documents : /documents rend le gabarit de la maquette
             // Main dès qu'un fournisseur existe. /explorateur garde l'ancien écran intact
             // (URL historique) : aucune fonction n'est retirée, les parcours existants restent
             // joignables pendant la bascule écran par écran.
-            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu PAR le gabarit transposé
+            // Le bilan d'une modification en masse (`?masse=<id>`) est rendu PAR le gabarit de la maquette
             // (bloc `masse-bilan`), plus par l'ancien écran supprimé : la route reste donc la même.
             $bilanMasse = (int) ($parametres['masse'] ?? 0) > 0;
             $bascule = null;
@@ -42,7 +42,7 @@ final class Module
                 // route, sous `?ecran=pieces` : aucune route publique supplémentaire, le droit
                 // `documents:lire` reste le seul garde-fou.
                 $ecran = (string) ($parametres['ecran'] ?? '') === 'pieces' ? 'Pieces' : 'Main';
-                // Le point de bascule commun rend le gabarit transposé. Lot v5-visionneuse-reelle :
+                // Le point de bascule commun rend le gabarit de la maquette. Lot v5-visionneuse-reelle :
                 // pour l'écran Main, le fournisseur expose l'aperçu RÉEL du document sélectionné
                 // (hors contrat de clés) et la bascule le passe à la zone de visionneuse.
                 $bascule = \Ged\Ui\Maquette\Bascule::repondre(

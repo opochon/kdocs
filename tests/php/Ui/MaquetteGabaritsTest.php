@@ -11,7 +11,7 @@ use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
 /**
- * Oracle du socle v5-gabarits : les 21 gabarits transposés et les 3 pages
+ * Oracle du socle v5-gabarits : les 21 gabarits de la maquette et les 3 pages
  * composées rendent avec des valeurs VIDES (une clé manquante n'est jamais une
  * erreur), et les composants appelés dans une boucle passent par `composant()`.
  */
@@ -24,12 +24,12 @@ final class MaquetteGabaritsTest extends TestCase
         $this->racine = dirname(__DIR__, 3);
     }
 
-    public function testLesGabaritsTransposesRendentAvecDesValeursVides(): void
+    public function testLesGabaritsMaquetteRendentAvecDesValeursVides(): void
     {
         $fichiers = glob($this->racine . '/templates/maquette/pages/*.twig') ?: [];
         // 20 écrans de la maquette (le concepteur graphique est repoussé à la seconde étape)
         // + l'alias MatricePermissions + SourcesDistantes + AppareilsRelies + la page composée Simple.
-        self::assertCount(24, $fichiers, '24 gabarits attendus (20 transposés + 4 composés)');
+        self::assertCount(24, $fichiers, '24 gabarits attendus (20 de la maquette + 4 composés)');
         $ecran = Ecran::depuisRacine($this->racine);
         foreach ($fichiers as $fichier) {
             $nom = basename($fichier, '.twig');
@@ -45,7 +45,11 @@ final class MaquetteGabaritsTest extends TestCase
                 );
                 continue;
             }
-            self::assertStringContainsString('Transpose de maquettes-kged/sources/', $html === '' ? '' : (string) file_get_contents($fichier));
+            self::assertStringContainsString(
+                'source de l\'interface',
+                (string) file_get_contents($fichier),
+                $nom . ' : le gabarit se déclare source de l\'interface (aucun générateur)',
+            );
         }
     }
 

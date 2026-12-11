@@ -42,7 +42,7 @@ final class FournisseurRecherche implements Fournisseur
 
     public string $duree = '0,00';
 
-    /** Terme réellement recherché (le gabarit généré porte un texte figé). */
+    /** Terme réellement recherché (le gabarit porte un texte figé). */
     public string $q = '';
 
     /** Jeton CSRF du formulaire « Enregistrer la recherche ». */

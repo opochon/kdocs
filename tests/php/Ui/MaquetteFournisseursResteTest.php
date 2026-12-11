@@ -27,7 +27,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * Oracle du lot v5-brancher-reste : les sept derniers écrans absents du Registre
- * rendent leur gabarit transposé, avec des données réelles, les gestes réels et
+ * rendent leur gabarit de la maquette, avec des données réelles, les gestes réels et
  * aucun secret. Base gedv2_test uniquement ; aucun nom de client.
  */
 #[Group('lent')]
@@ -138,7 +138,7 @@ final class MaquetteFournisseursResteTest extends TestCase
         self::assertStringContainsString('data-testid="menu"', $html);
     }
 
-    public function testLesRoutesRendentLeGabaritTransposeEtSesReperes(): void
+    public function testLesRoutesRendentLeGabaritMaquetteEtSesReperes(): void
     {
         foreach ([
             ['/instantanes', 'ecran-instantanes'],

@@ -11,7 +11,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * Oracle du point de bascule UNIQUE (lot v5-socle-bascule) : une route qui
- * appelle `Bascule::repondre()` rend le gabarit transposé dès que le Registre
+ * appelle `Bascule::repondre()` rend le gabarit de la maquette dès que le Registre
  * porte un fournisseur, et rend `null` (donc l'ancien écran) sinon. Aucune
  * route n'a besoin de connaître l'implémentation du fournisseur.
  */
@@ -24,7 +24,7 @@ final class MaquetteBasculeTest extends TestCase
         $this->racine = dirname(__DIR__, 3);
     }
 
-    public function testUnEcranAvecFournisseurRendLeGabaritTranspose(): void
+    public function testUnEcranAvecFournisseurRendLeGabaritMaquette(): void
     {
         $requete = (new ServerRequestFactory())->createServerRequest('GET', '/journaux')
             ->withCookieParams(['gedv2_csrf' => 'jeton-test']);
@@ -33,7 +33,7 @@ final class MaquetteBasculeTest extends TestCase
         self::assertNotNull($reponse, 'Journaux a un fournisseur : la bascule doit répondre');
         $html = (string) $reponse->getBody();
         self::assertStringContainsString('data-testid="ecran-journaux"', $html);
-        self::assertStringContainsString('id="ged-maquette-valeurs"', $html, 'marqueur du rendu transposé');
+        self::assertStringContainsString('id="ged-maquette-valeurs"', $html, 'marqueur du rendu maquette');
         self::assertStringContainsString('data-testid="menu"', $html, 'le rail commun est rendu côté serveur');
     }
 
@@ -45,7 +45,7 @@ final class MaquetteBasculeTest extends TestCase
         self::assertNull($reponse, 'sans fournisseur, la bascule ne répond pas : l’ancien écran reste la réponse');
     }
 
-    public function testArmeNeVautQuePourUnEcranEnregistreEtTranspose(): void
+    public function testArmeNeVautQuePourUnEcranEnregistreEtMaquette(): void
     {
         self::assertTrue(Bascule::arme('Journaux', $this->racine));
         self::assertTrue(Bascule::arme('Main', $this->racine));

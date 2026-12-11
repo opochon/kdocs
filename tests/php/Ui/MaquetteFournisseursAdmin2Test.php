@@ -107,7 +107,7 @@ final class MaquetteFournisseursAdmin2Test extends TestCase
      * La règle du rendu diffère entre les deux fournisseurs, et c'est voulu : la route
      * `/archives` est déjà authentifiée et peut être rendue sans session par les oracles
      * unitaires (`GardeCentrale::renduUnitaire`, cf.
-     * `MaquetteFournisseursResteTest::testLesRoutesRendentLeGabaritTransposeEtSesReperes`) ;
+     * `MaquetteFournisseursResteTest::testLesRoutesRendentLeGabaritMaquetteEtSesReperes`) ;
      * l'écran doit donc rester rendable, mais VIDE, la cause nommée dans `_meta`. Les
      * préférences, elles, n'ont aucun sens sans lecteur : elles sont refusées.
      */

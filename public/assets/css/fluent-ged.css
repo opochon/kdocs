@@ -745,14 +745,14 @@ dl.meta dt { color: var(--colorNeutralForeground3); } dl.meta dd { font-weight: 
 /* Règles de classement : la condition et le résultat sont lisibles en entier (jamais tronqués). */
 #regles-classement .cellule-regle, [data-testid="regles-classement"] .cellule-regle { white-space: normal; min-width: 260px; }
 
-/* ---------- v5-brancher-fiche : rail transposé, état actif porté par aria-current ---------- */
-/* Le gabarit généré pose l'état actif en style inline (différent d'un écran à l'autre). Le script
+/* ---------- v5-brancher-fiche : rail maquette, état actif porté par aria-current ---------- */
+/* Le gabarit pose l'état actif en style inline (différent d'un écran à l'autre). Le script
    `cadre-maquette.js` le déplace sur `aria-current="page"`, ce qui rend le cadre commun identique
    (R10) tout en gardant exactement le rendu de la maquette. */
 nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selected); font-weight: 600; box-shadow: inset 3px 0 var(--colorBrandStroke1); }
 
-/* ---------- v5-brancher-fiche (passe 2) : menus et retours des gabarits transposés ---------- */
-/* Les gabarits générés ne portent ni menu déroulant ni zone de message : ces primitives sont
+/* ---------- v5-brancher-fiche (passe 2) : menus et retours des gabarits de la maquette ---------- */
+/* Les gabarits ne portent ni menu déroulant ni zone de message : ces primitives sont
    communes aux trois écrans branchés et restent dans le système visuel (aucune couleur nouvelle). */
 .menu-maquette { position: fixed; z-index: 1080; min-width: 220px; max-width: 320px; padding: 4px;
   border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface);
@@ -778,7 +778,7 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 
 /* ---------- v5-mesure-tous : interligne des panneaux de maquette ---------- */
 /* Les maquettes ont un interligne de 1.2. Le cadre commun conserve ses métriques.
-   Ce bloc est également embarqué par le transposeur dans les pages concernées. */
+   Le même interligne est porté directement par les pages de la maquette concernées. */
 [data-testid="ecran-accueil"] main,
 [data-testid="ecran-documents"] main,
 [data-testid="ecran-document"] main,
@@ -828,7 +828,7 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 
 /* ---------- lot v5-chirurgie-1 : recherche, vignettes et affichage en tuiles ----------
    Bloc localisé : les résultats de recherche reçoivent la vraie miniature (ou l'icône du
-   type) et le même choix Liste / Vignettes que Documents. Les lignes du gabarit transposé
+   type) et le même choix Liste / Vignettes que Documents. Les lignes du gabarit de la maquette
    portent un style en ligne ; en mode tuiles, ces règles le remplacent sans le réécrire. */
 .resultat-media { width: 56px; height: 76px; flex: none; display: flex; align-items: center;
   justify-content: center; overflow: hidden; background: #f5f5f5; border: 1px solid #e0e0e0;
@@ -865,7 +865,7 @@ nav.rail a[aria-current="page"] { background: var(--colorNeutralBackground1Selec
 
 /* ---------- lot v5-ecran-appareils : cadre de la page Appareils reliés ----------
    Page composée sans style en ligne : le corps prend la hauteur restante, le
-   conteneur principal reproduit les métriques du gabarit transposé (rail 240 px,
+   conteneur principal reproduit les métriques du gabarit de la maquette (rail 240 px,
    `flex: 999 1 560px`) et les dates restent sur une ligne. Bloc localisé. */
 .ecran-appareils { font-family: var(--fontFamilyBase); color: var(--colorNeutralForeground1); font-size: 14px; line-height: 20px; }
 .ecran-appareils > .ecran-appareils-corps { flex: 1 1 auto; min-height: 0; }

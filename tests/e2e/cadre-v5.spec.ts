@@ -16,7 +16,7 @@ function documentsDuDossier(dossier = dossierDesPieces()): string {
 
 /**
  * Bibliothèque historique `/explorateur` : les fonctions absentes du gabarit
- * transposé (modification en masse, largeurs de volets au clavier, mémoire de
+ * maquette (modification en masse, largeurs de volets au clavier, mémoire de
  * présentation par dossier, rechargement de l'arbre par JSON) RESTENT
  * atteignables là. Mêmes vérifications, même fonds, seul l'adresse change.
  */
@@ -43,7 +43,7 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
     await page.goto(route);
     const entete = page.locator('header.top');
     await expect(entete).toBeVisible();
-    // Les deux en-têtes communs (layout historique et composant transposé) exposent le build avec
+    // Les deux en-têtes communs (layout historique et composant maquette) exposent le build avec
     // un testid préfixé `produit-version` : même règle, même vérification sur toutes les routes.
     const version = entete.locator('[data-testid^="produit-version"]');
     await expect(version).toBeVisible();

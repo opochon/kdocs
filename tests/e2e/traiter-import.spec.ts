@@ -166,7 +166,7 @@ test('Bilan d’import : le volet « Import terminé » s’ouvre après un dép
   try {
     await page.goto('/a-traiter');
     await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
-    // Le gabarit transposé n'a plus la zone de dépôt locale : la fonction reste atteignable par
+    // Le gabarit de la maquette n'a plus la zone de dépôt locale : la fonction reste atteignable par
     // « Plus d'options › Déposer des documents », puis le dépôt global de /deposer fait le reste.
     await page.getByTestId('menu-plus-a-traiter').click();
     await page.getByTestId('lien-deposer').click();
@@ -196,7 +196,7 @@ test('Bilan d’import : le volet « Import terminé » s’ouvre après un dép
 test('Dépôt surveillé : sources, indicateurs, réglage et adresse e-mail', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
-    // Sources et réglages vivent sur l'écran classique du dépôt surveillé (le gabarit transposé
+    // Sources et réglages vivent sur l'écran classique du dépôt surveillé (le gabarit de la maquette
     // expose ses indicateurs ; les formulaires détaillés restent dans `?classique=1`).
     await page.goto('/depot-fileserver?classique=1');
     await expect(page.getByTestId('ecran-depot-fileserver')).toBeVisible();

@@ -58,7 +58,7 @@ final class AdministrationCompositionTest extends TestCase
     public function testLesQuatreEcransOntUneListeUnVoletEtUnFiltre(): void
     {
         foreach ([
-            // Le nouvel écran Personnes rend le gabarit transposé ; le volet et ses formulaires
+            // Le nouvel écran Personnes rend le gabarit de la maquette ; le volet et ses formulaires
             // restent vérifiés sur l'ancien écran conservé à la même adresse.
             '/administration/comptes?classique=1' => ['table-comptes', 'volet-compte', 'filtre-comptes', 'formulaire-compte'],
             '/administration/groupes' => ['table-groupes', 'volet-groupe', 'filtre-groupes', 'formulaire-groupe'],
@@ -77,7 +77,7 @@ final class AdministrationCompositionTest extends TestCase
 
     public function testLesAdressesCourtesDuLotServentLesMemesEcransSansRetirerLesRoutesHistoriques(): void
     {
-        // L'écran Comptes transposé n'a pas la table ni le volet de l'ancien ; ces repères restent
+        // L'écran Comptes maquette n'a pas la table ni le volet de l'ancien ; ces repères restent
         // vérifiés sur l'ancien écran conservé à la même adresse (`?classique=1`).
         foreach (['/comptes?classique=1' => 'table-comptes', '/groupes' => 'table-groupes', '/roles' => 'table-roles'] as $chemin => $balise) {
             [$code, $html] = $this->get($chemin);

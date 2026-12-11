@@ -84,7 +84,7 @@ async function connecter(page: Page, prep: Prep): Promise<void> {
 async function ouvrirFiche(page: Page, id: number): Promise<void> {
   await page.getByTestId('menu-explorateur').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-documents')).toBeVisible();
-  // Gabarit transposé : la ligne sélectionnée ouvre le volet, qui porte « Ouvrir la fiche »
+  // Gabarit de la maquette : la ligne sélectionnée ouvre le volet, qui porte « Ouvrir la fiche »
   // (repère `ouvrir-fiche` du volet ; l'ancien `details-ouvrir-fiche` reste un alias caché).
   await page.getByTestId(`explorateur-document-${id}`).click({ timeout: 20_000 });
   // Attendre que la ligne ait ouvert le volet (`doc=<id>`) avant de chercher le lien.

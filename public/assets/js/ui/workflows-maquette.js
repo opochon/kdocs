@@ -1,5 +1,5 @@
 /**
- * Workflows — gestes de l'écran transposé (lot v5-brancher-admin1).
+ * Workflows — gestes de l'écran maquette (lot v5-brancher-admin1).
  *
  * Approuver / refuser une tâche par la route réelle `POST /workflows/transitions`
  * (le jeton CSRF et l'identifiant du document viennent des valeurs du serveur).

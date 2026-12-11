@@ -22,7 +22,7 @@ final class MaquetteRoutesAdmin2Test extends TestCase
     }
 
     #[DataProvider('routes')]
-    public function testLaRouteRendLeGabaritTransposeEtSesValeurs(string $route): void
+    public function testLaRouteRendLeGabaritMaquetteEtSesValeurs(string $route): void
     {
         $app = Kernel::creer(dirname(__DIR__, 3));
         $requete = (new ServerRequestFactory())->createServerRequest('GET', $route);

@@ -13,7 +13,7 @@
   document.documentElement.dataset.maquetteArchives = 'reel';
 
   // Repères historiques de l'écran Archives (liste, état vide) et geste « Vérifier l'intégrité »,
-  // perdus à la bascule : l'écran transposé n'affiche que « Retrouver ». La vérification reste
+  // perdus à la bascule : l'écran maquette n'affiche que « Retrouver ». La vérification reste
   // la route POST existante ; son RÉSULTAT est rendu par l'écran complet (retour `?verification=`).
   const enteteListe = $('[data-testid="ecran-archives"] main div[style*="grid-template-columns:140px"]');
   if (enteteListe) {

@@ -27,7 +27,7 @@ use Throwable;
  * Les clés de COMPORTEMENT (`clearSel`, `toggleDetails`, `drag*`, `pick`,
  * `check`, `stop`) restent dans le contrat — elles valent `null` côté serveur :
  * les gestes vivent dans `public/assets/js/ui/main-maquette.js`, jamais dans le
- * gabarit généré.
+ * gabarit.
  *
  * État de référence : dossier de type Facture ouvert, un document sélectionné,
  * atteignable par URL (`/documents?dossier=2026/Facture&doc=12`).
@@ -114,7 +114,7 @@ final class FournisseurMain implements Fournisseur
         $documents = is_array($donnees['documents'] ?? null) ? $donnees['documents'] : [];
 
         // Édition depuis le poste (F13) : l'ouverture informative de la page, en UNE requête. La
-        // liste transposée ne doit pas perdre le repère « ouvert par … » que portait l'ancienne
+        // liste maquette ne doit pas perdre le repère « ouvert par … » que portait l'ancienne
         // bibliothèque ; le service est le même (`Ged\Edition\Ouvertures`).
         $ouvertures = [];
         try {

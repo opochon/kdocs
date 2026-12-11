@@ -141,7 +141,7 @@ final class EcransTest extends TestCase
             self::assertStringContainsString('data-testid="' . $testid . '"', $application);
         }
 
-        // Lot v5-brancher-admin1 : la liste des types rend le gabarit transposé ; l'onglet
+        // Lot v5-brancher-admin1 : la liste des types rend le gabarit de la maquette ; l'onglet
         // Étiquettes (absent de la maquette) garde l'ancien écran sur la même adresse.
         [, $metadonnees] = $this->get('/metadonnees?onglet=etiquettes');
         self::assertStringContainsString('data-testid="etiquettes-admin"', $metadonnees);
@@ -191,7 +191,7 @@ final class EcransTest extends TestCase
 
     /**
      * Le panneau des accès de la fiche NOMME les états d'un partage : un partage révoqué ou expiré
-     * n'est pas caché, il est listé avec sa date. Le gabarit transposé porte le marqueur d'état, et le
+     * n'est pas caché, il est listé avec sa date. Le gabarit de la maquette porte le marqueur d'état, et le
      * fournisseur calcule le libellé depuis les dates RÉELLES de la collaboration.
      */
     public function testPanneauPartagesNommeLesEtatsRevoqueEtExpire(): void

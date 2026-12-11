@@ -209,7 +209,7 @@ final class Module
                     default => throw new RuntimeException('action inconnue (graine, ajouter, renommer, activer, desactiver)'),
                 };
 
-                // L'écran transposé revient sur lui-même (type choisi) ; le formulaire de
+                // L'écran maquette revient sur lui-même (type choisi) ; le formulaire de
                 // l'ancien écran, qui ne pose pas `origine`, garde sa redirection d'origine.
                 $retour = (string) ($corps['origine'] ?? '') === 'maquette'
                     ? '/metadonnees?onglet=types' . ($id > 0 ? '&type=' . $id : '')

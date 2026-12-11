@@ -1,5 +1,5 @@
 /**
- * Cadre commun des écrans transposés (lot v5-brancher-fiche).
+ * Cadre commun des écrans maquette (lot v5-brancher-fiche).
  *
  * Les composants Entete/Rail générés portent la structure de la maquette mais
  * pas les repères du cadre historique attendus par la vérification d'interface
@@ -7,7 +7,7 @@
  * les éléments RÉELS déjà rendus : aucun doublon, aucune structure inventée.
  */
 (() => {
-  // Chargé par `Ecran::scripts()` pour tous les écrans transposés ; certains écrans peuvent
+  // Chargé par `Ecran::scripts()` pour tous les écrans maquette ; certains écrans peuvent
   // le déclarer en plus. Le second passage ne doit ni doubler les écouteurs ni rejouer les
   // boucles : le repère est idempotent.
   if (document.documentElement.dataset.cadreMaquette === '1') return;
@@ -19,7 +19,7 @@
   const rail = document.querySelector('nav.rail');
   if (rail && !rail.hasAttribute('data-testid')) rail.setAttribute('data-testid', 'menu');
 
-  // L'état actif du rail transposé est posé en style inline par le gabarit généré. On le déplace
+  // L'état actif du rail maquette est posé en style inline par le gabarit. On le déplace
   // sur `aria-current="page"` (même rendu via fluent-ged.css) pour que le cadre commun soit
   // identique d'un écran à l'autre (R10) sans perdre le repère visuel de la page courante.
   for (const lien of rail ? rail.querySelectorAll('a') : []) {

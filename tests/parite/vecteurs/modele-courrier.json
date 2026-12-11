@@ -1514,7 +1514,7 @@
     },
     {
       "id": "test_mail_fetcher / TestTasks",
-      "raison": "orchestration Celery (chord, delay) propre a Paperless, non transposable",
+      "raison": "orchestration Celery (chord, delay) propre a Paperless, non portable",
       "reference": "src/paperless_mail/tests/test_mail.py:1584"
     }
   ]

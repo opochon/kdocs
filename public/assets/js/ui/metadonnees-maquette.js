@@ -1,7 +1,7 @@
 /**
- * Métadonnées — gestes de l'écran transposé (lot v5-brancher-admin1).
+ * Métadonnées — gestes de l'écran maquette (lot v5-brancher-admin1).
  *
- * Le gabarit généré ne porte aucune logique : ce fichier branche les boutons et
+ * Le gabarit ne porte aucune logique : ce fichier branche les boutons et
  * liens sur les routes réelles. Les onglets absents de la maquette (listes,
  * étiquettes, règles, correspondances) restent atteignables sur l'ancien écran ;
  * les gestes d'édition (type, champ) y mènent aussi, sans rien retirer.

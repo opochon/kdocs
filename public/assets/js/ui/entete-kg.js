@@ -1,5 +1,5 @@
 /**
- * En-tête commun des écrans transposés : notifications natives et dialogues.
+ * En-tête commun des écrans maquette : notifications natives et dialogues.
  * Aucun Bootstrap, aucun style posé par le script : les classes viennent de kg.css.
  */
 (() => {

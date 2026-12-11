@@ -80,7 +80,7 @@ final class Ecrans
 
     public function recherche(Requete $req, Reponse $rep): Reponse
     {
-        // Le point de bascule commun rend le gabarit transposé. `?vue=classique` garde l'ancien
+        // Le point de bascule commun rend le gabarit de la maquette. `?vue=classique` garde l'ancien
         // écran complet (filtres à formulaire, tri, enregistrement de vue) ; les marqueurs de
         // compatibilité conservent les data-testid des parcours existants.
         $parametres = $req->getQueryParams();
@@ -295,15 +295,15 @@ final class Ecrans
             'conflit_aucun' => (string) ($req->getQueryParams()['conflit_aucun'] ?? '') === '1',
         ];
 
-        // Lot v5-brancher-fiche : bascule sur le gabarit transposé dès que le fournisseur existe.
+        // Lot v5-brancher-fiche : bascule sur le gabarit de la maquette dès que le fournisseur existe.
         // `$donnees` sert aux marqueurs de compatibilité (actions réelles de la fiche conservées
-        // dans le DOM pour les parcours existants) ; le gabarit généré n'est jamais retouché.
+        // dans le DOM pour les parcours existants) ; le gabarit n'est jamais retouché.
         //
         // Passe 2 : `?vue=classique` rend l'ancien écran complet. Les retours de formulaire (PRG)
         // y reviennent aussi : c'est le seul endroit où les messages nommés et les gestes avancés
         // (versions, notes, liens, partage, relations, scellement) restent tous atteignables.
         $parametres = $req->getQueryParams();
-        // Le point de bascule commun rend la fiche transposée. Les marqueurs de compatibilité sont
+        // Le point de bascule commun rend la fiche maquette. Les marqueurs de compatibilité sont
         // calculés par l'habillage : le fournisseur expose ses métadonnées réelles que le script
         // pose sur le gabarit.
         $bascule = Maquette\Bascule::repondre(
@@ -355,9 +355,9 @@ final class Ecrans
                     // de bascule en plus produirait deux repères identiques (strict mode des
                     // parcours). On garde celui du gabarit, le seul visible.
                     // État RÉEL de la copie PDF/A, rendu par le serveur dans le panneau de droite
-                    // (lot v5-e2e-documents) : la fiche transposée l'avait perdu à la bascule.
+                    // (lot v5-e2e-documents) : la fiche maquette l'avait perdu à la bascule.
                     // Objet multi-fichiers : la liste des pièces (téléchargement de chacune, ajout
-                    // d'une annexe) est rendue par le serveur, sans retoucher le gabarit généré.
+                    // d'une annexe) est rendue par le serveur, sans retoucher le gabarit.
                     'apres' => self::compatibiliteFiche($id, $donnees, $req, $fiche)
                         . self::pdfaFiche($id, $donnees) . self::piecesFiche($id, $donnees, $req),
                     'apercu' => $apercu,
@@ -555,10 +555,10 @@ final class Ecrans
     }
 
     /**
-     * Marqueurs de compatibilité de la fiche transposée (lot v5-brancher-fiche) : ils gardent
+     * Marqueurs de compatibilité de la fiche maquette (lot v5-brancher-fiche) : ils gardent
      * dans le DOM, sans les afficher, les points d'entrée réels des parcours existants (verrou,
      * édition sur le poste, versions, copies de secours). Aucune action n'est retirée ; le
-     * gabarit généré de la maquette n'est jamais retouché.
+     * gabarit de la maquette n'est jamais retouché.
      *
      * @param array<string, mixed> $donnees
      */
@@ -766,7 +766,7 @@ final class Ecrans
     }
 
     /**
-     * Marqueurs de compatibilité de l'écran Recherche transposé (lot v5-brancher-fiche) :
+     * Marqueurs de compatibilité de l'écran Recherche maquette (lot v5-brancher-fiche) :
      * le data-testid du rail, le terme réellement cherché, le compteur exact, l'aide quand
      * la requête est vide, l'état vide nommé quand aucun document ne correspond. Le script
      * de l'écran pose les data-testid sur les lignes visibles (`resultat-<id>`, menu « … »).
@@ -801,7 +801,7 @@ final class Ecrans
             'erreur' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->erreur : null,
             'semblable_demande' => trim((string) ($parametres['semblable'] ?? '')) !== '',
         ];
-        // Le rail transposé porte déjà `data-testid="menu"` : aucun doublon caché.
+        // Le rail maquette porte déjà `data-testid="menu"` : aucun doublon caché.
         $aide = '<span hidden data-maquette-recherche="'
             . htmlspecialchars((string) json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8')
             . '"></span>';

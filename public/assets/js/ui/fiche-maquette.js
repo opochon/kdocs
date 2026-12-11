@@ -1,5 +1,5 @@
 /**
- * Fiche transposée (lot v5-brancher-fiche, passe 2) : la composition et les données
+ * Fiche maquette (lot v5-brancher-fiche, passe 2) : la composition et les données
  * restent rendues par le serveur ; ce script porte les gestes et remet les repères
  * des parcours (data-testid) sur les éléments VISIBLES :
  *   - onglets et panneaux (Propriétés, Versions, Accès, Activité, Liens et notes) ;
@@ -32,7 +32,7 @@
   };
   const meta = lireJson();
   const csrf = document.querySelector('[data-testid="titre-objet-form"] input[name="csrf"]');
-  // Le parcours mobile nomme le geste « action-telecharger » : la fiche transposée porte le même bouton.
+  // Le parcours mobile nomme le geste « action-telecharger » : la fiche maquette porte le même bouton.
   const boutonTelecharger = document.querySelector('[data-testid="telecharger"]');
   if (boutonTelecharger) boutonTelecharger.setAttribute('data-testid', 'action-telecharger');
 
@@ -41,9 +41,9 @@
   if (racineFiche && identifiant !== '') racineFiche.setAttribute('data-document-id', identifiant);
 
   // ---- Données réelles de l'en-tête et de l'onglet Propriétés ----------------
-  // Le gabarit transposé porte encore les textes de la maquette : le fournisseur expose les
+  // Le gabarit porte encore les textes de la maquette : le fournisseur expose les
   // valeurs réelles dans data-maquette-fiche et ce script les pose sur les éléments VISIBLES.
-  // Les gabarits générés ne sont jamais retouchés à la main.
+  // Les gabarits ne sont jamais retouchés à la main.
   const valeurOuTiret = (valeur) => {
     if (Array.isArray(valeur)) return valeur.length ? valeur.join(', ') : '—';
     const texte = (valeur === null || valeur === undefined) ? '' : String(valeur).trim();
@@ -238,7 +238,7 @@
     'Activité': 'panneau-historique',
     'Liens et notes': 'panneau-liens',
   };
-  // L'onglet actif vient de l'URL (`?onglet=Versions`) : le gabarit transposé marque l'onglet par une
+  // L'onglet actif vient de l'URL (`?onglet=Versions`) : le gabarit de la maquette marque l'onglet par une
   // CLASSE, pas par un style en ligne — la détection sur `font-weight:600` ne voyait rien et le
   // panneau restait étiqueté « métadonnées » même sur l'onglet Versions.
   let actif = '';
@@ -391,7 +391,7 @@
   const ouverture = document.querySelector('[data-testid="action-ouvrir-poste"]');
   // Lot v5-zero-factice : le libellé et l'action dépendent du TYPE du fichier. Le serveur
   // (FournisseurFiche / Ged\Edition) dit « Ouvrir dans Word|Excel|PowerPoint » + lien kdocs://
-  // pour un format éditable, sinon « Ouvrir » + aperçu. Le gabarit généré n'est pas retouché.
+  // pour un format éditable, sinon « Ouvrir » + aperçu. Le gabarit n'est pas retouché.
   const ouvertureMeta = meta.ouverture && typeof meta.ouverture === 'object' ? meta.ouverture : {};
 
   // Lot v5-edition-poste : pas de lien mort. Sans appareil appairé, ou si l'agent ne répond pas,
@@ -461,7 +461,7 @@
   }
 
   // Badge VISIBLE « Ouvert par X sur POSTE depuis HH:MM » : le serveur le rend dans
-  // data-maquette-fiche (ouverture_active), le gabarit généré n'est pas retouché.
+  // data-maquette-fiche (ouverture_active), le gabarit n'est pas retouché.
   const active = meta.ouverture_active && typeof meta.ouverture_active === 'object' ? meta.ouverture_active : null;
   if (active && String(active.auteur || '') !== '' && !document.querySelector('[data-testid="document-ouverture-visible"]')) {
     const heure = (String(active.depuis || '').match(/\b(\d{2}):(\d{2})/) || [])[0] || '';

@@ -19,7 +19,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Fournisseur de l'écran Mon espace (gabarit transposé de la maquette).
+ * Fournisseur de l'écran Mon espace (gabarit de la maquette).
  *
  * Le contrat `renderVals()` (favoris, vues, recents) garde ses clés et ses formes. Les valeurs réelles
  * que la maquette ne savait pas porter — identifiant du document, dossier réel, destination d'une vue,
@@ -81,7 +81,7 @@ final class FournisseurMonEspace implements Fournisseur
             'recents' => array_map(static fn (array $r): array => [
                 'nom' => (string) $r['titre'], 'quand' => self::quand((string) $r['quand']), 'coul' => '#0f6cbd',
             ], $recents),
-            // Hors contrat : gestes du gabarit transposé (repli maquette si absents).
+            // Hors contrat : gestes du gabarit de la maquette (repli maquette si absents).
             'gestes' => [
                 'monespace.modifier-la-page' => ['testid' => 'bouton-modifier-page'],
                 // Le testid définitif est posé PAR LIGNE par le script (`favori-retirer-<id>`) : la

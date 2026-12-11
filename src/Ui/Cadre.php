@@ -11,10 +11,10 @@ use Psr\Http\Message\ServerRequestInterface as Requete;
  * le nonce CSP, les attributs du <body>, les notifications, le dépôt global, le dialogue
  * de partage et les pages d'erreur.
  *
- * Les écrans historiques (`templates/layout.twig`) et les écrans transposés
+ * Les écrans historiques (`templates/layout.twig`) et les écrans maquette
  * (`Ged\Ui\Maquette\Ecran`) passent par les MÊMES partiels `templates/cadre/*.twig`.
  * Le drapeau `historique` ne sert qu'à la transition : il charge encore Bootstrap et les
- * feuilles des 36 écrans classiques, le temps de les retirer. Les écrans transposés ne
+ * feuilles des 36 écrans classiques, le temps de les retirer. Les écrans maquette ne
  * chargent que `kg.css`.
  */
 final class Cadre

@@ -1,5 +1,5 @@
 /**
- * Recherche transposée (lot v5-brancher-fiche, passe 2) : le gabarit généré rend
+ * Recherche de la maquette (lot v5-brancher-fiche, passe 2) : le gabarit rend
  * la composition et les résultats ; ce script porte les gestes et remet les
  * repères des parcours (data-testid) sur les éléments VISIBLES :
  *   - la barre reflète le terme réellement cherché et le compteur exact ;
@@ -366,7 +366,7 @@
   }
 
   // ---- Volet d'aperçu : la miniature du premier résultat --------------------
-  // Le gabarit transposé porte l'exemple figé de la maquette ; le volet montre désormais le
+  // Le gabarit porte l'exemple figé de la maquette ; le volet montre désormais le
   // document réellement trouvé, ou dit qu'il n'y a rien à prévisualiser.
   const voletApercu = document.querySelector('main aside');
   const premierResultat = lignes.length > 0 ? lignes[0] : null;

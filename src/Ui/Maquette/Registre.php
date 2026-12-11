@@ -7,7 +7,7 @@ namespace Ged\Ui\Maquette;
 /**
  * Les écrans dont le fournisseur de données existe déjà.
  *
- * C'est le seul point de bascule : une route rend le gabarit transposé dès
+ * C'est le seul point de bascule : une route rend le gabarit de la maquette dès
  * qu'un fournisseur est enregistré ici ; les autres écrans gardent leur ancien
  * gabarit jusqu'au lot de branchement qui les concerne (voir
  * `docs/maquette/BRANCHEMENT.md`).
@@ -20,26 +20,26 @@ final class Registre
             'Journaux' => new FournisseurJournaux($racine),
             'Corbeille' => new FournisseurCorbeille($racine),
             // Lot v5-brancher-documents : la bibliothèque, le conflit de versions et
-            // les pièces de référence rendent le gabarit transposé.
+            // les pièces de référence rendent le gabarit de la maquette.
             'Main' => new FournisseurMain($racine),
             'Conflit' => new FournisseurConflit($racine),
             'Pieces' => new FournisseurPieces($racine),
             // Lot v5-brancher-traiter : À traiter et BilanImport rendent leur
-            // gabarit transposé.
+            // gabarit de la maquette.
             'ATraiter' => new FournisseurATraiter($racine),
             'BilanImport' => new FournisseurBilanImport($racine),
-            // Lot v5-brancher-fiche : les trois écrans transposés alimentés par le fonds réel.
+            // Lot v5-brancher-fiche : les trois écrans maquette alimentés par le fonds réel.
             'Fiche' => new FournisseurFiche($racine),
             'Recherche' => new FournisseurRecherche($racine),
             'Partages' => new FournisseurPartages($racine),
             // Lot v5-brancher-admin1 : les quatre écrans d'administration rendent
-            // leur gabarit transposé avec la nomenclature, les comptes et droits,
+            // leur gabarit de la maquette avec la nomenclature, les comptes et droits,
             // les sources du dépôt surveillé et les circuits de workflow réels.
             'Metadonnees' => new FournisseurMetadonnees($racine),
             'Personnes' => new FournisseurPersonnes($racine),
             'DepotSurveille' => new FournisseurDepotSurveille($racine),
             'Workflows' => new FournisseurWorkflows($racine),
-            // Lot v5-brancher-accueil2 : l'accueil et Mon espace rendent leur gabarit transposé
+            // Lot v5-brancher-accueil2 : l'accueil et Mon espace rendent leur gabarit de la maquette
             // (gestes branchés par leurs scripts : validation dans le widget, favoris, vues,
             // personnalisation des widgets).
             'Accueil' => new FournisseurAccueil($racine),

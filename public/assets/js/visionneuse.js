@@ -74,7 +74,7 @@ function chargerPdfJs() {
 class Visionneuse {
   constructor(racine) {
     this.racine = racine;
-    // Les écrans transposés posent la barre d'outils HORS de la surface d'aperçu (barre
+    // Les écrans maquette posent la barre d'outils HORS de la surface d'aperçu (barre
     // de la maquette). On la cherche dans le `main` qui contient la visionneuse pour
     // brancher les mêmes gestes qu'en autonome, sans dupliquer les contrôles.
     this.portee = racine.closest('main') || racine.parentElement || document;
@@ -145,7 +145,7 @@ class Visionneuse {
     zoomAvant?.addEventListener('click', () => this.zoomer(1.2));
     zoomArriere?.addEventListener('click', () => this.zoomer(1 / 1.2));
 
-    // Écrans transposés : la barre de la maquette porte le zoom mais pas toujours la
+    // Écrans maquette : la barre de la maquette porte le zoom mais pas toujours la
     // rotation et le plein écran. On complète la MÊME barre, une seule fois, pour que
     // tous les gestes de la visionneuse existante restent atteignables.
     if (this.racine.closest('[data-testid="ecran-a-traiter"],[data-testid="ecran-document"],[data-testid="ecran-documents"]')) {
@@ -436,7 +436,7 @@ class Visionneuse {
 
   majIndicateurPage() {
     if (this.indicateurPage) this.indicateurPage.textContent = `page ${this.pageCourante} / ${this.pages}`;
-    // Indicateurs de la barre de l'écran transposé (Fiche, volet Documents) : même page,
+    // Indicateurs de la barre de l'écran maquette (Fiche, volet Documents) : même page,
     // même total, sans créer un second contrôle.
     if (this.indicateurExterne) this.indicateurExterne.textContent = `Page ${this.pageCourante} / ${this.pages}`;
     const propre = this.racine.querySelector('.apercu-doc-page, [data-testid="apercu-page"], [data-testid="apercu-pdf-page"]');

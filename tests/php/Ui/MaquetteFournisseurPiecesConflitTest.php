@@ -79,7 +79,7 @@ final class MaquetteFournisseurPiecesConflitTest extends TestCase
         self::assertSame($this->clesContrat('Conflit', 'fil'), array_keys($valeurs['fil'][0]));
     }
 
-    public function testLaRouteConflitRendLeGabaritTransposeSurUnConflitReel(): void
+    public function testLaRouteConflitRendLeGabaritMaquetteSurUnConflitReel(): void
     {
         $depot = new DepotFichiers($this->config);
         $id = $depot->deposer($this->pieceADeposer('conflit-v1.txt', 'version une synthétique'), [

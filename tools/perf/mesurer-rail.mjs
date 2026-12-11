@@ -159,7 +159,7 @@ for (const ecran of ecrans) {
     // v3-perf : les widgets du tableau de bord sont peints par la page (`#ged-widgets-initial`),
     // donc aucune requête `/tableau-de-bord/widget/*` n'est émise au chargement. On compte les
     // widgets réellement posés dans la grille ; le budget serveur de la page les couvre.
-    // Le gabarit transposé de l'accueil pose ses cartes serveur (`section[data-widget]`) sans la
+    // Le gabarit de la maquette de l'accueil pose ses cartes serveur (`section[data-widget]`) sans la
     // classe `.widget` de l'ancienne grille : on compte les deux compositions, chacune avec son
     // repère de chargement terminé (`data-widget-charge="1"`).
     const widgetsPage = await page.evaluate(() => new Set([

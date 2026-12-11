@@ -1,5 +1,5 @@
 /**
- * Partages transposés (lot v5-brancher-fiche, passe 2) : les onglets changent la
+ * Partages de la maquette (lot v5-brancher-fiche, passe 2) : les onglets changent la
  * source côté serveur (`?onglet=…`) ; ce script porte les gestes et remet les
  * repères des parcours (data-testid) sur les éléments VISIBLES :
  *   - compteurs réels des onglets et lien de chaque ligne ;
@@ -98,7 +98,7 @@
   const ongletCourant = ['avec-moi', 'par-moi', 'liens-publics'].includes(String(meta.onglet))
     ? String(meta.onglet)
     : 'avec-moi';
-  // Le gabarit généré marque « Avec moi » actif par son style en ligne (soulignement bleu).
+  // Le gabarit marque « Avec moi » actif par son style en ligne (soulignement bleu).
   // On mémorise ce style avant de le déplacer sur l'onglet réellement rendu : sans cela,
   // `?onglet=par-moi` affichait les lignes « Par moi » sous un onglet « Avec moi » souligné.
   const modeleActif = document.querySelector('[role="tablist"] button.k-tab');
@@ -138,7 +138,7 @@
     boutonActif.style.borderBottomColor = styleActif.borderBottomColor;
   }
   // L'onglet « Par moi » affiche le destinataire dans la troisième colonne, alors que le
-  // gabarit généré n'a qu'un en-tête statique « Partagé par ». On nomme la colonne pour la
+  // gabarit n'a qu'un en-tête statique « Partagé par ». On nomme la colonne pour la
   // source réellement affichée (correction de fond à porter dans la maquette source).
   if (ongletCourant === 'par-moi') {
     const entete = [...document.querySelectorAll('main span')]

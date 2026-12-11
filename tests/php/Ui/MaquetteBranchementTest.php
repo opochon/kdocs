@@ -13,7 +13,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 /**
  * Oracle de bascule des trois routes du lot v5-brancher-fiche : dès que le
  * fournisseur est enregistré, /documents/{id}, /recherche et /partages-avec-moi
- * rendent le gabarit TRANSPOSÉ de la maquette (pas l'ancien écran), tout en
+ * rendent le gabarit de la maquette (pas l'ancien écran), tout en
  * gardant les data-testid d'écran des parcours existants.
  *
  * Lot v5-zero-factice : la fiche est désormais celle d'un document RÉEL ; un
@@ -50,7 +50,7 @@ final class MaquetteBranchementTest extends TestCase
         }
     }
 
-    public function testLaFicheRendLeGabaritTransposeEtSesMarqueursDExploitation(): void
+    public function testLaFicheRendLeGabaritMaquetteEtSesMarqueursDExploitation(): void
     {
         [$code, $html] = $this->get('/documents/' . $this->document);
 

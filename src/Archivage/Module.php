@@ -25,7 +25,7 @@ final class Module
             $parametres = $req->getQueryParams();
             $onglet = (string) ($parametres['onglet'] ?? 'documents');
             // Lot v5-destruction : l'onglet Destruction est réservé à l'administration. Il garde le
-            // cadre transposé (même en-tête, même rail) et remplace seulement le corps de l'écran.
+            // cadre maquette (même en-tête, même rail) et remplace seulement le corps de l'écran.
             if ($onglet === 'destruction') {
                 if (!self::administrateur($req)) {
                     return $vue->rendre($rep, 'erreur.twig', ['code' => 403, 'etape' => 'GET /archives?onglet=destruction',
@@ -162,7 +162,7 @@ final class Module
     }
 
     /**
-     * Onglet Destruction dans le CADRE transposé des Archives : le fournisseur fournit les valeurs
+     * Onglet Destruction dans le CADRE maquette des Archives : le fournisseur fournit les valeurs
      * réelles, `Ecran` remplace le corps par le partiel Bootstrap (même en-tête, même rail). Le
      * message du PRG et le lien du procès-verbal sont ajoutés ici, jamais lus bruts.
      *

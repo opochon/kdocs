@@ -47,7 +47,7 @@ final class AccueilWidgetsTest extends TestCase
     }
 
     /**
-     * LOT v5-brancher-accueil2 : l'accueil est désormais le gabarit TRANSPOSÉ de la maquette (la
+     * LOT v5-brancher-accueil2 : l'accueil est désormais le gabarit de la maquette (la
      * grille de widgets de v3 a cédé la place à la composition validée). Le comportement vérifié ne
      * change pas : la page sert la composition ET les données de personnalisation (disposition +
      * catalogue), un seul titre, et le geste de validation de la file part sur la route réelle.
@@ -58,7 +58,7 @@ final class AccueilWidgetsTest extends TestCase
         $html = (string) $reponse->getBody();
 
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="ecran-accueil"', $html, 'gabarit transposé de la maquette');
+        self::assertStringContainsString('data-testid="ecran-accueil"', $html, 'gabarit de la maquette');
         self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html, 'repère historique des parcours');
         foreach (['À classer', 'Mes tâches de workflow', 'Récents', 'Activité'] as $titre) {
             self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);

@@ -8,7 +8,7 @@ use Ged\Ui\Rail;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 
 /**
- * Valeurs COMMUNES à tous les écrans transposés : en-tête (initiales du lecteur)
+ * Valeurs COMMUNES à tous les écrans maquette : en-tête (initiales du lecteur)
  * et rail (compteurs réels « À traiter » et « Workflows », élément actif,
  * entrées d'administration filtrées par les permissions de la session).
  *

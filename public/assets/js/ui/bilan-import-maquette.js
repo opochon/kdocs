@@ -1,5 +1,5 @@
 /**
- * Gestes du BILAN D'IMPORT transposé (lot v5-brancher-traiter).
+ * Gestes du BILAN D'IMPORT de la maquette (lot v5-brancher-traiter).
  *
  * Le panneau porte déjà ses liens et ses formulaires réels (CSRF compris) :
  * « Vérifier les N » ouvre À traiter filtré sur l'import, chaque pièce à

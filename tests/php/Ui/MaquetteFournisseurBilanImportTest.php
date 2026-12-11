@@ -76,7 +76,7 @@ final class MaquetteFournisseurBilanImportTest extends TestCase
         self::assertSame('/imports/' . $this->import . '/doublon', $valeurs['doublon']['action_url']);
     }
 
-    public function testLaRouteRendLeGabaritTransposeAvecLesValeurs(): void
+    public function testLaRouteRendLeGabaritMaquetteAvecLesValeurs(): void
     {
         $this->preparerBilan();
         $requete = $this->requete();

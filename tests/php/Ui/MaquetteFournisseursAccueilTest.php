@@ -178,7 +178,7 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         self::assertSame('—', FournisseurMonEspace::quand('', $maintenant));
     }
 
-    public function testLeRenduTransposeEchappeLesTitresDuFonds(): void
+    public function testLeRenduMaquetteEchappeLesTitresDuFonds(): void
     {
         $id = $this->deposer('titre-fictif.pdf', ['titre' => '<script>fictif</script>', 'type' => 'Contrat']);
         (new EspacePerso($this->configArchivage()))->ajouterFavori('lecteur-fictif@gedv2.test', $id);
