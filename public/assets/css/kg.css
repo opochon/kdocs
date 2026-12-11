@@ -1413,3 +1413,41 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
    passe sur sa propre ligne au lieu d'écraser le titre en « Fact… ». */
 [data-testid="recherche-apercu"] [data-testid="details-recherche-titre"] { flex: 1 1 auto; min-width: 120px; }
 [data-testid="recherche-apercu"] [data-testid="details-recherche-chemin"] { flex: 1 1 100%; order: 10; overflow-wrap: anywhere; }
+/* ---- Bilan d'import (11.12) : il n'etait style que dans l'ancienne feuille fluent-ged.css, que le cadre
+   unique ne charge plus ; il s'affichait en HTML brut sous la liste. Panneau flottant a droite, sous l'en-tete. */
+.bilan-import.depot-bilan {
+  position: fixed; top: 60px; right: 16px; z-index: 950; width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px); overflow: auto;
+}
+.bilan-import { display: flex; flex-direction: column; gap: 12px; background: var(--kg-surface); border: 1px solid var(--kg-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 14px 16px; min-width: 0; font-size: var(--kg-fs-sm); color: var(--kg-text); }
+.bilan-import h2 { margin: 0; font-size: var(--kg-fs-lg); }
+.bilan-import h3 { font-size: var(--kg-fs-md); margin: 0 0 6px; }
+.bilan-import p { margin: 0; }
+.bilan-import-tete { display: flex; align-items: flex-start; gap: 10px; border-bottom: 1px solid var(--kg-border-soft); padding-bottom: 10px; }
+.bilan-import-tete > div { flex: 1; min-width: 0; }
+.bilan-import-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bilan-import-kpi .kpi { text-align: center; padding: 8px 4px; border-radius: 6px; background: var(--kg-surface-3); }
+.bilan-import-kpi .kpi .valeur { font-size: 22px; font-weight: 600; line-height: 1.2; }
+.bilan-import-kpi .kpi .libelle { font-size: var(--kg-fs-xs); color: var(--kg-text-2); }
+.bilan-import-kpi .kpi.ok { background: var(--kg-success-soft-2); }
+.bilan-import-kpi .kpi.warn { background: #fff4ce; }
+.bilan-import-kpi .kpi.doublon { background: #fff9db; }
+.bilan-import-section { border-top: 1px solid var(--kg-border-soft); padding-top: 10px; }
+.bilan-import-section > summary { cursor: pointer; list-style: none; }
+.bilan-import-section > summary::-webkit-details-marker { display: none; }
+.bilan-import-section > summary::before { content: '▸ '; color: var(--kg-text-2); }
+.bilan-import-section[open] > summary::before { content: '▾ '; }
+.bilan-import-titre-repli { display: inline; }
+.bilan-ligne-item { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 6px; color: var(--kg-text); text-decoration: none; }
+.bilan-ligne-item:hover { background: var(--kg-surface-3); }
+.bilan-ligne-item .cause { display: block; color: var(--kg-warn-text); font-size: var(--kg-fs-xs); }
+.bilan-ligne-item .min-w-0 { flex: 1; min-width: 0; }
+.bilan-vignette { width: 30px; height: 40px; flex: none; display: grid; place-items: center; background: var(--kg-surface-3); border: 1px solid var(--kg-border); border-radius: 3px; color: var(--kg-text-3); }
+.bilan-doublon { border: 1px solid #f2d675; background: #fff9db; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
+.bilan-doublon p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.bilan-doublon .actions, .bilan-doublon form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bilan-classes { list-style: none; margin: 0; padding: 0; }
+.bilan-classes li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--kg-border-soft); }
+.bilan-classes .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bilan-classes .ok { color: var(--kg-success); }
+.bilan-import-pied { font-size: var(--kg-fs-xs); color: var(--kg-text-2); border-top: 1px solid var(--kg-border-soft); padding-top: 8px; }

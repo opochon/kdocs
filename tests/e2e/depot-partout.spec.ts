@@ -191,6 +191,57 @@ test('doublon : choix explicite, « Garder les deux » crée un second document 
   expect(memes.length, 'deux documents distincts portent le même contenu').toBe(2);
 });
 
+test('doublon : un seul fichier identique propose « Ouvrir l’original », sans bilan qui répète, et y mène', async ({ page }) => {
+  // 11.12 : « Nouvelle version » d'un contenu IDENTIQUE ne changeait rien ; le bilan brut (non stylé)
+  // répétait en plus la boîte de choix et la file d'envois.
+  const nom = 'E2E Doublon ouvrir.pdf';
+  const contenu = `%PDF-1.4\n% doublon ouvrir ${amorce.jeton}\n%%EOF\n`;
+  await page.goto(`/documents?dossier=${encodeURIComponent(amorce.dossier_autorise)}`);
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+  await glisser(page, '[data-liste-hote]', nom, contenu);
+  await expect(page.locator('[data-testid="depot-envoi"][data-statut="recu"]').first()).toBeVisible({ timeout: 20_000 });
+  const original = (await documentsDuDossier(page, amorce.dossier_autorise)).find((d) => d.titre === 'E2E Doublon ouvrir');
+  expect(original, 'le premier dépôt existe').toBeTruthy();
+
+  await glisser(page, '[data-liste-hote]', nom, contenu);
+  const boite = page.getByTestId('depot-doublon');
+  await expect(boite).toBeVisible({ timeout: 20_000 });
+  await expect(boite.getByTestId('depot-doublon-version')).toHaveCount(0);
+  await expect(page.getByTestId('bilan-import'), 'pas de bilan pour un seul doublon').toHaveCount(0);
+  await boite.getByTestId('depot-doublon-ouvrir').click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${(original as { id: number }).id}$`));
+
+  // Aucun second document n'a été créé.
+  const apres = (await documentsDuDossier(page, amorce.dossier_autorise)).filter((d) => d.titre === 'E2E Doublon ouvrir');
+  expect(apres.length).toBe(1);
+});
+
+test('bilan d’import : panneau mis en forme (compteurs en grille, flottant), jamais du HTML brut', async ({ page }) => {
+  await page.goto(`/documents?dossier=${encodeURIComponent(amorce.dossier_autorise)}`);
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+  // Deux fichiers d'un coup : un import de LOT, donc un bilan.
+  await page.evaluate(({ selecteur, jeton }) => {
+    const cible = document.querySelector(selecteur);
+    if (!cible) throw new Error('cible de dépôt absente');
+    const transfert = new DataTransfer();
+    for (const n of [1, 2]) transfert.items.add(new File([`%PDF-1.4\n% bilan ${n} ${jeton}\n%%EOF\n`], `E2E bilan ${n}.pdf`, { type: 'application/pdf' }));
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      cible.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfert }));
+    }
+  }, { selecteur: '[data-liste-hote]', jeton: amorce.jeton });
+  const bilan = page.getByTestId('bilan-import');
+  await expect(bilan).toBeVisible({ timeout: 30_000 });
+  const style = await bilan.evaluate((e) => {
+    const s = getComputedStyle(e);
+    const kpi = e.querySelector('[data-testid="bilan-import-compteurs"]');
+    return { position: s.position, fond: s.backgroundColor, grille: kpi ? getComputedStyle(kpi).display : '' };
+  });
+  expect(style.position, 'panneau flottant').toBe('fixed');
+  expect(style.grille, 'compteurs en grille').toBe('grid');
+  expect(style.fond).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(bilan.getByTestId('bilan-import-fermer')).toHaveClass(/k-btn/);
+});
+
 test('droits : un utilisateur sans droit d’écriture voit « Dépôt non autorisé ici » et son fichier est refusé', async ({ page }) => {
   // Compte LIMITÉ (rôle Utilisateur, aucun groupe ACL) : c'est lui qui prouve le refus de dossier.
   await connecterCompte(page, amorce.compte_limite, amorce.mot_de_passe);

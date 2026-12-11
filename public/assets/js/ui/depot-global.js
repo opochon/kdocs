@@ -289,8 +289,8 @@ function demanderDoublon(fichier, resultat) {
         ? `« ${fichier.name} » a le même contenu que « ${titre} ». Aucun fichier n’est écrasé : choisissez.`
         : `« ${fichier.name} » est déjà connu de la GED. Aucun fichier n’est écrasé : choisissez.`;
     }
-    const boutonVersion = boiteDoublon.querySelector('[data-depot-doublon-choix="version"]');
-    if (boutonVersion) boutonVersion.disabled = !(resultat && resultat.document && resultat.document.id);
+    const boutonOuvrir = boiteDoublon.querySelector('[data-depot-doublon-choix="ouvrir"]');
+    if (boutonOuvrir) boutonOuvrir.disabled = !(resultat && resultat.document && resultat.document.id);
     const boutons = [...boiteDoublon.querySelectorAll('[data-depot-doublon-choix]')];
     let resolu = false;
     const terminer = (choix) => {
@@ -392,7 +392,9 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
     });
     oublierJeton();
     // Bilan consultable dès la fin de l'envoi (le panneau de droite de la maquette).
-    if (reponse.import_id && reponse.bilan) afficherBilanImport(reponse.import_id, reponse.bilan, contexte);
+    // Un SEUL fichier deja connu : la boite de choix suffit (pas de bilan qui repete la meme chose).
+    const seulDoublon = reponse.bilan && Number(reponse.bilan.recus) === 1 && Number(reponse.bilan.doublons) === 1;
+    if (reponse.import_id && reponse.bilan && !seulDoublon) afficherBilanImport(reponse.import_id, reponse.bilan, contexte);
     const resultat = (reponse.resultats && reponse.resultats[0]) || {};
     if (resultat.statut === 'doublon') {
       envoi.statut = 'doublon';
@@ -401,8 +403,10 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
         : 'Contenu déjà connu de la GED';
       rendrePanneau();
       const choix = await demanderDoublon(fichier, resultat);
-      if (choix === 'version' && resultat.document && resultat.document.id) {
-        await envoyerVersion(fichier, { id: Number(resultat.document.id), titre: resultat.document.titre }, envoi);
+      // Contenu IDENTIQUE : une nouvelle version ne changerait rien. On ouvre l'original (rien n'est importÃ©).
+      if (choix === 'ouvrir' && resultat.document && resultat.document.id) {
+        majEnvoi(envoi, { statut: 'ignore', detail: 'DÃ©jÃ  dans la GED : ouverture de lâ€™original', progression: 100 });
+        window.location.assign(`/documents/${Number(resultat.document.id)}`);
         return;
       }
       if (choix === 'garder') {
@@ -496,7 +500,7 @@ function afficherBilanImport(importId, bilan, contexte) {
   const kpi = (n, libelle, genre) => noeud('div', { class: `kpi ${genre}` }, [
     noeud('div', { class: 'valeur', text: n }), noeud('div', { class: 'libelle', text: libelle }),
   ]);
-  const fermer = noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'button',
+  const fermer = noeud('button', { class: 'k-btn', type: 'button',
     'data-testid': 'bilan-import-fermer', 'aria-label': 'Fermer le bilan', text: '✕' });
   fermer.addEventListener('click', () => aside.remove());
 
@@ -505,7 +509,7 @@ function afficherBilanImport(importId, bilan, contexte) {
     noeud('div', { class: 'bilan-import-tete' }, [
       noeud('div', {}, [
         noeud('h2', { text: 'Import terminé' }),
-        noeud('p', { class: 'muted text-body-secondary', text: `${bilan.contexte || contexte?.libelle || 'Dépôt'} · ${bilan.recu_le || ''} · ${bilan.recus} fichier${bilan.recus > 1 ? 's' : ''}` }),
+        noeud('p', { class: 'kg-c-var-kg-text-2', text: `${bilan.contexte || contexte?.libelle || 'Dépôt'} · ${bilan.recu_le || ''} · ${bilan.recus} fichier${bilan.recus > 1 ? 's' : ''}` }),
       ]),
       fermer,
     ]),
@@ -516,13 +520,13 @@ function afficherBilanImport(importId, bilan, contexte) {
   ]);
 
   const sectionVerif = noeud('section', { class: 'bilan-import-section' }, [
-    noeud('div', { class: 'd-flex align-items-center gap-2 mb-2' }, [
+    noeud('div', { class: 'kg-d-flex kg-items-center kg-gap-8px' }, [
       noeud('h3', { text: `À vérifier (${aVerifier.length})` }),
-      aVerifier.length > 0 ? noeud('a', { class: 'btn primaire btn-sm btn-primary ms-auto',
+      aVerifier.length > 0 ? noeud('a', { class: 'k-btn k-pri kg-ml-auto',
         href: `/a-traiter?import=${importId}`, 'data-testid': 'bilan-verifier-tout', text: `Vérifier les ${aVerifier.length}` }) : '',
     ]),
   ]);
-  if (aVerifier.length === 0) sectionVerif.append(noeud('p', { class: 'muted text-body-secondary', text: 'Aucune pièce à vérifier dans cet import.' }));
+  if (aVerifier.length === 0) sectionVerif.append(noeud('p', { class: 'kg-c-var-kg-text-2', text: 'Aucune pièce à vérifier dans cet import.' }));
   for (const ligne of aVerifier) {
     sectionVerif.append(noeud('a', { class: 'bilan-ligne-item', href: `/a-traiter?import=${importId}&doc=${ligne.document?.id || 0}`,
       'data-testid': `bilan-a-verifier-${ligne.index}` }, [
@@ -540,15 +544,15 @@ function afficherBilanImport(importId, bilan, contexte) {
     for (const ligne of doublons) {
       const actions = noeud('div', { class: 'actions' });
       if (ligne.document?.id) {
-        actions.append(noeud('a', { class: 'btn btn-sm btn-outline-secondary', href: `/documents/${ligne.document.id}`,
+        actions.append(noeud('a', { class: 'k-btn', href: `/documents/${ligne.document.id}`,
           'data-testid': `bilan-doublon-voir-${ligne.index}`, text: 'Voir l’original' }));
       }
       const formulaire = noeud('form', { method: 'post', action: `/imports/${importId}/doublon`, class: 'm-0' });
       if (csrf) formulaire.append(noeud('input', { type: 'hidden', name: 'csrf', value: csrf }));
       formulaire.append(noeud('input', { type: 'hidden', name: 'ligne', value: ligne.index }));
-      formulaire.append(noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'submit', name: 'action', value: 'importer',
+      formulaire.append(noeud('button', { class: 'k-btn', type: 'submit', name: 'action', value: 'importer',
         'data-testid': `bilan-doublon-importer-${ligne.index}`, text: 'Importer quand même' }));
-      formulaire.append(noeud('button', { class: 'btn btn-sm btn-outline-secondary', type: 'submit', name: 'action', value: 'ignorer',
+      formulaire.append(noeud('button', { class: 'k-btn', type: 'submit', name: 'action', value: 'ignorer',
         'data-testid': `bilan-doublon-ignorer-${ligne.index}`, text: 'Ignorer' }));
       actions.append(formulaire);
       sectionDoublon.append(noeud('div', { class: 'bilan-doublon', 'data-testid': `bilan-doublon-${ligne.index}` }, [
@@ -560,9 +564,9 @@ function afficherBilanImport(importId, bilan, contexte) {
   }
 
   const details = noeud('details', { class: 'bilan-import-section' }, [
-    noeud('summary', {}, [noeud('h3', { class: 'd-inline', text: `Classés (${classes.length})` })]),
+    noeud('summary', {}, [noeud('h3', { class: 'bilan-import-titre-repli', text: `Classés (${classes.length})` })]),
     noeud('ul', { class: 'bilan-classes' }, classes.length === 0
-      ? [noeud('li', { class: 'muted text-body-secondary', text: 'Aucune pièce classée dans cet import.' })]
+      ? [noeud('li', { class: 'kg-c-var-kg-text-2', text: 'Aucune pièce classée dans cet import.' })]
       : classes.map((ligne) => noeud('li', { 'data-testid': `bilan-classe-${ligne.index}` }, [
         noeud('span', { class: 'ok', 'aria-hidden': 'true', text: '✓' }),
         noeud('span', { class: 'nom', text: ligne.nom }),
