@@ -100,8 +100,11 @@
    "familles": [
     "fichiers"
    ],
-   "statut": "absent",
-   "raison": "GEDv2 classe par règles et IA locale, sans service de classification Microsoft."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\ClassificationApi",
+   "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+   "couche": 1,
+   "note": "POST /api/v1/classification/fichier : une pièce est classée par le fonds (type, émetteur, date, dossier, confiance, manques), dans les droits du jeton ; aucun service Microsoft."
   },
   "sp:apis-syntex-rest-createfolderclassificationrequest": {
    "titre": "Create folder classification request",
@@ -109,8 +112,11 @@
    "familles": [
     "dossiers"
    ],
-   "statut": "absent",
-   "raison": "Idem : pas de service de classification de dossiers."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\ClassificationApi",
+   "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+   "couche": 1,
+   "note": "POST /api/v1/classification/dossier : un dossier est classé par agrégat réel (types, émetteurs, manques, troncature nommée), borné par les droits du jeton."
   },
   "sp:apis-webhooks-lists-create-subscription": {
    "titre": "Create subscription",
@@ -214,8 +220,11 @@
    "familles": [
     "recherche"
    ],
-   "statut": "absent",
-   "raison": "Pas de suggestions de requête dans GEDv2 (aucune API mesurée)."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\PariteApi",
+   "preuve": "tests/php/Parite/ApiDeuxVuesTest.php",
+   "couche": 1,
+   "note": "GET /api/v1/autocomplete?terme=… : suggestions de titres réelles, bornées par les droits (SearchAutoCompleteView)."
   },
   "sp:general-development-sharepoint-search-rest-api-overview": {
    "titre": "Search REST API",

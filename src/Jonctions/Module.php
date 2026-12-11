@@ -49,6 +49,8 @@ final class Module
         $pariteApi = new PariteApi($config, $apiJeton, $mailer, $droits);
         // Abonnements webhook (parité SharePoint, lot ged-sharepoint-webhooks) : même porte jeton.
         $abonnementsApi = new AbonnementsApi($config, $apiJeton);
+        // Demandes de classification (parité SharePoint Syntex, multi-agents) : même porte jeton.
+        $classificationApi = new ClassificationApi($config, $apiJeton);
         $appairageApi = new AppairageApi($appairage, $jetons);
         // Verbes REST des ressources (lot ged-parite-api-3), même porte que DocumentsApi/PariteApi.
         $ressources = new RessourcesApi($config, $apiJeton);
@@ -87,6 +89,9 @@ final class Module
         $app->put('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'remplacer']);
         $app->patch('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'remplacer']);
         $app->delete('/api/v1/abonnements/{id:[0-9]+}', [$abonnementsApi, 'revoquer']);
+        // Demandes de classification (parité SharePoint Syntex) : l'agent demande, le fonds répond.
+        $app->post('/api/v1/classification/fichier', [$classificationApi, 'fichier']);
+        $app->post('/api/v1/classification/dossier', [$classificationApi, 'dossier']);
         $app->post('/api/v1/documents/selection_data', [$pariteApi, 'selectionData']);
         $app->get('/api/v1/documents/{id:[0-9]+}/metadonnees', [$pariteApi, 'metadonneesDocument']);
         $app->post('/api/v1/documents/{id:[0-9]+}/email', [$pariteApi, 'emailDocument']);
