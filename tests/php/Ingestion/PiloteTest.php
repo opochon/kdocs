@@ -394,6 +394,41 @@ final class PiloteTest extends TestCase
         self::assertGreaterThan(0, (int) ($meta['texte_lecture']['caracteres'] ?? 0));
     }
 
+    /**
+     * Point 9 de la checklist : un .xlsx déposé est lu (texte de ses feuilles) puis classé comme un
+     * PDF — type, émetteur et date lus dans les cellules, sans passer par le moteur de découpe PDF.
+     * Un classeur de facture est le cas réel du fonds (budget, décompte, facture fournisseur).
+     */
+    public function testUnXlsxDeposeEstLuEtClasseCommeUnPdf(): void
+    {
+        $source = $this->tmp . '/entree/facture.xlsx';
+        OfficeFictif::xlsx(
+            $source,
+            '<si><t>Papeterie Fictive SA</t></si><si><t>Facture N° F-2026-02</t></si>'
+            . '<si><t>Date : 05.01.2026</t></si>',
+            '<row r="1"><c r="A1" t="s"><v>0</v></c></row>'
+            . '<row r="2"><c r="A2" t="s"><v>1</v></c></row>'
+            . '<row r="3"><c r="A3" t="s"><v>2</v></c></row>',
+        );
+        $config = new Config(dirname(__DIR__, 3));
+        $pilote = new Pilote(new Travaux($this->pdo), [
+            new SourceDossier($this->tmp . '/entree', $this->tmp . '/travail/recus', $this->tmp . '/etat.json'),
+        ], new BombDecoupeur(), $this->depot, new ClasseurGed($config, $this->pdo, new ClientIaNul()), $this->tmp . '/travail');
+        $pilote->tic(5);
+        $pilote->tic(5);
+        $pilote->tic(5);
+
+        self::assertCount(1, $this->depot->deposes, 'un classeur déposé est un document, pas une erreur');
+        $meta = $this->depot->deposes[0]['meta'];
+        self::assertStringContainsString("Papeterie Fictive SA\nFacture N° F-2026-02\nDate : 05.01.2026", (string) $meta['texte'],
+            'le texte des feuilles est lu cellule par cellule');
+        self::assertSame('ooxml', $meta['texte_lecture']['moteur'] ?? '');
+        self::assertSame('Facture', $meta['type'], 'le type est classé comme pour un PDF');
+        self::assertSame('Papeterie Fictive SA', $meta['emetteur'], 'l’émetteur est classé comme pour un PDF');
+        self::assertSame('2026-01-05', $meta['date'], 'la date est classée comme pour un PDF');
+        self::assertSame('Facture F-2026-02', $meta['titre']);
+    }
+
     public function testUnClasseurQuiValideSansEmetteurNiDateEstRefuseParLePilote(): void
     {
         file_put_contents($this->tmp . '/entree/incomplet.pdf', '%PDF-1.4 incomplet');
