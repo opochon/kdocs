@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 use Ged\Base;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\ClientIaNul;
 use Ged\Classement\Reclassement;
 use Ged\Classement\Regles;
 use Ged\Config;
@@ -57,7 +58,12 @@ $pdo = Base::pdo($config);
 $depot = new DepotFichiers($config);
 // Lecture seule tant que --appliquer n'est pas donné : le classeur ne doit écrire AUCUNE mémoire
 // d'apprentissage (registre des destinataires), même pendant la phase de proposition.
-$classeur = new ClasseurGed($config, $pdo, enregistrerDestinataires: $options['appliquer'], forcerIa: $options['ia']);
+// SANS `--ia`, le reclassement rejoue les RÈGLES seules : aucune requête réseau, donc déterministe,
+// rapide et rejouable. `--ia` demande le moteur local pour un rejeu de contrôle.
+$classeur = new ClasseurGed($config, $pdo,
+    ia: $options['ia'] ? null : new ClientIaNul(),
+    enregistrerDestinataires: $options['appliquer'],
+    forcerIa: $options['ia']);
 $lecteur = new TexteNatifPdf();
 // Lecture seule : la nomenclature existante fait foi, on ne pose aucun type ici. Les manquants sont
 // seulement PROPOSÉS au rapport ; l'administrateur les pose par « Poser les types ».
@@ -65,7 +71,8 @@ $typesNomenclature = (new Nomenclature($config))->types();
 
 $compte = ['documents' => 0, 'changes' => 0, 'appliques' => 0, 'inchanges' => 0, 'conserves_humain' => 0,
     'erreurs' => 0, 'titres_conserves' => 0, 'emetteurs_conserves' => 0, 'emetteurs_par_lot' => 0,
-    'emetteur_a_identifier' => 0];
+    'emetteur_a_identifier' => 0, 'deplaces' => 0, 'fichiers_avant' => 0, 'fichiers_apres' => 0,
+    'empreintes_identiques' => null, 'restants_avec_emetteur' => null];
 $lignes = [];
 
 /** @var list<array{id:int, chemin:string, meta:array<string, mixed>, texte:string, lot:string,
@@ -155,6 +162,14 @@ foreach ($lots as $lot => $indexes) {
 }
 
 // DEUXIÈME PASSE : appliquer les règles de conservation et préparer les changements.
+// ORACLE d'application : le reclassement DÉPLACE des documents mais ne doit en perdre aucun. On
+// relève les empreintes de tous les fichiers du fonds AVANT d'écrire (hors `.meta.json`, dont le
+// contenu change légitimement) et on compare APRÈS.
+$manifesteAvant = null;
+if ($options['appliquer']) {
+    $manifesteAvant = manifesteFonds($depot->racine());
+    $compte['fichiers_avant'] = array_sum($manifesteAvant);
+}
 $typesLus = [];
 foreach ($pieces as $piece) {
     $id = $piece['id'];
@@ -188,14 +203,23 @@ foreach ($pieces as $piece) {
     // Un grand livre est un état comptable interne : le mot « facture » de ses colonnes ne le type
     // pas, et la société qui le tient n'est pas un émetteur externe. Le nom de fichier et le titre
     // comptent aussi (une extraction peut commencer par son tableau).
-    if (Regles::estGrandLivre($piece['texte']) || Regles::estGrandLivre($nomFichier)
-        || Regles::estGrandLivre((string) ($meta['titre'] ?? ''))) {
+    $etatInterne = Regles::estGrandLivre($piece['texte']) || Regles::estGrandLivre($nomFichier)
+        || Regles::estGrandLivre((string) ($meta['titre'] ?? ''));
+    if ($etatInterne) {
         $type = 'Autre';
         $emetteur = null;
         $raison = 'état comptable interne (grand livre) : aucun émetteur externe';
     }
     if (is_string($type) && trim($type) !== '') {
         $typesLus[] = $type;
+    }
+
+    // Un reclassement ne RÉTROGRADE pas une pièce déjà validée : sans IA, le classeur ne peut pas
+    // re-valider, et repasser 4 pièces en « à contrôler » n'apprendrait rien à l'utilisateur. Un
+    // état interne (grand livre) fait exception : il ne reste jamais validé.
+    $statut = !empty($proposition['valide']) ? 'valide' : 'a_controler';
+    if ($statut === 'a_controler' && !$etatInterne && (string) ($meta['statut'] ?? '') === 'valide') {
+        $statut = 'valide';
     }
 
     $nouvelles = [
@@ -212,7 +236,7 @@ foreach ($pieces as $piece) {
         'raison' => $raison,
         'classement' => ['source' => $proposition['source'] ?? null, 'confiance' => $proposition['confiance'] ?? null,
             'preuve' => $proposition['preuve'] ?? null],
-        'statut' => !empty($proposition['valide']) ? 'valide' : 'a_controler',
+        'statut' => $statut,
     ];
 
     // La mesure porte sur TOUTES les pièces, pas seulement sur celles qui changent : une pièce déjà
@@ -255,6 +279,9 @@ foreach ($pieces as $piece) {
             $fiche = $depot->fiche($id);
             $resultat['etat'] = 'applique';
             $resultat['chemin'] = is_array($fiche) ? (string) $fiche['chemin_relatif'] : $chemin;
+            if ($resultat['chemin'] !== $chemin) {
+                $compte['deplaces']++;
+            }
         } catch (Throwable $e) {
             $compte['erreurs']++;
             $resultat['etat'] = 'erreur';
@@ -265,6 +292,26 @@ foreach ($pieces as $piece) {
 }
 
 $typesAAjouter = Reclassement::typesAAjouter($typesLus, $typesNomenclature);
+
+// ORACLE APRÈS APPLICATION : mêmes fichiers, mêmes empreintes ; aucune pièce dont l'émetteur est
+// connu ne reste sous le dossier neutre.
+if ($manifesteAvant !== null) {
+    $manifesteApres = manifesteFonds($depot->racine());
+    $compte['fichiers_apres'] = array_sum($manifesteApres);
+    $compte['empreintes_identiques'] = $manifesteApres === $manifesteAvant;
+    $restants = 0;
+    foreach ($depot->lister() as $ligne) {
+        if (!Reclassement::sousEmetteurAIdentifier((string) ($ligne['chemin_relatif'] ?? ''))) {
+            continue;
+        }
+        $metaLigne = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+        $emetteurLigne = is_array($metaLigne) ? trim((string) ($metaLigne['emetteur'] ?? '')) : '';
+        if ($emetteurLigne !== '' && Regles::emetteurPeutNommerDossier($emetteurLigne)) {
+            $restants++;
+        }
+    }
+    $compte['restants_avec_emetteur'] = $restants;
+}
 
 if ($options['json']) {
     echo json_encode(['mode' => $options['appliquer'] ? 'appliquer' : 'dry-run', 'compte' => $compte,
@@ -279,6 +326,13 @@ if ($options['json']) {
         . "chemins encore sous Emetteur_a_identifier : %d\n",
         $compte['titres_conserves'], $compte['emetteurs_conserves'], $compte['emetteurs_par_lot'],
         $compte['emetteur_a_identifier']);
+    if ($compte['restants_avec_emetteur'] !== null) {
+        printf("  déplacements effectués : %d ; oracle fichiers : %d avant / %d après ; empreintes identiques : %s ; "
+            . "pièces à émetteur connu encore sous Emetteur_a_identifier : %d\n",
+            $compte['deplaces'], $compte['fichiers_avant'], $compte['fichiers_apres'],
+            $compte['empreintes_identiques'] ? 'oui' : 'NON',
+            $compte['restants_avec_emetteur']);
+    }
     printf("  types à ajouter à la nomenclature : %s\n", $typesAAjouter === [] ? 'aucun' : implode(', ', $typesAAjouter));
     foreach ($lignes as $l) {
         if ($l['etat'] === 'inchange') {
@@ -298,7 +352,43 @@ if ($options['json']) {
     }
 }
 
-exit($compte['erreurs'] === 0 ? 0 : 1);
+exit($compte['erreurs'] === 0
+    && ($compte['empreintes_identiques'] ?? true) !== false
+    && ($compte['restants_avec_emetteur'] ?? 0) === 0 ? 0 : 1);
+
+/**
+ * Relevé du fonds : empreinte SHA-256 => nombre de fichiers. Les `.meta.json` changent
+ * légitimement pendant un reclassement ; les DOCUMENTS et leurs archives de versions, non.
+ *
+ * @return array<string, int>
+ */
+function manifesteFonds(string $racine): array
+{
+    $manifeste = [];
+    if (!is_dir($racine)) {
+        return $manifeste;
+    }
+    $parcours = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($racine, FilesystemIterator::SKIP_DOTS),
+    );
+    foreach ($parcours as $fichier) {
+        $nom = $fichier instanceof SplFileInfo ? $fichier->getFilename() : '';
+        // Les fichiers techniques du fonds (`.meta.json`, verrous `.verrou-meta`, `.part`) changent
+        // légitimement ; l'oracle porte sur les DOCUMENTS et leurs archives de versions.
+        if (!$fichier instanceof SplFileInfo || !$fichier->isFile()
+            || str_starts_with($nom, '.') || str_ends_with($nom, '.meta.json') || str_ends_with($nom, '.part')) {
+            continue;
+        }
+        $empreinte = hash_file('sha256', $fichier->getPathname());
+        if ($empreinte === false) {
+            continue;
+        }
+        $manifeste[$empreinte] = ($manifeste[$empreinte] ?? 0) + 1;
+    }
+    ksort($manifeste);
+
+    return $manifeste;
+}
 
 function memeValeur(mixed $a, mixed $b): bool
 {

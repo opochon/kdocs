@@ -21,26 +21,45 @@ php tools/classement/reclasser.php --appliquer
 
 Écrit les métadonnées (`titre`, `type`, `emetteur`, `date`, `montant`, `étiquettes`, `classement`,
 `statut`) et déplace le document dans le rangement cohérent avec le type retenu. Le fichier n'est
-jamais supprimé ; le déplacement passe par `DepotFichiers::mettreAJour`, qui archive la version,
-tient le journal d'audit et met à jour l'index de recherche.
+jamais supprimé ; le déplacement passe par `DepotFichiers::mettreAJour`, qui déplace le document,
+son `.meta.json` et ses versions, tient le journal d'audit et met à jour l'index de recherche.
+
+Sur un serveur existant (`RANGEMENT=sur_place`), l'arborescence du client fait foi et rien ne bouge
+— SAUF pour une pièce que la GED avait elle-même posée sous `Emetteur_a_identifier` : ce dossier
+neutre n'est pas un choix du client, et la pièce suit désormais son émetteur connu.
+
+`--appliquer` vérifie l'opération en fin de course : mêmes fichiers, mêmes empreintes SHA-256
+(hors `.meta.json` et fichiers techniques), et **zéro** pièce à émetteur connu encore sous
+`Emetteur_a_identifier`. Les compteurs `fichiers_avant`, `fichiers_apres`, `empreintes_identiques`,
+`deplaces` et `restants_avec_emetteur` sortent aussi en JSON. Un échec de cet oracle fait sortir en
+erreur, comme une pièce illisible.
 
 Options :
 
 - `--json` : sortie machine (compte + détail par document).
 - `--auteur=OPO` : auteur inscrit dans le journal d'audit (défaut `reclassement`).
+- `--ia` : rejeu de contrôle avec le moteur local. Par défaut, AUCUNE requête réseau : seules les
+  règles jouent, ce qui rend le reclassement déterministe et rejouable.
 - `--aide` : rappel de l'usage.
 
 ## Garanties
 
 - **Aucune exclusion, aucune suppression.** Tous les documents vivants sont examinés.
+- Un reclassement ne RÉTROGRADE pas une pièce déjà validée (`statut = valide`) : sans IA, le
+  classeur ne peut pas re-valider et la repasser en « à contrôler » n'apprendrait rien. Un état
+  comptable interne (grand livre) fait exception et reste à contrôler.
+- `--appliquer` publie l'oracle du fonds : nombre de fichiers avant/après, empreintes SHA-256
+  identiques (hors `.meta.json` et fichiers techniques), et `restants_avec_emetteur` = 0.
 - Un document dont le classement a été validé par un humain (`classement.source = humain`) est
   conservé tel quel et compté « choix humain conservé ».
 - Une erreur sur une pièce (texte absent, fichier introuvable) est nommée et n'interrompt pas les
   autres documents ; le code de sortie vaut 1 s'il reste au moins une erreur.
 - Le texte vient du `.meta.json` ; à défaut, il est relu du PDF par `pdftotext -layout`, le même
   lecteur que l'ingestion (`-layout` conserve la disposition physique, `-enc UTF-8` fixe l'encodage).
-- Le rangement prévu en dry-run est **indicatif** : le dépôt applique en plus sa garde « un émetteur
-  douteux ne crée pas de dossier » (repli `Emetteur_a_identifier`).
+- Le rangement prévu en dry-run est celui que l'application écrit : le dépôt et la simulation
+  partagent la même garde (`Regles::emetteurPeutNommerDossier`) — un émetteur crédible nomme son
+  dossier (Credit Agricole, Leroy Merlin, Jumbo), une phrase ou un libellé de service ne le nomme
+  jamais (repli `Emetteur_a_identifier`).
 - **Un titre existant lisible n'est jamais remplacé par un repli générique** (« Contrat 2016-04-27 »,
   « Autre 2022-03-04 »). On ne remplace que « 005 », une référence seule, ou un nom de fichier brut
   (`scan001`, `IMG_2024`). Un nom de fichier LISIBLE est un vrai titre et reste tel quel.
