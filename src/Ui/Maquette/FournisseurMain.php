@@ -270,10 +270,10 @@ final class FournisseurMain implements Fournisseur
         }
         // Types ACTIFS de la nomenclature : options de la barre de modification en masse.
         try {
-            $this->meta['types'] = array_values(array_map(
+            $this->meta['types'] = array_map(
                 static fn (array $type): string => (string) $type['nom'],
                 (new \Ged\Socle\Nomenclature(new Config($racine)))->lister(),
-            ));
+            );
         } catch (\Throwable $e) {
             $this->meta['types'] = [];
             error_log('[GEDv2 maquette Main] types de la barre de masse indisponibles : ' . $e->getMessage());

@@ -107,13 +107,14 @@ final class FournisseurFiche implements Fournisseur
             try {
                 $carte = (new \Ged\ClassesMetadata\Carte(new Config($this->racine ?? dirname(__DIR__, 3))))
                     ->pourDocument($cheminChamps);
-                $this->meta['champs'] = array_values(array_filter((array) ($carte['proprietes'] ?? []), 'is_array'));
+                $this->meta['champs'] = array_values(array_filter($carte['proprietes'], 'is_array'));
             } catch (\Throwable $e) {
                 error_log('[GEDv2 maquette Fiche] champs du document ' . $id . ' indisponibles : ' . $e->getMessage());
             }
         }
         $this->meta['partage_succes'] = (string) ($requete->getQueryParams()['partage_succes'] ?? '') === '1';
-        $this->meta['partage_externe_succes'] = (string) ($requete->getQueryParams()['partage_externe'] ?? '') === '1';        $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
+        $this->meta['partage_externe_succes'] = (string) ($requete->getQueryParams()['partage_externe'] ?? '') === '1';
+        $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
         // Chemin RELATIF réel du document (les relations s'adressent par le dossier) : lu de l'index,
         // car le tableau `Document::donnees` ne porte pas le chemin. Une base muette laisse ''.
         $this->meta['chemin'] = '';

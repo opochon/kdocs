@@ -95,10 +95,7 @@ final class ClassificationApi
             $sansEmetteur = 0;
             $sansDate = 0;
             $analyses = [];
-            foreach ((array) ($liste['documents'] ?? []) as $ligne) {
-                if (!is_array($ligne)) {
-                    continue;
-                }
+            foreach ($liste['documents'] as $ligne) {
                 $fiche = $catalogue->fiche((int) ($ligne['id'] ?? 0), $etape);
                 $proposition = is_array($fiche['proposition'] ?? null) ? $fiche['proposition'] : [];
                 $type = (string) ($proposition['type'] ?? '');
@@ -126,9 +123,9 @@ final class ClassificationApi
 
             return $this->json($reponse, 200, [
                 'dossier' => $dossier,
-                'total' => (int) ($liste['total'] ?? 0),
+                'total' => $liste['total'],
                 'analyses' => count($analyses),
-                'tronque' => (int) ($liste['total'] ?? 0) > count($analyses),
+                'tronque' => $liste['total'] > count($analyses),
                 'type_dominant' => $types === [] ? null : (string) array_key_first($types),
                 'emetteur_dominant' => $emetteurs === [] ? null : (string) array_key_first($emetteurs),
                 'types' => self::compte($types),
@@ -153,7 +150,10 @@ final class ClassificationApi
             && (string) ($proposition['date'] ?? '') !== '';
     }
 
-    /** @param array<string, int> $compte @return list<array{nom:string, total:int}> */
+    /**
+     * @param array<string, int> $compte
+     * @return list<array{nom:string, total:int}>
+     */
     private static function compte(array $compte): array
     {
         $lignes = [];
@@ -172,7 +172,11 @@ final class ClassificationApi
         return (int) ($requete->fetchColumn() ?: 0);
     }
 
-    /** Corps JSON ou formulaire : l'appelant n'a pas à connaître le mode de transport. */
+    /**
+     * Corps JSON ou formulaire : l'appelant n'a pas à connaître le mode de transport.
+     *
+     * @return array<mixed>
+     */
     private static function corps(Requete $requete): array
     {
         $corps = $requete->getParsedBody();
