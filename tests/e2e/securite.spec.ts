@@ -51,3 +51,15 @@ test('déconnexion : le menu du compte propose « Se déconnecter » et ferme vr
   const refus = await page.goto('/a-traiter');
   expect(refus?.status()).toBe(403);
 });
+
+test('menu du compte : « Outils du poste » mène à la page des outils à installer', async ({ page }) => {
+  // 11.12 (Olivier, redemandé) : les outils du poste (ouverture dans Office, disque, extension) se
+  // chargent depuis le menu du compte, sans chercher l'adresse.
+  await connecter(page);
+  await page.getByTestId('utilisateur').click();
+  const lien = page.getByTestId('avatar-outils-poste');
+  await expect(lien).toBeVisible();
+  await expect(lien).toContainText('Outils du poste');
+  await lien.click();
+  await expect(page).toHaveURL(/\/reglages\/appareils$/);
+});
