@@ -58,7 +58,7 @@ async function attendreSante(url: string): Promise<void> {
 function preparer(): Preparation {
   const sortie = execFileSync('php', ['tests/e2e/preparer-droits-deplacement.php'], {
     cwd: RACINE,
-    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS },
+    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS, RANGEMENT: 'gabarit' },
   }).toString();
 
   return JSON.parse(sortie) as Preparation;
@@ -103,7 +103,7 @@ test.beforeAll(async () => {
   base = `http://127.0.0.1:${port}`;
   serveur = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, '-t', 'public', 'public/index.php'], {
     cwd: RACINE,
-    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS },
+    env: { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: FONDS, RANGEMENT: 'gabarit' },
     stdio: 'ignore',
   });
   await attendreSante(base);

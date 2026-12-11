@@ -152,4 +152,11 @@
     cases().forEach((c) => c.addEventListener('change', majSelection));
     majSelection();
   }
+
+  // Le texte de l'etat vide est pose ici, apres le garde-fou : la phrase du gabarit est une
+  // valeur de repli de la maquette et serait neutralisee.
+  const videExistant = $('[data-testid="archives-vide"]');
+  if (videExistant !== null && (Array.isArray(data.arch) ? data.arch : []).length === 0) {
+    videExistant.textContent = 'Aucun document scellé : les justificatifs PDF/A apparaîtront ici.';
+  }
 })();

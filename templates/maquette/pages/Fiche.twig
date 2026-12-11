@@ -25,9 +25,10 @@
 </div>
 </div>
 <aside class="kg-w-380px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-minh-0">
-{% set ongletTestid = {'Propriétés': 'onglet-proprietes', 'Versions': 'onglet-versions', 'Accès': 'onglet-acces', 'Activité': 'onglet-activite', 'Relations': 'onglet-relations', 'Liens et notes': 'onglet-liens'} %}
-<div role="tablist" class="kg-d-flex kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}" data-testid="{{ ongletTestid[t.label]|default('onglet') }}">{{t.label}}</button>{% endfor %}</div>
+{% set ongletTestid = {'Propriétés': 'onglet-proprietes', 'Versions': 'onglet-versions', 'Accès': 'onglet-acces', 'Activité': 'onglet-activite', 'Relations': 'onglet-relations', 'Liens et notes': 'onglet-liens-notes'} %}
+<div role="tablist" class="kg-d-flex kg-wrap-wrap kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<a role="tab" class="k-tab {{ t.style|classes }}" href="?onglet={{ t.label|url_encode }}" data-testid="{{ ongletTestid[t.label]|default('onglet') }}">{{t.label}}</a>{% endfor %}<a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-notes">Notes</a><a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-liens">Liens</a><a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-partager">Partages</a></div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px">
+{% include 'partiels/fiche-administration.twig' %}
 {% if tProps %}
 <div class="kg-d-grid kg-cols-1fr-1fr kg-gap-10px">
 <label class="k-f kg-col-span-2" >Titre<input value="Contrat de maintenance informatique 2027"></label>
@@ -57,7 +58,6 @@
 <div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-8px">Notes</div>
 <div class="kg-fs-13px kg-bg-var-kg-surface-2 kg-border-1px-solid-var-kg-border kg-r-4px kg-p-10px">Renouvellement tacite, préavis 3 mois. — OP, 21.11.2026</div>
 {% endif %}
-{% include 'partiels/fiche-administration.twig' %}
 </div>
 </aside>
 </div>

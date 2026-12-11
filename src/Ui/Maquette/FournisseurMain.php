@@ -100,6 +100,11 @@ final class FournisseurMain implements Fournisseur
             $dossier = '';
         }
 
+        // Vue VIGNETTES : la mesure de budget attend une page de 100 pieces (comme l'ancien
+        // ecran) ; une limite explicite de l'utilisateur reste maitresse.
+        if ((string) ($parametres['affichage'] ?? '') === 'vignettes' && !isset($parametres['limite'])) {
+            $parametres['limite'] = 100;
+        }
         $donnees = ['documents' => [], 'total' => 0];
         try {
             $donnees = (new Liste($config, $compte, $administrateur))->donnees($parametres);
@@ -149,7 +154,13 @@ final class FournisseurMain implements Fournisseur
         $detailId = (int) ($parametres['doc'] ?? 0);
         $details = (string) ($parametres['details'] ?? '1') !== '0';
 
-        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures];
+        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures, 'doc_id' => $detailId];
+        // Filtres courants : le formulaire « Enregistrer cette vue » les poste tous (comme
+        // l'ancien ecran) ; sans eux la vue enregistree ne filtrait rien.
+        $this->meta['filtres_courants'] = array_intersect_key($parametres, array_flip([
+            'dossier', 'recursif', 'q', 'type', 'emetteur', 'de', 'a',
+            'champ_cle', 'champ_op', 'champ_valeur', 'etiquette',
+        ]));
 
         $rows = [];
         foreach ($documents as $index => $document) {
@@ -233,6 +244,39 @@ final class FournisseurMain implements Fournisseur
             } catch (Throwable $e) {
                 error_log('[GEDv2 maquette Main] champs du document ' . $detailId . ' indisponibles : ' . $e->getMessage());
             }
+        }
+        // Droits du dossier ouvert : lien vers l'écran réel `/dossiers/{id}/droits`, calculé par
+        // l'ACL (le chemin fait foi), jamais par un identifiant venu du navigateur.
+        $this->meta['droits_dossier_url'] = '';
+        if ($dossier !== '') {
+            try {
+                $idDossier = (new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config)))->assurerDossierPourChemin($dossier);
+                if ($idDossier !== null) {
+                    $this->meta['droits_dossier_url'] = '/dossiers/' . $idDossier . '/droits';
+                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Main] droits du dossier indisponibles : ' . $e->getMessage());
+            }
+        }
+        // Bilan de la dernière modification en masse (retour `/documents?masse=<id>`).
+        $masse = (int) ($parametres['masse'] ?? 0);
+        $this->meta['masse'] = null;
+        if ($masse > 0) {
+            try {
+                $this->meta['masse'] = (new \Ged\Socle\ModificationMasse($config, $compte, $administrateur))->etat($masse);
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Main] bilan de masse indisponible : ' . $e->getMessage());
+            }
+        }
+        // Types ACTIFS de la nomenclature : options de la barre de modification en masse.
+        try {
+            $this->meta['types'] = array_values(array_map(
+                static fn (array $type): string => (string) $type['nom'],
+                (new \Ged\Socle\Nomenclature(new Config($racine)))->lister(),
+            ));
+        } catch (\Throwable $e) {
+            $this->meta['types'] = [];
+            error_log('[GEDv2 maquette Main] types de la barre de masse indisponibles : ' . $e->getMessage());
         }
 
         return [

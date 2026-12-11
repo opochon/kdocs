@@ -420,8 +420,8 @@
   };
   // La colonne « Dossier » est VISIBLE par défaut (ordre d'explorateur : dossier, icône, nom,
   // émetteur, date, type). Le choix de l'utilisateur est mémorisé, jamais imposé.
-  let colonneDossierVisible = true;
-  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) !== '0'; } catch { /* défaut visible */ }
+  let colonneDossierVisible = false;
+  try { colonneDossierVisible = localStorage.getItem(CLE_COLONNES) === '1'; } catch { /* défaut visible */ }
 
   let panneauFiltres = null;
   const construireFiltres = () => {
@@ -649,6 +649,109 @@
     compte.style.cssText = 'font-weight:600;color:#115ea3;padding:0 8px';
     compte.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
     barreSelection.appendChild(compte);
+    const confirmation = document.createElement('span');
+    confirmation.setAttribute('data-testid', 'masse-confirmation');
+    confirmation.style.cssText = 'font-weight:600;padding:0 8px';
+    confirmation.textContent = total + ' document' + (total > 1 ? 's' : '');
+    barreSelection.appendChild(confirmation);
+
+    const formulaireMasse = document.createElement('form');
+    formulaireMasse.method = 'post';
+    formulaireMasse.action = '/bibliotheque/masse';
+    formulaireMasse.setAttribute('data-testid', 'barre-masse');
+    formulaireMasse.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0';
+    const csrfMasse = document.querySelector('meta[name="ged-csrf"]');
+    const jetonMasse = document.createElement('input');
+    jetonMasse.type = 'hidden';
+    jetonMasse.name = 'csrf';
+    jetonMasse.value = csrfMasse ? (csrfMasse.getAttribute('content') || '') : '';
+    formulaireMasse.appendChild(jetonMasse);
+    const libellesMasse = { type: 'Changer le type', emetteur: 'Changer l’émetteur', dossier: 'Déplacer vers un dossier', etiquettes_ajouter: 'Ajouter des étiquettes', etiquettes_retirer: 'Retirer des étiquettes' };
+    const nommerMasse = () => {
+      confirmation.textContent = total + ' document' + (total > 1 ? 's' : '') + ' · ' + (libellesMasse[actionMasse.value] || actionMasse.value);
+    };
+    const actionMasse = document.createElement('select');
+    actionMasse.name = 'action';
+    actionMasse.setAttribute('data-testid', 'masse-action');
+    actionMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    for (const [valeur, libelle] of [['type', 'Changer le type'], ['emetteur', 'Changer l’émetteur'], ['dossier', 'Déplacer vers un dossier'], ['etiquettes_ajouter', 'Ajouter des étiquettes'], ['etiquettes_retirer', 'Retirer des étiquettes']]) {
+      const option = document.createElement('option');
+      option.value = valeur;
+      option.textContent = libelle;
+      actionMasse.appendChild(option);
+    }
+    actionMasse.addEventListener('change', nommerMasse);
+    nommerMasse();
+    const typeMasse = document.createElement('select');
+    typeMasse.name = 'masse_type';
+    typeMasse.setAttribute('data-testid', 'masse-type');
+    typeMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    for (const type of (Array.isArray(meta.types) ? meta.types : [])) {
+      const option = document.createElement('option');
+      option.value = type;
+      option.textContent = type;
+      typeMasse.appendChild(option);
+    }
+    const appliquerMasse = document.createElement('button');
+    appliquerMasse.type = 'submit';
+    appliquerMasse.className = 'k-btn k-pri kg-h-28px';
+    appliquerMasse.setAttribute('data-testid', 'action-appliquer-masse');
+    appliquerMasse.textContent = 'Appliquer';
+    const champMasse = (nom, testid, placeholder) => {
+      const champ = document.createElement('input');
+      champ.name = nom;
+      champ.setAttribute('data-testid', testid);
+      champ.placeholder = placeholder;
+      champ.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-6px';
+      champ.hidden = true;
+      formulaireMasse.appendChild(champ);
+      return champ;
+    };
+    const etiquettesMasse = champMasse('masse_etiquettes', 'masse-etiquettes', 'Étiquettes (séparées par des virgules)');
+    const emetteurMasse = champMasse('masse_emetteur', 'masse-emetteur', 'Émetteur');
+    const dossierMasse = champMasse('masse_dossier', 'masse-dossier', 'Année/Type/Émetteur');
+    const toutResultat = document.createElement('input');
+    toutResultat.type = 'checkbox';
+    toutResultat.name = 'tout_resultat';
+    toutResultat.value = '1';
+    toutResultat.setAttribute('data-testid', 'coche-tout-resultat');
+    const libelleTout = document.createElement('label');
+    libelleTout.className = 'kg-fs-12px kg-d-flex kg-gap-4px kg-items-center';
+    libelleTout.append(toutResultat, document.createTextNode('Tout le résultat filtré'));
+    formulaireMasse.append(actionMasse, typeMasse, etiquettesMasse, emetteurMasse, dossierMasse, libelleTout, appliquerMasse);
+    const montrerMasse = () => {
+      const action = actionMasse.value;
+      typeMasse.hidden = action !== 'type';
+      etiquettesMasse.hidden = !action.startsWith('etiquettes');
+      emetteurMasse.hidden = action !== 'emetteur';
+      dossierMasse.hidden = action !== 'dossier';
+    };
+    actionMasse.addEventListener('change', montrerMasse);
+    montrerMasse();
+    formulaireMasse.addEventListener('submit', () => {
+      for (const ancien of [...formulaireMasse.querySelectorAll('input[name="documents[]"]')]) ancien.remove();
+      if (toutResultat.checked) {
+        const filtres = new URLSearchParams(window.location.search);
+        for (const [nom, valeur] of filtres) {
+          if (['page', 'sel', 'doc', 'masse', 'details', 'tab'].includes(nom) || valeur === '') continue;
+          const cache = document.createElement('input');
+          cache.type = 'hidden';
+          cache.name = nom;
+          cache.value = valeur;
+          formulaireMasse.appendChild(cache);
+        }
+        return;
+      }
+      for (const id of selection) {
+        if (!id) continue;
+        const champ = document.createElement('input');
+        champ.type = 'hidden';
+        champ.name = 'documents[]';
+        champ.value = String(id);
+        formulaireMasse.appendChild(champ);
+      }
+    });
+    barreSelection.appendChild(formulaireMasse);
     for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer vers…', 'documents-deplacer'], ['Classer…', 'documents-classer'], ['Renommer', 'documents-renommer'], ['Mettre à la corbeille', 'documents-supprimer']]) {
       const bouton = document.createElement('button');
       bouton.type = 'button';
@@ -693,12 +796,12 @@
     });
   }
   // Case « tout sélectionner » ajoutée dans l'en-tête de la grille (le gabarit n'en porte pas).
-  const enteteGrille = principal ? principal.querySelector('[role="grid"] > div') : null;
+  const enteteGrille = principal ? (principal.querySelector('[role="grid"] > .kg-liste-entete') || principal.querySelector('.kg-liste-entete')) : null;
   if (enteteGrille) {
-    enteteGrille.setAttribute('data-testid', 'explorateur-liste');
+    enteteGrille.setAttribute('data-testid', 'liste-documents');
     const grilleListe = enteteGrille.parentElement;
     if (grilleListe) {
-      grilleListe.setAttribute('data-testid', 'liste-documents');
+      grilleListe.setAttribute('data-testid', 'explorateur-liste');
       grilleListe.setAttribute('data-liste-hote', '');
     }
     // Repères de colonnes (l'ancien tableau `th data-colonne` devient une grille) et colonne
@@ -1239,7 +1342,7 @@
       }
     }
     const champs = Array.isArray(meta.champs) ? meta.champs : [];
-    if (panneauProps && champs.length > 0 && docId > 0) {
+    if (panneauProps && champs.length > 0 && docId > 0 && document.querySelector('[data-testid="formulaire-champs"]') === null) {
       const formulaire = document.createElement('form');
       formulaire.method = 'post';
       formulaire.action = '/documents/champ';

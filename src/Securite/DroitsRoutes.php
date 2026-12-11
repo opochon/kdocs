@@ -373,6 +373,10 @@ final class DroitsRoutes
         'PUT /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
         'PATCH /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
         'DELETE /api/v1/abonnements/{id:[0-9]+}' => 'publique:api-documents-ecriture',
+        // Demandes de classification (parité SharePoint Syntex, multi-agents) : LECTURE calculée par
+        // le fonds ; la porte est le jeton (documents_lecture), les droits du compte s'appliquent.
+        'POST /api/v1/classification/fichier' => 'publique:api-documents-lecture',
+        'POST /api/v1/classification/dossier' => 'publique:api-documents-lecture',
         'POST /api/v1/documents/selection_data' => 'publique:api-documents-lecture',
         'GET /api/v1/documents/{id:[0-9]+}/metadonnees' => 'publique:api-documents-lecture',
         'POST /api/v1/documents/{id:[0-9]+}/email' => 'publique:api-documents-lecture',

@@ -111,15 +111,15 @@
   const volet = principal.querySelector('aside');
   testid(volet, 'volet-compte');
   // Volet FERMÉ au chargement (la liste occupe toute la largeur) ; la sélection d'une ligne l'ouvre.
-  if (volet) volet.hidden = true;
+  if (volet) volet.style.display = 'none';
   principal.querySelector('[data-testid="volet-compte-fermer"]')?.addEventListener('click', () => {
-    if (volet) volet.hidden = true;
+    if (volet) volet.style.display = 'none';
   });
 
   const texteDe = (ligne, selecteur) => (ligne.querySelector(selecteur)?.textContent || '').trim();
   const remplirVolet = (ligne) => {
     if (!volet) return;
-    volet.hidden = false;
+    volet.style.display = '';
     const nom = texteDe(ligne, 'span > span:first-child') || texteDe(ligne, 'span:nth-of-type(2) > span:first-child');
     const mail = ligne.querySelector('span:nth-of-type(2) > span:nth-child(2)')?.textContent?.trim() || '';
     // Les cellules de la grille : 1 case, 2 avatar, 3 nom, 4 groupes, 5 rôle, 6 vu, 7 état.

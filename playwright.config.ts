@@ -68,6 +68,10 @@ export default defineConfig({
       name: 'personas',
       testMatch: /personas[\\/][^\\/]*\.spec\.ts$/,
       workers: 1,
+      // Le critère du persona est le budget de 30 s par geste (parcours.ts), pas les 5 s d'une action :
+      // `php -S` est mono-processus, un aperçu ou un sondage en file peut retarder une page.
+      expect: { timeout: 15_000 },
+      use: { actionTimeout: 15_000 },
     },
   ],
 });

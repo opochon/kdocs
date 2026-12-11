@@ -2,7 +2,7 @@
    partages) portés dans le cadre unique. Mêmes routes et mêmes services que l'ancien
    écran supprimé ; aucun style en ligne. #}
 {% set docId = _meta.id|default(0) %}
-<details class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
+<details open class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
 <summary class="kg-fw-600 kg-cursor-pointer">Plus d’actions sur ce document</summary>
 {% if docId > 0 %}
 <div class="kg-d-flex kg-dir-column kg-gap-12px kg-mt-12px">
@@ -16,11 +16,14 @@
 <label class="k-f kg-flex-1 kg-minw-200px">Nom du fichier<input name="nom" value="{{ _meta.nom_fichier|default('') }}"></label>
 <button class="k-btn" type="submit" data-testid="nom-fichier-enregistrer">Renommer le fichier</button>
 </form>
-<form method="post" action="/documents/{{ docId }}/versions" enctype="multipart/form-data" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-version">
+<details data-testid="dialogue-nouvelle-version" class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-8px-10px">
+<summary class="kg-cursor-pointer kg-fw-600 kg-fs-13px">Nouvelle version du fichier</summary>
+<form method="post" action="/documents/{{ docId }}/versions" enctype="multipart/form-data" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap kg-mt-6px" data-testid="formulaire-nouvelle-version">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<label class="k-f kg-flex-1 kg-minw-200px">Nouvelle version<input type="file" name="fichier" required></label>
+<label class="k-f kg-flex-1 kg-minw-200px">Nouvelle version<input type="file" name="fichier" required data-testid="document-fichier-version"></label>
 <button class="k-btn" type="submit" data-testid="document-envoyer-version">Téléverser la version</button>
 </form>
+</details>
 <form method="post" action="/documents/{{ docId }}/sceller" class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="formulaire-sceller">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <span class="kg-fs-12px kg-c-var-kg-text-2">Scellement légal par horodatage (TSA) : la pièce validée et ses métadonnées sont figées.</span>
@@ -28,26 +31,68 @@
 </form>
 <form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="formulaire-note">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
-<label class="k-f">Note<textarea name="texte" rows="2"></textarea></label>
+<label class="k-f">Note<textarea name="texte" rows="2" data-testid="note-texte"></textarea></label>
 <button class="k-btn kg-self-flex-start" type="submit" data-testid="note-enregistrer">Ajouter la note</button>
 </form>
+<div data-testid="panneau-notes" class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-6px">
+{% for n in _meta.notes|default([]) %}
+<div class="kg-d-flex kg-gap-6px kg-items-center kg-wrap-wrap" data-testid="note-{{ n.id }}">
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-gap-6px kg-items-center kg-m-0" data-testid="note-modifier-{{ n.id }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="modifier"><input type="hidden" name="note" value="{{ n.id }}">
+<input name="texte" value="{{ n.texte }}" data-testid="note-texte-{{ n.id }}" class="kg-flex-1 kg-minw-160px">
+<button class="k-btn kg-h-26px" type="submit" data-testid="note-enregistrer-{{ n.id }}">Enregistrer</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="note" value="{{ n.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="note-retirer-{{ n.id }}">Retirer</button></form>
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucune note.</p>{% endfor %}
+</div>
 <form method="post" action="/documents/{{ docId }}/liens" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-lien">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
-<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" required></label>
-<label class="k-f kg-flex-1 kg-minw-140px">Libellé<input name="libelle"></label>
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" data-testid="lien-cible" required></label>
+<label class="k-f kg-flex-1 kg-minw-140px">Libellé<input name="libelle" data-testid="lien-libelle"></label>
 <button class="k-btn" type="submit" data-testid="lien-enregistrer">Lier</button>
 </form>
-<form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-interne">
+<div data-testid="liste-liens" class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-6px">
+{% for l in _meta.liens|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="lien-{{ l.id }}">
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ l.libelle }}</span>
+{% if l.url %}<a href="{{ l.url }}">{{ l.titre }}</a>{% else %}<span>{{ l.titre }}</span>{% endif %}
+<form method="post" action="/documents/{{ docId }}/liens" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="lien" value="{{ l.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="lien-retirer-{{ l.id }}">Retirer</button></form>
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucun lien.</p>{% endfor %}
+</div>
+<div data-testid="panneau-partager" class="kg-d-flex kg-dir-column kg-gap-8px">
+<form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-interne">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
 <label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>
-<label class="k-f">N° de la cible<input type="number" min="1" name="cible" required></label>
+<label class="k-f">N° de la cible<input type="number" min="1" name="cible" data-testid="partage-cible" required></label>
 <button class="k-btn" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button>
 </form>
-<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-partage-externe">
+{% if _meta.peut_partager_externe|default(false) %}
+<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-externe-creer">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<label class="k-f">Lien externe valable jusqu’au<input type="date" name="expiration"></label>
+<label class="k-f">Lien externe valable jusqu’au<input type="date" name="expiration" data-testid="partage-expiration"></label>
 <button class="k-btn" type="submit" data-testid="partage-externe-envoyer">Créer le lien externe</button>
 </form>
+{% endif %}
+{% if _meta.partage_lien|default('') != '' %}<p class="kg-fs-13px" data-testid="partage-lien">Lien externe : <code>{{ _meta.partage_lien }}</code></p>{% endif %}
+{% if _meta.partage_succes|default(false) %}<p class="kg-fs-13px kg-c-var-kg-success" role="status" data-testid="partage-succes">Partage enregistré.</p>{% endif %}
+<div data-testid="panneau-partages-liste" class="kg-d-flex kg-dir-column kg-gap-6px">
+{% for p in _meta.partages|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="partage-{{ p.id }}">
+<span class="kg-fs-12px kg-fw-600">{{ p.cible|default('') }}</span>
+{% if p.expire_le|default('') != '' %}<span class="kg-fs-12px kg-c-var-kg-text-2">expire le {{ p.expire_le }}</span>{% endif %}
+{% if p.revoque_le|default('') != '' %}
+<span class="kg-badge kg-bg-var-kg-warn-soft" data-testid="partage-revoque-{{ p.id }}">révoqué</span>
+{% elseif p.type|default('') == 'externe' %}
+<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ p.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="partage-externe-revoquer-{{ p.id }}">Révoquer</button></form>
+{% else %}
+<form method="post" action="/documents/{{ docId }}/partages" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ p.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="partage-interne-revoquer-{{ p.id }}">Révoquer</button></form>
+{% endif %}
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucun partage actif.</p>{% endfor %}
+</div>
+</div>
 </div>
 {% else %}
 <p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les actions de la fiche sont indisponibles.</p>

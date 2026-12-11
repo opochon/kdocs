@@ -29,8 +29,9 @@
 <span><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">déclenché par : {{c.declencheur}}</span></span>
 <span class="kg-d-flex kg-items-center kg-gap-4px kg-wrap-wrap kg-fs-12px">{% for e in c.etapes %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{e.n}}</span><span class="kg-c-var-kg-text-2">{{e.f}}</span>{% endfor %}{# Une entrée par TRANSITION réelle de la définition (aucun lien inventé). #}<span class="kg-d-flex kg-gap-4px kg-wrap-wrap kg-fs-11px">{% for t in c.transitions|default([]) %}<a href="/workflows/circuits/{{ c.id }}/editeur" class="kg-deco-none kg-c-var-kg-accent" data-testid="diagramme-transition-{{ c.id }}-{{ t.de }}-{{ t.vers }}" title="{{ t.de }} → {{ t.vers }}">{{ t.de }} → {{ t.vers }}</a>{% endfor %}</span></span>
 <span class="kg-fs-13px">{{c.encours}} en cours</span>
-<span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span>
-<span><a href="/workflows/circuits/{{ c.id }}/editeur" class="kg-deco-none kg-c-var-kg-accent kg-fs-13px" data-testid="editer-circuit-{{ c.id }}">Éditer</a></span>
+<span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}" data-testid="etat-circuit-{{ c.id }}">{{c.etat}}</span>
+<span class="kg-d-flex kg-gap-6px kg-items-center"><a href="/workflows/circuits/{{ c.id }}/editeur" class="kg-deco-none kg-c-var-kg-accent kg-fs-13px" data-testid="editer-circuit-{{ c.id }}">Éditer</a><details class="kg-menu kg-menu--ligne"><summary class="k-btn kg-h-26px kg-p-0-6px" aria-label="Actions du circuit {{ c.nom }}" data-testid="menu-circuit-{{ c.id }}">⋯</summary><div class="kg-menu__liste"><a href="/workflows/circuits/{{ c.id }}/editeur" data-testid="editer-circuit-menu-{{ c.id }}">Éditer le circuit</a></div></details></span>
+<details data-testid="detail-circuit-{{ c.id }}" class="kg-ws-100"><summary class="kg-cursor-pointer kg-fs-13px kg-c-var-kg-accent" data-testid="detail-circuit-{{ c.id }}-lien">Voir les transitions</summary><div data-testid="diagramme-circuit-{{ c.id }}" class="kg-d-flex kg-gap-6px kg-wrap-wrap kg-fs-12px kg-mt-4px">{% for t in c.transitions|default([]) %}<span class="kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-12px kg-p-1px-8px">{{ t.de }} → {{ t.vers }}</span>{% endfor %}</div></details>
 </div>
 {% endfor %}
 </div>

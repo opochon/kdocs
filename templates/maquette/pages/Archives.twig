@@ -15,7 +15,13 @@
 <span class="kg-fs-13px kg-c-var-kg-text-2">ou cherchez par titre, émetteur, année…</span>
 </div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="archives-liste">
+{% if _meta.verification|default(null) %}
+{% if _meta.verification.ok|default(false) %}
+<div data-testid="archives-verification-ok" class="kg-p-10px-14px kg-r-4px kg-bg-var-kg-success-soft kg-fs-13px" role="status">Vérification terminée : 0 écart sur {{ _meta.verification.scellements }} scellement(s).</div>
+{% else %}
+<div data-testid="archives-verification-ecarts" class="kg-p-10px-14px kg-r-4px kg-bg-var-kg-danger-soft kg-fs-13px" role="alert">Vérification : {{ _meta.verification.ecarts|default([])|length }} écart(s).<ul class="kg-m-0">{% for e in _meta.verification.ecarts|default([]) %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endif %}<div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="archives-liste">
 <div class="kg-d-grid kg-cols-140px-minmax-220px-2fr-minmax-120px-1fr-100px-13 kg-gap-10px kg-p-0-20px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-pos-sticky kg-top-0"><span>N° d’archive</span><span>Document</span><span>Type</span><span>Archivé le</span><span>Conserver jusqu’au</span><span>Format</span></div>
 {% if arch is empty %}<div data-testid="archives-vide" class="kg-p-18px-20px kg-fs-13px kg-c-var-kg-text-2">Aucun document scellé : les justificatifs PDF/A apparaîtront ici.</div>{% endif %}
 {% for a in arch %}<div class="kg-row k-row kg-cols-archives {{ a.style|classes }}"><span class="kg-font-consolas-monospace kg-fs-13px">{{a.n}}</span><span class="kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{a.t}}">{{a.t}}</span><span>{{a.ty}}</span><span class="kg-c-var-kg-text-2">{{a.le}}</span><span class="{{ a.cc|encre }}">{{a.jusq}}</span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-1px-8px kg-justify-self-start">{{a.f}}</span></div>{% endfor %}

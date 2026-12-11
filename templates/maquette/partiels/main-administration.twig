@@ -2,13 +2,14 @@
    renommage, déplacement, corbeille, création de dossier, partage, modification en masse.
    Mêmes routes que l'ancien écran supprimé ; aucun style en ligne. #}
 <div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" data-testid="commandes-bibliotheque">
+{% if _meta.droits_dossier_url|default('') != '' %}<a class="k-btn kg-deco-none" href="{{ _meta.droits_dossier_url }}" data-testid="lien-droits-dossier">Droits du dossier</a>{% endif %}
 <a class="k-btn kg-deco-none" href="/documents" data-testid="documents-vue-tous">Tous les documents</a>
 <a class="k-btn kg-deco-none" href="/documents" data-testid="documents-filtres-effacer">Effacer les filtres</a>
 <details class="kg-pos-relative">
 <summary class="k-btn kg-cursor-pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
 <form method="post" action="/bibliotheque/vue" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-vue">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<input type="hidden" name="dossier" value="{{ dossier|default('') }}">
+{% for nom, valeur in _meta.filtres_courants|default({}) %}{% if valeur is iterable %}{% for v in valeur %}<input type="hidden" name="{{ nom }}[]" value="{{ v }}">{% endfor %}{% elseif valeur != '' %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endif %}{% endfor %}
 <label class="k-f kg-flex-1 kg-minw-200px">Nom de la vue<input name="nom" placeholder="p. ex. Contrats à échéance < 90 j" required data-testid="nom-nouvelle-vue"></label>
 <button class="k-btn k-pri" type="submit" data-testid="action-creer-vue">Créer la vue</button>
 </form>
@@ -31,7 +32,7 @@
 <button class="k-btn k-pri" type="submit" data-testid="dossier-creer-administration">Créer le dossier</button>
 </form>
 </details>
-<button class="k-btn" type="button" data-testid="partager-copier" data-partager-copier>Copier le lien</button>
+<button class="k-btn" type="button" data-action="partager-copier" data-testid="partager-copier" data-partager-copier>Copier le lien</button>
 </div>
 
 <details class="kg-m-8px-20px" data-testid="commandes-lot">

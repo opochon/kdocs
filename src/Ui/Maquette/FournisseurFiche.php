@@ -87,6 +87,43 @@ final class FournisseurFiche implements Fournisseur
         $this->meta['id'] = $id;
         $this->meta['csrf'] = \Ged\Ui\Ecrans::jetonCsrf($requete);
         $this->meta['nom_fichier'] = (string) ($document['fichier'] ?? '');
+        $this->meta['relation_succes'] = (string) ($requete->getQueryParams()['relation_succes'] ?? '') === '1';
+        $this->meta['partages'] = array_values(array_filter((array) ($document['partages'] ?? []), 'is_array'));
+        $this->meta['conflits'] = array_values(array_filter((array) ($document['conflits'] ?? []), 'is_array'));
+        $this->meta['archivage'] = is_array($document['archivage'] ?? null) ? $document['archivage'] : [];
+        $this->meta['fichier_ligne'] = (string) ($document['fichier'] ?? '');
+        $this->meta['apercu_pdf'] = (string) ($document['apercu_pdf'] ?? '');
+        // Partages : le droit de créer un lien externe suit la session (jamais un bouton mort),
+        // et le lien à usage unique revient par un flash de session consommé à ce seul rendu.
+        $sessionFiche = $requete->getAttribute('ged.session');
+        $permissionsFiche = is_array($sessionFiche) ? (array) ($sessionFiche['permissions'] ?? []) : [];
+        $this->meta['peut_partager_externe'] = in_array('*', $permissionsFiche, true)
+            || in_array('documents:partager-externe', $permissionsFiche, true);
+        // Carte dynamique du document : les propriétés typées de sa classe, avec leurs valeurs.
+        // Le script du cadre unique rend le formulaire réel (`POST /documents/champ`).
+        $this->meta['champs'] = [];
+        $cheminChamps = (string) ($this->meta['chemin'] ?? '');
+        if ($cheminChamps !== '') {
+            try {
+                $carte = (new \Ged\ClassesMetadata\Carte(new Config($this->racine ?? dirname(__DIR__, 3))))
+                    ->pourDocument($cheminChamps);
+                $this->meta['champs'] = array_values(array_filter((array) ($carte['proprietes'] ?? []), 'is_array'));
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Fiche] champs du document ' . $id . ' indisponibles : ' . $e->getMessage());
+            }
+        }
+        $this->meta['partage_succes'] = (string) ($requete->getQueryParams()['partage_succes'] ?? '') === '1';
+        $this->meta['partage_externe_succes'] = (string) ($requete->getQueryParams()['partage_externe'] ?? '') === '1';        $this->meta['relations'] = array_values(array_filter((array) ($document['relations'] ?? []), 'is_array'));
+        // Chemin RELATIF réel du document (les relations s'adressent par le dossier) : lu de l'index,
+        // car le tableau `Document::donnees` ne porte pas le chemin. Une base muette laisse ''.
+        $this->meta['chemin'] = '';
+        try {
+            $config = new Config($this->racine ?? dirname(__DIR__, 3));
+            $fiche = (new \Ged\Socle\DepotFichiers($config))->fiche($id);
+            $this->meta['chemin'] = (string) ($fiche['chemin_relatif'] ?? '');
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 maquette Fiche] chemin du document ' . $id . ' indisponible : ' . $e->getMessage());
+        }
         $onglet = (string) ($requete->getQueryParams()['onglet'] ?? self::ONGLETS[0]);
         if (!in_array($onglet, self::ONGLETS, true)) {
             $onglet = self::ONGLETS[0];
@@ -161,6 +198,8 @@ final class FournisseurFiche implements Fournisseur
             $cible = (int) ($lien['document'] ?? 0);
             $titre = trim((string) ($lien['titre'] ?? ''));
             $liens[] = [
+                'id' => (int) ($lien['id'] ?? 0),
+                'cible' => $cible,
                 'titre' => $titre !== '' ? $titre : 'Document #' . $cible,
                 'url' => $cible > 0 ? '/documents/' . $cible : '',
                 'libelle' => (string) ($lien['libelle'] ?? ''),
@@ -172,6 +211,7 @@ final class FournisseurFiche implements Fournisseur
                 continue;
             }
             $notes[] = [
+                'id' => (int) ($note['id'] ?? 0),
                 'texte' => (string) ($note['texte'] ?? ''),
                 'auteur' => (string) ($note['auteur'] ?? ''),
                 'quand' => self::quand((string) ($note['cree_le'] ?? '')),

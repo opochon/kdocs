@@ -8,7 +8,7 @@
 
 <div class="kg-documents-cote">{% include 'composants/Rail.twig' with _inc[1] only %}{# Le volet Bibliothèque existe MÊME quand le fonds n'a encore aucun dossier : c'est là que vit
    le bouton « Nouveau dossier » (sinon on ne peut pas créer le premier) et un arbre vide reste un
-   état nommé, pas un écran muet. #}{% if tree is defined %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div data-testid="arbre-dossiers" class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-testid="dossier-{{ n.chemin|replace({'/': '-'}) }}" data-chemin="{{ n.chemin }}" data-libelle="{{ n.label }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="arbre-nom kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ n.label }}">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
+   état nommé, pas un écran muet. #}{% if tree is defined %}<div data-rail-biblio data-testid="volet-arbre" class="rail-biblio" data-largeur="{{ navW }}"><div data-testid="arbre-dossiers" class="kg-p-12px-12px-4px kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-d-flex kg-items-center">Bibliothèque<button class="k-btn kg-ml-auto kg-h-24px kg-p-0-4px" aria-label="Nouveau dossier" data-action="arbre-nouveau-dossier" data-testid="{{ gestes['main.arbre-nouveau-dossier'].testid|default('arbre-nouveau-dossier') }}" ><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#424242" stroke-width="1.5" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div><div role="tree" aria-label="Dossiers" data-testid="explorateur-arbre" class="kg-flex-1 kg-overflow-auto kg-p-0-6px-12px">{% for n in tree %}<div role="treeitem" class="{{ n.style|classes }}" data-ligne-arbre data-testid="dossier-{{ n.chemin|replace({'/': '-'}) }}" data-chemin="{{ n.chemin }}" data-libelle="{{ n.label }}"><button class="kg-chevron {{ n.chevStyle|classes }}" aria-label="Déplier" data-testid="{{ gestes['main.deplier'].testid|default('deplier') }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#616161" stroke-width="1.5" aria-hidden="true"><path d="{{n.chevPath}}"/></svg></button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg><span class="arbre-nom kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ n.label }}">{{n.label}}</span><span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-3">{{n.count}}</span></div>{% endfor %}</div></div>{% endif %}</div><div class="k-split" role="separator" aria-label="Largeur du volet des dossiers"></div>
 
 <main class="kg-flex-1 kg-minw-0 kg-d-flex kg-dir-column kg-bg-var-kg-surface">
 <div class="kg-p-16px-20px-4px">
@@ -41,7 +41,7 @@
 {% if isTuiles %}
 <div class="kg-tiles-grid" data-largeur-tuile="{{ tileW }}">
 {% for r in rows %}
-<div class="kg-tile vignette {{ r.tileStyle|classes }}" data-testid="explorateur-vignette-{{ r.id }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}">
+<div class="kg-tile vignette {{ r.tileStyle|classes }}" data-testid="explorateur-vignette-{{ r.id }}" data-id="{{ r.id }}" data-ged-id="{{ r.id }}" data-ged-fiche="{{ r.fiche }}">
 <div class="kg-relative vignette-cadre {{ r.thumbBox|classes }}">
 <input type="checkbox" aria-label="Sélectionner" {% if r.sel %}checked{% endif %} class="kg-pos-absolute kg-top-8px kg-left-8px kg-m-0 kg-w-16px kg-h-16px">
 {% if apercus %}{{ composant('Piece', _inc[2]|merge({'kind': r.kind, 'emetteur': r.emetteur, 'num': r.num, 'date': r.date, 'montant': r.montant, 'coul': r.coul, 'echelle': pieceEch, 'titre': r.titre, 'type': r.type, 'vignette_url': '/documents/' ~ r.id ~ '/miniature'})) }}{% endif %}
@@ -74,7 +74,12 @@
 {% endfor %}
 </div>
 {% endif %}
-</main>
+{% if _meta.masse|default(null) %}
+<div class="kg-m-12px-16px kg-p-10px-14px kg-r-6px kg-bg-var-kg-accent-soft" data-testid="masse-bilan" role="status">
+<div class="kg-fs-13px kg-fw-600" data-testid="masse-bilan-chiffres">Traités : {{ _meta.masse.traites|default(0) }} — Refusés : {{ _meta.masse.refuses|default([])|length }}</div>
+{% if _meta.masse.refuses|default([])|length %}<div class="kg-fs-12px kg-c-var-kg-danger-2" data-testid="masse-refus">{% for refus in _meta.masse.refuses %}{{ refus.raison|default('refus') }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endif %}</main>
 
 {% if showDetails %}
 <div class="k-split" role="separator" aria-label="Largeur du volet de détails"></div>
@@ -116,6 +121,33 @@
 {% endfor %}
 {% endif %}
 </div>
+{% if _meta.doc_id|default(0) > 0 and _meta.champs|default([])|length > 0 %}
+<div data-testid="champs-document" class="kg-p-14px-16px kg-border-t-1px-solid-var-kg-border"{% if not tabProps %} hidden{% endif %}>
+<form method="post" action="/documents/champ" data-testid="formulaire-champs" class="kg-d-flex kg-dir-column kg-gap-8px">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="doc" value="{{ _meta.doc_id }}">
+<div class="kg-fs-12px kg-fw-600 kg-c-var-kg-text-2">Champs personnalisés</div>
+{% for c in _meta.champs %}
+<label class="kg-d-flex kg-dir-column kg-gap-4px kg-fs-12px kg-c-var-kg-text-2">{{ c.nom }}{% if c.obligatoire|default(false) %} <span data-testid="saisie-champ-{{ c.cle }}-obligatoire" class="kg-fs-11px kg-bg-var-kg-warn-soft kg-r-8px kg-p-0-6px">obligatoire</span>{% endif %}
+{% if c.nature|default('') == 'liste' %}
+<select name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px">
+<option value="">-</option>
+{% for o in c.options|default([]) %}<option value="{{ o }}"{% if c.valeur == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+{% if c.valeur is not empty and c.valeur not in c.options|default([]) %}<option value="{{ c.valeur }}" selected data-testid="saisie-champ-{{ c.cle }}-retiree">{{ c.valeur }} (valeur retirée)</option>{% endif %}
+</select>
+{% elseif c.nature|default('') == 'booleen' %}
+<select name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px">
+<option value="">-</option><option value="oui"{% if c.valeur == true %} selected{% endif %}>Oui</option><option value="non"{% if c.valeur == false %} selected{% endif %}>Non</option>
+</select>
+{% else %}
+<input name="champ[{{ c.cle }}]" data-testid="saisie-champ-{{ c.cle }}" value="{{ c.valeur|default('') }}" class="kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px">
+{% endif %}
+</label>
+{% endfor %}
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-enregistrer-champs">Enregistrer</button>
+</form>
+</div>
+{% endif %}
 </aside>
 {% endif %}
 </div>

@@ -115,13 +115,35 @@ final class ConversionPdfA
 
         try {
             $definition = $this->definitionAdaptee($source);
-            $raison = $this->executer($entree, $temporaire, $definition);
+            // Ghostscript peut omettre l'OutputIntent d'une sortie pourtant valide (constaté sous
+            // charge). Un second essai borné évite un échec transitoire ; les autres points du
+            // contrôle restent décisifs du premier coup.
+            $raison = null;
+            for ($essai = 1; $essai <= 2; $essai++) {
+                @unlink($temporaire);
+                $raison = $this->executer($entree, $temporaire, $definition);
+                if ($raison !== null) {
+                    break;
+                }
+                $controle = ControlePdfA::controler($temporaire);
+                if ($controle['ok']) {
+                    $raison = null;
+                    break;
+                }
+                $raison = 'conversion PDF/A refusée : ' . $controle['raison'];
+                $points = $controle['points'];
+                $seulementIntent = ($points['output_intent_srgb'] ?? true) === false;
+                foreach ($points as $nom => $ok) {
+                    if ($nom !== 'output_intent_srgb' && $ok !== true) {
+                        $seulementIntent = false;
+                    }
+                }
+                if ($essai === 2 || !$seulementIntent) {
+                    break;
+                }
+            }
             if ($raison !== null) {
                 return $raison;
-            }
-            $controle = ControlePdfA::controler($temporaire);
-            if (!$controle['ok']) {
-                return 'conversion PDF/A refusée : ' . $controle['raison'];
             }
             if (!@rename($temporaire, $sortie)) {
                 return self::MSG_PUBLICATION;

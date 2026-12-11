@@ -7,7 +7,7 @@
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
 <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><button class="k-btn" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}">Importer</button></div>
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}">Types de document (12)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}">Listes de valeurs (6)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}">Étiquettes (24)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}">Règles de rangement</button><button class="k-tab" data-testid="onglet-correspondances">Correspondances</button><button class="k-tab" data-testid="onglet-regles-classement">Règles de classement</button></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}">Types de document (12)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}">Listes de valeurs (6)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}">Étiquettes (24)</button><button class="k-tab" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}">Règles de rangement</button><button class="k-tab" data-testid="onglet-correspondances">Correspondances</button><button class="k-tab" data-testid="onglet-regles-classement"{% if _meta.onglet|default('types') == 'regles-classement' %} aria-current="page"{% endif %}>Règles de classement</button></div>
 </div>
 {% if _meta.onglet|default('types') == 'regles-classement' %}
 {# Règles de classement RÉELLES (`Ged\Classement\ReglesClassement`) : condition, résultat, auteur,
@@ -90,14 +90,47 @@
 <button class="k-btn k-pri" type="submit" data-testid="etiquette-ajouter">Ajouter l'�tiquette</button>
 </form>
 </section>
-{% endif %}
-{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes'] %}
+{% elseif _meta.onglet|default('types') == 'listes' %}
+<section data-testid="listes-admin" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Listes de valeurs</h2>
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Une valeur n’est jamais effacée : le retrait est daté et attribué, et les documents qui la portent restent lisibles.</p>
+<form method="post" action="/metadonnees/liste" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-liste">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<label class="k-f kg-flex-1 kg-minw-180px">Nom de la liste<input name="nom" data-testid="liste-nouveau-nom" required></label>
+<button class="k-btn k-pri" type="submit" data-testid="action-ajouter-liste">Ajouter la liste</button>
+</form>
+{% for l in _meta.listes|default([]) %}
+<div data-testid="liste-{{ l.id }}" class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-8px">
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap"><strong>{{ l.nom }}</strong><span class="kg-fs-12px kg-c-var-kg-text-2">{{ l.cle }}</span>{% if l.actif is defined and not l.actif %}<span class="k-chip">en veille</span>{% endif %}</div>
+<div class="kg-d-flex kg-dir-column kg-gap-4px">
+{% for v in l.valeurs|default([]) %}
+<div data-testid="liste-{{ l.id }}-valeur-{{ v.id }}" class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap kg-fs-13px">
+<span>{{ v.libelle }}</span>
+{% if v.actif is defined and not v.actif %}<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-retiree">retirée le {{ v.retire_le|default('')|date('d.m.Y H:i') }} par {{ v.retire_par|default('') }}</span>{% endif %}
+<details class="kg-menu kg-menu--ligne">
+<summary class="k-btn kg-h-26px" aria-label="Actions de la valeur {{ v.libelle }}" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-menu">.</summary>
+<div class="kg-menu__liste">
+<form method="post" action="/metadonnees/liste/valeur" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="liste" value="{{ l.id }}"><input type="hidden" name="valeur" value="{{ v.id }}"><input type="hidden" name="action" value="{{ v.actif is defined and not v.actif ? 'reactiver' : 'retirer' }}"><button type="submit" data-testid="liste-{{ l.id }}-valeur-{{ v.id }}-basculer">{{ v.actif is defined and not v.actif ? 'Réactiver la valeur' : 'Retirer la valeur' }}</button></form>
+</div>
+</details>
+</div>
+{% endfor %}
+</div>
+<form method="post" action="/metadonnees/liste/valeur" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="liste" value="{{ l.id }}"><input type="hidden" name="action" value="ajouter">
+<label class="k-f kg-flex-1 kg-minw-160px">Nouvelle valeur<input name="libelle" data-testid="liste-{{ l.id }}-nouvelle-valeur" required></label>
+<button class="k-btn" type="submit" data-testid="liste-{{ l.id }}-ajouter-valeur">Ajouter</button>
+</form>
+</div>
+{% else %}<p class="kg-m-0 kg-fs-13px" data-testid="listes-vide">Aucune liste de valeurs enregistrée.</p>{% endfor %}
+</section>{% endif %}
+{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes', 'listes'] %}
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
 <div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}">+ Type</button><input aria-label="Filtrer les types" placeholder="Filtrer" class="kg-flex-1 kg-minw-0 kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
-<div class="kg-flex-1 kg-overflow-auto">
+<div class="kg-flex-1 kg-overflow-auto" data-testid="table-types">
 {% for t in types %}
-<button class="{{ t.style|classes }}"><span class="kg-puce {{ t.coul|fond }}"></span><span class="kg-flex-1 kg-text-left">{{t.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{t.n}}</span></button>
+<button class="{{ t.style|classes }}" role="link" aria-label="{{ t.nom }}"><span class="kg-puce {{ t.coul|fond }}"></span><span class="kg-flex-1 kg-text-left">{{t.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{t.n}}</span></button>
 {% endfor %}
 </div>
 </div>
@@ -108,7 +141,7 @@
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Indices de reconnaissance</div>{{cur.indices}}</div>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Workflow au classement</div>{{cur.workflow}}</div>
 </div>
-<div class="kg-d-flex kg-items-center"><h3 class="kg-m-0 kg-fs-15px kg-fw-600 kg-flex-1">Champs</h3><button class="k-btn" data-testid="{{ gestes['metadonnees.champ'].testid|default('champ') }}">+ Champ</button></div>
+<div data-testid="champs-{{ _meta.type_cle|default('type') }}"><div class="kg-d-flex kg-items-center"><h3 class="kg-m-0 kg-fs-15px kg-fw-600 kg-flex-1">Champs</h3><button class="k-btn" data-testid="{{ gestes['metadonnees.champ'].testid|default('champ') }}">+ Champ</button></div>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
 <div class="kg-d-grid kg-cols-24px-minmax-140px-1.4fr-120px-minmax-120px-1fr-9 kg-gap-8px kg-items-center kg-h-34px kg-p-0-12px kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><span></span><span>Champ</span><span>Nature</span><span>Liste / format</span><span>Obligatoire</span><span></span></div>
 {% for c in champs %}
@@ -116,8 +149,22 @@
 {% endfor %}
 </div>
 </div>
+{% if _meta.carte_apercu and _meta.carte_apercu.proprietes|default([])|length > 0 %}
+<div class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="carte-proprietes">
+<div class="kg-fs-12px kg-fw-600 kg-c-var-kg-text-2">Carte de la classe (propriétés attendues)</div>
+{% for p in _meta.carte_apercu.proprietes %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap kg-fs-13px kg-border-1px-solid-var-kg-border kg-r-4px kg-p-6px-8px" data-testid="carte-propriete-{{ p.cle }}">
+<span class="kg-fw-600">{{ p.nom }}</span>
+<span class="kg-c-var-kg-text-2">{{ p.nature }}</span>
+<span class="kg-c-var-kg-text-2">obligatoire : {{ p.obligatoire|default(false) ? 'oui' : 'non' }}</span>
+{% if p.liste|default('') != '' %}<span class="k-chip">liste {{ p.liste }}</span>{% endif %}
+{% if p.options|default([])|length > 0 %}<span class="kg-c-var-kg-text-2">{{ p.options|join(', ') }}</span>{% endif %}
 </div>
-{# Administration réelle de la nomenclature : mêmes routes que l'ancien écran supprimé. #}
+{% endfor %}
+</div>
+{% endif %}
+</div>
+</div>{# Administration réelle de la nomenclature : mêmes routes que l'ancien écran supprimé. #}
 {% endif %}
 {% include 'partiels/metadonnees-administration.twig' %}
 </main>

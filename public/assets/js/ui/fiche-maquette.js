@@ -299,6 +299,32 @@
         action.setAttribute('href', `/documents/${identifiant}?vue=classique`);
         action.dataset.testid = `action-version-${trouve[1]}`;
       }
+      // Menu « … » de la ligne : le geste RESTAURER est un vrai POST (meme route que l'ancien
+      // ecran), avec le jeton de la page.
+      if (!ligne.querySelector('[data-testid^="version-menu-"]')) {
+        const menuVersion = document.createElement('details');
+        menuVersion.className = 'kg-menu kg-menu--ligne';
+        const resume = document.createElement('summary');
+        resume.className = 'k-btn kg-h-26px kg-p-0-6px';
+        resume.dataset.testid = `version-menu-${trouve[1]}`;
+        resume.textContent = '…';
+        const liste = document.createElement('div');
+        liste.className = 'kg-menu__liste';
+        const formulaire = document.createElement('form');
+        formulaire.method = 'post';
+        formulaire.action = `/documents/${identifiant}/versions/${trouve[1]}/restaurer`;
+        formulaire.className = 'kg-m-0';
+        const jeton = document.createElement('input');
+        jeton.type = 'hidden'; jeton.name = 'csrf'; jeton.value = csrf ? csrf.value : '';
+        const restaurer = document.createElement('button');
+        restaurer.type = 'submit';
+        restaurer.dataset.testid = `restaurer-version-${trouve[1]}`;
+        restaurer.textContent = `Restaurer v${trouve[1]}`;
+        formulaire.append(jeton, restaurer);
+        liste.append(formulaire);
+        menuVersion.append(resume, liste);
+        ligne.append(menuVersion);
+      }
     }
   }
 
@@ -563,6 +589,13 @@
         boite.append(boutonMenu('Nouvelle version…', 'action-nouvelle-version', classique));
         boite.append(boutonMenu('Réintégrer…', 'action-reintegrer', classique));
         boite.append(boutonMenu('Verrouiller / libérer…', 'action-verrou', classique));
+        const confirmation = document.createElement('label');
+        confirmation.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:13px';
+        const caseSceller = document.createElement('input');
+        caseSceller.type = 'checkbox';
+        caseSceller.setAttribute('data-testid', 'document-confirmer-scellement');
+        confirmation.append(caseSceller, document.createTextNode('Je confirme le scellement (horodatage)'));
+        boite.append(confirmation);
         const sceller = document.createElement('button');
         sceller.type = 'button';
         sceller.textContent = 'Sceller (horodatage)';
@@ -605,6 +638,11 @@
     const libelle = (bouton.textContent || '').trim();
     if (!(libelle in routes) || bouton.dataset.action) continue;
     bouton.dataset.action = 'commande-fiche';
+    // Un document SCELLE n'offre plus de nouvelle version (le serveur refuse de toute façon).
+    if (libelle === 'Nouvelle version' && meta.archivage && meta.archivage.scelle === true) {
+      bouton.remove();
+      continue;
+    }
     // Repère historique du geste (le même que celui du menu « … »).
     if (libelle === 'Nouvelle version') {
       bouton.dataset.testid = 'action-nouvelle-version';
@@ -619,6 +657,17 @@
     }
     const cible = routes[libelle];
     if (cible !== null) bouton.addEventListener('click', () => location.assign(cible));
+    else if (libelle === 'Nouvelle version') {
+      bouton.addEventListener('click', () => {
+        const dialogue = document.querySelector('[data-testid="dialogue-nouvelle-version"]');
+        if (dialogue !== null && url().searchParams.get('vue') === 'classique') {
+          dialogue.setAttribute('open', '');
+          dialogue.scrollIntoView({ block: 'center' });
+          return;
+        }
+        classique();
+      });
+    }
     else bouton.addEventListener('click', classique);
   }
 

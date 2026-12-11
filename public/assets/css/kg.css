@@ -180,7 +180,6 @@ h1 { font-size: var(--kg-fs-2xl); line-height: 32px; font-weight: 600; }
 h2 { font-size: var(--kg-fs-lg); line-height: 22px; font-weight: 600; }
 h3 { font-size: var(--kg-fs); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--kg-accent); outline-offset: 1px; }
-[hidden] { display: none !important; }
 
 /* Charpente d'un écran : en-tête, rail et contenu. */
 .kg-app {
@@ -1364,5 +1363,16 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 .table-entetes-fixes { max-height: 360px; overflow: auto; }
 .table-entetes-fixes thead th { position: sticky; top: 0; background: var(--kg-surface); z-index: 1; }
 
-/* L'attribut HTML `hidden` doit primer sur les classes de disposition (kg-d-flex...). */
+
+/* L'attribut HTML `hidden` prime sur les classes de disposition (voiles, volets, panneaux). */
 [hidden] { display: none !important; }
+
+
+/* Menu de LIGNE dans un tableau : le panneau s'ouvre DANS la cellule (jamais sous une autre ligne). */
+.kg-table .kg-menu--ligne .kg-menu__liste {
+  position: static;
+  margin-top: 4px;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) { [data-testid="menu-asn"] { display: none; } }

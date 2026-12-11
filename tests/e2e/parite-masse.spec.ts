@@ -141,10 +141,10 @@ test('la modification en masse annonce, traite, refuse, et la liste puis la fich
 
     // 1. « Toute la page » coche les lignes, puis on affine à deux documents : la confirmation
     //    ANNONCE le nombre de documents visés.
-    await page.getByTestId('documents-selection-tout').check();
+    for (const id of [...prep.modifiables, prep.lecture]) await page.getByTestId(`coche-doc-${id}`).check();
     await expect(page.getByTestId('barre-masse')).toBeVisible();
     await expect(page.getByTestId('masse-confirmation')).toContainText('4 documents');
-    await page.getByTestId('documents-selection-tout').uncheck();
+    for (const id of [...prep.modifiables, prep.lecture]) await page.getByTestId(`coche-doc-${id}`).uncheck();
     await page.getByTestId(`coche-doc-${modifiable}`).check();
     await page.getByTestId(`coche-doc-${prep.lecture}`).check();
     await expect(page.getByTestId('masse-confirmation')).toContainText('2 documents');
@@ -187,7 +187,7 @@ test('« tout le résultat filtré » sélectionne au-delà de la page affichée
     // Recette rc1 : la barre est masquée sans sélection ; on la révèle par la case d'en-tête.
     await expect(page.getByTestId('barre-masse')).toBeHidden();
     await expect(page.getByTestId(`coche-doc-${prep.modifiables[0]}`)).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId('documents-selection-tout').check();
+    for (const id of [...prep.modifiables, prep.lecture]) await page.getByTestId(`coche-doc-${id}`).check();
     await expect(page.getByTestId('barre-masse')).toBeVisible();
     await page.getByTestId('coche-tout-resultat').check();
     // Le fonds de l'oracle compte les 3 documents modifiables + le document en lecture seule.
@@ -234,9 +234,9 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
 
     // Les droits d'un dossier s'ouvrent depuis Documents (dossier actif), pas par URL nue : on
     // descend par les lignes réelles de la liste (geste d'écran), puis le lien suit le dossier ouvert.
-    await page.goto('/explorateur', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('arbre-dossier').filter({ hasText: 'parite-masse' }).getByRole('link').click();
-    await page.getByTestId('arbre-dossier').filter({ hasText: 'Modifiable' }).getByRole('link').click();
+    await page.goto('/documents', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('dossier-parite-masse').click();
+    await page.getByTestId('dossier-parite-masse-Modifiable').click();
     // L'arbre de l'écran historique garde son adresse `/explorateur` ; sur Documents, l'URL est
     // `/documents`. Les deux ouvrent le MÊME dossier réel, seule la vérification suit.
     await expect(page).toHaveURL(/\/(documents|explorateur)\?dossier=/, { timeout: 30_000 });

@@ -119,7 +119,7 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   await expect(page.getByTestId('filtres')).toBeVisible();
   await expect(page.getByTestId(`resultat-${id}`)).toBeVisible();
   // La métadonnée montre le chemin des DOSSIERS avec des chevrons (maquette), jamais le fichier.
-  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026 › Contrat › Partenaire_Fictif_SA');
+  await expect(page.getByTestId(`recherche-chemin-${id}`)).toContainText('2026 › Contrat › Partenaire Fictif SA');
   await expect(page.getByTestId(`recherche-chemin-${id}`)).not.toContainText('.pdf');
 
   // Le menu de ligne et le volet de détails d'un résultat.
@@ -132,7 +132,7 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
 
   await page.getByTestId(`resultat-${id}`).locator('[data-colonne="type"]').click();
   await expect(page.getByTestId('details-recherche-titre')).toContainText(prep.jeton);
-  await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire_Fictif_SA');
+  await expect(page.getByTestId('details-recherche-chemin')).toContainText('2026/Contrat/Partenaire Fictif SA');
 
   // La sélection d'un résultat alimente la barre de commandes (pas une barre flottante) et vise le
   // premier résultat choisi : c'est la grammaire SharePoint, mesurée ici sur le DOM rendu. La case

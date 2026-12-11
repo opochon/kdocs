@@ -1,11 +1,11 @@
 {
     "total": 30,
-    "couverts": 5,
-    "couverts-autrement": 4,
-    "absents": 9,
+    "couverts": 10,
+    "couverts-autrement": 7,
+    "absents": 1,
     "exclus": 12,
-    "parite_stricte": 30,
-    "parite_hors_exclusions": 50,
+    "parite_stricte": 56.67,
+    "parite_hors_exclusions": 94.44,
     "erreurs": [],
     "elements": [
         {
@@ -125,10 +125,10 @@
             "familles": [
                 "fichiers"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "GEDv2 classe par règles et IA locale, sans service de classification Microsoft."
+            "statut": "couvert-autrement",
+            "equivalent": "Ged\\Jonctions\\ClassificationApi",
+            "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+            "raison": "POST /api/v1/classification/fichier : une pièce est classée par le fonds (type, émetteur, date, dossier, confiance, manques), dans les droits du jeton ; aucun service Microsoft."
         },
         {
             "id": "sp:apis-syntex-rest-createfolderclassificationrequest",
@@ -137,10 +137,10 @@
             "familles": [
                 "dossiers"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Idem : pas de service de classification de dossiers."
+            "statut": "couvert-autrement",
+            "equivalent": "Ged\\Jonctions\\ClassificationApi",
+            "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+            "raison": "POST /api/v1/classification/dossier : un dossier est classé par agrégat réel (types, émetteurs, manques, troncature nommée), borné par les droits du jeton."
         },
         {
             "id": "sp:apis-webhooks-lists-create-subscription",
@@ -149,10 +149,10 @@
             "familles": [
                 "listes"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Aucun abonnement webhook exposé par GEDv2."
+            "statut": "couvert",
+            "equivalent": "Ged\\Abonnements\\Abonnements",
+            "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+            "raison": "Créer un abonnement : POST /api/v1/abonnements (administrateur, URL anti-SSRF, secret rendu une fois)."
         },
         {
             "id": "sp:apis-webhooks-lists-delete-subscription",
@@ -161,10 +161,10 @@
             "familles": [
                 "listes"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Aucun abonnement webhook exposé par GEDv2."
+            "statut": "couvert",
+            "equivalent": "Ged\\Abonnements\\Abonnements",
+            "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+            "raison": "Révoquer un abonnement : DELETE /api/v1/abonnements/{id} (204, secret invalidé)."
         },
         {
             "id": "sp:apis-webhooks-lists-get-subscription",
@@ -173,10 +173,10 @@
             "familles": [
                 "listes"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Aucun abonnement webhook exposé par GEDv2."
+            "statut": "couvert",
+            "equivalent": "Ged\\Abonnements\\Abonnements",
+            "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+            "raison": "Lire un abonnement : GET /api/v1/abonnements/{id} (propriétaire ou administrateur)."
         },
         {
             "id": "sp:apis-webhooks-lists-overview-sharepoint-list-webhooks",
@@ -185,10 +185,10 @@
             "familles": [
                 "listes"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Les changements sont détectés par veille disque (USN/relevé), pas par webhooks."
+            "statut": "couvert",
+            "equivalent": "Ged\\Abonnements\\Abonnements",
+            "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+            "raison": "Lister les abonnements : GET /api/v1/abonnements ; livraison signée HMAC par la CLI, journal des livraisons."
         },
         {
             "id": "sp:apis-webhooks-lists-update-subscription",
@@ -197,10 +197,10 @@
             "familles": [
                 "listes"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Aucun abonnement webhook exposé par GEDv2."
+            "statut": "couvert",
+            "equivalent": "Ged\\Abonnements\\Abonnements",
+            "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+            "raison": "Remplacer ou modifier un abonnement : PUT/PATCH /api/v1/abonnements/{id}."
         },
         {
             "id": "sp:features-hub-site-rest-synchubsitetheme-method",
@@ -257,10 +257,10 @@
             "familles": [
                 "recherche"
             ],
-            "statut": "absent",
-            "equivalent": "",
-            "preuve": "",
-            "raison": "Pas de suggestions de requête dans GEDv2 (aucune API mesurée)."
+            "statut": "couvert-autrement",
+            "equivalent": "Ged\\Jonctions\\PariteApi",
+            "preuve": "tests/php/Parite/ApiDeuxVuesTest.php",
+            "raison": "GET /api/v1/autocomplete?terme=… : suggestions de titres réelles, bornées par les droits (SearchAutoCompleteView)."
         },
         {
             "id": "sp:general-development-sharepoint-search-rest-api-overview",

@@ -318,6 +318,9 @@ final class Ecrans
                 // Ged\Apercu, url, catégorie, pages) et titre/type réels pour son repli.
                 // Hors contrat de clés : la zone de visionneuse le reçoit par la bascule.
                 $meta = $fiche !== null ? $fiche->meta : [];
+                // Le lien à usage unique a été consommé UNE fois par la route (`$donnees`) : le
+                // cadre unique le reçoit ici, jamais par une seconde lecture du flash.
+                $meta['partage_lien'] = (string) ($donnees['partage_lien'] ?? '');
                 $apercu = [
                     'url' => (string) ($meta['apercu_url'] ?? ''),
                     'categorie' => (string) ($meta['apercu_categorie'] ?? ''),
@@ -579,6 +582,7 @@ final class Ecrans
         $metaFiche = $fournisseur instanceof \Ged\Ui\Maquette\FournisseurFiche
             ? $fournisseur->meta : [];
         $metaFiche['version_courante'] = $versionCourante;
+        $metaFiche['partage_lien'] = (string) ($donnees['partage_lien'] ?? '');
         // Copies de secours : le volet Versions les montre à tout lecteur ; seul un compte qui
         // peut modifier reçoit le geste de récupération (le serveur le contrôle de toute façon).
         $metaFiche['secours'] = array_values(array_filter(
@@ -680,6 +684,79 @@ final class Ecrans
                 . $e($erreurSecours) . '</p>';
         }
 
+        $versionSucces = (int) ($donnees['version_succes'] ?? 0);
+        if ($versionSucces > 0) {
+            $html .= '<p data-testid="version-succes">Version v' . $versionSucces . ' créée.</p>';
+        }
+
+        // État d'archivage réel : scellé (avec sa date) ou non, jamais un silence.
+        $archivage = is_array($doc['archivage'] ?? null) ? $doc['archivage'] : [];
+        $scelle = ($archivage['scelle'] ?? false) === true;
+        $html .= '<span data-testid="archivage-etat">'
+            . ($scelle
+                ? 'Scellé le ' . $e((string) ($archivage['scelle_le'] ?? ''))
+                : 'Non scellé')
+            . '</span>';
+        // Épingler / retirer la fiche de l'espace personnel : mêmes routes que l'écran historique.
+        $favori = ($donnees['est_favori'] ?? false) === true;
+        $html .= $favori
+            ? '<form method="post" action="/documents/' . $id . '/favori/retirer" data-testid="favori-form">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<button class="k-btn" type="submit" data-testid="favori-retirer">Retirer des favoris</button></form>'
+            : '<form method="post" action="/documents/' . $id . '/favori" data-testid="favori-form">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<button class="k-btn" type="submit" data-testid="favori-ajouter">Épingler à Mon espace</button></form>';
+        // Extraction en cours : ce que l'utilisateur VOIT (qui, jusqu'à quand) et le geste réel de
+        // réintégration (même route `/documents/{id}/reintegrer` que l'ancien écran). Le dialogue
+        // est un `<details>` natif : il s'ouvre sans script et garde son contenu hors du flux.
+        $extraction = is_array($doc['extraction'] ?? null) ? $doc['extraction'] : [];
+        if (($extraction['active'] ?? false) === true) {
+            $par = (string) ($extraction['par'] ?? '');
+            $vous = $par !== '' && $par === (string) ($donnees['auteur_courant'] ?? '');
+            $html .= '<span data-testid="document-extraction-etat">'
+                . ($vous ? 'Extrait par vous' : 'Extrait par ' . $e($par))
+                . ' jusqu’à ' . $e($extraction['jusqu_a'] ?? '') . '</span>'
+                . '<details data-testid="extraction-actions">'
+                . '<summary class="kg-cursor-pointer kg-fs-13px" data-testid="action-reintegrer">Réintégrer</summary>'
+                . '<div data-testid="dialogue-reintegrer">'
+                . '<form method="post" enctype="multipart/form-data" action="/documents/' . $id . '/reintegrer"'
+                . ' data-testid="document-reintegrer" class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-6px">'
+                . '<input type="hidden" name="csrf" value="' . $csrf . '">'
+                . '<input type="file" name="fichier" required data-testid="document-fichier-reintegrer">'
+                . '<label class="kg-fs-13px">Commentaire (facultatif)'
+                . '<textarea name="commentaire" maxlength="500" rows="2" data-testid="document-commentaire-reintegration"></textarea>'
+                . '</label>'
+                . '<button class="k-btn kg-self-flex-start" type="submit" data-testid="action-reintegrer-envoyer">Réintégrer</button>'
+                . '</form></div></details>';
+        }
+
+        // Conflits ouverts : la fiche les nomme et mène à l'écran de décision réel (aucun compteur muet).
+        $conflits = array_values(array_filter((array) ($doc['conflits'] ?? []), 'is_array'));
+        if ($conflits !== []) {
+            $premier = trim((string) ($conflits[0]['id'] ?? ''));
+        $premierValide = preg_match('/^[a-f0-9]{8,32}$/', $premier) === 1;
+            $html .= '<p data-testid="document-conflit">Un conflit de versions attend votre décision :'
+                . ($premierValide
+                    ? ' <a href="/documents/' . $id . '/conflit/' . $premier . '" data-testid="document-conflit-lien">ouvrir l’écran de conflit</a>.'
+                    : '')
+                . '</p>';
+        }
+
+        // Retour PRG des décisions du conflit (déposer / garder) : message nommé, jamais un silence.
+        $succesConflit = (string) ($donnees['conflit_succes'] ?? '');
+        $versionConflit = (int) ($donnees['conflit_version'] ?? 0);
+        if ($succesConflit === 'deposer') {
+            $html .= '<p data-testid="conflit-succes">Votre copie est déposée en v' . $versionConflit
+                . ' ; la version de l’autre reste dans l’historique.</p>';
+        } elseif ($succesConflit === 'garder') {
+            $html .= '<p data-testid="conflit-succes">La version de l’autre reste courante ; votre copie est conservée dans l’historique.</p>';
+        } elseif ((string) ($donnees['conflit_aucun'] ?? '') === '1') {
+            $html .= '<p data-testid="conflit-aucun">Aucun conflit de versions à trancher pour ce document.</p>';
+        }
+        $reintegration = (int) ($donnees['reintegration_succes'] ?? 0);
+        if ($reintegration > 0) {
+            $html .= '<p data-testid="reintegration-succes">Copie réintégrée en v' . $reintegration . ', sans conflit.</p>';
+        }
         return $html;
     }
 

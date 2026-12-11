@@ -100,8 +100,11 @@
    "familles": [
     "fichiers"
    ],
-   "statut": "absent",
-   "raison": "GEDv2 classe par règles et IA locale, sans service de classification Microsoft."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\ClassificationApi",
+   "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+   "couche": 1,
+   "note": "POST /api/v1/classification/fichier : une pièce est classée par le fonds (type, émetteur, date, dossier, confiance, manques), dans les droits du jeton ; aucun service Microsoft."
   },
   "sp:apis-syntex-rest-createfolderclassificationrequest": {
    "titre": "Create folder classification request",
@@ -109,8 +112,11 @@
    "familles": [
     "dossiers"
    ],
-   "statut": "absent",
-   "raison": "Idem : pas de service de classification de dossiers."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\ClassificationApi",
+   "preuve": "tests/php/Jonctions/ApiClassificationTest.php",
+   "couche": 1,
+   "note": "POST /api/v1/classification/dossier : un dossier est classé par agrégat réel (types, émetteurs, manques, troncature nommée), borné par les droits du jeton."
   },
   "sp:apis-webhooks-lists-create-subscription": {
    "titre": "Create subscription",
@@ -118,8 +124,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Créer un abonnement : POST /api/v1/abonnements (administrateur, URL anti-SSRF, secret rendu une fois)."
   },
   "sp:apis-webhooks-lists-delete-subscription": {
    "titre": "Delete subscription",
@@ -127,8 +136,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Révoquer un abonnement : DELETE /api/v1/abonnements/{id} (204, secret invalidé)."
   },
   "sp:apis-webhooks-lists-get-subscription": {
    "titre": "Get subscription",
@@ -136,8 +148,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Lire un abonnement : GET /api/v1/abonnements/{id} (propriétaire ou administrateur)."
   },
   "sp:apis-webhooks-lists-overview-sharepoint-list-webhooks": {
    "titre": "List webhooks",
@@ -145,8 +160,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Les changements sont détectés par veille disque (USN/relevé), pas par webhooks."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Lister les abonnements : GET /api/v1/abonnements ; livraison signée HMAC par la CLI, journal des livraisons."
   },
   "sp:apis-webhooks-lists-update-subscription": {
    "titre": "Update subscription",
@@ -154,8 +172,11 @@
    "familles": [
     "listes"
    ],
-   "statut": "absent",
-   "raison": "Aucun abonnement webhook exposé par GEDv2."
+   "statut": "couvert",
+   "equivalent": "Ged\\Abonnements\\Abonnements",
+   "preuve": "tests/php/Abonnements/AbonnementsTest.php",
+   "couche": 1,
+   "note": "Remplacer ou modifier un abonnement : PUT/PATCH /api/v1/abonnements/{id}."
   },
   "sp:features-hub-site-rest-synchubsitetheme-method": {
    "titre": "SyncHubSiteTheme",
@@ -199,8 +220,11 @@
    "familles": [
     "recherche"
    ],
-   "statut": "absent",
-   "raison": "Pas de suggestions de requête dans GEDv2 (aucune API mesurée)."
+   "statut": "couvert-autrement",
+   "equivalent": "Ged\\Jonctions\\PariteApi",
+   "preuve": "tests/php/Parite/ApiDeuxVuesTest.php",
+   "couche": 1,
+   "note": "GET /api/v1/autocomplete?terme=… : suggestions de titres réelles, bornées par les droits (SearchAutoCompleteView)."
   },
   "sp:general-development-sharepoint-search-rest-api-overview": {
    "titre": "Search REST API",
