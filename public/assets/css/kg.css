@@ -1451,3 +1451,16 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 .bilan-classes .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bilan-classes .ok { color: var(--kg-success); }
 .bilan-import-pied { font-size: var(--kg-fs-xs); color: var(--kg-text-2); border-top: 1px solid var(--kg-border-soft); padding-top: 8px; }
+/* File « Envois » : une ligne par envoi lisible (nom en gras, statut en pastille, detail en dessous).
+   Sans ces regles, nom, statut et detail se collaient (« 2 fichiersRecu2 recu(s) »). */
+[data-testid="depot-panneau"] ul { list-style: none; margin: 0; padding: 0; }
+.depot-envoi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--kg-border-soft); font-size: var(--kg-fs-sm); }
+.depot-envoi:last-child { border-bottom: 0; }
+.depot-envoi-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.depot-envoi-statut { font-size: var(--kg-fs-xs); padding: 1px 8px; border-radius: 10px; background: var(--kg-surface-3); color: var(--kg-text-2); align-self: center; }
+.depot-envoi[data-statut="recu"] .depot-envoi-statut { background: var(--kg-success-soft-2); color: var(--kg-success); }
+.depot-envoi[data-statut="erreur"] .depot-envoi-statut, .depot-envoi[data-statut="refuse"] .depot-envoi-statut { background: var(--kg-danger-soft-2); color: var(--kg-danger); }
+.depot-envoi[data-statut="doublon"] .depot-envoi-statut { background: #fff9db; color: var(--kg-warn-text); }
+.depot-envoi-detail, .depot-envoi progress, .depot-envoi-lien { grid-column: 1 / -1; }
+.depot-envoi-detail { color: var(--kg-text-2); font-size: var(--kg-fs-xs); overflow-wrap: anywhere; }
+.depot-envoi progress { width: 100%; height: 6px; }
