@@ -51,6 +51,25 @@ final class CorrespondantApprisTest extends TestCase
             'la valeur vient de l\'apprentissage, pas d\'une règle');
     }
 
+    /**
+     * Constat 6 : après une CORRECTION, l'ancienne lecture doit être reconnue et ramenée au nom
+     * corrigé. C'est le couple clé = ancienne lecture / valeur = nom corrigé que la validation écrit.
+     */
+    public function testUneCorrectionApprendLAncienneLectureEtSonNomCorrige(): void
+    {
+        $h = new Habitudes($this->pdo);
+        $h->retenirChoix('Ancienne Lecture Fictive SA', Habitudes::CHAMP_EMETTEUR, 'Rivage Assurances SA', 'doc-1');
+
+        $r = $this->classeur()->proposer(
+            "Autre Société Exemple SA\nRue du Piège 1\n\nFACTURE N° 2026-78\nDate : 05.01.2026\n\nAncienne Lecture Fictive SA\nRue du Rivage 2\n",
+            [],
+            'facture.pdf',
+        );
+
+        self::assertSame('Rivage Assurances SA', $r['emetteur'],
+            'la prochaine pièce lue avec l’ancien nom est classée sous le nom corrigé');
+    }
+
     /** Le nom retenu est celui de l'humain : les variantes lues ne créent pas un second dossier. */
     public function testLeNomRetenuEstCeluiDeLHumain(): void
     {

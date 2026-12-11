@@ -9,6 +9,7 @@ use Ged\Classement\Correspondances;
 use Ged\Classement\Correspondance;
 use Ged\Classement\Habitudes;
 use Ged\Classement\PropositionDocument;
+use Ged\Classement\Regles;
 use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Contrats\Depot;
@@ -320,10 +321,16 @@ final class ATraiter
             }
         }
         // L'émetteur VALIDÉ devient un correspondant appris, même sans type : c'est la mémoire qui
-        // reconnaît la société dans les pièces suivantes (même mécanisme que Paperless). Le nom
-        // corrigé par l'humain fait foi, pas celui que la règle avait proposé.
+        // reconnaît la société dans les pièces suivantes (même mécanisme que Paperless). Quand
+        // l'humain a CORRIGÉ le nom, la clé apprise est l'ANCIENNE lecture et la valeur le nom
+        // corrigé : c'est ce couple qui permet de retrouver « ASSURANCES DU RIVAGE FICTIF SA » dans
+        // la pièce suivante et de la classer sous « Rivage Assurances SA » (constat 6). Apprendre
+        // seulement le nom corrigé ne pouvait jamais reconnaître l'ancienne lecture.
         if ($this->habitudes !== null && $emetteur !== '') {
-            $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_EMETTEUR, $emetteur, (string) $id);
+            $emetteurLu = trim($avantCorrection['emetteur']);
+            $cle = $emetteurLu !== '' && Regles::normaliser($emetteurLu) !== Regles::normaliser($emetteur)
+                ? $emetteurLu : $emetteur;
+            $this->habitudes->retenirChoix($cle, Habitudes::CHAMP_EMETTEUR, $emetteur, (string) $id);
         }
         // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
         if ($emetteur !== '') {
