@@ -655,3 +655,57 @@ test('documents : barre de commandes groupée et contextuelle à 1280 et 1440', 
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+/**
+ * P1bis (constat Olivier 15:10) : le « + » de Bibliothèque crée un dossier (dialogue réel), la barre
+ * de commandes porte une icône par action, les actions de sélection n'apparaissent qu'avec une
+ * sélection, et un clic droit ouvre le menu de la GED (pas celui du navigateur).
+ */
+test('bibliothèque : « + » réel, icônes, actions de sélection contextuelles et menu GED au clic droit', async ({ page }) => {
+  // Un dossier réel pour le clic droit (le corpus de Recherche est plat).
+  const dossierMenu = 'tests/corpus/apercu/documents/E2E_Menu_Contexte';
+  mkdirSync(`${dossierMenu}/Sous-dossier`, { recursive: true });
+  await ouvrirListe(page);
+
+  // a) Le « + » ouvre le dialogue de création, il ne renvoie plus vers un ancien écran.
+  await page.getByTestId('arbre-nouveau-dossier').click();
+  const dialogue = page.getByTestId('dossier-dialogue');
+  await expect(dialogue).toBeVisible();
+  await expect(dialogue.getByTestId('dossier-nom')).toBeVisible();
+  await dialogue.getByTestId('dossier-annuler').click();
+  await expect(dialogue).toHaveCount(0);
+
+  // b) Chaque commande visible porte une icône ET son libellé.
+  const commandes = page.getByTestId('commandes-bibliotheque');
+  for (const testid of ['documents-vue-tous', 'documents-filtres-effacer', 'action-enregistrer-vue',
+    'action-colonnes-menu', 'documents-renommer-administration', 'documents-nouveau-dossier-commande']) {
+    const commande = commandes.getByTestId(testid);
+    await expect(commande).toBeVisible();
+    await expect(commande.locator('svg')).toHaveCount(1);
+    await expect(commande).not.toHaveText('');
+  }
+
+  // Les actions de sélection sont masquées sans sélection, visibles avec une.
+  await expect(page.getByTestId('commandes-lot')).toBeHidden();
+  await page.locator('[role="grid"] input[data-case]').first().check();
+  await expect(page.getByTestId('commandes-lot')).toBeVisible();
+
+  // c) Clic droit sur un dossier : le menu GED s'ouvre et propose la création d'un sous-dossier.
+  await page.locator('[data-ligne-arbre]').first().click({ button: 'right' });
+  const menu = page.getByTestId('menu-contextuel');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByTestId('menu-contextuel-nouveau-dossier')).toBeVisible();
+  await expect(menu.getByTestId('menu-contextuel-ouvrir-dossier')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Clic droit sur un document : le menu de la GED, jamais celui du navigateur.
+  await page.locator('[data-ged-id]').first().click({ button: 'right' });
+  await expect(page.getByTestId('menu-contextuel')).toBeVisible();
+  for (const testid of ['menu-contextuel-ouvrir', 'menu-contextuel-renommer', 'menu-contextuel-deplacer',
+    'menu-contextuel-version', 'menu-contextuel-telecharger', 'menu-contextuel-copier',
+    'menu-contextuel-corbeille']) {
+    await expect(page.getByTestId(testid)).toBeVisible();
+  }
+  rmSync(dossierMenu, { recursive: true, force: true });
+});

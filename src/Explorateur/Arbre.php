@@ -139,6 +139,12 @@ final class Arbre
             error_log('[GEDv2 explorateur] dossiers disque de l’arbre indisponibles : ' . $e->getMessage());
         }
 
+        // Deux dossiers dont le NOM ne diffère que par les espaces/underscores et la casse (constat
+        // 15:10 : « Police d’assurance » et « Police_d’assurance » sous 2010) : si l'un est vide et
+        // l'autre porte des pièces, le vide n'est pas un second dossier à l'écran. On ne supprime
+        // RIEN du disque : on cesse seulement de l'afficher comme un doublon.
+        $plats = $this->fusionnerVides($plats);
+
         ksort($plats, SORT_NATURAL | SORT_FLAG_CASE);
         $enfants = [];
         foreach (array_keys($plats) as $chemin) {
@@ -156,6 +162,59 @@ final class Arbre
             'total' => count($plats),
             'dossiers' => array_values($plats),
         ];
+    }
+
+    /**
+     * Retire de l'AFFICHAGE les dossiers vides dont un quasi-homonyme du même parent porte des
+     * pièces. Le disque n'est pas touché : c'est une règle de lecture, pas une suppression.
+     *
+     * @param array<string, array{chemin:string,nom:string,libelle:string,compte:int,date:string}> $plats
+     * @return array<string, array{chemin:string,nom:string,libelle:string,compte:int,date:string}>
+     */
+    private function fusionnerVides(array $plats): array
+    {
+        $groupes = [];
+        foreach ($plats as $chemin => $noeud) {
+            $parent = dirname((string) $chemin);
+            $cle = ($parent === '.' ? '' : $parent) . '|' . self::cleNom((string) $noeud['nom']);
+            $groupes[$cle][] = (string) $chemin;
+        }
+        foreach ($groupes as $chemins) {
+            if (count($chemins) < 2) {
+                continue;
+            }
+            $porteurs = [];
+            foreach ($chemins as $c) {
+                if ($plats[$c]['compte'] > 0) {
+                    $porteurs[] = $c;
+                }
+            }
+            if ($porteurs === []) {
+                continue;   // tous vides : on ne choisit pas à la place de l'utilisateur
+            }
+            foreach ($chemins as $c) {
+                if ($plats[$c]['compte'] > 0) {
+                    continue;
+                }
+                unset($plats[$c]);
+                foreach (array_keys($plats) as $autre) {
+                    if (str_starts_with((string) $autre, $c . '/')) {
+                        unset($plats[$autre]);
+                    }
+                }
+            }
+        }
+
+        return $plats;
+    }
+
+    private static function cleNom(string $nom): string
+    {
+        $nom = mb_strtolower(trim($nom), 'UTF-8');
+        $nom = str_replace(['’', "'"], ' ', $nom);
+        $nom = (string) preg_replace('/[\s_]+/u', ' ', $nom);
+
+        return trim($nom);
     }
 
     /**

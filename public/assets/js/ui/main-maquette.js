@@ -70,7 +70,7 @@
    * rechargement de l'écran. Un dossier créé par l'écran est indexé : il apparaît dans l'arbre et
    * comme LIGNE de la liste.
    */
-  const ouvrirDialogueDossier = () => {
+  const ouvrirDialogueDossier = (dossierCible = url.searchParams.get('dossier') || '') => {
     const voile = document.createElement('div');
     voile.setAttribute('data-testid', 'dossier-dialogue');
     voile.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;'
@@ -109,7 +109,7 @@
             'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
             'X-CSRF-Token': racine.getAttribute('data-csrf') || '',
           },
-          body: new URLSearchParams({ dossier: url.searchParams.get('dossier') || '', nom }).toString(),
+          body: new URLSearchParams({ dossier: dossierCible, nom }).toString(),
         });
         if (!reponse.ok) {
           const corps = await reponse.json().catch(() => ({}));
@@ -122,6 +122,16 @@
       }
     });
   };
+
+  // UN SEUL gestionnaire pour toutes les entrées « Nouveau dossier » (rail et en-tête), par
+  // délégation : il fonctionne même si le rail est recomposé après le chargement du script.
+  document.addEventListener('click', (evenement) => {
+    const bouton = evenement.target.closest('[data-testid="arbre-nouveau-dossier"], [data-testid="cadre-nouveau-dossier"]');
+    if (!bouton) return;
+    evenement.preventDefault();
+    ouvrirDialogueDossier(bouton.closest('[data-ligne-arbre]')?.getAttribute('data-chemin')
+      || url.searchParams.get('dossier') || '');
+  });
 
   const naviguer = (mutations, remplacements = {}) => {
     const cible = new URL(window.location.href);
@@ -202,19 +212,94 @@
     const plus = nav.querySelector('button[aria-label="Nouveau dossier"]');
     if (plus) {
       plus.setAttribute('data-testid', 'arbre-nouveau-dossier');
-      // La création de dossier reste portée par l'écran historique : le bouton y mène.
       plus.setAttribute('data-action', 'arbre-nouveau-dossier');
-      plus.addEventListener('click', () => window.location.assign('/explorateur'));
     }
   }
 
   const plusDossier = nav ? nav.querySelector('button[aria-label="Nouveau dossier"]') : null;
   if (plusDossier) {
     plusDossier.setAttribute('data-testid', 'arbre-nouveau-dossier');
-    // La création de dossier reste portée par l'écran historique : le bouton y mène.
     plusDossier.setAttribute('data-action', 'arbre-nouveau-dossier');
-    plusDossier.addEventListener('click', () => window.location.assign('/explorateur'));
+    // Le geste est porté par la délégation unique posée plus haut (dialogue réel).
   }
+
+  // ---------------------------------------------------------------- menu contextuel GED
+  // Un clic droit sur un dossier ou un document ouvre le menu de la GED, jamais celui du
+  // navigateur. Les entrées visent les routes réelles ; aucune action n'est un bouton mort.
+  let menuContexte = null;
+  const fermerMenuContexte = () => {
+    if (menuContexte) menuContexte.remove();
+    menuContexte = null;
+  };
+  const ouvrirMenuContexte = (evenement, entrees) => {
+    evenement.preventDefault();
+    fermerMenuContexte();
+    const boite = document.createElement('div');
+    boite.dataset.testid = 'menu-contextuel';
+    boite.setAttribute('role', 'menu');
+    boite.style.cssText = 'position:fixed;z-index:80;min-width:210px;background:#fff;'
+      + 'border:1px solid #d1d1d1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);'
+      + 'padding:4px;font-size:13px';
+    for (const entree of entrees) {
+      const item = document.createElement(entree.href ? 'a' : 'button');
+      item.setAttribute('role', 'menuitem');
+      item.dataset.testid = entree.testid;
+      item.textContent = entree.libelle;
+      item.style.cssText = 'display:block;width:100%;text-align:left;padding:7px 10px;'
+        + 'border:0;background:transparent;color:#242424;text-decoration:none;cursor:pointer';
+      item.addEventListener('mouseenter', () => { item.style.background = '#f3f2f1'; });
+      item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+      if (entree.href) item.href = entree.href;
+      if (typeof entree.action === 'function') {
+        item.addEventListener('click', () => { fermerMenuContexte(); entree.action(); });
+      }
+      boite.appendChild(item);
+    }
+    document.body.appendChild(boite);
+    const largeur = boite.offsetWidth;
+    const hauteur = boite.offsetHeight;
+    boite.style.left = Math.max(8, Math.min(evenement.clientX, window.innerWidth - largeur - 8)) + 'px';
+    boite.style.top = Math.max(8, Math.min(evenement.clientY, window.innerHeight - hauteur - 8)) + 'px';
+    menuContexte = boite;
+  };
+  document.addEventListener('click', (evenement) => {
+    if (menuContexte && !menuContexte.contains(evenement.target)) fermerMenuContexte();
+  });
+  document.addEventListener('keydown', (evenement) => {
+    if (evenement.key === 'Escape') fermerMenuContexte();
+  });
+  document.addEventListener('contextmenu', (evenement) => {
+    const dossierEl = evenement.target.closest('[data-ligne-arbre]');
+    const ligne = evenement.target.closest('[data-ged-id]');
+    if (dossierEl) {
+      const chemin = dossierEl.getAttribute('data-chemin') || '';
+      ouvrirMenuContexte(evenement, [
+        { libelle: 'Nouveau sous-dossier', testid: 'menu-contextuel-nouveau-dossier',
+          action: () => ouvrirDialogueDossier(chemin) },
+        { libelle: 'Ouvrir le dossier', testid: 'menu-contextuel-ouvrir-dossier',
+          href: '/documents?dossier=' + encodeURIComponent(chemin) },
+        { libelle: 'Renommer le dossier', testid: 'menu-contextuel-renommer-dossier',
+          href: '/explorateur?dossier=' + encodeURIComponent(chemin) },
+        { libelle: 'Droits du dossier', testid: 'menu-contextuel-droits',
+          href: '/explorateur?dossier=' + encodeURIComponent(chemin) + '&droits=1' },
+      ]);
+      return;
+    }
+    if (ligne) {
+      const id = idDe(ligne);
+      if (id < 1) return;
+      ouvrirMenuContexte(evenement, [
+        { libelle: 'Ouvrir', testid: 'menu-contextuel-ouvrir', href: '/documents/' + id },
+        { libelle: 'Renommer', testid: 'menu-contextuel-renommer', href: '/documents/' + id },
+        { libelle: 'Déplacer', testid: 'menu-contextuel-deplacer', href: '/documents/' + id },
+        { libelle: 'Nouvelle version', testid: 'menu-contextuel-version', href: '/documents/' + id },
+        { libelle: 'Télécharger', testid: 'menu-contextuel-telecharger', href: '/documents/' + id + '/fichier' },
+        { libelle: 'Copier le lien', testid: 'menu-contextuel-copier',
+          action: () => { navigator.clipboard?.writeText(location.origin + '/documents/' + id).catch(() => {}); } },
+        { libelle: 'Mettre à la corbeille', testid: 'menu-contextuel-corbeille', href: '/documents/' + id },
+      ]);
+    }
+  });
 
   // ---------------------------------------------------------------- fil d'Ariane / titre
   const principal = racine.querySelector('main');
@@ -630,6 +715,9 @@
   const afficherSelection = () => {
     const total = [...selection].filter(Boolean).length;
     majMasse(total);
+    // Les actions qui touchent la SÉLECTION n'apparaissent qu'avec une sélection (façon SharePoint).
+    const commandesLot = document.querySelector('[data-testid="commandes-lot"]');
+    if (commandesLot) commandesLot.hidden = total === 0;
     // La barre reste CONTEXTUELLE aussi sans rechargement : la classe suit la sélection vivante.
     if (barre) barre.classList.toggle('sans-selection', total === 0);
     if (total === 0) {

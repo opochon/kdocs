@@ -3,10 +3,10 @@
    Mêmes routes que l'ancien écran supprimé ; aucun style en ligne. #}
 <div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" data-testid="commandes-bibliotheque">
 {% if _meta.droits_dossier_url|default('') != '' %}<a class="k-btn kg-deco-none" href="{{ _meta.droits_dossier_url }}" data-testid="lien-droits-dossier">Droits du dossier</a>{% endif %}
-<a class="k-btn kg-deco-none" href="/documents" data-testid="documents-vue-tous">Tous les documents</a>
-<a class="k-btn kg-deco-none" href="/documents" data-testid="documents-filtres-effacer">Effacer les filtres</a>
+<a class="k-btn kg-deco-none kg-d-inline-flex kg-gap-6px kg-items-center" href="/documents" data-testid="documents-vue-tous"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Tous les documents</a>
+<a class="k-btn kg-deco-none kg-d-inline-flex kg-gap-6px kg-items-center" href="/documents" data-testid="documents-filtres-effacer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12l-4.5 5v4l-3 1V8z"/></svg>Effacer les filtres</a>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="action-enregistrer-vue">Enregistrer cette vue</summary>
+<summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center" data-testid="action-enregistrer-vue"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 2h9l2 2v10H3zM6 2v4h5V2M6 11h4"/></svg>Enregistrer cette vue</summary>
 <form method="post" action="/bibliotheque/vue" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nouvelle-vue">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for nom, valeur in _meta.filtres_courants|default({}) %}{% if valeur is iterable %}{% for v in valeur %}<input type="hidden" name="{{ nom }}[]" value="{{ v }}">{% endfor %}{% elseif valeur != '' %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endif %}{% endfor %}
@@ -15,7 +15,7 @@
 </form>
 </details>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="action-colonnes-menu">Colonnes</summary>
+<summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center" data-testid="action-colonnes-menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 2h4v12H2zM10 2h4v12h-4z"/></svg>Colonnes</summary>
 <div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-6px">
 <label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="type" checked class="kg-m-0">Type</label>
 <label class="kg-d-flex kg-gap-8px kg-items-center"><input type="checkbox" data-colonne-case="emetteur" checked class="kg-m-0">Émetteur</label>
@@ -26,7 +26,7 @@
 </div>
 </details>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="documents-renommer-administration">Renommer</summary>
+<summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center" data-testid="documents-renommer-administration"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M10 2l4 4-8 8H2v-4z"/></svg>Renommer</summary>
 <form method="post" action="/explorateur/renommer" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-renommer">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label class="k-f">Document (n°)<input type="number" min="1" name="id" required></label>
@@ -35,7 +35,7 @@
 </form>
 </details>
 <details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer">Nouveau dossier</summary>
+<summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center" data-testid="documents-nouveau-dossier-commande"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13zM8 8v4M6 10h4"/></svg>Nouveau dossier</summary>
 <form method="post" action="/explorateur/dossier" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-dossier">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label class="k-f kg-flex-1 kg-minw-160px">Dossier parent<input name="dossier" value="{{ dossier|default('') }}"></label>
@@ -46,8 +46,8 @@
 <button class="k-btn" type="button" data-action="partager-copier" data-testid="partager-copier" data-partager-copier>Copier le lien</button>
 </div>
 
-<details class="kg-m-8px-20px" data-testid="commandes-lot">
-<summary class="k-btn kg-cursor-pointer">Déplacer, corbeille et modification en masse</summary>
+<details class="kg-m-8px-20px" data-testid="commandes-lot" hidden>
+<summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12M4 3l1 11h6l1-11M6 6v5M10 6v5"/></svg>Déplacer, corbeille et modification en masse</summary>
 <div class="k-card kg-mt-6px kg-d-flex kg-dir-column kg-gap-12px kg-fs-13px">
 <form method="post" action="/explorateur/deplacer" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-deplacer">
 <input type="hidden" name="csrf" value="{{ csrf }}">

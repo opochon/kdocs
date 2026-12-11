@@ -127,9 +127,7 @@
     });
   }
 
-  /** 4. « Nouveau dossier » de l'arbre : bouton réel (route existante). */
-  for (const bouton of document.querySelectorAll('[data-testid="arbre-nouveau-dossier"]')) {
-    bouton.setAttribute('data-action', 'nouveau-dossier');
-    bouton.addEventListener('click', () => { window.location.assign('/documents?creer=dossier'); });
-  }
+  // 4. « Nouveau dossier » de l'arbre : le geste est porté par main-maquette.js, qui ouvre le
+  // dialogue réel et poste sur /explorateur/dossier. Ce fichier ne pose AUCUN gestionnaire
+  // concurrent : l'ancien renvoi vers /documents?creer=dossier ne créait rien.
 })();

@@ -121,6 +121,31 @@ final class ArbreCompletTest extends TestCase
             'vider le cache d’une autre bibliothèque laisse intact celui de la bibliothèque courante');
     }
 
+    /**
+     * Constat 15:10 : deux « Police d’assurance » sous 2010, l'un à 1 document, l'autre à 0. Les deux
+     * existent sur le disque (espaces contre underscore) ; l'arbre n'en montre qu'UN, celui qui porte
+     * les pièces. Le dossier vide n'est pas supprimé du disque.
+     */
+    public function testUnDossierVideQuasiHomonymeNEstPasUnSecondDossier(): void
+    {
+        $this->semerCorpusDeBase();
+        $parent = $this->prefixe() . '/2026';
+        (new Dossiers($this->config(), null, true))->creer($parent, 'Police d’assurance');
+        (new Dossiers($this->config(), null, true))->creer($parent, 'Police_d’assurance');
+        $this->deposer('Synthèse assurance', $parent . '/Police d’assurance', [
+            'type' => 'Police d’assurance', 'emetteur' => 'Assurances Fictives', 'date' => '2010-05-01', 'statut' => 'valide',
+        ]);
+
+        $arbre = $this->getJson('/explorateur/arbre-complet');
+        $porteur = $this->chercher($arbre['arbre'], 'Police d’assurance');
+        self::assertNotNull($porteur, 'le dossier qui porte la pièce reste visible');
+        self::assertSame(1, (int) $porteur['compte']);
+        self::assertNull($this->chercher($arbre['arbre'], 'Police_d’assurance'),
+            'la graphie vide ne fait pas un second dossier à l’écran');
+        self::assertDirectoryExists($this->bac . '/fonds/' . $parent . '/Police_d’assurance',
+            'le dossier vide reste sur le disque (aucune suppression de donnée)');
+    }
+
     public function testUnTemporaireImpossibleNEmpEchePasLaPublicationDuCache(): void
     {
         // Sous Windows, un antivirus ou un dossier synchronisé peut refuser la publication atomique
