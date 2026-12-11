@@ -198,6 +198,26 @@ final class VeillePlanifieeTest extends TestCase
         self::assertSame($origine, OrdonnanceurLinux::sans($deux, $nom), 'le retrait ne touche qu’à notre ligne');
     }
 
+    public function testLaTacheHoraireDonneUneExpressionCronValide(): void
+    {
+        // `*/60` est refusé par cron : la tâche horaire des instantanés ne partait jamais sous Linux.
+        $ligne = OrdonnanceurLinux::fusionner([], 'GED-instantanes', '"/usr/bin/php" prendre.php', 60);
+        self::assertStringStartsWith('0 * * * * ', $ligne[0]);
+        self::assertSame('*/59 * * * *', OrdonnanceurLinux::expression(59));
+        self::assertSame('0 */2 * * *', OrdonnanceurLinux::expression(120));
+        self::assertSame('0 */2 * * *', OrdonnanceurLinux::expression(150), 'arrondi à l’heure inférieure');
+        self::assertSame('0 0 * * *', OrdonnanceurLinux::expression(1440));
+        self::assertSame('*/1 * * * *', OrdonnanceurLinux::expression(0), 'au moins une minute');
+        foreach ([1, 5, 59, 60, 90, 120, 360, 1440, 10080] as $minutes) {
+            [$minute, $heure] = explode(' ', OrdonnanceurLinux::expression($minutes));
+            foreach (['minute' => [$minute, 59], 'heure' => [$heure, 23]] as $champ => [$valeur, $max]) {
+                if (preg_match('#^\*/(\d+)$#', $valeur, $m) === 1) {
+                    self::assertLessThanOrEqual($max, (int) $m[1], "pas du champ $champ valide pour $minutes min");
+                }
+            }
+        }
+    }
+
     public function testLInstallationEnEnvironnementDeTestNePoseAucuneTacheSysteme(): void
     {
         SupportDepot::ecrire($this->fonds . '/2026/lis-moi.txt', 'fictif');

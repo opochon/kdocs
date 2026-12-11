@@ -82,9 +82,29 @@ final class OrdonnanceurLinux implements Ordonnanceur
         $propres = self::sans($lignes, $nom);
         // Cron interprète `%` comme un saut de ligne : on l'échappe dans la commande.
         $commande = str_replace('%', '\\%', $commande);
-        $propres[] = sprintf('*/%d * * * * %s %s', max(1, $intervalleMinutes), $commande, self::marqueur($nom));
+        $propres[] = sprintf('%s %s %s', self::expression($intervalleMinutes), $commande, self::marqueur($nom));
 
         return $propres;
+    }
+
+    /**
+     * Expression cron valide pour un intervalle en minutes. Le champ minute n'accepte qu'un pas de 1 à 59 :
+     * `*`/60 est refusé par cron (« step size 60 higher than possible maximum of 59 ») et la tâche horaire
+     * des instantanés ne partait jamais sous Linux. Au-delà de 59 minutes, le pas passe sur le champ heure
+     * (arrondi à l'heure inférieure, au moins une heure) ; au-delà d'un jour, une fois par jour.
+     */
+    public static function expression(int $intervalleMinutes): string
+    {
+        $minutes = max(1, $intervalleMinutes);
+        if ($minutes < 60) {
+            return sprintf('*/%d * * * *', $minutes);
+        }
+        $heures = intdiv($minutes, 60);
+        if ($heures >= 24) {
+            return '0 0 * * *';
+        }
+
+        return $heures === 1 ? '0 * * * *' : sprintf('0 */%d * * *', $heures);
     }
 
     /**
