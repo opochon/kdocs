@@ -1396,3 +1396,7 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 }
 .kg-recherche-apercu { width: clamp(440px, 50%, 900px); }
 [data-testid="recherche-apercu"] > :first-child { flex-wrap: wrap; row-gap: 6px; }
+/* Volet d'aperçu de la recherche : le titre garde la place sur la première ligne ; le chemin, long,
+   passe sur sa propre ligne au lieu d'écraser le titre en « Fact… ». */
+[data-testid="recherche-apercu"] [data-testid="details-recherche-titre"] { flex: 1 1 auto; min-width: 120px; }
+[data-testid="recherche-apercu"] [data-testid="details-recherche-chemin"] { flex: 1 1 100%; order: 10; overflow-wrap: anywhere; }

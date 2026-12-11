@@ -137,6 +137,9 @@ test('recherche : liste compacte (miniature 56 × 76) et aperçu assez large pou
   const apercu = page.getByTestId('recherche-apercu');
   const largeur = (await apercu.boundingBox())?.width ?? 0;
   expect(largeur, 'volet d’aperçu ≥ 40 % de 1440 px').toBeGreaterThanOrEqual(576);
+  // Le titre du volet reste lisible (le chemin, long, ne l'écrase plus en « Fact… »).
+  const titre = page.getByTestId('details-recherche-titre');
+  expect((await titre.boundingBox())?.width ?? 0, 'titre du volet lisible').toBeGreaterThanOrEqual(120);
   // Les gestes du volet restent visibles (l'en-tête passe à la ligne au lieu de les couper).
   for (const testid of ['details-recherche-ouvrir', 'details-recherche-telecharger']) {
     const geste = page.getByTestId(testid);
