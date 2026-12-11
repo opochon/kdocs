@@ -206,6 +206,23 @@ final class MaquetteZeroFacticeTest extends TestCase
         self::assertStringNotContainsString('a_controler', $this->texteAffiche($html));
     }
 
+    public function testUnDossierReelNommeCommeUnExempleDeLaMaquetteGardeSonNomDansLArbre(): void
+    {
+        // 11.12 (Olivier) : dans le dossier 2010, l'arbre affichait « — » à la place de « 2025 ». « 2025 »
+        // est aussi un dossier d'exemple de la maquette, et le garde-fou ne tenait pour réel qu'un texte de
+        // plus de 6 caractères : il effaçait le vrai dossier dès que la page ne citait pas 2025 ailleurs.
+        $this->deposer('piece-2025.pdf', ['titre' => 'Pièce rangée ailleurs', 'type' => 'Contrat', 'dossier' => '2025/Contrat']);
+        $this->deposer('piece-2010.pdf', ['titre' => 'Pièce de 2010', 'type' => 'Contrat', 'dossier' => '2010']);
+        $requete = $this->requete('Main')->withQueryParams(['dossier' => '2010']);
+        $valeurs = (new FournisseurMain($this->racine))->valeurs($requete);
+        $html = Ecran::depuisRacine($this->racine)->html('Main', $valeurs, $requete);
+
+        self::assertMatchesRegularExpression('/data-chemin="2025"[^>]*>.*?class="arbre-nom[^"]*" title="2025">2025</su', $html,
+            'le dossier réel 2025 garde son nom dans l’arbre');
+        self::assertDoesNotMatchRegularExpression('/class="arbre-nom[^"]*" title="([^"]+)">—</u', $html,
+            'aucun nom de dossier remplacé par « — »');
+    }
+
     public function testLaColonneTitreNeMontrePasUnNomDeFichierSansNumero(): void
     {
         $this->deposer('Releve_de_compte_sans_numero.pdf', [

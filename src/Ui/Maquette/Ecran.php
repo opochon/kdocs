@@ -1427,7 +1427,11 @@ final class Ecran
     {
         if (is_string($valeur)) {
             $texte = trim($valeur);
-            if ($texte === '' || mb_strlen($texte) <= 6 || in_array($cle, self::CLES_TECHNIQUES, true)) {
+            // Un texte court n'est pas tenu pour réel (« Oui », « 12 » se retrouvent partout)… sauf un NOM DE
+            // DOSSIER de l'arbre (label) : « 2025 » est aussi un exemple de la maquette, et le garde-fou
+            // effaçait le vrai dossier dès que la page ne citait pas 2025 ailleurs (11.12).
+            $courtReel = $cle === 'label' && $texte !== '';
+            if ($texte === '' || (mb_strlen($texte) <= 6 && !$courtReel) || in_array($cle, self::CLES_TECHNIQUES, true)) {
                 return;
             }
             if (self::chaineTechnique($texte)) {
