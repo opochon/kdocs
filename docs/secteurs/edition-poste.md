@@ -137,3 +137,47 @@ Chemins du lot `ged-agent-durcissement` (même secteur, durcissement bloquant du
 - `src/Socle/EcranBibliotheque.php` — même règle pour l'aperçu de la Bibliothèque.
 - `tests/php/Edition/`, `tests/e2e/edition-serveur.spec.ts`, `tests/e2e/preparer-edition-serveur.php`.
 - `docs/secteurs/edition-poste.md`, `docs/lots/ged-agent-durcissement.md`.
+
+## Procédure de recette sur poste Windows (M2 / M3) — objectif 10
+
+À jouer par le pilote, sur un poste où l'agent `kdocs` est installé et Office présent. Aucune commande
+d'administration : tout est dans la session de l'utilisateur.
+
+**Préparation (une fois)**
+1. Se connecter à la GED avec un compte qui a le droit `documents:modifier` sur le dossier de la pièce.
+2. « Mes réglages » → « Appareils reliés » → installer l'agent, puis saisir le code d'appairage affiché
+   à l'écran dans l'agent. L'appareil apparaît « actif » dans la liste.
+3. Vérifier la clé `HKCU\Software\Classes\kdocs` sur le poste (l'installateur la pose) : la valeur
+   `URL Protocol` existe ; aucun droit administrateur n'est demandé.
+
+**Parcours nominal**
+1. Ouvrir la fiche d'un `.docx` (ou `.xlsx`, `.pptx`) **modifiable** : le bouton « Ouvrir dans Word »
+   (Excel/PowerPoint) est visible ; il est absent pour un PDF ou un format hors liste blanche.
+2. Cliquer : le navigateur remet `kdocs://ouvrir/<id>` à l'agent, qui télécharge le fichier dans
+   `%LOCALAPPDATA%\K-Docs\Travail\<id>\`, l'ouvre dans Office et signale l'ouverture.
+3. Dans la fiche, le repère « ouvert par <utilisateur> sur <POSTE> depuis HH:MM » apparaît.
+4. Modifier le document et faire **Ctrl+S**. Attendre 5 à 10 s (l'agent attend que le fichier soit
+   stable), puis recharger l'onglet **Versions** : une version de plus, auteur = utilisateur GED (le
+   sidecar `.meta.json` de l'archive porte son nom), empreinte renseignée. L'ancienne version reste
+   téléchargeable.
+5. Fermer Word : l'agent propose la purge du document de travail après confirmation ; le repère
+   « ouvert par » disparaît.
+
+**Ce qui doit être refusé (preuves de sûreté)**
+- Lien forgé `kdocs://ouvrir/..\..\Windows\notepad.exe`, `kdocs://ouvrir/abc`, `kdocs://autre/1` :
+  l'agent refuse et le geste est tracé ; il ne parle qu'au serveur configuré.
+- Document sans droit de lecture pour le compte lié : l'API répond `403` nommé, rien n'est téléchargé.
+- Appareil révoqué dans « Appareils reliés » : `GET /api/v1/appairage/moi` répond `401`, les copies
+  locales restent lisibles, plus aucun envoi ne passe.
+- Modification concurrente (GED ou second poste) : l'agent crée une **version parallèle signalée**,
+  jamais un écrasement.
+
+**Contrat GED à vérifier au curl (M2/M3, jeton d'appareil)**
+- `GET /api/v1/edition/documents/{id}` → `{document, nom, mime, taille, empreinte, version}`, sans
+  chemin interne du fonds.
+- `GET /api/v1/edition/documents/{id}/fichier` → le contenu, en-têtes `X-Ged-Empreinte`, `X-Ged-Version`.
+- `POST /api/v1/edition/documents/{id}/versions` (multipart `fichier`, `version_base`) → nouvelle
+  version ; `version_base` périmé → conflit signalé, jamais d'écrasement.
+- `POST /api/v1/edition/documents/{id}/ouverture|signal|fermeture` → repère « ouvert par ».
+- `POST|GET /api/v1/edition/documents/{id}/secours` → copie de secours, jamais une version.
+- Toutes ces routes exigent `Authorization: Bearer <jeton d'appareil>` ; sans jeton → `401` nommé.
