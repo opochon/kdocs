@@ -67,6 +67,18 @@ final class Vue
                 return '/' . ltrim(str_replace('\\', '/', $chemin), '/');
             }
         }));
+        // Droit d'afficher un lien : un menu ou un raccourci ne doit jamais mener à un 403. Le contexte
+        // (permissions de la session) est posé par la garde avant chaque rendu HTTP. Sans permissions
+        // connues — oracle ou gabarit rendu seul — on ne cache rien (comportement d'avant).
+        $this->twig->addFunction(new TwigFunction('peut', function (string $permission): bool {
+            if ($this->permissionsRail === [] && !$this->administrateurRail) {
+                return true;
+            }
+
+            return $this->administrateurRail
+                || in_array('*', $this->permissionsRail, true)
+                || in_array($permission, $this->permissionsRail, true);
+        }));
         // Alerte « aucun exécutant » : calculée au rendu, jamais bloquante (base absente = pas d'alerte).
         $this->twig->addFunction(new TwigFunction('alerte_ingestion', function () use ($racine): ?array {
             // Bandeau réservé aux administrateurs (recette rc2) : un lecteur n'a pas à voir l'état

@@ -90,7 +90,7 @@
 <aside class="kg-notifications" id="notifications-communes" hidden aria-labelledby="notifications-titre" data-testid="notifications-panneau">
   <h2 id="notifications-titre">Notifications</h2>
   <p class="kg-muted">Consultez les documents et les étapes qui demandent votre attention.</p>
-  <a class="kg-btn" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail is defined and rail.compte_a_traiter|default(0) %} ({{ rail.compte_a_traiter }}){% endif %}</a>
-  <a class="kg-btn" href="/workflows" data-testid="notifications-workflows">Workflows</a>
+  {% if peut('documents:traiter') %}<a class="kg-btn" href="/a-traiter" data-testid="notifications-a-traiter">À traiter{% if rail is defined and rail.compte_a_traiter|default(0) %} ({{ rail.compte_a_traiter }}){% endif %}</a>{% endif %}
+  {% if peut('workflows:lire') %}<a class="kg-btn" href="/workflows" data-testid="notifications-workflows">Workflows</a>{% endif %}
   <button class="kg-btn kg-btn--quiet" type="button" data-action="notifications-fermer" data-testid="notifications-fermer">Fermer</button>
 </aside>

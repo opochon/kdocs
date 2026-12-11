@@ -11,7 +11,12 @@
     <h1 class="kg-m-0 kg-fs-22px">Accès refusé</h1>
     <p class="kg-muted" data-testid="refus-etape">{{ etape }}</p>
     <p class="kg-alerte kg-alerte--erreur" data-testid="refus-cause">Étape : autorisation · Cause : {{ cause }}</p>
-    <a class="kg-btn" href="/connexion" data-testid="retour-connexion">Se connecter</a>
+    {% if connecte %}
+      <p class="kg-muted kg-m-0" data-testid="refus-utilisateur">Connecté en tant que {{ utilisateur }}.</p>
+      <p class="kg-m-0"><a class="kg-btn kg-btn--pri" href="/documents" data-testid="retour-documents">Retour aux documents</a></p>
+    {% else %}
+      <a class="kg-btn" href="/connexion" data-testid="retour-connexion">Se connecter</a>
+    {% endif %}
   </section>
 </main>
 </body>

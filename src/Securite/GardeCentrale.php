@@ -113,6 +113,10 @@ final class GardeCentrale implements MiddlewareInterface
         $this->audit->ajouter('refus', $acteur !== '' ? $acteur : JournalAudit::ACTEUR_ANONYME, $contexte);
         return $this->securiser($this->vue->rendre(new \Slim\Psr7\Response(), 'connexion/refus.twig', [
             'etape' => $requete->getMethod() . ' ' . $requete->getUri()->getPath(), 'cause' => $cause,
+            // Un utilisateur DÉJÀ connecté ne doit pas lire « Se connecter » (constat de recette) :
+            // l'écran de refus lui propose un retour, l'anonyme seul reçoit le lien de connexion.
+            'connecte' => $acteur !== '',
+            'utilisateur' => $acteur,
         ], 403), $nonceCsp);
     }
 

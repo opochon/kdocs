@@ -81,7 +81,7 @@ final class Rail
      */
     private function principales(int $compte): array
     {
-        return [
+        $entrees = [
             // Lot ged-parite-ecrans-1 : le tableau de bord ouvre la journée (modèle Paperless Dashboard).
             ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'maison', 'url' => '/tableau-de-bord', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
@@ -95,7 +95,43 @@ final class Rail
             ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => $this->compteWorkflows()],
             ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille', 'compte' => null],
         ];
+
+        // Une entrée dont la route refusera est un lien mort : « À traiter » menait un collaborateur à un
+        // 403. Sans permissions connues (oracle sans session), la liste reste entière ; un vrai compte,
+        // lui, ne voit que les écrans que la garde lui ouvrira.
+        if ($this->permissions === [] && !$this->administrateur) {
+            return $entrees;
+        }
+
+        return array_values(array_filter(
+            $entrees,
+            fn (array $entree): bool => $this->principalAutorisee((string) $entree['id']),
+        ));
     }
+
+    /** Droit d'une entrée principale ; une entrée inconnue reste visible (jamais de disparition muette). */
+    private function principalAutorisee(string $id): bool
+    {
+        $permission = self::PERMISSIONS_PRINCIPALES[$id] ?? null;
+
+        return $permission === null || $this->peut($permission);
+    }
+
+    /**
+     * Droit exigé par la route de chaque entrée principale (même vérité que `Ged\Securite\DroitsRoutes`).
+     *
+     * @var array<string, string>
+     */
+    private const PERMISSIONS_PRINCIPALES = [
+        'tableau-de-bord' => 'documents:lire',
+        'a-traiter' => 'documents:traiter',
+        'explorateur' => 'documents:lire',
+        'recherche' => 'recherche:lire',
+        'partages' => 'documents:lire',
+        'favoris' => 'documents:lire',
+        'workflows' => 'workflows:lire',
+        'corbeille' => 'application:administrer',
+    ];
 
     /**
      * Écrans d'administration, chacun avec le droit que SA route exige. Une seule vérité : la permission

@@ -51,6 +51,23 @@ final class RailMenuTest extends TestCase
         // porte les quatre destinations, vérifiées par les oracles de la maquette.
     }
 
+    /**
+     * Constat de recette : un collaborateur voyait « À traiter » au menu alors que la route lui répondait
+     * 403. Aucune entrée principale ne doit être un lien mort : chacune suit le droit de SA route.
+     */
+    public function testUnCollaborateurNeVoitPasLesEntreesDontLaRouteRefusera(): void
+    {
+        $rail = Rail::depuisRacine($this->racine, null, false,
+            ['documents:lire', 'documents:deposer', 'recherche:lire'])->donnees();
+        $ids = array_column($rail['principales'], 'id');
+
+        self::assertContains('explorateur', $ids, 'Documents reste atteignable');
+        self::assertContains('recherche', $ids, 'Recherche reste atteignable');
+        self::assertNotContains('a-traiter', $ids, '« À traiter » exige documents:traiter : pas de lien mort');
+        self::assertNotContains('workflows', $ids, 'Workflows exige workflows:lire : pas de lien mort');
+        self::assertNotContains('corbeille', $ids, 'Corbeille exige application:administrer : pas de lien mort');
+    }
+
     /** Chaque entrée d'administration suit le droit de SA route, pas seulement celui de la section. */
     public function testLaSectionAdministrationSuitLesDroitsDeChaqueRoute(): void
     {

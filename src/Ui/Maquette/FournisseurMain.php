@@ -381,8 +381,11 @@ final class FournisseurMain implements Fournisseur
             }
         }
 
+        // Une entrée « Administration » n'a de sens que si au moins un écran d'administration répondra
+        // pour ce compte : sans section ouverte, ce serait un lien mort (403) pour un collaborateur.
+        $sections = (array) ($rail['sections'] ?? []);
         $adminUrl = '/metadonnees';
-        foreach ((array) ($rail['sections'] ?? []) as $section) {
+        foreach ($sections as $section) {
             if ($section['titre'] !== 'Administration') {
                 continue;
             }
@@ -392,7 +395,9 @@ final class FournisseurMain implements Fournisseur
                 break;
             }
         }
-        $menu[] = self::entreeMenu('Administration', '', $adminUrl, false);
+        if ($sections !== []) {
+            $menu[] = self::entreeMenu('Administration', '', $adminUrl, false);
+        }
 
         return $menu;
     }
