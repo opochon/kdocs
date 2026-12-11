@@ -74,7 +74,12 @@ final class Tesseract implements MoteurOcr
             $this->binaireEffectif(), $image, 'stdout',
             '-l', $this->config->get('TESSERACT_LANGUES', 'fra+deu+ita+eng'),
         ], max(5, (int) $this->config->get('TESSERACT_DELAI_S', '120')));
-        @unlink($image);
+        // Une IMAGE (photo de téléphone, JPEG scanné) est rendue par `RenduPage::png` en rendant le
+        // fichier LUI-MÊME : l'ancien `unlink` supprimait donc la pièce après lecture. Le lot était
+        // découpé, mais le rangement ne trouvait plus `pieces/<id>/piece-1.jpg` (photo perdue, constat 9).
+        if ($image !== $fichier) {
+            @unlink($image);
+        }
         @rmdir($dossier);
         if ($r['interrompu'] || $r['code'] !== 0) {
             return null;
