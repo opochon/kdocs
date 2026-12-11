@@ -21,9 +21,27 @@ trait SupportSauvegarde
     private string|false $destinationAvant;
     private string|false $cleAvant;
     private string|false $seuilAvant;
+    /** @var array<string, string|false> réglages de base avant le bac à sable (restaurés au tearDown) */
+    private array $baseAvant = [];
 
     protected function setUpSauvegarde(): void
     {
+        // Le bac à sable n'a pas de `.env` : sans ces réglages, `new Config($bac)` retombait sur le port
+        // par défaut 3307, absent sur certaines machines (constat M4 : 3306). La base de test est celle
+        // que le PROJET déclare ; une variable déjà posée (phpunit.xml, harness) reste maîtresse.
+        $projet = new Config(dirname(__DIR__, 3));
+        $this->baseAvant = [];
+        foreach (['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASS'] as $cle) {
+            $avant = getenv($cle);
+            $this->baseAvant[$cle] = $avant;
+            if ($avant === false || $avant === '') {
+                $valeur = $projet->get($cle);
+                if ($valeur !== '') {
+                    putenv($cle . '=' . $valeur);
+                }
+            }
+        }
+
         $this->storageRootAvant = getenv('STORAGE_ROOT');
         $this->destinationAvant = getenv('SAUVEGARDE_DESTINATION');
         $this->cleAvant = getenv('SAUVEGARDE_CLE');
@@ -46,6 +64,9 @@ trait SupportSauvegarde
         $this->destinationAvant === false ? putenv('SAUVEGARDE_DESTINATION') : putenv('SAUVEGARDE_DESTINATION=' . $this->destinationAvant);
         $this->cleAvant === false ? putenv('SAUVEGARDE_CLE') : putenv('SAUVEGARDE_CLE=' . $this->cleAvant);
         $this->seuilAvant === false ? putenv('SAUVEGARDE_DISQUE_MIN_POURCENT') : putenv('SAUVEGARDE_DISQUE_MIN_POURCENT=' . $this->seuilAvant);
+        foreach ($this->baseAvant as $cle => $avant) {
+            $avant === false ? putenv($cle) : putenv($cle . '=' . $avant);
+        }
         $this->supprimer($this->bac);
     }
 

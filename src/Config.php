@@ -77,8 +77,15 @@ final class Config
     public function chemin(string $cle, string $defaut): string
     {
         $v = $this->get($cle, $defaut);
+        // Un chemin UNC (`\\serveur\partage`, ou `//serveur/partage`) est ABSOLU : le préfixer par la
+        // racine du projet le détruirait (constat Linux : un partage de sauvegarde devenait
+        // `<racine>/\\serveur\…`). Un lecteur monté SMB sous Linux s'écrit aussi avec `//`.
+        $absolu = preg_match('#^[A-Za-z]:[\\\\/]#', $v) === 1
+            || str_starts_with($v, '/')
+            || str_starts_with($v, '\\\\')
+            || str_starts_with($v, '//');
 
-        return preg_match('#^([A-Za-z]:[\\\\/]|/)#', $v) === 1 ? $v : $this->racine . '/' . $v;
+        return $absolu ? $v : $this->racine . '/' . $v;
     }
 
     /**

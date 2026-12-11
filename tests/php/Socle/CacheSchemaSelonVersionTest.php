@@ -121,10 +121,16 @@ final class CacheSchemaSelonVersionTest extends TestCase
     /** Un PDO hors fabrique ne doit pas permettre de fabriquer un cache persistant par surprise. */
     public function testUnPdoEtrangerNaPasDeVersionLisible(): void
     {
+        // Les réglages viennent du PROJET (.env) et non d'un port supposé : la machine de test peut
+        // servir MariaDB ailleurs que 3307 (constat M4 : 3306, la connexion refusait).
+        $projet = new Config(dirname(__DIR__, 3));
+        $motDePasse = getenv('DB_PASS');
         $etranger = new PDO(
-            sprintf('mysql:host=%s;port=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3307'),
-            getenv('DB_USER') ?: 'root',
-            getenv('DB_PASS') ?: '',
+            sprintf('mysql:host=%s;port=%s;charset=utf8mb4',
+                getenv('DB_HOST') ?: $projet->get('DB_HOST', '127.0.0.1'),
+                getenv('DB_PORT') ?: $projet->get('DB_PORT', '3306')),
+            getenv('DB_USER') ?: $projet->get('DB_USER', 'root'),
+            $motDePasse !== false ? $motDePasse : $projet->get('DB_PASS', ''),
         );
         putenv('APP_ENV=dev');
 

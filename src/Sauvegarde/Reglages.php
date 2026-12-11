@@ -106,9 +106,10 @@ final class Reglages
         $valeur = trim($chemin);
         $lettreLecteur = strlen($valeur) >= 3 && ctype_alpha($valeur[0]) && $valeur[1] === ':'
             && ($valeur[2] === DIRECTORY_SEPARATOR || $valeur[2] === '/');
-        // Un partage UNC commence par deux séparateurs (\serveur\partage) : on les compare au
-        // séparateur du système, sans littéral d'antislash dans le code.
-        $unc = str_starts_with($valeur, DIRECTORY_SEPARATOR . DIRECTORY_SEPARATOR);
+        // Un partage UNC commence par deux séparateurs : `\\serveur\partage` sur Windows, `//serveur/
+        // partage` sur un lecteur monté sous Linux. Les DEUX formes sont absolues sur TOUS les systèmes :
+        // comparer au seul séparateur local préfixait un partage Windows par la racine du projet.
+        $unc = str_starts_with($valeur, '//') || str_starts_with($valeur, '\\\\');
         if (str_starts_with($valeur, '/') || $lettreLecteur || $unc) {
             return $valeur;
         }

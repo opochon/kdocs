@@ -301,8 +301,18 @@ final class ConversionPdfA
             $racine = dirname(dirname($gs));                 // <gs>/bin/<binaire> → <gs>
             $candidats[] = $nom === 'srgb.icc' ? $racine . '/iccprofiles/' . $nom : $racine . '/lib/' . $nom;
         }
-        foreach (['/usr/share/ghostscript/*/' . ($nom === 'srgb.icc' ? 'iccprofiles' : 'lib') . '/' . $nom,
-            '/usr/share/color/icc/ghostscript/' . $nom, '/usr/share/ghostscript/iccprofiles/' . $nom] as $motif) {
+        // Dispositions Linux réelles : Debian range sous `<version>/lib`, Fedora range le fichier
+        // directement dans `/usr/share/ghostscript/lib` (sans répertoire de version). Le second cas
+        // manquait : la copie PDF/A échouait pourtant avec Ghostscript présent.
+        $motifs = $nom === 'srgb.icc'
+            ? ['/usr/share/ghostscript/*/iccprofiles/' . $nom,
+                '/usr/share/ghostscript/iccprofiles/' . $nom,
+                '/usr/share/color/icc/ghostscript/' . $nom]
+            : ['/usr/share/ghostscript/*/lib/' . $nom,
+                '/usr/share/ghostscript/lib/' . $nom,
+                '/usr/share/doc/ghostscript/examples/' . $nom,
+                '/usr/share/ghostscript/*/examples/' . $nom];
+        foreach ($motifs as $motif) {
             foreach (glob($motif) ?: [] as $fichier) {
                 $candidats[] = $fichier;
             }

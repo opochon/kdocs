@@ -149,12 +149,15 @@ final class RequeteChamps
                 $valeurs = array_map([self::class, 'scalaire'], array_values($valeur));
 
                 return [$texte . ' IN (' . implode(', ', array_fill(0, count($valeurs), '?')) . ')', [$chemin, ...$valeurs]];
+            // `i…` = insensible à la casse, quelle que soit la collation de la colonne. `meta` est en
+            // `utf8mb4_bin` (JSON canonique) : un LIKE nu était SENSIBLE à la casse et « PER » ne
+            // trouvait plus « paperless ». On abaisse les deux côtés, pas seulement le motif.
             case 'icontains':
-                return [$texte . ' LIKE ?', [$chemin, '%' . self::echapper((string) $valeur) . '%']];
+                return ['LOWER(' . $texte . ') LIKE LOWER(?)', [$chemin, '%' . self::echapper((string) $valeur) . '%']];
             case 'istartswith':
-                return [$texte . ' LIKE ?', [$chemin, self::echapper((string) $valeur) . '%']];
+                return ['LOWER(' . $texte . ') LIKE LOWER(?)', [$chemin, self::echapper((string) $valeur) . '%']];
             case 'iendswith':
-                return [$texte . ' LIKE ?', [$chemin, '%' . self::echapper((string) $valeur)]];
+                return ['LOWER(' . $texte . ') LIKE LOWER(?)', [$chemin, '%' . self::echapper((string) $valeur)]];
             case 'gt':
             case 'gte':
             case 'lt':
