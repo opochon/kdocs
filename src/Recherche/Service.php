@@ -41,6 +41,9 @@ final class Service implements Moteur
         $debut = microtime(true);
         try {
             $termes = Termes::depuis($requete->texte);
+            // « la dernière facture de Hornbach » : les mots de liaison sont écartés par `Termes`, et
+            // l'intention de récence fait classer par DATE plutôt que par pertinence du mot.
+            $plusRecent = Termes::demandeLaPlusRecente($requete->texte);
             $pleinTexte = Schema::pleinTexteUtilisable($this->pdo) && $termes->expressionFulltext() !== '';
             $mode = $pleinTexte ? 'fulltext' : ($termes->positifs() === [] ? 'liste' : 'like');
 
@@ -56,7 +59,7 @@ final class Service implements Moteur
             }
 
             return new Resultat(
-                $this->classer($lignes, $termes, $mode, $requete->limite),
+                $this->classer($lignes, $termes, $mode, $requete->limite, $plusRecent),
                 $this->compter($requete, $termes, $mode),
                 $mode,
                 $this->millisecondes($debut),
@@ -260,7 +263,7 @@ final class Service implements Moteur
      * @param list<array<string, mixed>> $lignes
      * @return list<Trouvaille>
      */
-    private function classer(array $lignes, Termes $termes, string $mode, int $limite): array
+    private function classer(array $lignes, Termes $termes, string $mode, int $limite, bool $plusRecent = false): array
     {
         $termesRecherches = $mode === 'liste' ? [] : $termes->positifs();
         $trouvailles = [];
@@ -281,8 +284,11 @@ final class Service implements Moteur
             );
         }
 
-        usort($trouvailles, static fn (Trouvaille $a, Trouvaille $b): int => [$b->pertinence, $b->date ?? '', $b->id]
-            <=> [$a->pertinence, $a->date ?? '', $a->id]);
+        // « dernière facture » : la DATE passe avant la pertinence. Sans cela, un document ancien qui
+        // répète le mot dans son titre passait devant la pièce la plus récente (constat 7).
+        usort($trouvailles, static fn (Trouvaille $a, Trouvaille $b): int => $plusRecent
+            ? [$b->date ?? '', $b->id] <=> [$a->date ?? '', $a->id]
+            : [$b->pertinence, $b->date ?? '', $b->id] <=> [$a->pertinence, $a->date ?? '', $a->id]);
 
         return array_slice($trouvailles, 0, $limite);
     }

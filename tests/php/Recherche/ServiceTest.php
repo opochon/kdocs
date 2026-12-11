@@ -61,6 +61,25 @@ final class ServiceTest extends TestCase
         );
     }
 
+    /**
+     * Constat 7 : « la dernière facture de Hornbach » rendait zéro résultat parce que les mots de
+     * liaison étaient cherchés comme des termes. La demande en langage courant doit trouver les
+     * pièces, la plus récente en tête.
+     */
+    public function testUneDemandeEnLangageCourantTrouveLaDerniereFacture(): void
+    {
+        $resultat = $this->moteur()->rechercher(new Requete('la dernière facture de Atelier Horizon'));
+
+        self::assertNull($resultat->erreur?->cause);
+        self::assertSame(1, $resultat->total, '« dernière » et « de » ne sont pas des mots du document');
+        self::assertSame('Facture AN-5001', $resultat->trouvailles[0]->titre);
+
+        $toutes = $this->moteur()->rechercher(new Requete('dernière facture'));
+        self::assertSame(2, $toutes->total, 'les deux factures du corpus sont trouvées');
+        self::assertSame('Facture énergie', $toutes->trouvailles[0]->titre,
+            'l’intention « dernière » classe par date, la pièce la plus récente en tête');
+    }
+
     public function testUnTermeDeMoinsDeQuatreLettresPasseParLike(): void
     {
         $resultat = $this->moteur()->rechercher(new Requete('RH'));

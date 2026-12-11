@@ -22,6 +22,20 @@ final class Termes
     ) {
     }
 
+    /**
+     * Mots de liaison d'une demande en français courant. « la dernière facture de Hornbach » ne doit
+     * pas exiger que le document contienne « dernière » ET « de » : sans ce filtre, la recherche
+     * rendait zéro résultat (constat 7 de la recette). Les guillemets restent littéraux.
+     *
+     * @var list<string>
+     */
+    private const MOTS_VIDES = ['de', 'du', 'des', 'la', 'le', 'les', 'un', 'une', 'et', 'ou',
+        'au', 'aux', 'en', 'dans', 'sur', 'pour', 'par', 'avec', 'sans', 'mon', 'ma', 'mes',
+        'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'notre', 'nos', 'votre', 'vos', 'leur', 'leurs',
+        'ce', 'cet', 'cette', 'ces', 'qui', 'que', 'quoi', 'dont', 'est', 'sont', 'chez',
+        'dernier', 'derniere', 'dernière', 'derniers', 'dernières', 'dernieres',
+        'recent', 'récent', 'recente', 'récente', 'recents', 'récents', 'latest'];
+
     public static function depuis(string $requete): self
     {
         $phrases = [];
@@ -43,7 +57,7 @@ final class Termes
                 $bloc = ltrim($bloc, '-');
             }
             foreach (preg_split('/[^\p{L}\p{N}]+/u', $bloc, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $mot) {
-                if (mb_strlen($mot) < 2) {
+                if (mb_strlen($mot) < 2 || (!$exclu && in_array(mb_strtolower($mot), self::MOTS_VIDES, true))) {
                     continue;
                 }
                 $exclu ? $negatifs[] = $mot : $positifs[] = $mot;
@@ -51,6 +65,15 @@ final class Termes
         }
 
         return new self(array_values(array_unique($positifs)), array_values(array_unique($negatifs)));
+    }
+
+    /**
+     * La demande porte-t-elle une intention de RÉCENCE (« dernière facture », « le plus récent ») ?
+     * Le classement bascule alors sur la date, pas sur la seule pertinence du mot.
+     */
+    public static function demandeLaPlusRecente(string $requete): bool
+    {
+        return preg_match('/\b(derni[eè]r(?:e|es|s)?|r[ée]cent(?:e|es|s)?|latest)\b/iu', $requete) === 1;
     }
 
     /** @return list<string> */
