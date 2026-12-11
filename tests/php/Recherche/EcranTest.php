@@ -63,6 +63,20 @@ final class EcranTest extends TestCase
         self::assertStringNotContainsString('data-testid="recherche-erreur"', $html);
     }
 
+    public function testUneFauteDeFrappeProposeVouliezVousDireALEcran(): void
+    {
+        $fournisseur = new FournisseurRecherche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete(['q' => 'Atelier Horizn']));
+        $html = $this->rendre(['q' => 'Atelier Horizn']);
+
+        self::assertSame([], $valeurs['res'], 'une faute ne rend aucun résultat');
+        self::assertSame('Horizon', $fournisseur->suggestion);
+        self::assertSame('Atelier Horizon', $fournisseur->suggestionQ);
+        self::assertStringContainsString('data-testid="recherche-suggestion"', $html);
+        self::assertStringContainsString('Vouliez-vous dire', $html);
+        self::assertStringContainsString('/recherche?q=Atelier', $html, 'le lien relance la recherche corrigée');
+    }
+
     public function testUneErreurDeBaseEstNommeeALEcran(): void
     {
         // Panne RÉELLE du moteur : la table d'index disparaît sous les pieds de la recherche.

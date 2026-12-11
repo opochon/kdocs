@@ -163,4 +163,48 @@ final class ServiceTest extends TestCase
         self::assertNotSame('', $resultat->erreur->cause);
         self::assertNotSame('', $resultat->erreur->reference);
     }
+
+    /** P3 a) : une année demandée fait passer la date avant le comptage du corps. */
+    public function testUneAnneeDemandeeClasseLesPiecesLesPlusRecentesEnTete(): void
+    {
+        $resultat = $this->moteur()->rechercher(new Requete('facture 2026'));
+
+        self::assertContains($resultat->mode, ['fulltext', 'like'], 'le moteur peut replier sur LIKE');
+        self::assertSame(
+            ['Facture énergie', 'Facture AN-5001'],
+            array_map(static fn ($t): string => $t->titre, array_slice($resultat->trouvailles, 0, 2)),
+            'à type et titre égaux, novembre (énergie, 02.03) passe avant janvier (AN-5001, 12.01)',
+        );
+    }
+
+    /** P3 b) : le type et l'émetteur nommés priment sur un simple mot du corps. */
+    public function testLeTypeEtLEmetteurNommesPrimentSurLePleinTexte(): void
+    {
+        $resultat = $this->moteur()->rechercher(new Requete('derniere facture Atelier Horizon'));
+
+        self::assertSame('Facture AN-5001', $resultat->trouvailles[0]->titre,
+            'le Contrat du même émetteur ne passe pas devant une Facture');
+        $titres = array_map(static fn ($t): string => $t->titre, $resultat->trouvailles);
+        self::assertNotContains('Contrat de maintenance CM-2026-04', $titres,
+            'un autre type n’est pas une facture, même avec le même émetteur');
+    }
+
+    /** P3 d) : recherche par champ, le nom du champ n'est pas cherché dans le texte. */
+    public function testLaRechercheParChampDevientUnVraiFiltre(): void
+    {
+        $parEmetteur = $this->moteur()->rechercher(new Requete('emetteur:"Régies Énergie Léman"'));
+        self::assertSame(1, $parEmetteur->total);
+        self::assertSame('Facture énergie', $parEmetteur->trouvailles[0]->titre);
+
+        $parType = $this->moteur()->rechercher(new Requete('type:Facture'));
+        self::assertSame(2, $parType->total, 'les deux factures du corpus');
+
+        $parAnnee = $this->moteur()->rechercher(new Requete('annee:2025'));
+        self::assertSame(1, $parAnnee->total);
+        self::assertSame('Police RC avenant', $parAnnee->trouvailles[0]->titre);
+
+        $combine = $this->moteur()->rechercher(new Requete('emetteur:Atelier type:Contrat'));
+        self::assertSame(1, $combine->total);
+        self::assertSame('Contrat de maintenance CM-2026-04', $combine->trouvailles[0]->titre);
+    }
 }

@@ -809,6 +809,8 @@ final class Ecrans
             // distincts, jamais confondus avec « aucun résultat ».
             'erreur' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->erreur : null,
             'semblable_demande' => trim((string) ($parametres['semblable'] ?? '')) !== '',
+            'suggestion' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->suggestion : null,
+            'suggestion_q' => $fournisseur instanceof \Ged\Ui\Maquette\FournisseurRecherche ? $fournisseur->suggestionQ : '',
         ];
         // Le rail maquette porte déjà `data-testid="menu"` : aucun doublon caché.
         $aide = '<span hidden data-maquette-recherche="'
@@ -839,6 +841,16 @@ final class Ecrans
             return $aide . '<p hidden data-testid="recherche-aide">Astuce : un mot du titre ou du texte suffit — par exemple facture, contrat maintenance ou 2026.</p>';
         }
         if ((array) ($valeurs['res'] ?? []) === [] && $q !== '') {
+            $suggestion = $meta['suggestion'];
+            $suggestionQ = $meta['suggestion_q'];
+            if ($suggestion !== null && $suggestionQ !== '') {
+                // « Vouliez-vous dire … ? » : le lien relance la recherche corrigée, rien ne s'applique seul.
+                return $aide . '<p role="status" data-testid="recherche-suggestion">Aucun document ne correspond à « '
+                    . htmlspecialchars($q, ENT_QUOTES, 'UTF-8') . ' ». Vouliez-vous dire <a href="/recherche?q='
+                    . htmlspecialchars(rawurlencode($suggestionQ), ENT_QUOTES, 'UTF-8') . '">'
+                    . htmlspecialchars($suggestion, ENT_QUOTES, 'UTF-8') . '</a> ?</p>';
+            }
+
             return $aide . '<p hidden data-testid="recherche-vide">Aucun document ne correspond à « '
                 . htmlspecialchars($q, ENT_QUOTES, 'UTF-8') . ' ».</p>';
         }

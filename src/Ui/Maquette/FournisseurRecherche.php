@@ -75,6 +75,12 @@ final class FournisseurRecherche implements Fournisseur
     /** `semblable=<id>` demandé mais source introuvable : l'écran le dit, sans panne de base. */
     public bool $semblableIntrouvable = false;
 
+    /** « Vouliez-vous dire … ? » (recherche sans résultat), ou null. */
+    public ?string $suggestion = null;
+
+    /** Saisie corrigée à proposer dans le lien de suggestion. */
+    public string $suggestionQ = '';
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -99,6 +105,8 @@ final class FournisseurRecherche implements Fournisseur
         $this->apercus = [];
         $this->erreur = null;
         $this->semblableIntrouvable = false;
+        $this->suggestion = null;
+        $this->suggestionQ = '';
         $semblableDemande = trim((string) ($parametres['semblable'] ?? '')) !== '';
 
         try {
@@ -130,6 +138,8 @@ final class FournisseurRecherche implements Fournisseur
         $this->q = $terme;
         $this->total = (int) ($donnees['total'] ?? count($resultats));
         $this->duree = (string) ($donnees['duree'] ?? '0,00');
+        $this->suggestion = is_string($donnees['suggestion'] ?? null) ? (string) $donnees['suggestion'] : null;
+        $this->suggestionQ = is_string($donnees['suggestion_q'] ?? null) ? (string) $donnees['suggestion_q'] : '';
         $this->types = array_values(array_map('strval', (array) ($donnees['types_filtre'] ?? [])));
         $this->semblable = is_array($donnees['semblable'] ?? null) ? $donnees['semblable'] : null;
         $this->semblableIntrouvable = $semblableDemande && $this->semblable === null;
@@ -238,8 +248,12 @@ final class FournisseurRecherche implements Fournisseur
             'csrf' => $this->csrf,
             'total' => $this->total,
             'duree' => $this->duree,
+            'suggestion' => $this->suggestion,
+            'suggestion_q' => $this->suggestionQ,
         ];
-    }    /**
+    }
+
+    /**
      * Vrai quand la vignette de première page existe dans le cache `.apercu/` du fonds **et** que la
      * pièce est réellement sur le disque. Une ligne d'index orpheline ne doit jamais faire promettre
      * une miniature : la route répondrait 404 (défaut constaté sur `/recherche` le 09.12).

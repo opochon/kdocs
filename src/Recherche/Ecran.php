@@ -66,6 +66,8 @@ final class Ecran
             'statut' => $requete->statut,
         ];
 
+        $suggestion = $resultat->total === 0 ? $this->suggestion($requete->texte) : null;
+
         return [
             'q' => $requete->texte,
             'resultats' => $this->resultats($resultat->trouvailles),
@@ -80,6 +82,10 @@ final class Ecran
             'csrf' => $csrf,
             'semblable' => null,
             'semblables_actifs' => false,
+            // « Vouliez-vous dire … ? » : seulement quand la recherche ne rend RIEN. La suggestion
+            // ne remplace jamais la saisie et ne révèle que du vocabulaire lisible par le compte.
+            'suggestion' => $suggestion['suggestion'] ?? null,
+            'suggestion_q' => $suggestion['q'] ?? '',
         ];
     }
 
@@ -180,6 +186,25 @@ final class Ecran
             'cause' => 'base de données indisponible',
             'reference' => substr(hash('sha256', 'semblables:sans-base:' . microtime()), 0, 10),
         ];
+    }
+
+    /**
+     * « Vouliez-vous dire … ? » au périmètre du compte ; null sans base, sans terme ou sans proche.
+     *
+     * @return array{terme:string, suggestion:string, q:string}|null
+     */
+    private function suggestion(string $saisie): ?array
+    {
+        if ($this->pdo === null || trim($saisie) === '') {
+            return null;
+        }
+        try {
+            return (new Suggestions($this->pdo, $this->compte, $this->administrateur))->pour($saisie);
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
+            error_log('[GEDv2 recherche] suggestion indisponible : ' . $erreur->getMessage());
+
+            return null;
+        }
     }
 
     /** @return list<string> types présents dans l'index LISIBLE par le compte, pour le filtre ; vide si erreur */

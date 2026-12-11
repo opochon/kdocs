@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Recherche;
 
+use Ged\Recherche\Suggestions;
 use Ged\Ui\Ecrans;
 use Ged\Ui\Vue;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,29 @@ final class SuggestionsTest extends TestCase
         self::assertSame([], $this->suggestions(''), 'une saisie vide ne suggère rien');
         self::assertSame([], $this->suggestions('m'), 'un seul caractère ne lance pas de requête');
         self::assertSame([], $this->suggestions('zzzintrouvable'));
+    }
+
+    public function testUneFauteDansUnMotDEmetteurProposeLeMotConnu(): void
+    {
+        $suggestion = (new Suggestions($this->pdo))->pour('Atelier Horizn');
+
+        self::assertNotNull($suggestion);
+        self::assertSame('Horizon', $suggestion['suggestion']);
+        self::assertSame('Atelier Horizon', $suggestion['q']);
+    }
+
+    public function testUneFauteDansUnTypeProposeLeTypeConnu(): void
+    {
+        $suggestion = (new Suggestions($this->pdo))->pour('Factur AN-5001');
+
+        self::assertNotNull($suggestion);
+        self::assertSame('Facture', $suggestion['suggestion']);
+        self::assertSame('Facture AN-5001', $suggestion['q']);
+    }
+
+    public function testUnMotDejaCorrectNeProvoqueAucuneSuggestion(): void
+    {
+        self::assertNull((new Suggestions($this->pdo))->pour('maintenance'));
     }
 
     /** @return list<array<string, mixed>> */

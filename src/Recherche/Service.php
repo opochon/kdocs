@@ -40,10 +40,19 @@ final class Service implements Moteur
     {
         $debut = microtime(true);
         try {
-            $termes = Termes::depuis($requete->texte);
+            // Recherche par champ : `emetteur:`, `type:`, `annee:`, `etiquette:` deviennent de vrais
+            // filtres et sortent du texte cherché (sinon le nom du champ serait cherché aussi).
+            $champs = Champs::depuis($requete->texte);
+            $requete = self::avecChamps($requete, $champs);
+            $texteDemande = $requete->texte;
+            $termes = Termes::depuis($texteDemande);
             // « la dernière facture de Hornbach » : les mots de liaison sont écartés par `Termes`, et
             // l'intention de récence fait classer par DATE plutôt que par pertinence du mot.
-            $plusRecent = Termes::demandeLaPlusRecente($requete->texte);
+            $plusRecent = Termes::demandeLaPlusRecente($texteDemande);
+            // Une ANNÉE demandée (« facture 2026 ») est une contrainte de date : à champs et titre
+            // équivalents, la pièce la plus récente de l'année passe devant.
+            $anneeDemandee = $champs->annee !== null
+                || preg_match('/\b(?:19|20)\d{2}\b/u', $texteDemande) === 1;
             $pleinTexte = Schema::pleinTexteUtilisable($this->pdo) && $termes->expressionFulltext() !== '';
             $mode = $pleinTexte ? 'fulltext' : ($termes->positifs() === [] ? 'liste' : 'like');
 
@@ -59,7 +68,7 @@ final class Service implements Moteur
             }
 
             return new Resultat(
-                $this->classer($lignes, $termes, $mode, $requete->limite, $plusRecent),
+                $this->classer($lignes, $termes, $mode, $requete->limite, $plusRecent, $anneeDemandee),
                 $this->compter($requete, $termes, $mode),
                 $mode,
                 $this->millisecondes($debut),
@@ -263,34 +272,140 @@ final class Service implements Moteur
      * @param list<array<string, mixed>> $lignes
      * @return list<Trouvaille>
      */
-    private function classer(array $lignes, Termes $termes, string $mode, int $limite, bool $plusRecent = false): array
-    {
+    private function classer(
+        array $lignes,
+        Termes $termes,
+        string $mode,
+        int $limite,
+        bool $plusRecent = false,
+        bool $anneeDemandee = false,
+    ): array {
         $termesRecherches = $mode === 'liste' ? [] : $termes->positifs();
-        $trouvailles = [];
+        /** @var list<array{t:Trouvaille, type:int, emetteur:int, titre:int, corps:int}> $classement */
+        $classement = [];
         foreach ($lignes as $ligne) {
             $titre = (string) $ligne['titre'];
             $contenu = (string) $ligne['contenu'];
-            $trouvailles[] = new Trouvaille(
-                (int) ($ligne['document_id'] ?? 0),
-                (string) $ligne['chemin'],
-                $titre,
-                $ligne['type'] === null ? null : (string) $ligne['type'],
-                $ligne['emetteur'] === null ? null : (string) $ligne['emetteur'],
-                $ligne['date_document'] === null ? null : substr((string) $ligne['date_document'], 0, 10),
-                $ligne['montant'] === null ? null : (float) $ligne['montant'],
-                Pertinence::calculer($titre . ' ' . (string) ($ligne['emetteur'] ?? ''), $contenu, $termesRecherches),
-                Extraits::segments($titre, $termesRecherches),
-                Extraits::extraire($contenu, $termesRecherches),
-            );
+            $emetteur = $ligne['emetteur'] === null ? null : (string) $ligne['emetteur'];
+            $occurrences = Pertinence::occurrences($titre . ' ' . (string) ($emetteur ?? ''), $contenu, $termesRecherches);
+            $classement[] = [
+                't' => new Trouvaille(
+                    (int) ($ligne['document_id'] ?? 0),
+                    (string) $ligne['chemin'],
+                    $titre,
+                    $ligne['type'] === null ? null : (string) $ligne['type'],
+                    $emetteur,
+                    $ligne['date_document'] === null ? null : substr((string) $ligne['date_document'], 0, 10),
+                    $ligne['montant'] === null ? null : (float) $ligne['montant'],
+                    Pertinence::calculer($titre . ' ' . (string) ($emetteur ?? ''), $contenu, $termesRecherches),
+                    Extraits::segments($titre, $termesRecherches),
+                    Extraits::extraire($contenu, $termesRecherches),
+                ),
+                // Le TYPE et l'ÉMETTEUR nommés priment sur le plein texte : « dernière facture brico
+                // depot » ne doit pas laisser passer un relevé Visa qui cite Brico Dépôt dans son corps.
+                'type' => self::champCorrespond($ligne['type'] === null ? null : (string) $ligne['type'], $termesRecherches),
+                'emetteur' => self::champOccurrences($emetteur, $termesRecherches),
+                'titre' => $occurrences['titre'],
+                'corps' => $occurrences['corps'],
+            ];
         }
 
-        // « dernière facture » : la DATE passe avant la pertinence. Sans cela, un document ancien qui
-        // répète le mot dans son titre passait devant la pièce la plus récente (constat 7).
-        usort($trouvailles, static fn (Trouvaille $a, Trouvaille $b): int => $plusRecent
-            ? [$b->date ?? '', $b->id] <=> [$a->date ?? '', $a->id]
-            : [$b->pertinence, $b->date ?? '', $b->id] <=> [$a->pertinence, $a->date ?? '', $a->id]);
+        // « dernière facture » et une ANNÉE demandée font passer la DATE avant le corps ; les champs
+        // nommés passent avant tout le reste. À égalité, le titre puis le corps départagent.
+        usort($classement, static function (array $a, array $b) use ($plusRecent, $anneeDemandee): int {
+            if ($plusRecent || $anneeDemandee) {
+                return [$b['type'], $b['emetteur'], $b['t']->date ?? '', $b['titre'], $b['corps'], $b['t']->id]
+                    <=> [$a['type'], $a['emetteur'], $a['t']->date ?? '', $a['titre'], $a['corps'], $a['t']->id];
+            }
 
-        return array_slice($trouvailles, 0, $limite);
+            return [$b['type'], $b['emetteur'], $b['titre'], $b['corps'], $b['t']->date ?? '', $b['t']->id]
+                <=> [$a['type'], $a['emetteur'], $a['titre'], $a['corps'], $a['t']->date ?? '', $a['t']->id];
+        });
+
+        return array_slice(array_map(static fn (array $ligne): Trouvaille => $ligne['t'], $classement), 0, $limite);
+    }
+
+    /**
+     * 1 quand un terme de la demande est le type (ou un mot du type), 0 sinon.
+     *
+     * @param list<string> $termes
+     */
+    private static function champCorrespond(?string $valeur, array $termes): int
+    {
+        if ($valeur === null || trim($valeur) === '') {
+            return 0;
+        }
+        $valeurPliee = self::plierChamp($valeur);
+        foreach ($termes as $terme) {
+            $termePlie = self::plierChamp($terme);
+            if ($termePlie !== '' && str_contains($valeurPliee, $termePlie)) {
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Nombre de termes présents dans l'émetteur (0 quand il n'y en a pas).
+     *
+     * @param list<string> $termes
+     */
+    private static function champOccurrences(?string $valeur, array $termes): int
+    {
+        if ($valeur === null || trim($valeur) === '') {
+            return 0;
+        }
+        $valeurPliee = self::plierChamp($valeur);
+        $score = 0;
+        foreach ($termes as $terme) {
+            $termePlie = self::plierChamp($terme);
+            if ($termePlie !== '' && str_contains($valeurPliee, $termePlie)) {
+                ++$score;
+            }
+        }
+
+        return $score;
+    }
+
+    private static function plierChamp(string $texte): string
+    {
+        $texte = mb_strtolower(trim($texte), 'UTF-8');
+
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', strtr($texte, [
+            'à' => 'a', 'á' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c',
+            'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o',
+            'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'œ' => 'oe',
+        ]));
+    }
+
+    /** Applique les champs explicites à la requête, sans écraser un filtre déjà posé par le formulaire. */
+    private static function avecChamps(Requete $requete, Champs $champs): Requete
+    {
+        if (!$champs->aQuelqueChose()) {
+            return $requete;
+        }
+        $dateDebut = $requete->dateDebut;
+        $dateFin = $requete->dateFin;
+        if ($champs->annee !== null) {
+            $dateDebut ??= $champs->annee . '-01-01';
+            $dateFin ??= $champs->annee . '-12-31';
+        }
+
+        return new Requete(
+            $champs->texte,
+            $requete->type ?? $champs->type,
+            $requete->emetteur ?? $champs->emetteur,
+            $dateDebut,
+            $dateFin,
+            $requete->montantMin,
+            $requete->montantMax,
+            $requete->limite,
+            $requete->dossier,
+            $requete->etiquette ?? $champs->etiquette,
+            $requete->statut,
+        );
     }
 
     /**

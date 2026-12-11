@@ -151,6 +151,10 @@ trait SupportRecherche
         // sinon Windows refuse l'écriture directe.
         Fichiers::decacher($absolu . '.meta.json');
         file_put_contents($absolu . '.meta.json', Fichiers::json($meta, true));
+        // Le fonds du test est éphémère : entre deux classes, la veille peut avoir daté ces pièces
+        // absentes. On repose la ligne en même temps que le fichier, sinon la recherche les exclut.
+        $this->pdo->prepare('UPDATE documents SET absent_depuis = NULL, supprime_le = NULL WHERE chemin_relatif = ?')
+            ->execute([$relatif]);
     }
 
     private function pieceSource(string $ref, string $texte): string

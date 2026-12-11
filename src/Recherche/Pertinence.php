@@ -39,4 +39,29 @@ final class Pertinence
 
         return $score;
     }
+
+    /**
+     * Nombre d'occurrences par zone, plafonné comme le score. Sert au classement par champs
+     * (type, émetteur, titre) sans recalculer le texte une seconde fois.
+     *
+     * @param list<string> $termes
+     * @return array{titre:int, corps:int}
+     */
+    public static function occurrences(string $titre, string $contenu, array $termes): array
+    {
+        $titreBas = mb_strtolower($titre);
+        $corpsBas = mb_strtolower(mb_substr($contenu, 0, self::LONGUEUR_MAX));
+        $titreOccurrences = 0;
+        $corpsOccurrences = 0;
+        foreach ($termes as $terme) {
+            $terme = mb_strtolower($terme);
+            if ($terme === '') {
+                continue;
+            }
+            $titreOccurrences += min(substr_count($titreBas, $terme), self::PLAFOND_TITRE);
+            $corpsOccurrences += min(substr_count($corpsBas, $terme), self::PLAFOND_CORPS);
+        }
+
+        return ['titre' => $titreOccurrences, 'corps' => $corpsOccurrences];
+    }
 }
