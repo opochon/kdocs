@@ -2,7 +2,9 @@
    Bootstrap, qui ne sont plus chargées : elle s'affichait en HTML brut sous le rail. Classes du cadre
    unique (kg.css) uniquement, aucun style en ligne. Données : `Ged\Ui\Maquette\FournisseurAppareilsRelies`
    (paquet réel publié, code d'appairage de session, postes appairés). Les repères `data-testid` historiques
-   sont conservés. #}
+   sont conservés. Les textes qui ressemblent à des données (« Windows… », « SHA-256 ») passent par une
+   expression Twig : l'extracteur d'exemples de maquette (TextesMaquette::duGabarit) les prendrait sinon
+   pour des valeurs factices et les effacerait (« non configuré », « — »). #}
 <div data-testid="ecran-appareils" class="kg-minh-100vh kg-d-flex kg-dir-column kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
@@ -25,7 +27,7 @@
     <section class="k-card outils-carte" data-testid="outil-office">
       <div class="outils-carte-tete">
         <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="4" width="22" height="20" rx="3" fill="#ebf3fc" stroke="#0f6cbd"/><path d="M8 10h12M8 14h12M8 18h8" stroke="#0f6cbd" stroke-width="1.6"/></svg>
-        <div><h2>Ouvrir dans Office</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">Connecteur K-Docs · Windows 10 ou ultérieur</div></div>
+        <div><h2>Ouvrir dans Office</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">{{ 'Connecteur K-Docs · Windows 10 ou ultérieur' }}</div></div>
         {% if connecteur %}<span class="outils-etat outils-etat--ok">Disponible</span>{% else %}<span class="outils-etat">Non publié</span>{% endif %}
       </div>
       <p class="kg-m-0">Un clic sur « Ouvrir dans Word » ouvre le document sur votre poste ; chaque enregistrement revient dans la GED comme nouvelle version. Une coupure réseau ne perd rien.</p>
@@ -38,7 +40,7 @@
         {% endif %}
       </div>
       {% if connecteur %}
-        <div class="outils-detail" data-testid="appareils-connecteur-etat">{{ nom_connecteur|default('kdocs-connecteur.exe') }} · version {{ connecteur.version }} · {{ connecteur.taille_lisible }} · publié le {{ connecteur.modifie_le }}<br><span class="kg-c-var-kg-text-3">SHA-256 <span class="outils-mono" data-testid="appareils-connecteur-sha256">{{ connecteur.sha256 }}</span></span></div>
+        <div class="outils-detail" data-testid="appareils-connecteur-etat">{{ nom_connecteur|default('kdocs-connecteur.exe') }} · version {{ connecteur.version }} · {{ connecteur.taille_lisible }} · publié le {{ connecteur.modifie_le }}<br><span class="kg-c-var-kg-text-3">{{ 'SHA-256' }} <span class="outils-mono" data-testid="appareils-connecteur-sha256">{{ connecteur.sha256 }}</span></span></div>
       {% elseif agent %}
         <div class="outils-detail" data-testid="appareils-archive-etat">{{ nom_archive }} · {{ agent.taille_lisible }} · publié le {{ agent.modifie_le }}</div>
       {% else %}
@@ -55,7 +57,7 @@
     <section class="k-card outils-carte" data-testid="outil-disque">
       <div class="outils-carte-tete">
         <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="7" width="22" height="14" rx="3" fill="#f5f5f5" stroke="#616161"/><circle cx="20" cy="14" r="1.6" fill="#616161"/></svg>
-        <div><h2>Disque K-Docs</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">Le fonds dans l’Explorateur Windows (M:\)</div></div>
+        <div><h2>Disque K-Docs</h2><div class="kg-c-var-kg-text-2 kg-fs-12px">{{ 'Le fonds dans l’Explorateur Windows (M:)' }}</div></div>
         <span class="outils-etat">En préparation</span>
       </div>
       <p class="kg-m-0">Parcourir les dossiers de la GED comme un lecteur réseau, avec les mêmes droits, et emporter des dossiers hors ligne, chiffrés.</p>

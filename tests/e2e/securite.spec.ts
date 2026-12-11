@@ -62,4 +62,11 @@ test('menu du compte : « Outils du poste » mène à la page des outils à inst
   await expect(lien).toContainText('Outils du poste');
   await lien.click();
   await expect(page).toHaveURL(/\/reglages\/appareils$/);
+  // Ce qu'on LIT : les trois outils, leurs vrais sous-titres (un garde-fou les remplaçait par
+  // « non configuré ») et aucune classe Bootstrap orpheline qui rendrait la page en HTML brut.
+  for (const outil of ['outil-office', 'outil-disque', 'outil-extension']) await expect(page.getByTestId(outil)).toBeVisible();
+  await expect(page.getByTestId('outil-office')).toContainText('Windows 10');
+  await expect(page.getByTestId('outil-disque')).toContainText('Explorateur Windows');
+  await expect(page.locator('main')).not.toContainText('non configuré');
+  expect(await page.locator('main .card, main .btn, main .alert').count(), 'aucune classe Bootstrap').toBe(0);
 });
