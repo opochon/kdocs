@@ -1197,9 +1197,15 @@
       nomDossier.append(lienDossier);
       const dateDossier = document.createElement('span');
       dateDossier.setAttribute('data-colonne', 'date');
+      // Vraie icône de dossier (tracé SVG), pas un emoji : selon la police du poste, « 📁 »
+      // s'affichait en carré vide. Même famille visuelle que l'arbre de la bibliothèque.
       const iconeDossier = document.createElement('span');
-      iconeDossier.textContent = '📁';
+      iconeDossier.className = 'kg-icone-dossier';
+      iconeDossier.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" '
+        + 'stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
+        + '<path d="M1.5 4h4.5l1.5 1.5h7v7.5h-13z"/></svg>';
       iconeDossier.setAttribute('aria-hidden', 'true');
+      iconeDossier.setAttribute('data-testid', 'icone-dossier');
       const emetteurDossier = document.createElement('span');
       const typeDossier = document.createElement('span');
       typeDossier.className = 'kg-fs-12px kg-c-var-kg-text-2';

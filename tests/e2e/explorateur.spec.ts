@@ -667,6 +667,13 @@ test('bibliothèque : « + » réel, icônes, actions de sélection contextuelle
   mkdirSync(`${dossierMenu}/Sous-dossier`, { recursive: true });
   await ouvrirListe(page);
 
+  // 12b) La ligne d'un dossier porte une VRAIE icône (tracé SVG), jamais un emoji qui s'affiche
+  // en carré vide selon la police du poste.
+  const premiereLigneDossier = page.locator('.ligne-dossier').first();
+  await expect(premiereLigneDossier).toBeVisible();
+  await expect(premiereLigneDossier.getByTestId('icone-dossier')).toHaveCount(1);
+  await expect(premiereLigneDossier.getByTestId('icone-dossier').locator('svg')).toHaveCount(1);
+
   // a) Le « + » ouvre le dialogue de création, il ne renvoie plus vers un ancien écran.
   await page.getByTestId('arbre-nouveau-dossier').click();
   const dialogue = page.getByTestId('dossier-dialogue');
@@ -678,7 +685,8 @@ test('bibliothèque : « + » réel, icônes, actions de sélection contextuelle
   // b) Chaque commande visible porte une icône ET son libellé.
   const commandes = page.getByTestId('commandes-bibliotheque');
   for (const testid of ['documents-vue-tous', 'documents-filtres-effacer', 'action-enregistrer-vue',
-    'action-colonnes-menu', 'documents-renommer-administration', 'documents-nouveau-dossier-commande']) {
+    'action-colonnes-menu', 'documents-renommer-administration', 'documents-nouveau-dossier-commande',
+    'partager-copier']) {
     const commande = commandes.getByTestId(testid);
     await expect(commande).toBeVisible();
     await expect(commande.locator('svg')).toHaveCount(1);
