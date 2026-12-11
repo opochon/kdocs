@@ -641,7 +641,10 @@
     if (!barreSelection) {
       barreSelection = document.createElement('div');
       barreSelection.dataset.client = '1';
-      barreSelection.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid #e0e0e0;background:#ebf3fc';
+      // Deux rangées au plus à 1280 px : compteur + formulaire de masse sur la première, les sept
+      // actions de la sélection + « Annuler » sur la seconde. Sans cette compacité, la barre montait à
+      // 110 px (trois rangées), mesuré par `explorateur.spec.ts`.
+      barreSelection.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:6px 10px;border-bottom:1px solid #e0e0e0;background:#ebf3fc';
       if (barre && barre.parentElement) barre.parentElement.insertBefore(barreSelection, barre.nextSibling);
       else racine.appendChild(barreSelection);
     }
@@ -650,12 +653,12 @@
     barreSelection.innerHTML = '';
     const compte = document.createElement('span');
     compte.setAttribute('data-testid', 'documents-selection');
-    compte.style.cssText = 'font-weight:600;color:#115ea3;padding:0 8px';
+    compte.style.cssText = 'font-weight:600;font-size:12px;color:#115ea3;padding:0 6px';
     compte.textContent = total + ' document' + (total > 1 ? 's' : '') + ' sélectionné' + (total > 1 ? 's' : '');
     barreSelection.appendChild(compte);
     const confirmation = document.createElement('span');
     confirmation.setAttribute('data-testid', 'masse-confirmation');
-    confirmation.style.cssText = 'font-weight:600;padding:0 8px';
+    confirmation.style.cssText = 'font-weight:600;font-size:12px;padding:0 6px';
     confirmation.textContent = total + ' document' + (total > 1 ? 's' : '');
     barreSelection.appendChild(confirmation);
 
@@ -663,7 +666,7 @@
     formulaireMasse.method = 'post';
     formulaireMasse.action = '/bibliotheque/masse';
     formulaireMasse.setAttribute('data-testid', 'barre-masse');
-    formulaireMasse.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0';
+    formulaireMasse.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0';
     const csrfMasse = document.querySelector('meta[name="ged-csrf"]');
     const jetonMasse = document.createElement('input');
     jetonMasse.type = 'hidden';
@@ -678,6 +681,7 @@
     actionMasse.name = 'action';
     actionMasse.setAttribute('data-testid', 'masse-action');
     actionMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    actionMasse.style.maxWidth = '150px';
     for (const [valeur, libelle] of [['type', 'Changer le type'], ['emetteur', 'Changer l’émetteur'], ['dossier', 'Déplacer vers un dossier'], ['etiquettes_ajouter', 'Ajouter des étiquettes'], ['etiquettes_retirer', 'Retirer des étiquettes']]) {
       const option = document.createElement('option');
       option.value = valeur;
@@ -690,6 +694,7 @@
     typeMasse.name = 'masse_type';
     typeMasse.setAttribute('data-testid', 'masse-type');
     typeMasse.className = 'kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-4px';
+    typeMasse.style.maxWidth = '170px';
     for (const type of (Array.isArray(meta.types) ? meta.types : [])) {
       const option = document.createElement('option');
       option.value = type;
@@ -756,10 +761,13 @@
       }
     });
     barreSelection.appendChild(formulaireMasse);
-    for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer vers…', 'documents-deplacer'], ['Classer…', 'documents-classer'], ['Renommer', 'documents-renommer'], ['Mettre à la corbeille', 'documents-supprimer']]) {
+    for (const [label, testid] of [['Ouvrir', 'documents-ouvrir'], ['Partager', 'documents-partager'], ['Télécharger', 'documents-telecharger'], ['Déplacer', 'documents-deplacer'], ['Classer', 'documents-classer'], ['Renommer', 'documents-renommer'], ['Corbeille', 'documents-supprimer']]) {
       const bouton = document.createElement('button');
       bouton.type = 'button';
       bouton.className = 'k-btn';
+      // Libellés courts et boutons compacts : la barre de sélection tient en DEUX rangées à 1280 px.
+      // « Déplacer vers… » et « Mettre à la corbeille » allongeaient la rangée jusqu'à une troisième.
+      bouton.style.cssText = 'height:28px;padding:0 8px;font-size:12px';
       bouton.textContent = label;
       bouton.setAttribute('data-testid', testid);
       // Renommer ne s'applique qu'à UNE pièce : le refus est visible (bouton désactivé), jamais muet.
@@ -776,7 +784,7 @@
     annulerSelection.textContent = 'Annuler la sélection';
     annulerSelection.setAttribute('data-testid', 'selection-annuler');
     annulerSelection.setAttribute('data-selection-annuler', '');
-    annulerSelection.style.cssText = 'margin-left:auto;border:1px solid #0f6cbd;color:#0f6cbd';
+    annulerSelection.style.cssText = 'margin-left:auto;border:1px solid #0f6cbd;color:#0f6cbd;height:28px;padding:0 8px;font-size:12px';
     annulerSelection.addEventListener('click', () => {
       selection.clear();
       for (const ccase of cases) ccase.checked = false;
