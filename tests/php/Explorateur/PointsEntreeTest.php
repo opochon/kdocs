@@ -284,6 +284,25 @@ final class PointsEntreeTest extends TestCase
     }
 
     /**
+     * Constat 3 : un fichier supprimé hors GED ne doit plus répondre « aucun document ne porte
+     * l'identifiant » — la ligne d'index reste, datée absente, et ses versions sont récupérables.
+     */
+    public function testUnDocumentDisparuDuFondsEstNommeAvecSesVersions(): void
+    {
+        $ids = $this->semerCorpusDeBase();
+        $id = $ids['facture1'];
+        $this->pdo()->prepare('UPDATE documents SET absent_depuis = NOW() WHERE id = ?')->execute([$id]);
+
+        [$code, $corps] = $this->get('/documents/' . $id);
+
+        self::assertSame(200, $code, $corps);
+        self::assertStringContainsString('data-testid="document-absent"', $corps);
+        self::assertStringContainsString('Fichier disparu du serveur de fichiers', $corps);
+        self::assertStringContainsString('Facture F-001', $corps, 'le titre du document disparu est nommé');
+        self::assertStringContainsString('document-absent-version-', $corps, 'la version conservée est téléchargeable');
+    }
+
+    /**
      * @param list<array{valeur:string|int, compte:int}> $facette
      */
     private function compteFacette(array $facette, string|int $valeur): int

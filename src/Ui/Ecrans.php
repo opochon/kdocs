@@ -178,6 +178,15 @@ final class Ecrans
         }
 
         if ($reel === null) {
+            // Fichier disparu du serveur de fichiers (constat 3) : le document n'est pas supprimé de
+            // l'index, il est DATÉ absent. On le nomme et on donne accès à ses versions, au lieu du
+            // faux « aucun document ne porte l'identifiant ». Un compte sans lecture du dossier
+            // obtient le même 404 qu'un identifiant inconnu : rien ne trahit son existence.
+            $absent = $this->documentAbsent($req, $id);
+            if ($absent !== null) {
+                return $this->vue->rendre($rep, 'pages/document-absent.twig', $absent, 200);
+            }
+
             return $this->vue->rendre($rep, 'erreur.twig', [
                 'code' => 404,
                 'etape' => 'GET /documents/' . $id,
@@ -835,6 +844,85 @@ final class Ecrans
         }
 
         return $aide;
+    }
+
+    /**
+     * Fiche nommée d'un document dont le FICHIER a disparu du serveur de fichiers (constat 3) : le
+     * dossier fait foi, mais l'index garde la ligne et ses versions. Rend null si la ligne n'existe
+     * pas, si elle est à la corbeille, ou si le compte n'a pas la lecture du dossier (même 404 qu'un
+     * identifiant inconnu : aucune confirmation d'existence).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function documentAbsent(Requete $req, int $id): ?array
+    {
+        if ($id < 1) {
+            return null;
+        }
+        try {
+            $config = new \Ged\Config(dirname(__DIR__, 2));
+            $pdo = \Ged\Base::pdo($config);
+            $requete = $pdo->prepare('SELECT id, titre, chemin_relatif, absent_depuis FROM documents'
+                . ' WHERE id = ? AND supprime_le IS NULL AND absent_depuis IS NOT NULL');
+            $requete->execute([$id]);
+            $ligne = $requete->fetch();
+            if (!is_array($ligne)) {
+                return null;
+            }
+            $session = $req->getAttribute('ged.session');
+            $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
+            $administrateur = is_array($session) && in_array('*', array_values(array_map('strval', (array) ($session['permissions'] ?? []))), true);
+            if ($compte !== null && !$administrateur) {
+                $chemin = trim(str_replace('\\', '/', (string) $ligne['chemin_relatif']), '/');
+                $droits = new \Ged\Securite\DroitsDossiers($pdo);
+                $dossierChemin = $chemin === '' ? '' : str_replace('\\', '/', dirname($chemin));
+                if ($dossierChemin === '.' || $dossierChemin === '/') {
+                    $dossierChemin = '';
+                }
+                $dossier = $droits->dossierPourChemin($dossierChemin);
+                if ($dossier === null || !$droits->autorise($compte, $dossier, 'lire')) {
+                    return null;
+                }
+            }
+            $versions = $pdo->prepare('SELECT numero, nom_archive, taille, cree_le FROM document_versions'
+                . ' WHERE document_id = ? ORDER BY numero DESC');
+            $versions->execute([$id]);
+            $lignes = [];
+            foreach ($versions->fetchAll(\PDO::FETCH_ASSOC) as $version) {
+                $lignes[] = [
+                    'numero' => (int) $version['numero'],
+                    'date' => (string) $version['cree_le'],
+                    'taille' => (int) $version['taille'],
+                    'url' => '/documents/' . $id . '/versions/' . (int) $version['numero'] . '/fichier',
+                ];
+            }
+
+            return [
+                'id' => (int) $ligne['id'],
+                'titre' => (string) $ligne['titre'],
+                'chemin' => (string) $ligne['chemin_relatif'],
+                'absent_depuis' => self::dateLisible((string) $ligne['absent_depuis']),
+                'versions' => $lignes,
+            ];
+        } catch (\Throwable $e) {
+            error_log(sprintf('[GEDv2 document] fiche du disparu %d indisponible : %s', $id, $e->getMessage()));
+
+            return null;
+        }
+    }
+
+    /** `2026-12-11 10:21:08` → `11.12.2026 à 10:21` ; une valeur illisible est rendue telle quelle. */
+    private static function dateLisible(string $date): string
+    {
+        $date = trim($date);
+        if ($date === '') {
+            return '—';
+        }
+        try {
+            return (new \DateTimeImmutable($date))->format('d.m.Y à H:i');
+        } catch (\Throwable) {
+            return $date;
+        }
     }
 
     /**

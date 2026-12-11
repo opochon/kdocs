@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fichier disparu · {{ produit.nom }}</title>
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+</head>
+<body class="kg-bg-var-kg-surface-3">
+<main class="kg-d-flex kg-items-center kg-justify-center kg-minh-100vh kg-p-16px">
+  <section class="kg-card kg-card--pad kg-w-560px kg-maxw-100p" data-testid="document-absent">
+    <h1 class="kg-m-0 kg-fs-22px">Fichier disparu du serveur de fichiers</h1>
+    <p class="kg-muted" data-testid="document-absent-titre">{{ titre }}</p>
+    <p class="kg-alerte kg-alerte--erreur" data-testid="document-absent-cause">
+      Supprimé le {{ absent_depuis }} dans « {{ chemin }} ». Le document et ses versions sont conservés
+      dans la GED : rien n'est perdu.
+    </p>
+    {% if versions is not empty %}
+      <h2 class="kg-fs-16px kg-mt-12px">Dernières versions conservées</h2>
+      <ul class="kg-m-0 kg-p-0" style="list-style:none">
+        {% for version in versions %}
+          <li class="kg-d-flex kg-items-center kg-gap-8px kg-p-6px-0 kg-border-b-1px-solid-var-kg-border">
+            <span>Version {{ version.numero }}</span>
+            <span class="kg-muted kg-fs-12px">{{ version.date }}</span>
+            <a class="kg-btn kg-ml-auto" href="{{ version.url }}" data-testid="document-absent-version-{{ version.numero }}">Télécharger</a>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="kg-fs-12px kg-c-var-kg-text-2">
+        La première version listée est la plus récente. Pour remettre le fichier dans le fonds,
+        utilisez « Instantanés › Revenir à un instant » ou déposez-le à nouveau.
+      </p>
+    {% else %}
+      <p class="kg-muted" data-testid="document-absent-sans-version">Aucune version n'est encore archivée pour ce document.</p>
+    {% endif %}
+    <p class="kg-m-0"><a class="kg-btn kg-btn--pri" href="/documents" data-testid="document-absent-retour">Retour aux documents</a></p>
+  </section>
+</main>
+</body>
+</html>
