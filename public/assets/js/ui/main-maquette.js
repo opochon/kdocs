@@ -1128,6 +1128,44 @@
     }
   }
 
+  // Tuiles de DOSSIERS (mode Vignettes, 11.12) : mêmes sous-dossiers que les lignes de la Liste, en tête de
+  // la grille. Sans elles, un dossier qui ne contient que des sous-dossiers paraissait vide en Vignettes.
+  const grilleTuiles = racine.querySelector('.kg-tiles-grid');
+  if (grilleTuiles && arbreDossiers) {
+    const prefixeTuiles = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
+    const vus = new Set();
+    const fragmentTuiles = document.createDocumentFragment();
+    for (const noeud of arbreDossiers.querySelectorAll('[role="treeitem"]')) {
+      const chemin = noeud.getAttribute('data-chemin') || '';
+      if (chemin === '' || chemin === dossierCourantLignes || !chemin.startsWith(prefixeTuiles)) continue;
+      const reste = chemin.slice(prefixeTuiles.length);
+      if (reste === '' || reste.includes('/') || vus.has(chemin)) continue;
+      vus.add(chemin);
+      const libelle = noeud.getAttribute('data-libelle') || reste;
+      const compte = Number.parseInt((noeud.lastElementChild && noeud.lastElementChild.textContent) || '', 10);
+      const tuile = document.createElement('a');
+      tuile.className = 'kg-tile tuile-dossier';
+      tuile.href = '/documents?dossier=' + encodeURIComponent(chemin);
+      tuile.title = libelle;
+      tuile.setAttribute('data-chemin', chemin);
+      tuile.setAttribute('data-testid', 'tuile-dossier-' + chemin.replace(/\//g, '-'));
+      tuile.innerHTML = '<svg width="56" height="56" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg>';
+      const nom = document.createElement('span');
+      nom.className = 'tuile-dossier-nom';
+      nom.textContent = libelle;
+      const detail = document.createElement('span');
+      detail.className = 'tuile-dossier-compte';
+      detail.textContent = Number.isFinite(compte) ? `${compte} document${compte > 1 ? 's' : ''}` : 'Dossier';
+      tuile.append(nom, detail);
+      tuile.addEventListener('click', (evenement) => {
+        evenement.preventDefault();
+        naviguer({}, { dossier: chemin, doc: null, sel: null, q: null });
+      });
+      fragmentTuiles.appendChild(tuile);
+    }
+    if (fragmentTuiles.childElementCount > 0) grilleTuiles.insertBefore(fragmentTuiles, grilleTuiles.firstChild);
+  }
+
   const vide = racine.querySelector('[role="grid"]');
   if (vide && lignes.length === 0) {
     const message = document.createElement('div');

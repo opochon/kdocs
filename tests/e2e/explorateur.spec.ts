@@ -237,6 +237,24 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
     expect(Math.abs(await gauche(ligneRacine.locator('a.nom-lien')) - await gauche(enteteNom)), 'nom du dossier sous « Nom »').toBeLessThan(48);
     expect(Math.abs(await gauche(typeDossier) - await gauche(enteteType)), '« Dossier » sous « Type »').toBeLessThan(24);
 
+    // VIGNETTES (11.12) : le dossier a aussi sa tuile, et aucune case ne déborde du contenu (une case de
+    // vignette sans parent positionné recouvrait le logo).
+    await page.goto('/documents?affichage=vignettes');
+    const tuile = page.getByTestId(`tuile-dossier-${DOSSIER_ARBRE}`);
+    await expect(tuile, 'tuile du dossier en mode Vignettes').toBeVisible();
+    await expect(tuile).toContainText('E2E Arbre Bibliotheque');
+    const logo = await page.getByTestId('logo-accueil').boundingBox();
+    const casesSurLeLogo = await page.$$eval('.vignette-cadre input[type="checkbox"]', (cases, l) => cases.filter((c) => {
+      const b = c.getBoundingClientRect();
+      return l !== null && b.left < l.x + l.width && b.top < l.y + l.height;
+    }).length, logo);
+    expect(casesSurLeLogo, 'aucune case de vignette sur le logo').toBe(0);
+    await tuile.click();
+    await page.waitForLoadState('load');
+    expect(new URL(page.url()).searchParams.get('dossier')).toBe(DOSSIER_ARBRE);
+    await page.goto('/documents?affichage=liste');
+    await expect(ligneRacine).toBeVisible();
+
     // Le nœud de l'arbre se déplie par son chevron : l'enfant est déjà chargé (rendu serveur).
     const noeud = page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(noeud).toBeVisible();
