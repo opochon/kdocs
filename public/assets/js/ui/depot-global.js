@@ -409,9 +409,9 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
         : 'Déjà en cours de traitement dans la GED';
       rendrePanneau();
       const choix = await demanderDoublon(fichier, resultat);
-      // Contenu IDENTIQUE : une nouvelle version ne changerait rien. On ouvre l'original (rien n'est importÃ©).
+      // Contenu IDENTIQUE : une nouvelle version ne changerait rien. On ouvre l'original (rien n'est importé).
       if (choix === 'ouvrir' && resultat.document && resultat.document.id) {
-        majEnvoi(envoi, { statut: 'ignore', detail: 'DÃ©jÃ  dans la GED : ouverture de lâ€™original', progression: 100 });
+        majEnvoi(envoi, { statut: 'ignore', detail: 'Déjà dans la GED : ouverture de l’original', progression: 100 });
         window.location.assign(`/documents/${Number(resultat.document.id)}`);
         return;
       }

@@ -90,7 +90,7 @@ final class Rail
             ['id' => 'explorateur', 'libelle' => 'Documents', 'icone' => 'biblio', 'url' => '/documents', 'compte' => null],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
-            // Lot ged-mfiles-espace-1 : espace personnel (favoris et rÃ©cemment consultÃ©s).
+            // Lot ged-mfiles-espace-1 : espace personnel (favoris et récemment consultés).
             ['id' => 'favoris', 'libelle' => 'Mon espace', 'icone' => 'favori', 'url' => '/favoris', 'compte' => null],
             ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => $this->compteWorkflows()],
             ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille', 'compte' => null],
