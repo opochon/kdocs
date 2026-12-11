@@ -46,9 +46,6 @@ final class Regles
 
     /** Sous-cas dont le libellé désigne la pièce, même si une colonne OCR cite un autre type. */
     private const INDICES_PRECIS = [
-        // Un grand livre est un état comptable interne, pas une facture : le mot « facture » des
-        // colonnes ne doit pas le typer. Le libellé exact passe avant tous les autres indices.
-        'Autre' => ['extrait du grand livre', 'extrait de grand livre', 'grand livre'],
         'Facture' => ['facture veterinaire', 'facture vétérinaire'],
         // Une confirmation de commande passe AVANT le contrat : les conditions générales de vente
         // qui l'accompagnent citent « conditions generales de vente » sans faire de la pièce un
@@ -395,6 +392,12 @@ final class Regles
             }
         }
         $entete = self::zoneEntete($texte);
+        // Un grand livre est un état comptable interne, pas une facture : le mot « facture » de ses
+        // colonnes ne le type pas. La mention doit être un TITRE court (première ligne), jamais une
+        // phrase de décision qui cite « le grand livre de la société… ».
+        if (self::estGrandLivre($texte)) {
+            return ['type' => 'Autre', 'preuve' => 'grand livre', 'confiance' => self::CONF_FORTE];
+        }
         // Un relevé bancaire se reconnaît à ses marques (IBAN, solde, période, compte), pas seulement
         // au mot « relevé » : une banque peut titrer « Votre compte en un coup d'œil ».
         $bancaire = self::releveBancaire($entete);
@@ -1879,9 +1882,17 @@ final class Regles
     {
         foreach (preg_split('/\R/u', mb_substr($texte, 0, 2000)) ?: [] as $ligne) {
             $ligne = self::normaliser($ligne);
-            if ($ligne !== '') {
-                return preg_match('/\b(?:extrait (?:du|de) )?grand livre\b/u', $ligne) === 1;
+            if ($ligne === '') {
+                continue;
             }
+            // Un TITRE de grand livre est court et commence par la mention ; une phrase de décision
+            // qui cite « le Grand livre de la société … » au milieu d'une longue ligne n'en est pas un.
+            if (mb_strlen($ligne) > 150) {
+                return false;
+            }
+            $position = preg_match('/\b(?:extrait (?:du|de) )?grand livre\b/u', $ligne, $trouve, PREG_OFFSET_CAPTURE);
+
+            return $position === 1 && (int) $trouve[0][1] <= 60;
         }
 
         return false;

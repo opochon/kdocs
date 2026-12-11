@@ -148,6 +148,20 @@ final class EnteteDocumentTest extends TestCase
         self::assertSame('Autre', Regles::typeEtPreuve($texte)['type'] ?? null, 'un grand livre n’est pas une facture');
     }
 
+    /**
+     * Une DÉCISION qui cite « le Grand livre de la société … » au milieu d'une phrase n'est pas un
+     * grand livre : la mention ne vaut que comme TITRE court (première ligne).
+     */
+    public function testUneDecisionQuiCiteUnGrandLivreNEstPasUnGrandLivre(): void
+    {
+        $texte = "- 11 associé de la société Karbonic Fictif Sàrl ressortant des bouclements déposés n'est pas très élevé. "
+            . "Il n'est dès lors pas donné suite à la réquisition portant sur la production du Grand livre de la société "
+            . "Karbonic Fictif Sàrl pour les années 2020 à 2023.\n\n26. Les charges de l'époux se déterminent comme suit.\n";
+
+        self::assertFalse(Regles::estGrandLivre($texte));
+        self::assertNotSame('Autre', Regles::typeEtPreuve($texte)['type'] ?? null);
+    }
+
     public function testLEmetteurRecolleUneRaisonSocialeCoupeeParLesColonnesDeLEnTete(): void
     {
         $entete = new EnteteDocument();
