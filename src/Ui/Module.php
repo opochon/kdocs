@@ -158,8 +158,11 @@ final class Module
                     throw new \RuntimeException($resultatValidation->message());
                 }
                 $atraiter = ATraiter::depuisRacine($config->racine(), self::compte($req), self::administrateur($req));
-                $atraiter->valider((int) $args['id'], $corps, $auteur);
+                // « Et suivant » se calcule AVANT la validation : après, la pièce a quitté la file et
+                // `suivant()` ne la trouvait plus, si bien que l'écran revenait à la PREMIÈRE pièce
+                // (constat 8 : une pièce bloquée en tête arrêtait la chaîne).
                 $suivant = $atraiter->suivant((int) $args['id']);
+                $atraiter->valider((int) $args['id'], $corps, $auteur);
             } catch (Throwable $e) {
                 return $vue->rendre($rep, 'erreur.twig', [
                     'code' => 422,

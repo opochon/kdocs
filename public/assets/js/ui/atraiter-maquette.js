@@ -20,6 +20,30 @@ if (racine) {
   const $ = (sel, r = document) => r.querySelector(sel);
   const $$ = (sel, r = document) => [...r.querySelectorAll(sel)];
 
+  /**
+   * Premier champ qui EMPÊCHE la validation, dans l'ordre où l'utilisateur le rencontre. Les deux
+   * exceptions explicites (émetteur inconnu, sans date) lèvent leur champ obligatoire : c'est le
+   * serveur qui les accepte et les trace, jamais une bulle du navigateur.
+   */
+  const premierChampManquant = (formulaire) => {
+    const exception = (testid) => {
+      const case_ = formulaire.querySelector('[data-testid="' + testid + '"]');
+      return case_ instanceof HTMLInputElement && case_.checked;
+    };
+    const champ = (testid) => {
+      const element = formulaire.querySelector('[data-testid="' + testid + '"]');
+      return element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? element : null;
+    };
+    const type = champ('champ-type');
+    if (type && type.value.trim() === '') return type;
+    const emetteur = champ('champ-emetteur');
+    if (emetteur && emetteur.value.trim() === '' && !exception('exception-emetteur-inconnu')) return emetteur;
+    const date = champ('champ-date');
+    if (date && date.value.trim() === '' && !exception('exception-sans-date')) return date;
+
+    return null;
+  };
+
   // Le résumé porte l'état du contrôle, comme la ligne compacte de l'ancien écran mobile.
   const resume = $('[data-testid="resume-proposition"]');
   if (resume && !/à contrôler/i.test(resume.textContent || '')) {
@@ -35,10 +59,44 @@ if (racine) {
     corriger.dataset.testid = 'action-corriger';
     corriger.textContent = 'Corriger';
     corriger.addEventListener('click', () => {
-      const premier = $('[data-testid="champ-type"]');
-      if (premier instanceof HTMLElement) premier.focus();
+      // Constat 8 : « Corriger » amenait au TYPE et le volet défilait jusqu'en bas, cachant
+      // « Valider ». On ouvre directement le premier champ qui BLOQUE la validation, sans perdre
+      // les boutons (rendus collants juste après).
+      const incomplet = premierChampManquant(formulaireValidation);
+      if (incomplet instanceof HTMLElement) {
+        incomplet.focus({ preventScroll: false });
+        incomplet.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
     });
     formulaireValidation.prepend(corriger);
+
+    // Barre d'actions COLLANTE en haut du volet : après une correction, « Valider et suivant » reste
+    // visible quel que soit le défilement (exigence d'Olivier : jamais besoin de défiler).
+    const actions = formulaireValidation.querySelector('.kg-atraiter-actions');
+    if (actions instanceof HTMLElement) {
+      actions.style.cssText += ';position:sticky;top:0;z-index:2;background:var(--kg-surface,#fff);'
+        + 'padding:6px 0;border-bottom:1px solid var(--kg-border,#e0e0e0)';
+    }
+
+    // Validation en FRANÇAIS, jamais la bulle native du navigateur : on nomme le champ qui manque,
+    // on l'ouvre et on laisse l'utilisateur cocher l'exception quand elle existe.
+    formulaireValidation.setAttribute('novalidate', '');
+    formulaireValidation.addEventListener('submit', (evenement) => {
+      const manquant = premierChampManquant(formulaireValidation);
+      if (manquant === null) return;
+      evenement.preventDefault();
+      const refus = formulaireValidation.querySelector('[data-testid="refus-validation"]');
+      if (refus instanceof HTMLElement) {
+        refus.textContent = manquant.dataset.testid === 'champ-emetteur'
+          ? 'Indiquez l’émetteur, ou cochez « Émetteur inconnu » juste en dessous.'
+          : (manquant.dataset.testid === 'champ-date'
+            ? 'Indiquez la date du document, ou cochez « Sans date » juste en dessous.'
+            : 'Choisissez un type avant de valider.');
+        refus.hidden = false;
+      }
+      manquant.focus();
+      manquant.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   }
 
   // Au téléphone, la file est un compteur replié (comme l'ancien écran), pas une colonne fixe.
@@ -100,6 +158,12 @@ if (racine) {
 
   for (const ligne of $$('[data-testid^="file-item-"]')) {
     ligne.addEventListener('click', () => navigation(ligne.dataset.url || ''));
+  }
+  // La file de gauche doit montrer la pièce OUVERTE (constat 8 : `?doc=139` ouvert mais invisible
+  // dans la liste). `block: nearest` ne déplace que le conteneur qui défile, pas la page.
+  const ligneCourante = $('[data-testid^="file-item-"][aria-current="true"]');
+  if (ligneCourante) {
+    requestAnimationFrame(() => ligneCourante.scrollIntoView({ block: 'nearest' }));
   }
 
   const cases = $$('[data-testid^="selection-lot-"]');
