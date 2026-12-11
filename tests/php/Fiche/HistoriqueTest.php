@@ -42,6 +42,11 @@ final class HistoriqueTest extends TestCase
         // route pour vérifier que l'historique le lit.
         (new \Ged\Fiche\Extraction($this->config))->ecrireVersionMeta($id, $version, 'alice@exemple.test',
             'Nouvelle version déposée depuis la fiche');
+        // Une version posée par un compte de SERVICE ne doit jamais afficher son identifiant.
+        $versionAuto = $depot->remplacerContenu($id,
+            $this->pieceADeposer('contrat-v3.txt', 'version trois'), 'reclassement-12h15');
+        (new \Ged\Fiche\Extraction($this->config))->ecrireVersionMeta($id, $versionAuto, 'reclassement-12h15',
+            'Reclassement automatique');
         $depot->mettreAJour($id, ['type' => 'Contrat'], 'alice@exemple.test');
 
         $historique = (new Historique($this->config))->pour($id);
@@ -49,9 +54,17 @@ final class HistoriqueTest extends TestCase
         self::assertNotEmpty($historique, 'l’historique doit porter les gestes réels du document');
         $quois = implode(' | ', array_column($historique, 'quoi'));
         self::assertStringContainsString('Version ' . $version . ' enregistrée', $quois, 'chaque version archivée doit être listée');
-        self::assertStringContainsString('par alice@exemple.test', $quois, 'l’auteur de la version est nommé, pas « système »');
+        self::assertStringContainsString('par Alice', $quois, 'l’auteur est un nom de personne, pas un compte brut');
+        self::assertStringNotContainsString('alice@exemple.test', $quois, 'l’identifiant de compte n’est pas affiché');
+        self::assertStringNotContainsString('reclassement-12h15', $quois, 'un compte technique n’est jamais montré');
+        self::assertStringContainsString('Version ' . $versionAuto . ' enregistrée — Reclassement automatique', $quois,
+            'le geste automatique reste lisible, sans son compte de service');
         self::assertStringNotContainsString('v001_', $quois, 'aucun nom d’archive technique à l’écran');
         self::assertStringContainsString('Déplacé de «', $quois, 'le changement de rangement est tracé en langage courant');
+        self::assertStringContainsString('2026 › Facture › Atelier Fictif SA', $quois,
+            'le dossier est lisible avec des séparateurs, pas un chemin de fichier');
+        self::assertStringNotContainsString('2026/Facture', $quois, 'aucun chemin brut à l’écran');
+        self::assertStringNotContainsString('contrat-v2.txt', $quois, 'le nom de fichier interne n’est pas montré');
         self::assertContains('version', array_column($historique, 'nature'));
         self::assertContains('deplacement', array_column($historique, 'nature'));
 

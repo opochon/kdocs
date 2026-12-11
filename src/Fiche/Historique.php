@@ -71,13 +71,15 @@ final class Historique
             . ' FROM document_deplacements WHERE document_id = ?');
         $requete->execute([$idDocument]);
 
-        // Langage courant, jamais de code interne (`mise_a_jour`, `rejeu-ia`…) ni de nom d'archive :
-        // « Déplacé de « X » vers « Y » par Marie ». Le constat 5 de la recette lisait du jargon.
-        return array_map(static function (array $d): array {
+        // Langage courant, jamais de code interne (`mise_a_jour`, `rejeu-ia`…), de chemin brut
+        // (`2024/Facture/…`) ni de nom d'archive : « Déplacé de « 2024 › Facture » vers « … » par
+        // Alice ». Le constat 5 de la recette lisait du jargon et des chemins techniques.
+        return array_map(function (array $d): array {
             $auteur = self::auteurLisible((string) ($d['auteur'] ?? ''));
             $quoi = (string) ($d['cause'] ?? '') === 'restauration'
                 ? 'Version restaurée' . ($auteur === '' ? '' : ' par ' . $auteur)
-                : 'Déplacé de « ' . (string) $d['chemin_avant'] . ' » vers « ' . (string) $d['chemin_apres'] . ' »'
+                : 'Déplacé de « ' . self::dossierLisible((string) $d['chemin_avant']) . ' » vers « '
+                    . self::dossierLisible((string) $d['chemin_apres']) . ' »'
                     . ($auteur === '' ? '' : ' par ' . $auteur);
 
             return [
@@ -133,14 +135,61 @@ final class Historique
         }
     }
 
-    /** Un auteur « système » ou vide n'apprend rien à l'utilisateur : on ne l'affiche pas. */
+    /** @var list<string> Comptes de service : ils n'apprennent rien à l'utilisateur, on ne les affiche pas. */
+    private const AUTEURS_TECHNIQUES = ['systeme', 'système', 'system', 'inconnu', 'inconnue',
+        'ingestion', 'lecture-bureautique', 'reclassement', 'rattrapage', 'tache', 'tâche', 'batch',
+        'cron', 'worker', 'scheduler', 'migration', 'veille', 'installateur', 'api', 'webhook',
+        'serveur', 'agent', 'automate', 'noreply', 'no-reply'];
+
+    /**
+     * Nom de PERSONNE affiché dans l'activité : un identifiant de compte devient un nom lisible
+     * (« alice@exemple.test » → « Alice »), un compte technique n'est jamais montré (la ligne dit
+     * simplement le geste, sans « par reclassement-12h15 »).
+     */
     private static function auteurLisible(string $auteur): string
     {
         $auteur = trim($auteur);
-        if ($auteur === '' || in_array(mb_strtolower($auteur), ['systeme', 'système', 'inconnu'], true)) {
+        $plie = mb_strtolower($auteur, 'UTF-8');
+        if ($auteur === '' || in_array($plie, self::AUTEURS_TECHNIQUES, true)
+            || str_starts_with($plie, 'reclassement-') || str_starts_with($plie, 'tache-')
+            || preg_match('/^(?:svc|service|compte|bot)[-_.:]/u', $plie) === 1) {
             return '';
+        }
+        if (str_contains($auteur, '@')) {
+            $local = trim((string) strstr($auteur, '@', true));
+            $local = trim((string) preg_replace('/[._-]+/u', ' ', $local));
+            if ($local === '') {
+                return '';
+            }
+
+            return mb_convert_case($local, MB_CASE_TITLE, 'UTF-8');
         }
 
         return $auteur;
+    }
+
+    /**
+     * Dossier lisible depuis un chemin de fichier : « 2024/Facture/Acme/facture.pdf » devient
+     * « 2024 › Facture › Acme ». Le nom du fichier n'est jamais montré et aucun chemin brut ne sort.
+     */
+    private static function dossierLisible(string $chemin): string
+    {
+        $morceaux = array_values(array_filter(
+            array_map('trim', explode('/', str_replace('\\', '/', trim($chemin)))),
+            static fn (string $morceau): bool => $morceau !== '',
+        ));
+        if ($morceaux === []) {
+            return '—';
+        }
+        if (count($morceaux) > 1) {
+            array_pop($morceaux);   // le dernier segment est le fichier, pas le dossier
+        } elseif (str_contains($morceaux[0], '.')) {
+            return '—';             // fichier à la racine : il n'y a aucun dossier à nommer
+        }
+        foreach ($morceaux as $index => $morceau) {
+            $morceaux[$index] = trim(str_replace('_', ' ', rawurldecode($morceau)));
+        }
+
+        return implode(' › ', $morceaux);
     }
 }
