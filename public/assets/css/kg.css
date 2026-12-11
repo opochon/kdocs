@@ -1453,7 +1453,7 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 .bilan-import-pied { font-size: var(--kg-fs-xs); color: var(--kg-text-2); border-top: 1px solid var(--kg-border-soft); padding-top: 8px; }
 /* File « Envois » : une ligne par envoi lisible (nom en gras, statut en pastille, detail en dessous).
    Sans ces regles, nom, statut et detail se collaient (« 2 fichiersRecu2 recu(s) »). */
-[data-testid="depot-panneau"] ul { list-style: none; margin: 0; padding: 0; }
+[data-testid="depot-panneau"] ul { list-style: none; margin: 0; padding: 0 14px 4px; }
 .depot-envoi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--kg-border-soft); font-size: var(--kg-fs-sm); }
 .depot-envoi:last-child { border-bottom: 0; }
 .depot-envoi-nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
