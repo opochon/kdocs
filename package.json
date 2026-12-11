@@ -4,6 +4,7 @@
   "description": "Tests d'écran de GEDv2 (Playwright)",
   "scripts": {
     "e2e": "playwright test",
+    "verifier-e2e": "php tools/verifier-e2e.php",
     "audit": "npm audit --omit=dev --audit-level=low",
     "licences": "php tools/banc/licences.php --verifier"
   },

@@ -202,8 +202,13 @@ test('le chiffre « À classer » ouvre Documents avec son filtre', async ({ pag
 
   await lien.click();
 
+  // Le cadre unique sert Documents : l'ancien /explorateur y redirige en gardant le filtre.
   await expect(page).toHaveURL(/\/documents\?statut=a_controler$/);
-  await expect(page.locator('[data-testid^="ligne-"]').first()).toBeVisible({ timeout: 15_000 });
+  const lignes = page.locator('[role="grid"] .k-row');
+  await expect(lignes.first()).toBeVisible({ timeout: 15_000 });
+  const statuts = await lignes.locator('.kg-badge').allTextContents();
+  expect(statuts.length).toBeGreaterThan(0);
+  expect(statuts.every((valeur) => valeur.trim() === 'À contrôler')).toBe(true);
 });
 
 test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', async ({ page }) => {
@@ -216,11 +221,13 @@ test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', as
   const compteur = Number((await lien.locator('span').first().innerText()).trim());
   expect(compteur).toBeGreaterThan(0);
 
-  // Vue transverse : la requête ne porte pas `direct=1` (elle ne se limite pas à la racine).
+  // Vue transverse : Documents liste les pièces de TOUT le fonds (pas seulement celles de la racine).
   await lien.click();
 
   await expect(page).toHaveURL(/\/documents\?tri=date_desc$/);
-  await expect(page.locator('[data-testid^="ligne-"]').first()).toBeVisible({ timeout: 15_000 });
+  const lignes = page.locator('[role="grid"] .k-row').filter({ has: page.locator('input[type="checkbox"]') });
+  await expect(lignes.first()).toBeVisible({ timeout: 15_000 });
+  await expect(lignes).toHaveCount(compteur);
 });
 
 test('les cases d’exception tiennent sur la ligne de leur libellé, dans le widget', async ({ page }) => {

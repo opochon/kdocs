@@ -67,6 +67,22 @@ fonction par les menus et libellés visibles (jamais une URL directe, sauf la co
 capture dans `recette/preuves/personas/<persona>-<geste>.png`. Les verdicts et les temps sont lus par
 la couche 5 de `tools/harness.ps1`.
 
+## Garde-fou : la suite se charge-t-elle EN ENTIER ?
+
+    php tools/verifier-e2e.php        # ou : npm run verifier-e2e
+
+L'étape lance `npx playwright test --list --reporter=json` (aucune base, aucun navigateur) et compare
+le nombre de tests collectés au compte de référence versionné `tests/e2e/compte-reference.json` :
+total, par projet Playwright et par fichier de spec. Elle échoue si la collecte échoue (import cassé,
+syntaxe, configuration) **ou** si un de ces nombres baisse. Le 08.12.2026, la suppression de
+`tools/perf/mesure.mjs` a fait échouer la collecte de plusieurs specs sans que rien ne le signale :
+c'est ce trou que cette étape ferme.
+
+Une hausse est permise ; la référence ne se réécrit que volontairement, et se commite avec le lot qui
+ajoute ou retire des tests :
+
+    php tools/verifier-e2e.php --reference
+
 ## Compte réel du lot ged-socle-reconstruction
 
 `tests/e2e/reconstruction-index.spec.ts` (constat du lot ged-personas) démarre son propre serveur et son

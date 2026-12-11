@@ -29,13 +29,29 @@ final class Module
         $cache = Miniature::dossier($source);
 
         // Écran d'aperçu : le vrai document remplace la page de papier des maquettes quand un fichier existe.
-        $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $vue): Reponse {
+        $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($config, $source, $cache, $vue): Reponse {
             $piece = self::piece($req, $source, $args);
+            // Cadre unique : la page autonome écrit le MÊME <head> (kg.css empreintée, thème, nonce,
+            // attributs du <body>) et le MÊME pied que les autres écrans. Elle demandait encore
+            // bootstrap.min.css, ged.css et bootstrap-ged.css, retirées du produit avec l'ancien
+            // moteur : trois 404 par chargement, qui refusaient aussi le style de la page
+            // (budget-apercu). Aucune seconde feuille n'est introduite ici.
+            $cadre = new \Ged\Ui\Cadre($config->racine());
+            $cadre->definirRequete($req);
+            error_log('DEBUG-APERCU route atteinte');
 
             return $vue->rendre($rep, 'partiels/visionneuse.twig', [
                 'autonome' => true,
                 'piece' => self::vuePiece($piece),
                 'rendu' => self::rendu($piece, $cache),
+                'cadre_tete' => $cadre->tete(rtrim($piece->titre) . ' · Aperçu', [
+                    'ecran' => 'apercu',
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
+                ]),
+                // La visionneuse vit dans le pied : elle lit les `[data-visionneuse]` déjà rendus.
+                'cadre_pied' => $cadre->pied([
+                    'scripts' => '<script src="/assets/js/visionneuse.js" type="module"></script>',
+                ]),
             ]);
         })->add(new Permission());
 

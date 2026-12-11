@@ -119,7 +119,7 @@ final class ConversionPdfA
             // charge). Un second essai borné évite un échec transitoire ; les autres points du
             // contrôle restent décisifs du premier coup.
             $raison = null;
-            for ($essai = 1; $essai <= 2; $essai++) {
+            foreach ([1, 2] as $essai) {
                 @unlink($temporaire);
                 $raison = $this->executer($entree, $temporaire, $definition);
                 if ($raison !== null) {

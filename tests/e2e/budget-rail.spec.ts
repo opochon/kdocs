@@ -142,10 +142,13 @@ test('le rail tient ses budgets : serveur 250 ms, complet 800 ms, premier affich
   }
   // L'empreinte réelle est celle rendue par la page : on vérifie le contrat bout en bout, pas un
   // `?v=` inventé. Un paramètre forgé ne doit jamais ouvrir le cache long (v3-perf, passes 2 et 4).
+  // Cadre unique : la feuille servie est `kg.css` (ged.css, bootstrap et les feuilles des 36 écrans
+  // classiques ont été retirées avec l'ancien moteur). Le contrat vérifié ne change pas : la page
+  // rend l'empreinte du CONTENU, le serveur n'ouvre le cache immuable que pour cette empreinte.
   const page = await request.get(`${base}/connexion`);
   const html = await page.text();
   const version = /\/assets\/css\/kg\.css\?v=([0-9a-f]{12})/.exec(html)?.[1];
-  expect(version, 'la page rend l’empreinte réelle de ged.css').toBeTruthy();
+  expect(version, 'la page rend l’empreinte réelle de kg.css').toBeTruthy();
   const versionnee = await request.get(`${base}/assets/css/kg.css?v=${String(version)}`);
   expect(versionnee.headers()['cache-control'] ?? '').toContain('max-age=31536000');
   const forgee = await request.get(`${base}/assets/css/kg.css?v=123`);
