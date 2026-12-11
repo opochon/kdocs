@@ -227,6 +227,16 @@ test('documents : le nœud de l’arbre se déplie et la ligne du dossier garde 
     await expect(ligneRacine.locator('[data-colonne="date"]')).toHaveText('');
     await expect(ligneRacine.locator('a.nom-lien')).toHaveAttribute('title', 'E2E Arbre Bibliotheque');
 
+    // ALIGNEMENT (11.12) : le nom du dossier est sous « Nom » et « Dossier » sous « Type », que la colonne
+    // « Dossier » soit affichée ou repliée. Les lignes de dossiers arrivent après le repli : une cellule
+    // en trop décalait toute la ligne (nom sous « Émetteur », type sous « Statut »).
+    const gauche = async (l: import('@playwright/test').Locator): Promise<number> => (await l.boundingBox())?.x ?? -1;
+    const enteteNom = page.locator('.kg-liste-entete > span:visible', { hasText: /^\s*Nom\s*$/ }).first();
+    const enteteType = page.locator('.kg-liste-entete > span:visible', { hasText: /^\s*Type\s*$/ }).first();
+    const typeDossier = ligneRacine.locator('span:visible', { hasText: /^Dossier$/ }).last();
+    expect(Math.abs(await gauche(ligneRacine.locator('a.nom-lien')) - await gauche(enteteNom)), 'nom du dossier sous « Nom »').toBeLessThan(48);
+    expect(Math.abs(await gauche(typeDossier) - await gauche(enteteType)), '« Dossier » sous « Type »').toBeLessThan(24);
+
     // Le nœud de l'arbre se déplie par son chevron : l'enfant est déjà chargé (rendu serveur).
     const noeud = page.locator(`[role="treeitem"][data-chemin="${DOSSIER_ARBRE}"]`).first();
     await expect(noeud).toBeVisible();

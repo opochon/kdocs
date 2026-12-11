@@ -1093,6 +1093,9 @@
       dossierParent.setAttribute('data-colonne', 'dossier');
       dossierParent.className = 'kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis';
       dossierParent.textContent = dossierCourantLignes === '' ? '—' : dossierCourantLignes;
+      // La colonne « Dossier » a pu être repliée AVANT l'ajout de ces lignes : même état que l'en-tête,
+      // sinon la ligne de dossier garde une cellule de trop et tout se décale d'une colonne.
+      if (racine.querySelector('[role="grid"]')?.classList.contains('kg-liste--sans-dossier')) dossierParent.hidden = true;
       const nomDossier = document.createElement('span');
       nomDossier.setAttribute('data-colonne', 'titre');
       nomDossier.append(lienDossier);
