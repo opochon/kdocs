@@ -28,6 +28,7 @@ use Ged\Classement\Reclassement;
 use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
+use Ged\Ingestion\TexteBureautique;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Nomenclature;
 
@@ -103,8 +104,15 @@ foreach ($depot->lister() as $ligne) {
     $texte = (string) ($meta['texte'] ?? '');
     if (trim($texte) === '') {
         $absolu = $depot->cheminAbsolu($chemin);
-        $lecture = is_file($absolu) ? $lecteur->lireFichier($absolu) : null;
-        $texte = $lecture !== null ? implode("\f", $lecture) : '';
+        // Un .docx/.xlsx/.odt se lit par le MÊME lecteur que l'ingestion. Sans cela, le reclassement
+        // les déclarait « texte absent » et les laissait à leur ancien chemin (constat 14:20).
+        $extension = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
+        if (in_array($extension, TexteBureautique::EXTENSIONS, true)) {
+            $texte = is_file($absolu) ? (string) (new TexteBureautique())->extraire($absolu) : '';
+        } else {
+            $lecture = is_file($absolu) ? $lecteur->lireFichier($absolu) : null;
+            $texte = $lecture !== null ? implode("\f", $lecture) : '';
+        }
     }
     if (trim($texte) === '') {
         $compte['erreurs']++;

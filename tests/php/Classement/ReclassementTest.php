@@ -153,6 +153,30 @@ final class ReclassementTest extends TestCase
         }
     }
 
+    /**
+     * Constat 14:20 : un .docx sans type était rangé sous « Courrier » et l'année 2022 était inventée.
+     * Sans type, le chemin passe par « A classer » ; sans date lue, par « Sans_date ». Jamais un type
+     * ou une année par défaut.
+     */
+    public function testUnDocumentSansTypeNiDateNePrendNiDossierDeTypeNiAnneeParDefaut(): void
+    {
+        self::assertSame(
+            'Sans_date/A classer/Emetteur_a_identifier/acte.docx',
+            Reclassement::cheminPrevu(
+                ['titre' => 'Acte', 'type' => null, 'emetteur' => null, 'date' => null],
+                '2022/Courrier/acte.docx',
+            ),
+        );
+        self::assertSame(
+            '2025/A classer/Emetteur_a_identifier/acte.docx',
+            Reclassement::cheminPrevu(
+                ['titre' => 'Acte', 'type' => null, 'emetteur' => null, 'date' => '2025-06-01'],
+                '2022/Courrier/acte.docx',
+            ),
+            'l’année vient de la date lue, jamais d’un défaut',
+        );
+    }
+
     public function testCheminPrevuNEcritPasUnDossierDepuisUnePhrase(): void
     {
         self::assertSame(

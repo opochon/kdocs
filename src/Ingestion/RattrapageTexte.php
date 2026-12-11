@@ -21,6 +21,13 @@ use Throwable;
  */
 final class RattrapageTexte
 {
+    /**
+     * Version du lecteur bureautique. Une trace `texte_lecture` SANS ce marqueur vient d'un ancien
+     * lecteur : elle est rejouée UNE fois, puis marquée. Sans cela, les .docx lus « illisibles »
+     * avant l'arrivée du lecteur OOXML restaient invisibles pour toujours.
+     */
+    public const LECTEUR = 'bureautique-1';
+
     private readonly Depot $depot;
 
     public function __construct(Config $config, ?Depot $depot = null)
@@ -64,6 +71,7 @@ final class RattrapageTexte
                     : (in_array($candidat['extension'], ['odt', 'ods', 'odp'], true) ? 'odf' : 'ooxml'),
                 'caracteres' => mb_strlen((string) $texte),
                 'le' => gmdate(DATE_ATOM),
+                'lecteur' => self::LECTEUR,
             ];
             if ($texte === null) {
                 $lecture['raison'] = 'format bureautique non lisible : ' . $candidat['extension'];
@@ -126,8 +134,8 @@ final class RattrapageTexte
             if (trim((string) ($meta['texte'] ?? '')) !== '') {
                 continue;   // déjà lisible : rien à rattraper
             }
-            if (isset($meta['texte_lecture'])) {
-                continue;   // tentative déjà faite (document vide ou format illisible), rien n'a changé
+            if (($meta['texte_lecture']['lecteur'] ?? '') === self::LECTEUR) {
+                continue;   // tentative déjà faite avec le lecteur courant (vide ou illisible)
             }
             $candidats[] = ['id' => (int) ($ligne['id'] ?? 0), 'chemin' => $chemin, 'extension' => $extension];
         }

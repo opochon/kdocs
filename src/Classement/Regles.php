@@ -112,7 +112,10 @@ final class Regles
      */
     private const MOTS_NATURE = ['contrat', 'convention', 'police', 'notice', 'conditions', 'facture', 'decompte',
         'releve', 'attestation', 'decision', 'jugement', 'arret', 'ordonnance', 'confirmation', 'quittance',
-        'recu', 'avis', 'extrait', 'bordereau', 'certificat', 'formulaire'];
+        'recu', 'avis', 'extrait', 'bordereau', 'certificat', 'formulaire',
+        // Intertitres de dossier : « SYNTHÈSE POUR VALIDATION » était lu comme un émetteur par le
+        // lecteur .docx (constat 14:20). Ce sont des têtes de partie, jamais une raison sociale.
+        'synthese', 'sommaire', 'introduction', 'conclusion', 'validation', 'note de service'];
 
     /** Mots d'adresse : une ligne qui en porte un n'est pas un nom d'organisation entier. */
     private const MOTS_ADRESSE = ['rue', 'route', 'avenue', 'chemin', 'place', 'allee', 'quai', 'boulevard',

@@ -298,6 +298,7 @@ final class Pilote
                 : (in_array($extension, ['odt', 'ods', 'odp'], true) ? 'odf' : 'ooxml'),
             'caracteres' => mb_strlen((string) $texte),
             'le' => gmdate(DATE_ATOM),
+            'lecteur' => \Ged\Ingestion\RattrapageTexte::LECTEUR,
         ];
         if ($texte === null) {
             $lecture['raison'] = 'format bureautique non lisible : ' . $extension;

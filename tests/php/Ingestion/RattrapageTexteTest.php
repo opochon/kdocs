@@ -6,6 +6,7 @@ namespace Ged\Tests\Ingestion;
 
 use Ged\Ingestion\RattrapageTexte;
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use Ged\Tests\Socle\SupportCorpus;
 use PHPUnit\Framework\TestCase;
 
@@ -115,5 +116,31 @@ final class RattrapageTexteTest extends TestCase
         self::assertTrue($bilan['simulation']);
         self::assertSame(1, $bilan['relus']);
         self::assertSame('', (string) ($this->meta($chemin)['texte'] ?? ''));
+    }
+
+    public function testUneAncienneTraceIllisibleEstRejoueeUneFoisAvecLeLecteurCourant(): void
+    {
+        // Constat 14:20 : les .docx lus « illisibles » AVANT le lecteur OOXML restaient marqués
+        // pour toujours. Une trace sans marqueur `lecteur` est rejouée une fois, puis datée.
+        $source = $this->pieceADeposer('ancien.docx', '');
+        OfficeFictif::docx($source, '<w:p><w:r><w:t>DÉTERMINATION FICTIVE 2025</w:t></w:r></w:p>');
+        $id = $this->depot->deposer($source, [
+            'titre' => 'Ancienne lecture', 'texte' => '', 'type' => null,
+            'statut' => 'a_controler', 'source' => 'test',
+        ]);
+        $chemin = (string) $this->depot->fiche($id)['chemin_relatif'];
+        $meta = $this->meta($chemin);
+        $meta['texte_lecture'] = ['moteur' => 'aucun', 'caracteres' => 0,
+            'le' => '2026-12-04T10:00:00+00:00', 'raison' => 'format bureautique non lisible : docx'];
+        file_put_contents($this->depot->cheminAbsolu($chemin) . '.meta.json', Fichiers::json($meta, true));
+
+        $bilan = (new RattrapageTexte($this->config))->executer(10);
+
+        self::assertSame(1, $bilan['relus']);
+        $apres = $this->meta($chemin);
+        self::assertStringContainsString('DÉTERMINATION FICTIVE 2025', (string) $apres['texte']);
+        self::assertSame(RattrapageTexte::LECTEUR, $apres['texte_lecture']['lecteur'] ?? '');
+        $second = (new RattrapageTexte($this->config))->executer(10);
+        self::assertSame(0, $second['documents'], 'la nouvelle trace est datée, plus de rejeu');
     }
 }
