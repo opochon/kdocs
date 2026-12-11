@@ -61,6 +61,37 @@ final class DecoupeurInterneTest extends TestCase
         self::assertSame('interne', $pieces[0]['analyse']['decoupe']);
     }
 
+    public function testUnePageBlancheSepareLesPiecesSansEtreConservee(): void
+    {
+        $pdf = $this->pdf(['Facture ALPINA 1001', '', 'Facture BETA 2002']);
+        $pieces = (new DecoupeurInterne())->decouper($pdf, $this->tmp . '/sortie-blanc');
+
+        self::assertCount(2, $pieces, 'la page blanche sépare les deux factures');
+        self::assertSame([1], $pieces[0]['pages']);
+        self::assertSame([3], $pieces[1]['pages'], 'la page blanche n’appartient à aucune pièce');
+        self::assertSame('page blanche', $pieces[1]['analyse']['separateur']);
+    }
+
+    public function testDeuxEnTetesDeFacturesDifferentesSontDeuxPieces(): void
+    {
+        $pdf = $this->pdf(['Facture n° F-2026-001 ALPINA', 'Facture n° F-2026-002 BETA']);
+        $pieces = (new DecoupeurInterne())->decouper($pdf, $this->tmp . '/sortie-entete');
+
+        self::assertCount(2, $pieces, 'un nouvel en-tête de facture ouvre une pièce');
+        self::assertSame([1], $pieces[0]['pages']);
+        self::assertSame([2], $pieces[1]['pages']);
+        self::assertSame('entete', $pieces[1]['analyse']['separateur']);
+    }
+
+    public function testUneSuiteDeLaMemeFactureNEStPasCoupee(): void
+    {
+        $pdf = $this->pdf(['Facture n° F-2026-001 ALPINA', 'Facture n° F-2026-001 ALPINA — page 2']);
+        $pieces = (new DecoupeurInterne())->decouper($pdf, $this->tmp . '/sortie-meme');
+
+        self::assertCount(1, $pieces, 'une suite qui répète la même référence reste une seule pièce');
+        self::assertSame([1, 2], $pieces[0]['pages']);
+    }
+
     protected function tearDown(): void
     {
         foreach (['CMD4_RACINE', 'CMD4_PRODUIT', 'CMD4_PYTHON'] as $cle) {
