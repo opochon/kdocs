@@ -62,21 +62,16 @@ final class FournisseurAppareilsRelies implements Fournisseur
             $appairage = (new CodeAppairage($config))->consommer($this->sessionId($requete));
             $serveur = $this->serveur($config, $requete);
             if ($appairage !== null) {
-                // Le connecteur Rust, quand il est publié, remplace l'agent C# : la commande
-                // affichée est celle du binaire réellement proposé au téléchargement.
-                $commande = $connecteur !== null
-                    ? $agentPoste->commandeConnecteur(
-                        $serveur,
-                        (string) $appairage['code'],
-                        (string) $appairage['verification'],
-                        (string) gethostname(),
-                    )
-                    : $agentPoste->commande(
-                        $serveur,
-                        (string) $appairage['code'],
-                        (string) $appairage['verification'],
-                        (string) gethostname(),
-                    );
+                // Point 16 de la checklist : la commande d'appairage est TOUJOURS celle du
+                // connecteur (`kdocs-connecteur.exe installer --serveur … --code … --verification …`),
+                // le client que « Outils du poste » installe. L'ancien agent C# reste téléchargeable
+                // pour les postes déjà équipés, mais ne dicte plus la commande affichée.
+                $commande = $agentPoste->commandeConnecteur(
+                    $serveur,
+                    (string) $appairage['code'],
+                    (string) $appairage['verification'],
+                    (string) gethostname(),
+                );
             }
         } catch (Throwable $e) {
             // Une base ou un service indisponible est une cause NOMMÉE : l'écran

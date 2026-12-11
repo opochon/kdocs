@@ -89,6 +89,8 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
         self::assertStringContainsString($this->poste, $html, 'le poste réellement appairé est listé');
         self::assertStringContainsString('data-testid="appareils-archive-absente"', $html,
             'un paquet non publié est nommé, jamais un lien mort');
+        self::assertStringContainsString('appareils-maquette.js', $html,
+            'le comportement de copie de la commande est chargé avec l’écran');
     }
 
     public function testLeFournisseurRendLesValeursReellesDuCompte(): void
@@ -164,14 +166,23 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
             $valeurs = $fournisseur->valeurs($requete);
             self::assertIsArray($valeurs['appairage']);
             self::assertSame($code, $valeurs['appairage']['code']);
-            self::assertStringContainsString('installer-agent.ps1', $valeurs['commande']);
-            self::assertStringContainsString('ABC-DEF', $valeurs['commande']);
-            self::assertStringContainsString($code, $valeurs['commande'], 'le code unique est recopié dans la commande');
+            // Point 16 : la commande est celle du CONNECTEUR, avec ses quatre arguments, même
+            // quand aucun binaire n'est publié dans le dossier de distribution du test.
+            self::assertStringStartsWith('kdocs-connecteur.exe installer', $valeurs['commande']);
+            self::assertStringContainsString('--serveur "', $valeurs['commande']);
+            self::assertStringContainsString('--code "' . $code . '"', $valeurs['commande'],
+                'le code unique est recopié dans la commande');
+            self::assertStringContainsString('--verification "ABC-DEF"', $valeurs['commande']);
+            self::assertStringNotContainsString('installer-agent.ps1', $valeurs['commande'],
+                'l’ancien agent C# ne dicte plus la commande d’appairage');
 
             $html = Ecran::depuisRacine($this->racineProjet)->html('AppareilsRelies', $valeurs, $requete);
             self::assertStringContainsString('data-testid="appairage-code"', $html);
             self::assertStringContainsString('data-testid="appairage-verification"', $html);
             self::assertStringContainsString('data-testid="appairage-commande"', $html);
+            self::assertStringContainsString('data-testid="appairage-copier"', $html,
+                'la commande se copie avec un bouton');
+            self::assertStringContainsString('data-copier-commande="appareils-commande"', $html);
             self::assertStringContainsString($code, $html);
 
             $seconde = $fournisseur->valeurs($requete);

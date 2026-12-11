@@ -1480,6 +1480,8 @@ body[data-ecran="explorateur"] .k-tab { height: 36px; }
 .outils-codes dt { color: var(--kg-text-2); font-size: var(--kg-fs-sm); }
 .outils-codes dd { margin: 0; }
 .outils-commande { display: block; padding: 8px 10px; background: var(--kg-surface-3); border: 1px solid var(--kg-border); border-radius: 6px; font-family: var(--kg-mono); font-size: var(--kg-fs-xs); overflow-wrap: anywhere; }
+.outils-commande-ligne { display: flex; align-items: flex-start; gap: 8px; }
+.outils-commande-ligne .outils-commande { flex: 1; min-width: 0; }
 .outils-table { width: 100%; border-collapse: collapse; font-size: var(--kg-fs-sm); }
 .outils-table th, .outils-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--kg-border-soft); }
 .outils-table thead th { color: var(--kg-text-2); font-weight: 600; font-size: var(--kg-fs-xs); }

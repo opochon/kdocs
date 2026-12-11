@@ -463,6 +463,8 @@ final class Ecran
             'Recherche' => '<script src="/assets/js/ui/recherche-maquette.js"></script>'
                 . '<script src="/assets/js/visionneuse.js" type="module"></script>',
             'Partages' => '<script src="/assets/js/ui/partages-maquette.js"></script>',
+            // Point 16 : la commande d'appairage du connecteur se copie en un clic.
+            'AppareilsRelies' => '<script src="/assets/js/ui/appareils-maquette.js"></script>',
             // Lot v5-brancher-admin1 : chaque écran d'administration branche ses gestes
             // (filtres, onglets, volets, menus de ligne) dans SON script.
             // NB (lot v5-e2e-recette) : `$commun` porte déjà Bootstrap et les modules du

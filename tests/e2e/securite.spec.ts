@@ -82,4 +82,8 @@ test('menu du compte : « Outils du poste » mène à la page des outils à inst
   await expect(page.getByTestId('outil-disque')).toContainText('Explorateur Windows');
   await expect(page.locator('main')).not.toContainText('non configuré');
   expect(await page.locator('main .card, main .btn, main .alert').count(), 'aucune classe Bootstrap').toBe(0);
+  // Point 16 : l'appairage est proposé et son bouton Copier est branché par le script de l'écran.
+  await expect(page.getByTestId('appareils-creer-appairage')).toBeVisible();
+  const scripts = await page.locator('script[src]').evaluateAll((noeuds) => noeuds.map((n) => n.getAttribute('src') || ''));
+  expect(scripts.some((src) => src.includes('appareils-maquette.js')), 'script de copie chargé').toBe(true);
 });

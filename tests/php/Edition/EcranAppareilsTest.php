@@ -177,7 +177,10 @@ final class EcranAppareilsTest extends TestCase
         self::assertMatchesRegularExpression('/[a-f0-9]{64}/', $html, 'le code unique est affiché');
         self::assertMatchesRegularExpression('/[2-9A-HJ-NP-Z]{3}-[2-9A-HJ-NP-Z]{3}/', $html, 'le code de vérification est affiché');
         self::assertStringContainsString('data-testid="appairage-commande"', $html);
-        self::assertStringContainsString('installer-agent.ps1', $html);
+        // Point 16 : la commande est celle du connecteur, avec un bouton Copier.
+        self::assertStringContainsString('kdocs-connecteur.exe installer', $html);
+        self::assertStringNotContainsString('installer-agent.ps1', $html);
+        self::assertStringContainsString('data-testid="appairage-copier"', $html);
 
         $seconde = $this->rendre($this->requete('GET', '/reglages/appareils'));
         self::assertStringNotContainsString('data-testid="appairage-code"', $seconde, 'le code n’est affiché qu’une fois');

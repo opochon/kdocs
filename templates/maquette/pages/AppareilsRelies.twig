@@ -84,7 +84,10 @@
       </dl>
       <p class="kg-m-0 kg-c-var-kg-text-2">Le code n’est affiché qu’une fois : il sert à lier ce poste à votre compte.</p>
       <label class="kg-fs-12px kg-c-var-kg-text-2" for="appareils-commande">Commande d’installation</label>
-      <code class="outils-commande" id="appareils-commande" data-testid="appairage-commande">{{ commande }}</code>
+      <div class="outils-commande-ligne">
+        <code class="outils-commande" id="appareils-commande" data-testid="appairage-commande">{{ commande }}</code>
+        <button class="k-btn kg-flex-none" type="button" data-testid="appairage-copier" data-copier-commande="appareils-commande" aria-label="Copier la commande d’appairage">Copier</button>
+      </div>
     {% else %}
       <p class="kg-m-0 kg-c-var-kg-text-2">Un code unique et un code de vérification, à usage unique : le poste se lie à votre compte une seule fois.</p>
       <form method="{{ gestes['appareils.creer-un-code-dappairage'].method|default('post') }}" action="{{ gestes['appareils.creer-un-code-dappairage'].action|default('/reglages/appareils/appairage') }}" class="outils-actions">
