@@ -1,5 +1,5 @@
 /**
- * Dépôt surveillé — gestes de l'écran transposé (lot v5-brancher-admin1).
+ * Dépôt surveillé — gestes de l'écran maquette (lot v5-brancher-admin1).
  *
  * Suspendre / reprendre la veille, ouvrir le réglage d'une source, enregistrer
  * la source et tester maintenant. Les gestes absents du gabarit (relevé complet,

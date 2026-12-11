@@ -308,7 +308,7 @@ test('Bibliothèque : la visionneuse charge le même PDF ingéré et rend la pre
     const debut = Date.now();
     // La base de test est partagée avec les bancs de charge (10 000 documents) : la vue « Factures à
     // payer » borne la liste à ce que l'écran doit afficher, sans changer ce qu'on prouve (l'aperçu).
-    // La Bibliothèque est désormais servie par l'adresse métier /documents (gabarit transposé
+    // La Bibliothèque est désormais servie par l'adresse métier /documents (gabarit de la maquette
     // Main, même visionneuse réelle) ; /explorateur garde l'ancien écran. Même vérification.
     await page.goto(`/documents?vue=${prep.vues.factures}&doc=${prep.ids.pilote}`);
     await expect(page.getByTestId('ecran-documents')).toBeVisible();

@@ -96,7 +96,7 @@ test('recherche : Ctrl+K depuis n’importe quel écran, terme surligné', async
 });
 
 test('fiche : le titre et les champs réels remplacent les valeurs de la maquette', async ({ page }) => {
-  // Le gabarit transposé est généré : ses textes figés sont remplacés par les valeurs du
+  // Le gabarit de la maquette est généré : ses textes figés sont remplacés par les valeurs du
   // fournisseur (data-maquette-fiche) sur les éléments VISIBLES. Document 201 du corpus de test.
   await page.goto('/documents/201');
   await expect(page.locator('main h1')).toHaveText('Facture AN-5001');
@@ -141,7 +141,7 @@ test('partages : l’onglet actif est celui de la source affichée', async ({ pa
   const avecMoi = page.getByTestId('onglet-partages-avec-moi');
   await expect(parMoi).toHaveAttribute('aria-selected', 'true');
   await expect(avecMoi).toHaveAttribute('aria-selected', 'false');
-  // Le soulignement ACTIF se lit au style calculé : le gabarit transposé marque l'onglet par une classe,
+  // Le soulignement ACTIF se lit au style calculé : le gabarit de la maquette marque l'onglet par une classe,
   // pas par une couleur en ligne — les deux onglets doivent donc différer visuellement.
   const bordureActive = await parMoi.evaluate((el) => getComputedStyle(el).borderBottomColor);
   const bordureInactive = await avecMoi.evaluate((el) => getComputedStyle(el).borderBottomColor);

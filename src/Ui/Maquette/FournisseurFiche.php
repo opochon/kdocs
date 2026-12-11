@@ -41,7 +41,7 @@ final class FournisseurFiche implements Fournisseur
      * Métadonnées RÉELLES de l'en-tête et de l'onglet Propriétés (titre, type, date, émetteur,
      * montant, étiquettes, dossier, fichier, archive, pages, statut, extraction, liens, notes).
      *
-     * Le gabarit transposé porte ces textes figés : ces valeurs sortent donc du contrat `renderVals()`
+     * Le gabarit de la maquette porte ces textes figés : ces valeurs sortent donc du contrat `renderVals()`
      * (qui n'a que les clés listées ci-dessus) et sont rendues au script de l'écran, sans jamais
      * retoucher `templates/maquette/pages/Fiche.twig`. Un document inconnu laisse ce tableau vide :
      * le script garde alors les valeurs de la maquette.
@@ -156,7 +156,7 @@ final class FournisseurFiche implements Fournisseur
     /**
      * Métadonnées réelles de l'en-tête et de l'onglet Propriétés. Chaque valeur absente devient
      * « — » (jamais une valeur de la maquette) ; le script de l'écran les pose sur les éléments
-     * visibles du gabarit transposé, qui n'est jamais retouché à la main.
+     * visibles du gabarit de la maquette, qui n'est jamais retouché à la main.
      *
      * @param array<string, mixed> $document
      * @return array<string, mixed>

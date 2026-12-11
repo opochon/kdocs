@@ -2,8 +2,9 @@
 
 > Feuille de route des lots de branchement. Source des clés : `templates/maquette/donnees/<Ecran>.js`
 > (`renderVals()` de la maquette), recopiée en JSON par `node tools/ui/maquette-valeurs.mjs`.
-> Les gabarits Twig sont GÉNÉRÉS par `python tools/ui/transposer.py C:/maquettes-kged/sources templates/maquette` :
-> ils ne se retouchent jamais à la main ; une correction se fait dans la maquette source ou dans le transposeur.
+> **Règle** : les gabarits Twig de `templates/maquette/` sont la SOURCE de l'interface. On les modifie
+> directement ; aucun générateur ne les réécrit (celui qui relisait `C:/maquettes-kged/sources` a été
+> retiré le 11.12.2026). Les maquettes hors dépôt restent une référence de mesure, jamais une source.
 
 ## Règle du contrat
 
@@ -12,7 +13,7 @@ Un fournisseur par écran implémente `Ged\Ui\Maquette\Fournisseur` et rend **ex
 
 **Point de bascule unique** (lot v5-socle-bascule) : la route appelle
 `Ged\Ui\Maquette\Bascule::repondre($rep, $req, '<Ecran>', $config)` **avant** de construire l'ancien écran.
-La méthode rend le gabarit transposé si `Registre::fournisseur('<Ecran>')` existe et que
+La méthode rend le gabarit de la maquette si `Registre::fournisseur('<Ecran>')` existe et que
 `templates/maquette/pages/<Ecran>.twig` est présent ; sinon elle rend `null` et la route continue à
 l'identique. Ajouter un fournisseur au `Registre` suffit donc pour basculer un écran dont la route est
 déjà branchée (`/journaux`, `/corbeille`, `/documents`, `/documents/<id>/conflit`,
@@ -20,8 +21,8 @@ déjà branchée (`/journaux`, `/corbeille`, `/documents`, `/documents/<id>/conf
 
 `Ged\Ui\Maquette\Ecran` fournit `_inc` (Entete + Rail) depuis `Ged\Ui\Maquette\Contexte` : compteurs réels
 « À traiter » et « Workflows », élément actif, initiales du lecteur. L'en-tête et le rail sont les MÊMES
-composants sur toutes les pages (`composants/Entete.twig`, `composants/Rail.twig`) ; le transposeur
-remplace tout en-tête ou rail recopié dans une page par leur inclusion. L'en-tête commun affiche la
+composants sur toutes les pages (`composants/Entete.twig`, `composants/Rail.twig`) : chaque page les
+inclut, aucun en-tête ni rail n'est recopié. L'en-tête commun affiche la
 version lue dans `build` (global posé par `Ecran` : `build.libelle`, `title` = `build.titre`).
 
 ## État au 05.12.2026
@@ -56,7 +57,7 @@ version lue dans `build` (global posé par `Ecran` : `build.libelle`, `title` = 
 ## Passe 2 des trois écrans branchés (05.12.2026)
 
 Les contrats `renderVals()` restent inchangés ; la passe 2 branche les gestes et les valeurs que le
-gabarit généré ne porte pas dans ses clés :
+gabarit ne porte pas dans ses clés :
 
 - **Fiche** : le badge de version est mis à jour avec la version réelle (`data-maquette-fiche`) ; les
   onglets et panneaux portent `onglet-versions`, `panneau-versions`, etc. Le menu « … » ouvre la
@@ -84,7 +85,7 @@ gabarit généré ne porte pas dans ses clés :
 ## Correctifs de la porte d'acceptation (05.12.2026)
 
 Trois échecs PHPUnit étaient apparus sur base neuve après la bascule : `EcransTest` (deux fois) et
-`Fiche\ModuleTest`. Cause : les gabarits transposés de Main et Conflit n'avaient pas conservé les
+`Fiche\ModuleTest`. Cause : les gabarits de la maquette de Main et Conflit n'avaient pas conservé les
 repères serveur `ecran-documents`, `menu` et `ecran-conflit` (seul le JS les posait après chargement).
 Correctif : ajout des attributs dans la **source de maquette** (`Main.dc.html`, `Conflit.dc.html`) puis
 régénération ciblée des deux gabarits — aucun test n'a été adapté ni affaibli. Même passe : contrat
@@ -94,17 +95,17 @@ de l'arbre (il l'ajoutait à la fin du rail).
 
 ## Gestes
 
-Un **geste** est tout élément actionnable de la maquette : lien, bouton, formulaire, champ. Le
-transposeur le rend paramétrable par le fournisseur, **avec la valeur de la maquette comme repli**.
+Un **geste** est tout élément actionnable de la maquette : lien, bouton, formulaire, champ. Chaque
+geste du gabarit est paramétrable par le fournisseur, **avec la valeur de la maquette comme repli**.
 Sans clé `gestes`, le rendu est donc exactement celui de la maquette ; un fournisseur peut brancher
 seulement ce qu'il sait faire.
 
 ### Convention
 
-Le transposeur dérive une clé stable `<ecran>.<libellé>` (slug ASCII du texte ou de `aria-label`,
-suffixe `-2`, `-3` en cas de doublon) :
+La clé est stable : `<ecran>.<libellé>` (slug ASCII du texte ou de `aria-label`, suffixe `-2`, `-3`
+en cas de doublon). Le gabarit porte l'expression Twig, avec la valeur de la maquette en repli :
 
-| Attribut de la maquette | Expression Twig générée | Repli si `gestes` absent |
+| Attribut de la maquette | Expression Twig dans le gabarit | Repli si `gestes` absent |
 |---|---|---|
 | `href="/documents/<id>"` | `href="{{ gestes['journaux.ouvrir-le-document'].href|default('/documents/42') }}"` | la valeur de la maquette |
 | `<form action="…" method="post">` | `action="{{ gestes['journaux.formulaire'].action|default('…') }}"` + `method` | idem |
@@ -121,8 +122,7 @@ visible aussi dans les inclusions `with … only` (`Entete`, `Rail`).
 
 ### Exemple — Journaux
 
-Une transposition standard de la maquette Journaux dérive ces clés (les valeurs de la maquette restent
-le repli) :
+Le gabarit Journaux expose ces clés (les valeurs de la maquette restent le repli) :
 
 ```twig
 <button class="k-btn" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('exporter-csv') }}">Exporter (CSV)</button>
@@ -146,10 +146,10 @@ return [
 
 Le gabarit Journaux **livré** dans le dépôt est déjà branché à la main sur ses routes réelles
 (`export_url`, formulaire CSRF `POST /journaux/verifier`, `onglets`, filtre `GET /journaux`) : il ne
-dépend donc pas de la carte `gestes` pour fonctionner, et une transposition complète ne doit pas
-l'écraser. Il accepte seulement la surcharge du `data-testid` de son lien d'export
+dépend donc pas de la carte `gestes` pour fonctionner, et une réécriture globale du gabarit ne doit
+pas l'écraser. Il accepte seulement la surcharge du `data-testid` de son lien d'export
 (`journaux.exporter-csv`), utilisée par un habillage d'écran. La carte complète sert aux écrans dont
-le gabarit est encore le produit brut du transposeur (tous les autres, cf. test
+le gabarit est encore le relevé direct de la maquette (tous les autres, cf. test
 `MaquetteSocleBasculeTest::testLesPagesSansFournisseurExposentLeursGestesAuFuturFournisseur`).
 L'en-tête commun suit la même convention : `entete.recherche-globale` (`action`, `method`,
 `champs.q`, `testid`) et `entete.nouveau` (`href`).
@@ -209,9 +209,9 @@ leur route réelle :
 | Entete | Rechercher | champ `q` (raccourci Ctrl+K) |
 | Rail | Toutes les entrées | routes réelles de `Ged\Ui\Rail` (`menu-<id>`) |
 
-## Données réelles et gabarits générés (lot v5-brancher-fiche, passe 3)
+## Données réelles et gabarits de la maquette (lot v5-brancher-fiche, passe 3)
 
-Les pages transposées étant générées, elles ne sont pas retouchées à la main. Le contrat
+Les pages maquette sont la source de l'interface : on les modifie directement. Le contrat
 `renderVals()` reste inchangé ; les valeurs qui n'y figurent pas (en-tête, champs de l'onglet
 Propriétés, liens et notes, aperçu) sont exposées **hors contrat** par le fournisseur et posées par
 le script de l'écran sur les éléments visibles.
@@ -230,8 +230,8 @@ le script de l'écran sur les éléments visibles.
 - **Partages** : les libellés d'onglets et la barre sont corrigés par le script à partir de
   `data-maquette-partages` ; chaque ligne porte son menu « … » et ses actions réelles.
 
-Reste une correction de fond : ajouter ces clés à la maquette source puis régénérer (transposeur),
-pour que les gabarits n'aient plus besoin du script de substitution. En attendant, `?vue=classique`
+Reste une correction de fond : ajouter ces clés aux gabarits et à `templates/maquette/donnees/`,
+pour qu'ils n'aient plus besoin du script de substitution. En attendant, `?vue=classique`
 garde toutes les fonctions avancées accessibles sur les trois écrans.
 
 ### Passe 4 — états vides dans la composition (05.12.2026)
@@ -255,7 +255,7 @@ garde toutes les fonctions avancées accessibles sur les trois écrans.
 ## Passe 6 — derniers écrans (v5-brancher-reste, 05.12.2026)
 
 Sept écrans absents du Registre sont désormais branchés. Les cinq écrans de la
-maquette gardent leur gabarit transposé ; les deux écrans d'application sans
+maquette gardent leur gabarit ; les deux écrans d'application sans
 source de maquette (`MatricePermissions`, `SourcesDistantes`) sont composés avec
 le MÊME cadre (Entete/Rail), sans recopie de HTML de maquette.
 
@@ -277,11 +277,11 @@ le MÊME cadre (Entete/Rail), sans recopie de HTML de maquette.
 - `?classique=1` reste le filet de toutes les fonctions avancées (Instantanes,
   Application, Reglages, Concepteur, Archives). Pour Instantanes, le repli a été
   ajouté à la relance de la porte d'acceptation : la route par défaut rend le
-  gabarit transposé, `?classique=1` rend l'écran complet réel (pastilles,
+  gabarit de la maquette, `?classique=1` rend l'écran complet réel (pastilles,
   onglets, rétention, planification, audit, restauration).
 - Concepteur : un essai à blanc (`?essai=`) rend l'éditeur classique, seul à
   porter le chemin calculé et la mention « zéro écriture » ; sans essai, le
-  gabarit transposé reste la réponse par défaut.
+  gabarit de la maquette reste la réponse par défaut.
 - Mesure `ecart-maquette` (zones entete/rail/corps/volet) : Instantanes 91,2 /
   94,3 / 86,5 / 86,0 ; Archives 88,2 / 94,3 / 88,8 / 89,4 ; Application 91,1 /
   94,3 / 92,2 / 91,9 ; Reglages 88,2 / 92,0 / 92,6 / 97,3 ; Concepteur 88,2 /
@@ -323,28 +323,23 @@ Dernier écran de `tools/ui/maquettes.json` absent du Registre. Sa page n'a pas 
   mesure** produite à partir des valeurs réelles du fournisseur (aucune route
   ne la lit, aucune valeur inventée) ; elle rend `ecart-maquette` rejouable.
 
-## Régénérer
+## Modifier un gabarit
 
-```bash
-# Transposition complète, ou ciblée sur les composants retouchés
-python tools/ui/transposer.py C:/maquettes-kged/sources templates/maquette
-python tools/ui/transposer.py C:/maquettes-kged/sources templates/maquette --ecrans Entete,Rail,Main
-node tools/ui/maquette-valeurs.mjs templates/maquette templates/maquette/valeurs
-php tools/ui/rendre-maquette.php Journaux var/maquette/Journaux.html
-node tools/ui/ecart-maquette.mjs --ecrans Journaux,Corbeille,Main --captures var/maquette
-```
+Les gabarits de `templates/maquette/` sont la source de l'interface : on les modifie directement, comme
+n'importe quel autre fichier du dépôt. Le générateur qui les produisait à partir de
+`C:/maquettes-kged/sources` a été retiré le 11.12.2026 : les pages avaient depuis été retouchées à la
+main et une régénération les aurait écrasées. Les maquettes hors dépôt restent une **référence de
+mesure**, jamais une source.
 
-Le lot v5-socle-bascule a régénéré `composants/Entete.twig`, `composants/Rail.twig`, `pages/Main.twig`
-et toutes les pages **non branchées** (16 écrans : Accueil, ATraiter, Application, Archives,
-BilanImport, Concepteur, DepotSurveille, Fiche, Instantanes, Metadonnees, MonEspace, Partages,
-Personnes, Recherche, Reglages, Workflows) pour qu'elles exposent leurs gestes au futur fournisseur.
-Les gabarits déjà branchés à la main (`Journaux`, `Corbeille`, `Main`, `Conflit`, `Pieces`) restent
-inchangés. Sur cette machine les sources hors dépôt sont la maquette d'origine : une transposition
-complète réécrit les gestes au gabarit standard, il faut donc relire le diff avant de copier un écran
-déjà paramétré (la convention « Gestes » est additive, jamais une régression fonctionnelle).
-Régénération ciblée du reste sans toucher aux cinq écrans branchés :
+- Le HTML de la page, la carte `gestes` et les commentaires se modifient dans le gabarit (ou dans
+  `composants/` pour l'en-tête et le rail, communs à toutes les pages).
+- `node tools/ui/maquette-valeurs.mjs templates/maquette templates/maquette/valeurs` recalcule les
+  valeurs JSON de la maquette quand `templates/maquette/donnees/*.js` change ; ces valeurs servent à la
+  mesure, pas au rendu applicatif.
+- `php tools/ui/rendre-maquette.php Journaux var/maquette/Journaux.html` puis
+  `node tools/ui/ecart-maquette.mjs --ecrans Journaux,Corbeille,Main --captures var/maquette` mesurent
+  l'écart de composition avec les captures de référence.
 
-```bash
-python tools/ui/transposer.py C:/maquettes-kged/sources templates/maquette \
-  --ecrans ATraiter,Accueil,Application,Archives,BilanImport,Concepteur,DepotSurveille,Fiche,Instantanes,Metadonnees,MonEspace,Partages,Personnes,Recherche,Reglages,Workflows
-```
+Les tests `tests/php/Ui/Maquette*Test.php` rendent les gabarits avec des valeurs vides et vérifient le
+cadre commun (en-tête, rail), la carte `gestes` et les repères serveur : une modification de gabarit se
+juge là avant de la committer.

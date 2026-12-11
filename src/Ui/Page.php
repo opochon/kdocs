@@ -12,7 +12,7 @@ use Psr\Http\Message\ServerRequestInterface as Requete;
  * Page de service du cadre unique.
  *
  * Les écrans qui n'ont pas de maquette dédiée (tâches, vues, courrier, administration des
- * workflows, permissions…) partagent exactement le même cadre que les écrans transposés :
+ * workflows, permissions…) partagent exactement le même cadre que les écrans maquette :
  * en-tête, rail, thème, CSP, notifications et feuille `kg.css`. Leur contenu est un fragment
  * `templates/pages/*.twig`, rendu par la même instance Twig que le reste de l'application
  * (échappement, empreinte des ressources), puis inséré dans la page composée `Simple`.

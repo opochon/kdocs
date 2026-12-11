@@ -9,10 +9,10 @@ use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 
 /**
- * Point de bascule UNIQUE des écrans sur les gabarits transposés de la maquette.
+ * Point de bascule UNIQUE des écrans sur les gabarits de la maquette.
  *
  * Une route d'écran appelle `Bascule::repondre()` AVANT de construire l'ancien
- * écran. Si `Registre::fournisseur($ecran)` existe (et que le gabarit transposé
+ * écran. Si `Registre::fournisseur($ecran)` existe (et que le gabarit de la maquette
  * correspondant est présent), la réponse est le gabarit de la maquette rendu
  * avec les valeurs du fournisseur ; sinon la méthode rend `null` et la route
  * continue exactement comme avant.
@@ -25,7 +25,7 @@ use Psr\Http\Message\ServerRequestInterface as Requete;
 final class Bascule
 {
     /**
-     * Rend le gabarit transposé de `$ecran` si son fournisseur existe, sinon
+     * Rend le gabarit de la maquette de `$ecran` si son fournisseur existe, sinon
      * `null` (l'appelant poursuit avec l'ancien écran).
      *
      * `$racine` accepte une `Config` (route réelle) ou un chemin (tests).
@@ -58,7 +58,7 @@ final class Bascule
         }
         $maquette = Ecran::depuisRacine($chemin);
         if (!$maquette->existe($ecran)) {
-            // Un fournisseur sans gabarit transposé ne doit pas produire une
+            // Un fournisseur sans gabarit de la maquette ne doit pas produire une
             // erreur : l'ancien écran reste la réponse de repli.
             return null;
         }

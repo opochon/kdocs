@@ -78,7 +78,7 @@ final class FournisseurDepotSurveille implements Fournisseur
             ];
         }
 
-        // JOURNAL des changements du dernier relevé : la transposition l'avait perdu, alors que le
+        // JOURNAL des changements du dernier relevé : la bascule l'avait perdu, alors que le
         // fournisseur d'écran le calcule déjà. Chaque ligne nomme son type, son chemin et son instant ;
         // une liste vide le DIT (repère `depot-fileserver-journal-vide`), jamais un cadre muet.
         $journal = [];

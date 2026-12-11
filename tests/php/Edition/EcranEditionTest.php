@@ -128,7 +128,7 @@ final class EcranEditionTest extends TestCase
         self::assertStringNotContainsString('secours-recuperer', $lecteur);
     }
 
-    public function testLaFicheTransposeeDitQueLAgentManqueAuLieuDOffrirUnLienMort(): void
+    public function testLaFicheMaquetteDitQueLAgentManqueAuLieuDOffrirUnLienMort(): void
     {
         // Contrôle positif : l'appareil de la fixture rend l'agent appairé.
         $meta = $this->metaFiche($this->fiche(['documents:lire', 'documents:modifier']));
@@ -179,7 +179,7 @@ final class EcranEditionTest extends TestCase
         }
     }
 
-    /** @return array<string, mixed> Métadonnées réellement posées sur la fiche transposée. */
+    /** @return array<string, mixed> Métadonnées réellement posées sur la fiche maquette. */
     private function metaFiche(string $html): array
     {
         self::assertSame(1, preg_match('/data-maquette-fiche="([^"]+)"/', $html, $trouve));

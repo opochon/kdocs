@@ -38,7 +38,7 @@ final class MonEspaceWidgetsTest extends TestCase
     }
 
     /**
-     * LOT v5-brancher-accueil2 : Mon espace est le gabarit TRANSPOSÉ de la maquette (trois zones :
+     * LOT v5-brancher-accueil2 : Mon espace est le gabarit de la maquette (trois zones :
      * Favoris, Mes vues enregistrées, Mes documents récents). Le comportement vérifié ne change pas :
      * les trois ensembles de données sont servis, et la route JSON bornée d'un widget répond encore.
      */
@@ -48,7 +48,7 @@ final class MonEspaceWidgetsTest extends TestCase
         $html = (string) $reponse->getBody();
 
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="ecran-monespace"', $html, 'gabarit transposé de la maquette');
+        self::assertStringContainsString('data-testid="ecran-monespace"', $html, 'gabarit de la maquette');
         self::assertStringContainsString('data-testid="ecran-espace-perso"', $html, 'repère historique des parcours');
         foreach (['Favoris', 'Mes vues enregistrées', 'Mes documents récents'] as $titre) {
             self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);

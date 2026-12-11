@@ -1,8 +1,8 @@
 /**
- * Accueil — gestes de l'écran transposé (lot v5-brancher-accueil2).
+ * Accueil — gestes de l'écran maquette (lot v5-brancher-accueil2).
  *
- * Le gabarit est GÉNÉRÉ par `tools/ui/transposer.py` : la composition et les libellés sont ceux de la
- * maquette validée, rien n'est retouché à la main. Ce script branche les gestes que la maquette
+ * Le gabarit `templates/maquette/pages/Accueil.twig` porte la composition et les libellés de la
+ * maquette validée ; il se modifie directement. Ce script branche les gestes que la maquette
  * exposait sans destination :
  *
  *   - prénom, date du jour, compteurs réels (aucun littéral de la maquette ne reste à l'écran) ;

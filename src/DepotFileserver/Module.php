@@ -26,7 +26,7 @@ final class Module
     {
         $app->get('/depot-fileserver', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             // Point de bascule unique (lot v5-socle-bascule) : dès qu'un fournisseur « DepotSurveille »
-            // est enregistré, le gabarit transposé est rendu (sources, compteurs, derniers fichiers réels).
+            // est enregistré, le gabarit de la maquette est rendu (sources, compteurs, derniers fichiers réels).
             // L'ancien écran — relevé, vérification de la garantie, export et journal détaillé — reste
             // servi par `?classique=1` : l'habillage refuse la bascule dans ce cas.
             $bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'DepotSurveille', $config);
@@ -226,7 +226,7 @@ final class Module
         ?bool $classique = null,
     ): Reponse {
         // L'ancien écran conservé (classique) reste l'écran de retour de ses propres formulaires.
-        // Le nouvel écran n'envoie pas ce champ : sa bascule reste sur le gabarit transposé.
+        // Le nouvel écran n'envoie pas ce champ : sa bascule reste sur le gabarit de la maquette.
         // Un formulaire multipart transmet son drapeau dans le corps analysé : l'appelant le passe.
         $classique ??= (string) ($_POST['classique'] ?? '') === '1';
         if ($classique) {

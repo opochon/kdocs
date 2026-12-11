@@ -66,7 +66,7 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
             FournisseurAppareilsRelies::class,
             Registre::fournisseur('AppareilsRelies', $this->racineProjet),
         );
-        self::assertTrue(Ecran::depuisRacine($this->racineProjet)->existe('AppareilsRelies'), 'gabarit transposé présent');
+        self::assertTrue(Ecran::depuisRacine($this->racineProjet)->existe('AppareilsRelies'), 'gabarit de la maquette présent');
         self::assertTrue(Bascule::arme('AppareilsRelies', $this->racineProjet), 'la route bascule');
 
         $source = (string) file_get_contents($this->racineProjet . '/src/Edition/EcranAppareils.php');
@@ -79,7 +79,7 @@ final class MaquetteFournisseurAppareilsTest extends TestCase
         [$code, $html] = $this->get('/reglages/appareils');
 
         self::assertSame(200, $code);
-        self::assertStringContainsString('data-maquette="1"', $html, 'page transposée');
+        self::assertStringContainsString('data-maquette="1"', $html, 'page maquette');
         self::assertStringContainsString('data-testid="ecran-appareils"', $html, 'repère historique conservé');
         self::assertStringContainsString('data-testid="menu"', $html, 'rail commun');
         self::assertStringContainsString('data-testid="menu-administration"', $html, 'section Administration du rail');

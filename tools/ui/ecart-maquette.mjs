@@ -1,4 +1,4 @@
-// Mesure d'écart entre un gabarit transposé rendu avec les valeurs de la maquette
+// Mesure d'écart entre un gabarit de la maquette rendu avec les valeurs de la maquette
 // et la référence `maquettes-kged/reference-1600/<Ecran>.png`.
 //
 // Usage :

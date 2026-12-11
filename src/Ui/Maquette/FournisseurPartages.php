@@ -89,7 +89,7 @@ final class FournisseurPartages implements Fournisseur
             return ['rows' => [], '_meta' => ['compteurs' => $this->compteurs]];
         }
 
-        // Compteurs réels des trois onglets : le gabarit généré porte des nombres figés.
+        // Compteurs réels des trois onglets : le gabarit porte des nombres figés.
         foreach (array_keys($this->compteurs) as $nomOnglet) {
             if ($nomOnglet === $onglet) {
                 $this->compteurs[$nomOnglet] = count($lignes);

@@ -35,7 +35,7 @@ test('Documents — le volet de droite rend la vraie page du fichier du dossier 
   await expect(page.getByTestId('apercu-fiche-titre')).toContainText('E2E facture profil');
   const apercu = page.getByTestId('apercu-pdf');
   await expect(apercu).toBeVisible();
-  // Le gabarit transposé branche l'aperçu sur la route réelle de la visionneuse : la
+  // Le gabarit de la maquette branche l'aperçu sur la route réelle de la visionneuse : la
   // vérification reste « c'est le fichier de CE document qui est affiché », pas un cadre vide.
   await expect(apercu).toHaveAttribute('data-src', `/documents/${prep.facture.id}/apercu/fichier`);
   await expect(page.locator('[data-testid="visionneuse-canvas-1"][data-rendu="1"]')).toBeVisible();
@@ -105,7 +105,7 @@ test('Documents — un clic hors du menu des vues le referme et atteint la ligne
 });
 
 test('Documents — le titre et l arbre comptent les mêmes éléments que la liste', async ({ page }) => {
-  // Le gabarit transposé nomme le dossier et son compte au-dessus de la liste ; l'arbre
+  // Le gabarit de la maquette nomme le dossier et son compte au-dessus de la liste ; l'arbre
   // reste la navigation réelle du fonds. Les deux compteurs doivent décrire le MÊME périmètre.
   await connecter(page);
   await page.goto('/documents');

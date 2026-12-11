@@ -109,7 +109,7 @@ test('tableau de bord : les widgets sont peints par la page, sans une requête p
   await page.waitForLoadState('networkidle');
 
   // Oracle v3-perf : huit requêtes JSON se mettaient en file sur un serveur mono-processus ; le
-  // gabarit transposé (lot v5-brancher-accueil2) porte TOUTES ses données dans la page. Une requête
+  // gabarit de la maquette (lot v5-brancher-accueil2) porte TOUTES ses données dans la page. Une requête
   // `/tableau-de-bord/widget/*` au chargement est un retour de la cascade (le budget networkidle
   // repasserait au-dessus de 800 ms).
   expect(demandes.filter((u) => u.startsWith('/tableau-de-bord/widget/')),

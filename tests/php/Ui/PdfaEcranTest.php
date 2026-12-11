@@ -37,7 +37,7 @@ final class PdfaEcranTest extends TestCase
         $id = $this->deposerPdfA('facture.pdf', $this->pdfContenu('FICHE AVEC COPIE PDFA'));
         CopieArchivage::depuis($this->configPdfA())->pour($this->absoluPdfA($id), $this->relatifPdfA($id), $id);
 
-        // Depuis la bascule de la fiche sur le gabarit transposé (commit d13489b2, lot v5-brancher-fiche),
+        // Depuis la bascule de la fiche sur le gabarit de la maquette (commit d13489b2, lot v5-brancher-fiche),
         // /documents/{id} sert le gabarit de maquette, qui ne porte pas le bloc PDF/A ; l'état réel de la
         // copie d'archivage vit sur la vue classique, seule à garder les gestes avancés (même règle que
         // les parcours /application?classique=1 du même commit).

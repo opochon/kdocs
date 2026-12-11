@@ -1,10 +1,10 @@
 /**
- * En-tête COMMUN des pages transposées de la maquette (lot v5-e2e-documents).
+ * En-tête COMMUN des pages de la maquette (lot v5-e2e-documents).
  *
- * Les gabarits générés ne portent qu'un lien « Nouveau » vers /deposer. L'ancien en-tête
+ * Les gabarits ne portent qu'un lien « Nouveau » vers /deposer. L'ancien en-tête
  * (partiels/entete.twig) portait aussi le menu « + Nouveau » (importer des fichiers ou un
  * dossier), le lien « N° d'archive » et une vraie mécanique de notifications. Ces gestes sont
- * rebranchés ici, une seule fois, pour toutes les pages : aucun gabarit généré n'est retouché.
+ * rebranchés ici, une seule fois, pour toutes les pages : aucun gabarit n'est retouché.
  *
  * Aucune nouvelle couleur : les valeurs sont celles de la maquette (#0f6cbd, #fff…).
  */

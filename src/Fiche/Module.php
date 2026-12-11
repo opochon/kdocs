@@ -161,7 +161,7 @@ final class Module
                 $ligne = (new DepotFichiers($config))->fiche($id);
                 $chemin = (string) ($ligne['chemin_relatif'] ?? '');
 
-                // Lot v5-brancher-documents : l'écran CONFLIT bascule sur le gabarit transposé.
+                // Lot v5-brancher-documents : l'écran CONFLIT bascule sur le gabarit de la maquette.
                 // Le conflit est chargé AVANT la bascule (un jeton inconnu reste une erreur nommée),
                 // et le module transmet au fournisseur l'identifiant et le jeton RÉSOLUS : la route
                 // `/documents/{id}/conflit` sans jeton rend donc le dernier conflit, comme l'ancien écran.

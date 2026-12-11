@@ -1,5 +1,5 @@
 /* Lot v5-brancher-reste — gestes réels de l'écran Instantanés.
-   Le gabarit transposé reste la référence visuelle ; ce script remplace les
+   Le gabarit de la maquette reste la référence visuelle ; ce script remplace les
    valeurs d'exemple par la frise, les événements et le détail réels, et branche
    les onglets, filtres, prises d'instantané et restaurations sur les routes
    existantes (POST CSRF). Aucun secret n'est lu ni affiché. */

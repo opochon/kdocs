@@ -247,7 +247,7 @@ final class Module
                     }
 
                     // Le geste d'édition laisse l'utilisateur DANS la visionneuse d'édition :
-                    // sans `edition=1`, le retour basculerait sur l'écran transposé sans menu Éditer.
+                    // sans `edition=1`, le retour basculerait sur l'écran maquette sans menu Éditer.
                     return $rep->withHeader('Location', '/a-traiter?doc=' . $id . '&edition=1&edition_succes=' . $action)->withStatus(303);
                 });
         }
@@ -494,7 +494,7 @@ final class Module
                 $onglet = 'avec-moi';
             }
 
-            // Le point de bascule commun rend le gabarit transposé dès que le fournisseur existe.
+            // Le point de bascule commun rend le gabarit de la maquette dès que le fournisseur existe.
             // Passe 2 : les lignes visibles portent leurs data-testid (posés par le script de l'écran)
             // et les métadonnées réelles des menus (compteurs, partageurs, identifiants des partages).
             // `?vue=classique` garde l'ancien écran complet accessible (aucune fonction retirée).
@@ -752,7 +752,7 @@ final class Module
         // et accès par numéro d'archive. Les permissions sont déclarées dans `Ged\Securite\DroitsRoutes`
         // (lignes hors secteur, signalées dans docs/secteurs/interface.md).
         $app->get('/tableau-de-bord', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            // Point de bascule commun : un fournisseur Accueil enregistré rend le gabarit transposé.
+            // Point de bascule commun : un fournisseur Accueil enregistré rend le gabarit de la maquette.
             if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Accueil', $config)) !== null) {
                 return $bascule;
             }
@@ -771,7 +771,7 @@ final class Module
 
         $app->get('/journaux', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             // Point de bascule commun : dès que le Registre porte un fournisseur, la route rend
-            // le gabarit transposé de la maquette ; sinon l'ancien écran reste la réponse.
+            // le gabarit de la maquette ; sinon l'ancien écran reste la réponse.
             if (($bascule = Maquette\Bascule::repondre($rep, $req, 'Journaux', $config)) !== null) {
                 return $bascule;
             }

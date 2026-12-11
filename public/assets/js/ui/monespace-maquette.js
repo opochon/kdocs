@@ -1,8 +1,8 @@
 /**
- * Mon espace — gestes de l'écran transposé (lot v5-brancher-accueil2).
+ * Mon espace — gestes de l'écran maquette (lot v5-brancher-accueil2).
  *
- * Le gabarit est GÉNÉRÉ par le transposeur : la composition reste celle de la maquette validée. Ce
- * script branche les gestes que la maquette exposait sans destination :
+ * Le gabarit `templates/maquette/pages/MonEspace.twig` garde la composition de la maquette validée.
+ * Ce script branche les gestes que la maquette exposait sans destination :
  *
  *   - chaque favori s'ouvre sur sa fiche (`/documents/<id>`) et son étoile le retire RÉELLEMENT
  *     (POST `/favoris/<id>/retirer` avec CSRF, ligne retirée sans quitter l'écran) ;

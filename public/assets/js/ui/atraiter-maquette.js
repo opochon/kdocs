@@ -1,7 +1,7 @@
 /**
- * Gestes de l'écran À traiter transposé (lot v5-brancher-traiter).
+ * Gestes de l'écran À traiter de la maquette (lot v5-brancher-traiter).
  *
- * Le gabarit généré porte les données, les routes et les data-testid ; ce
+ * Le gabarit porte les données, les routes et les data-testid ; ce
  * fichier porte les GESTES, jamais le balisage :
  *   - filtres (Tous, Factures, …) et pièces de la file : navigation par `data-url` ;
  *   - sélection de lignes : compteur de la commande « Valider la sélection » ;
@@ -56,7 +56,7 @@ if (racine) {
     blocFile.prepend(repli);
   }
 
-  // Le transposeur ferme la rangée avant le volet de classement (le volet sort du corps).
+  // Le gabarit ferme la rangée avant le volet de classement (le volet sort du corps).
   // On le remet dans la rangée liste + aperçu + classement, comme la maquette le dessine.
   const main = racine.querySelector('main');
   if (main && main.children.length >= 4) {

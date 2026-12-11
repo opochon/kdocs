@@ -43,7 +43,7 @@ test('un administrateur gere les comptes et les groupes', async ({ page }) => {
   // Le bouton « Inviter » est rendu par le serveur ; son geste est posé par `personnes-maquette.js`.
   // On attend la fin du chargement pour que le clic tombe sur le geste branché, jamais dans le vide.
   await attendreChargement(page);
-  // Le gabarit transposé nomme le geste « + Inviter une personne » et ouvre la vue classique,
+  // Le gabarit de la maquette nomme le geste « + Inviter une personne » et ouvre la vue classique,
   // qui porte le formulaire de compte (même fonction, même route).
   await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
   await page.getByTestId('action-nouveau-compte').click({ timeout: 20_000 });

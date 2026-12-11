@@ -11,7 +11,7 @@ use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
 
 /**
- * Fournisseur de l'écran Accueil (gabarit transposé de la maquette).
+ * Fournisseur de l'écran Accueil (gabarit de la maquette).
  *
  * Le contrat `renderVals()` (kpi, aclasser, cur, noop, taches, recents, activite) garde exactement ses
  * clés et ses formes. Ce que la maquette ne savait pas porter — prénom, date du jour, compteurs,
@@ -119,7 +119,7 @@ final class FournisseurAccueil implements Fournisseur
                 'quoi' => (string) $a['action'] . ' · ' . (string) $a['objet'],
                 'quand' => (string) $a['quand'], 'coul' => '#0f6cbd',
             ], (array) ($activite['entrees'] ?? [])),
-            // Hors contrat : gestes du gabarit transposé (repli maquette si absents).
+            // Hors contrat : gestes du gabarit de la maquette (repli maquette si absents).
             'gestes' => [
                 'accueil.modifier-la-page' => ['testid' => 'bouton-modifier-page'],
                 'accueil.options-du-widget' => ['testid' => 'accueil-options-widget'],

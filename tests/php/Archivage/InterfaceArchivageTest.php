@@ -73,7 +73,7 @@ final class InterfaceArchivageTest extends TestCase
             ],
         ]);
 
-        self::assertStringContainsString('data-testid="entete"', $html, 'le cadre transposé reste en place');
+        self::assertStringContainsString('data-testid="entete"', $html, 'le cadre maquette reste en place');
         self::assertStringContainsString('data-testid="menu"', $html, 'le rail commun reste en place');
         self::assertStringContainsString('data-testid="destruction-onglet"', $html, 'le corps de destruction est rendu');
         self::assertStringContainsString('data-testid="archives-onglet-destruction"', $html, 'l’onglet est posé côté serveur');

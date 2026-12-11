@@ -163,7 +163,7 @@ final class Module
         // Matrice des permissions : les rôles en colonnes, les permissions en lignes. Lecture seule,
         // même composition que les trois autres onglets de « Personnes et groupes ».
         $app->get('/administration/matrice', function ($req, $rep) use ($vue, $config) {
-            // Même point de bascule : le gabarit transposé prend la main dès que son fournisseur
+            // Même point de bascule : le gabarit de la maquette prend la main dès que son fournisseur
             // existe, sans modifier cette route (l'ancienne matrice reste le repli).
             if (($bascule = \Ged\Ui\Maquette\Bascule::repondre($rep, $req, 'MatricePermissions', $config)) !== null) {
                 return $bascule;

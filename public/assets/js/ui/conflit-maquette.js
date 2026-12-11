@@ -1,5 +1,5 @@
 /**
- * Conflit de versions — gestes de l'écran transposé (lot v5-brancher-documents).
+ * Conflit de versions — gestes de l'écran maquette (lot v5-brancher-documents).
  *
  * Le gabarit porte désormais les quatre issues (liens et formulaires POST réels,
  * CSRF du fournisseur) et ses `data-testid`. Ce fichier ne fabrique aucune

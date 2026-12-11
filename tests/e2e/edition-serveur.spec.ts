@@ -309,7 +309,7 @@ test('sans agent appairé, la fiche et la liste proposent l’installation au li
   const { page, fermer } = await pageConnectee(browser, prep.chef, prep.mot_de_passe_chef);
   const erreurs = surveillerConsole(page);
   try {
-    // 1. Fiche transposée : un manager qui peut modifier, mais SANS appareil K-Docs appairé.
+    // 1. Fiche maquette : un manager qui peut modifier, mais SANS appareil K-Docs appairé.
     //    Le bouton garde son libellé ; le clic ne lance aucune navigation kdocs:// morte : il
     //    nomme le manque et propose l'installation.
     await page.goto(`/documents/${prep.docx}`);

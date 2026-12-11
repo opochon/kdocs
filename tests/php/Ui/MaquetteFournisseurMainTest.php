@@ -109,7 +109,7 @@ final class MaquetteFournisseurMainTest extends TestCase
         }
     }
 
-    public function testLaRouteDocumentsRendLeGabaritTransposeAvecLesValeursReelles(): void
+    public function testLaRouteDocumentsRendLeGabaritMaquetteAvecLesValeursReelles(): void
     {
         $id = $this->deposer('facture-route.pdf', 'Facture route synthétique', '2026-11-30', 99.50, 'Facture');
 

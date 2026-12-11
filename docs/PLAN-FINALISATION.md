@@ -13,7 +13,7 @@ Microsoft 365 / Google / kDrive, archivage PDF/A et destruction, OnlyOffice, CMD
 | Sujet | Décision | Qui l'emporte |
 |---|---|---|
 | Ordre interface | Cadre unique → feuille unique à jetons → composants responsive → écrans un par un | DeepCode, confirmé par l'arbitre |
-| Pages maquette validées | Conservées (pas recomposées) ; elles deviennent du source maintenu ; transposeur supprimé | Arbitre |
+| Pages maquette validées | Conservées (pas recomposées) ; elles deviennent du source maintenu ; aucun générateur de gabarits | Arbitre |
 | Feuille unique | Classes et jetons conçus à la main, par composant (1 017 `style=`, 847 couleurs figées, 0 `var()`) — pas une conversion automatique | Contre-arbitrage |
 | Écrans sans maquette | Fusion dans les écrans existants, uniquement pour les routes sans point de bascule ; `/permissions` → 301 vers `/administration/matrice` et `src/Permissions` retiré | Arbitre, table corrigée par le contre-arbitrage |
 | Concepteur graphique de workflows | RC : canevas JS retiré, route qui affiche « éditeur graphique : seconde étape », moteur et données conservés, édition par liste + formulaire | Contre-arbitrage (voir « À trancher ») |
@@ -58,7 +58,7 @@ Chaque chantier tient son état hors dépôt (CHANTIER-ETAT.md). Prompts : `C:\g
 
 **Semaines 2 à 4 — Moteur unique (chemin critique)**
 - L1.1 Cadre unique (`templates/cadre.twig`, `src/Ui/Cadre.php`) : `<head>`, thème, CSP, notifications, dépôt global, erreurs, pour tous les écrans ; fin de l'injection Bootstrap/ged.css dans les pages maquette. 3 j.
-- L1.2 Feuille à jetons `kg.css` conçue par composant ; styles en ligne remplacés ; thème sombre ; transposeur supprimé. 5 à 8 j (en parallèle de L1.1).
+- L1.2 Feuille à jetons `kg.css` conçue par composant ; styles en ligne remplacés ; thème sombre ; aucun générateur de gabarits. 5 à 8 j (en parallèle de L1.1).
 - L1.3 Composants responsive (rail → barre du bas, 3 colonnes → pile, volets plein écran, séparateur `k-split` à bornes) ; suppression de `Bascule::clientMobile`. 5 à 6 j.
 - L1.4 Écrans, un lot par écran, 3 en parallèle : actions classiques portées, passes regex d'`Ecran.php` déplacées dans le `Fournisseur`, gabarit/JS/e2e classiques supprimés avec ce qu'ils rendent orphelin, un parcours e2e. Ordre : À traiter (édition des pages), Documents, Recherche, Fiche ; Instantanés, Corbeille, Archives, Journaux ; Métadonnées, Réglages, Dépôt surveillé (fusions) ; Workflows. 2 à 2,5 j par écran.
 - L1.5 Retrait final : `Ecran.php`, `Ecrans.php`, `ged.js`, `widgets.js`, `liste-volet*.js`, `documents/`, Bootstrap, `ged.css`, `documents.css`, `bootstrap-ged.css`, `src/Permissions`. Contrôle : critère 7 vérifié par script.

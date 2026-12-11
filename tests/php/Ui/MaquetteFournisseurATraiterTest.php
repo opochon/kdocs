@@ -103,7 +103,7 @@ final class MaquetteFournisseurATraiterTest extends TestCase
         self::assertSame(9, $valeurs['import']);
     }
 
-    public function testLaRouteRendLeGabaritTransposeAvecLesValeurs(): void
+    public function testLaRouteRendLeGabaritMaquetteAvecLesValeurs(): void
     {
         $id = $this->deposer('route.pdf', ['titre' => 'Pièce route', 'type' => 'Facture', 'emetteur' => 'E', 'date' => '2026-11-06']);
         $requete = $this->requete(['doc' => (string) $id]);

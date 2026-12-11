@@ -1,5 +1,5 @@
 /**
- * Personnes — gestes de l'écran transposé (lot v5-brancher-admin1).
+ * Personnes — gestes de l'écran maquette (lot v5-brancher-admin1).
  *
  * Onglets réels (Personnes / Groupes / Rôles / Matrice), sélection d'une ligne,
  * volet de détail alimenté par la ligne, et bascule d'état par la route POST

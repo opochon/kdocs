@@ -1,7 +1,7 @@
 /**
- * Main (Documents) — gestes de l'écran transposé de la maquette (lot v5-brancher-documents).
+ * Main (Documents) — gestes de l'écran maquette (lot v5-brancher-documents).
  *
- * Le gabarit généré ne porte aucune logique : ce fichier branche les liens et
+ * Le gabarit ne porte aucune logique : ce fichier branche les liens et
  * boutons sur les ROUTES RÉELLES, garde les gestes (arbre, sélection, volet,
  * affichage, menu de ligne) et ajoute les repères `data-testid` attendus par les
  * parcours. Aucune donnée n'est inventée : les identifiants et les adresses de
@@ -374,7 +374,7 @@
   });
   if (liste) liste.setAttribute('aria-pressed', valeurs.isListe ? 'true' : 'false');
   if (vignettes) vignettes.setAttribute('aria-pressed', valeurs.isTuiles ? 'true' : 'false');
-  // La taille ACTIVE est marquée par la classe `kg-chip--actif` du gabarit transposé (le style
+  // La taille ACTIVE est marquée par la classe `kg-chip--actif` du gabarit de la maquette (le style
   // « font-weight:600 » ne concerne que l'ancien écran) : sans les deux, aria-pressed restait faux.
   const tailleActive = (Array.isArray(valeurs.tailles) ? valeurs.tailles : [])
     .find((taille) => /font-weight:600|kg-chip--actif/.test(taille.style || ''));
@@ -1126,7 +1126,7 @@
   const arbre = racine.querySelector('[role="tree"]');
   if (arbre) {
     arbre.setAttribute('data-testid', 'explorateur-arbre');
-    // Repères communs de l'arbre (R12/R13, mesures de premier affichage) : le gabarit transposé
+    // Repères communs de l'arbre (R12/R13, mesures de premier affichage) : le gabarit de la maquette
     // utilise `div[role=treeitem]`, l'ancien écran `fluent-tree-item` ; les deux exposent le même
     // contrat `data-arbre` / `data-chemin` pour que les outils mesurent le même contenu.
     arbre.setAttribute('data-arbre', '');

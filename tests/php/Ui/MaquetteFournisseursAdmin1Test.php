@@ -21,7 +21,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 /**
  * Oracle des quatre fournisseurs d'administration (lot v5-brancher-admin1) :
  * les clés sont EXACTEMENT celles de `renderVals()` extraites du JS de la
- * maquette, et chaque route rend le gabarit transposé avec ses repères serveur.
+ * maquette, et chaque route rend le gabarit de la maquette avec ses repères serveur.
  *
  * Base gedv2_test seulement ; comptes, circuits et pièces synthétiques.
  */
@@ -132,7 +132,7 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
         self::assertSame('Actif', $valeurs['circuits'][0]['etat']);
     }
 
-    public function testLeRenommageDepuisLEcranTransposeRevientSurLEcranTranspose(): void
+    public function testLeRenommageDepuisLEcranMaquetteRevientSurLEcranMaquette(): void
     {
         $nomenclature = new Nomenclature($this->config);
         $nomenclature->assurer();
@@ -166,7 +166,7 @@ final class MaquetteFournisseursAdmin1Test extends TestCase
             ->withCookieParams(['gedv2_csrf' => 'jeton-test']);
     }
 
-    public function testLesQuatreRoutesRendentLeGabaritTransposeEtSesReperes(): void
+    public function testLesQuatreRoutesRendentLeGabaritMaquetteEtSesReperes(): void
     {
         (new Nomenclature($this->config))->assurer();
         $this->creerCompte('route-admin@gedv2.test', 'utilisateur');

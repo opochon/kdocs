@@ -14,14 +14,15 @@ use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
- * Rendu d'un écran transposé : `templates/maquette/pages/<Ecran>.twig` reçoit un
+ * Rendu d'un écran maquette : `templates/maquette/pages/<Ecran>.twig` reçoit un
  * tableau de valeurs, et la fonction Twig `composant(nom, props)` rend les
  * composants appelés dans une boucle (Piece). Les inclusions Entete et Rail
  * reçoivent leurs valeurs du fournisseur COMMUN (`Contexte`) : compteurs réels,
  * élément actif, initiales du lecteur.
  *
- * Les gabarits sont GÉNÉRÉS par `tools/ui/transposer.py` : aucun n'est retouché
- * à la main. Le rendu tolère une clé absente (`strict_variables` faux) : un
+ * Les gabarits de `templates/maquette/` sont la SOURCE de l'interface : ils se
+ * modifient directement, aucun générateur ne les réécrit. Le rendu tolère une
+ * clé absente (`strict_variables` faux) : un
  * écran dont le fournisseur n'existe pas encore reste rendable avec des valeurs
  * vides, ce qui est le contrat du lot « socle ».
  */
@@ -34,7 +35,7 @@ final class Ecran
         'DepotSurveille' => 'ecran-depot-fileserver',
         'Workflows' => 'ecran-workflows',
         // Lot v5-brancher-accueil2 : les repères historiques des deux écrans d'accueil restent
-        // ceux des parcours existants (le gabarit transposé porte en plus `ecran-accueil` /
+        // ceux des parcours existants (le gabarit de la maquette porte en plus `ecran-accueil` /
         // `ecran-monespace`, son propre repère de maquette).
         'Accueil' => 'ecran-tableau-de-bord',
         'MonEspace' => 'ecran-espace-perso',
@@ -56,7 +57,7 @@ final class Ecran
     ];
 
     /**
-     * Écran transposé → identifiant de l'écran historique, pour l'état actif des onglets de
+     * Écran maquette → identifiant de l'écran historique, pour l'état actif des onglets de
      * téléphone et le pied de diagnostic. Aucune fonction ajoutée : c'est le même cadre.
      *
      * @var array<string, string>
@@ -121,7 +122,7 @@ final class Ecran
             'strict_variables' => false,
             'cache' => false,
         ]);
-        // Version visible dans l'en-tete transpose aussi (meme global que Ged\Ui\Vue).
+        // Meme global que Ged\Ui\Vue : la version de l'en-tete vient de `build`.
         $this->twig->addGlobal('build', \Ged\Ui\Build::depuisRacine($racine)->enTableau());
         // Rendu de MESURE uniquement (`tools/ui/rendre-maquette.php` -> ecart-maquette.mjs) :
         // ce rendu compare le gabarit aux captures de maquettes-kged et doit donc garder la
@@ -216,7 +217,7 @@ final class Ecran
         ]);
     }
 
-    /** True si le gabarit de cet écran a été transposé dans le dépôt. */
+    /** True si le gabarit de cet écran existe dans le dépôt. */
     public function existe(string $nom): bool
     {
         return is_file($this->racine . '/templates/maquette/pages/' . $nom . '.twig');
@@ -235,7 +236,7 @@ final class Ecran
      *
      * `$apercu` porte l'aperçu RÉEL du document (url servie par Ged\Apercu,
      * catégorie, pages, titre, type) : il alimente la zone de visionneuse des
-     * gabarits transposés sans changer le contrat de clés du fournisseur.
+     * gabarits de la maquette sans changer le contrat de clés du fournisseur.
      *
      * `$mesureReference` n'est vrai que pour `tools/ui/rendre-maquette.php` : le
      * rendu avec les valeurs de la maquette garde alors sa pièce de référence
@@ -296,7 +297,7 @@ final class Ecran
                 $html = $this->sansDonneesDeMaquette($html, $nom, $contexte);
                 // Aucun code de statut interne ne doit atteindre un texte affiché.
                 $html = $this->neutraliserCodesStatut($html);
-                // Lot v5-e2e-4 : la puce de filtre Type du gabarit transposé est un CONTRÔLE, pas
+                // Lot v5-e2e-4 : la puce de filtre Type du gabarit de la maquette est un CONTRÔLE, pas
                 // une donnée de maquette. Elle est posée APRÈS le garde-fou (qui la réduisait à
                 // « — ») avec la valeur réelle de la requête ; un filtre vide retire la puce.
                 if ($nom === 'Recherche' && $requete !== null) {
@@ -306,9 +307,9 @@ final class Ecran
         } finally {
             $this->sansRepli = $precedent;
         }
-        // Lot v5-destruction : l'onglet « À détruire » garde le cadre transposé (même en-tête, même
+        // Lot v5-destruction : l'onglet « À détruire » garde le cadre maquette (même en-tête, même
         // rail) et remplace seulement la zone filtres + liste + volet par la composition Bootstrap
-        // du partiel. Aucun gabarit généré n'est retouché à la main.
+        // du partiel. Aucun gabarit n'est retouché à la main.
         if ($nom === 'Archives' && is_array($valeurs['_meta']['destruction_donnees'] ?? null)) {
             $html = $this->remplacerArchivesParDestruction($html, $valeurs['_meta']['destruction_donnees']);
         }
@@ -329,7 +330,7 @@ final class Ecran
      * `$marqueur` enveloppe le corps dans un conteneur portant le data-testid
      * d'écran historique (les parcours existants continuent de désigner
      * l'écran), `$avant` / `$apres` accueillent des marqueurs de compatibilité
-     * propres à un écran (lot v5-brancher-fiche), jamais le gabarit généré.
+     * propres à un écran (lot v5-brancher-fiche), jamais le gabarit.
      *
      * @param array<string, mixed> $valeurs
      * @param array<string, mixed> $apercu
@@ -352,7 +353,7 @@ final class Ecran
         $donnees = json_encode($valeurs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         // Cadre unique : le même <head>, le même thème, le même CSP, le même dépôt global et les
-        // mêmes notifications que le layout historique. Les écrans transposés ne chargent plus
+        // mêmes notifications que le layout historique. Les écrans maquette ne chargent plus
         // Bootstrap ni ged.css : une seule feuille à jetons, kg.css.
         $page = $this->html($nom, $valeurs, $requete, $apercu);
         // Lot v5-brancher-admin1 : les quatre écrans d'administration gardent leur repère
@@ -360,7 +361,7 @@ final class Ecran
         // attribut en double sur <body> ni sur le rail). Un écran qui porte déjà ce repère
         // (Recherche, Workflows) n'est pas enveloppé une seconde fois.
         $marqueur ??= self::TESTIDS[$nom] ?? null;
-        // Un gabarit transposé peut DÉJÀ porter le repère historique (Recherche, Workflows,
+        // Un gabarit de la maquette peut DÉJÀ porter le repère historique (Recherche, Workflows,
         // Metadonnees, Personnes…). Le conteneur de compatibilité n'est alors PAS ajouté : deux
         // éléments de même data-testid feraient échouer les parcours (`getByTestId` en mode strict)
         // et R11 (cadre en double). Il reste posé uniquement quand le gabarit ne fournit pas le repère.
@@ -415,7 +416,7 @@ final class Ecran
 
     /**
      * Insère un bloc de compatibilité dans le panneau de droite de la fiche (avant `</aside>`).
-     * Le gabarit généré reste intact ; le bloc est rendu par le serveur, donc lisible sans JS
+     * Le gabarit reste intact ; le bloc est rendu par le serveur, donc lisible sans JS
      * (oracle PHPUnit `PdfaEcranTest`).
      */
     private static function insererDansFiche(string $html, string $bloc): string
@@ -637,11 +638,11 @@ final class Ecran
     }
 
     /**
-     * Pose sur le HTML les valeurs RÉELLES des zones que le transposeur a figées
+     * Pose sur le HTML les valeurs RÉELLES des zones que le gabarit a figées
      * (volet d'un compte, pastilles de plateforme, période, compteurs, archive
      * sélectionnée, en-tête d'accueil, page de la visionneuse, volet de la fiche).
      *
-     * Aucun gabarit généré n'est retouché : la substitution est locale à l'écran et
+     * Aucun gabarit n'est retouché : la substitution est locale à l'écran et
      * s'appuie sur les valeurs que le fournisseur vient de calculer. Une donnée
      * absente est écrite « — » ou « non configuré », jamais laissée à l'exemple.
      *
@@ -696,7 +697,7 @@ final class Ecran
     /**
      * Remplace la zone « filtres + liste + volet » de l'écran Archives par l'onglet Destruction,
      * rendu par un partiel Bootstrap. L'en-tête, le rail et les onglets restent ceux du cadre
-     * transposé ; seul le corps change. Si le motif attendu n'est pas trouvé, le HTML d'origine est
+     * de la maquette ; seul le corps change. Si le motif attendu n'est pas trouvé, le HTML d'origine est
      * rendu tel quel (pas de page blanche).
      *
      * @param array<string, mixed> $donnees
@@ -1238,9 +1239,9 @@ final class Ecran
     }
 
     /**
-     * Remplit la puce « Type : … ✕ » de la recherche transposée avec le filtre RÉEL.
+     * Remplit la puce « Type : … ✕ » de la recherche maquette avec le filtre RÉEL.
      *
-     * Le gabarit généré porte un exemple figé (« Type : Contrat ✕ »), qui est un CONTRÔLE et
+     * Le gabarit porte un exemple figé (« Type : Contrat ✕ »), qui est un CONTRÔLE et
      * non une donnée. Avant cette passe, le garde-fou « zéro donnée de maquette » le remplaçait
      * par « — » : la puce active n'avait plus ni valeur ni `data-testid`.
      *

@@ -25,8 +25,9 @@ Point d'entrée unique pour reprendre la GED. Les règles de travail sont dans `
 ## Interface : deux moteurs de rendu, à réduire à un
 Chaque écran existe en double :
 1. **Écran maquette** (cible, servi par défaut sur ordinateur) : `templates/maquette/pages/*.twig`,
-   transposé des maquettes, rempli par `src/Ui/Maquette/Fournisseur*.php`, JS `public/assets/js/ui/*-maquette.js`,
-   CSS `fluent-ged.css`. Point de bascule : `src/Ui/Maquette/Bascule.php`.
+   source de l'interface (modifiés directement, aucun générateur), remplis par
+   `src/Ui/Maquette/Fournisseur*.php`, JS `public/assets/js/ui/*-maquette.js`, CSS `fluent-ged.css`.
+   Point de bascule : `src/Ui/Maquette/Bascule.php`.
 2. **Écran classique** (à supprimer) : `templates/ecrans/*.twig`, `templates/explorateur.twig`, `src/Ui/Ecrans.php`,
    JS `ged.js`, `widgets.js`, `liste-volet*.js`, `documents/documents.js`, CSS `ged.css`, `documents.css`,
    Bootstrap (`bootstrap-ged.css` + vendor). Encore servi : sur **téléphone** (la maquette n'a pas de version

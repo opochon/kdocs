@@ -13,7 +13,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
- * Oracle du fil d'Ariane de la FICHE : le gabarit transposé porte un dossier FIGÉ
+ * Oracle du fil d'Ariane de la FICHE : le gabarit de la maquette porte un dossier FIGÉ
  * (« Documents › 2026 › Contrat »). Sur un document réel, les niveaux viennent du
  * dossier du document ; sans dossier, la fiche affiche « — » et jamais celui de la
  * maquette (oracle transversal MaquetteZeroFacticeTest).

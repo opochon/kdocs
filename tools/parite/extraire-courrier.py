@@ -449,7 +449,7 @@ NON_REJOUABLES = [
      "reference": "src/paperless_mail/tests/test_mail.py:1415"},
     {"id": "test_mail_account_test_view_refresh_token", "raison": "rafraichissement OAuth Gmail/Outlook : non realisable sans reseau (ecart assume)",
      "reference": "src/paperless_mail/tests/test_mail_oauth.py"},
-    {"id": "test_mail_fetcher / TestTasks", "raison": "orchestration Celery (chord, delay) propre a Paperless, non transposable",
+    {"id": "test_mail_fetcher / TestTasks", "raison": "orchestration Celery (chord, delay) propre a Paperless, non portable",
      "reference": "src/paperless_mail/tests/test_mail.py:1584"},
 ]
 

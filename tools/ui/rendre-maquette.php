@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Rend un gabarit transposé avec les VALEURS DE LA MAQUETTE (JSON produit par
+ * Rend un gabarit de la maquette avec les VALEURS DE LA MAQUETTE (JSON produit par
  * tools/ui/maquette-valeurs.mjs). Sert à la mesure `tools/ui/ecart-maquette.mjs` :
- * on compare le gabarit généré à `maquettes-kged/reference-1600/<Ecran>.png`.
+ * on compare le gabarit à `maquettes-kged/reference-1600/<Ecran>.png`.
  *
  * Usage : php tools/ui/rendre-maquette.php <Ecran> [fichier.html]
  */

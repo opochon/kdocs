@@ -110,7 +110,7 @@ test('recherche : saisie en tête, volet Filtrer, chemin du dossier et menu de l
   const id = prep.archive.id;
 
   // La composition historique de la recherche (saisie en tête, volet Filtrer) reste servie par
-  // la vue classique ; le gabarit transposé est vérifié par les parcours de Recherche.
+  // la vue classique ; le gabarit de la maquette est vérifié par les parcours de Recherche.
   await page.goto(`/recherche?vue=classique&q=${prep.jeton}`);
   await expect(page.getByTestId('recherche-champ')).toBeVisible();
   await expect(page.getByTestId('action-rechercher')).toBeVisible();
@@ -157,7 +157,7 @@ test('à traiter : file compacte à gauche, pièce et proposition à droite, cla
   await expect(page.getByTestId('action-passer')).toContainText('→');
 
   // La composition est une rangée à TROIS colonnes : file bornée, aperçu et proposition élastiques
-  // (le gabarit transposé porte la rangée ; les séparateurs ne sont pas des colonnes).
+  // (le gabarit de la maquette porte la rangée ; les séparateurs ne sont pas des colonnes).
   const colonnes = await page.getByTestId('rangee-a-traiter').evaluate((el) => {
     const trouvees: Element[] = [];
     const parcourir = (noeud: Element) => {
