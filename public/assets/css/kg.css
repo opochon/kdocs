@@ -583,12 +583,25 @@ ins { background: var(--kg-success-soft-2); color: var(--kg-success); text-decor
 
 /* Déclinaisons par écran : uniquement des composants, jamais une règle de page isolée. */
 body[data-ecran="explorateur"], body[data-ecran="tableau-de-bord"], body[data-ecran="favoris"] { background: var(--kg-surface-3); }
-body[data-ecran="explorateur"] .k-btn, body[data-ecran="document"] .k-btn, body[data-ecran="corbeille"] .k-btn,
-body[data-ecran="partages"] .k-btn, body[data-ecran="favoris"] .k-btn {
+/* Les boutons « discrets » de ces écrans n'ont pas de fond. Les boutons PRIMAIRES en sont exclus :
+   la règle mettait leur fond à transparent sans toucher leur texte blanc, donc « Ouvrir dans Word »
+   était blanc sur blanc (constat 10 de la recette). */
+body[data-ecran="explorateur"] .k-btn:not(.k-pri), body[data-ecran="document"] .k-btn:not(.k-pri),
+body[data-ecran="corbeille"] .k-btn:not(.k-pri), body[data-ecran="partages"] .k-btn:not(.k-pri),
+body[data-ecran="favoris"] .k-btn:not(.k-pri) {
   border-color: transparent; background: transparent;
 }
-body[data-ecran="explorateur"] .k-btn:hover, body[data-ecran="document"] .k-btn:hover, body[data-ecran="corbeille"] .k-btn:hover,
-body[data-ecran="partages"] .k-btn:hover, body[data-ecran="favoris"] .k-btn:hover { background: var(--kg-surface-4); }
+body[data-ecran="explorateur"] .k-btn:not(.k-pri):hover, body[data-ecran="document"] .k-btn:not(.k-pri):hover,
+body[data-ecran="corbeille"] .k-btn:not(.k-pri):hover, body[data-ecran="partages"] .k-btn:not(.k-pri):hover,
+body[data-ecran="favoris"] .k-btn:not(.k-pri):hover { background: var(--kg-surface-4); }
+body[data-ecran="explorateur"] .k-btn.k-pri, body[data-ecran="document"] .k-btn.k-pri,
+body[data-ecran="corbeille"] .k-btn.k-pri, body[data-ecran="partages"] .k-btn.k-pri,
+body[data-ecran="favoris"] .k-btn.k-pri {
+  background: var(--kg-accent); border-color: var(--kg-accent); color: var(--kg-text-on-accent);
+}
+body[data-ecran="explorateur"] .k-btn.k-pri:hover, body[data-ecran="document"] .k-btn.k-pri:hover,
+body[data-ecran="corbeille"] .k-btn.k-pri:hover, body[data-ecran="partages"] .k-btn.k-pri:hover,
+body[data-ecran="favoris"] .k-btn.k-pri:hover { background: var(--kg-accent-hover); color: var(--kg-text-on-accent); }
 body[data-ecran="document"] .k-tab, body[data-ecran="archives"] .k-tab, body[data-ecran="metadonnees"] .k-tab { height: 40px; }
 body[data-ecran="explorateur"] .k-tab { height: 36px; }
 

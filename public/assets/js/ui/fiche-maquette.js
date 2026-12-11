@@ -659,10 +659,16 @@
     if (cible !== null) bouton.addEventListener('click', () => location.assign(cible));
     else if (libelle === 'Nouvelle version') {
       bouton.addEventListener('click', () => {
+        // Le bouton « Nouvelle version » OUVRE le formulaire réel de dépôt et l'amène à l'écran.
+        // Avant, il basculait vers `?vue=classique` : sur la fiche maquette, rien ne semblait se
+        // passer (constat 2 de la recette). Le geste reste le même formulaire, jamais un second.
         const dialogue = document.querySelector('[data-testid="dialogue-nouvelle-version"]');
-        if (dialogue !== null && url().searchParams.get('vue') === 'classique') {
+        if (dialogue instanceof HTMLDetailsElement || dialogue instanceof HTMLElement) {
+          if (dialogue instanceof HTMLDetailsElement) dialogue.open = true;
           dialogue.setAttribute('open', '');
-          dialogue.scrollIntoView({ block: 'center' });
+          dialogue.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          const champ = dialogue.querySelector('input[type="file"]');
+          if (champ instanceof HTMLElement) champ.focus({ preventScroll: true });
           return;
         }
         classique();
