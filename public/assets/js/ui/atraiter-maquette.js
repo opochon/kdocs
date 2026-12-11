@@ -73,7 +73,9 @@ if (racine) {
     // Barre d'actions COLLANTE en haut du volet : après une correction, « Valider et suivant » reste
     // visible quel que soit le défilement (exigence d'Olivier : jamais besoin de défiler).
     const actions = formulaireValidation.querySelector('.kg-atraiter-actions');
-    if (actions instanceof HTMLElement) {
+    // Sur téléphone (≤ 900 px), la feuille de style FIXE déjà la barre en bas de l'écran : un style posé ici
+    // l'emporterait et la renverrait sous la pièce, hors de l'écran (parcours mobile iPhone 13).
+    if (actions instanceof HTMLElement && !window.matchMedia('(max-width: 900px)').matches) {
       actions.style.cssText += ';position:sticky;top:0;z-index:2;background:var(--kg-surface,#fff);'
         + 'padding:6px 0;border-bottom:1px solid var(--kg-border,#e0e0e0)';
     }
