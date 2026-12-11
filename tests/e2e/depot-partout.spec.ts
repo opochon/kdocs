@@ -239,6 +239,42 @@ test('doublon déposé AILLEURS : la boîte dit où est l’original et propose 
   await expect(page.locator('[data-testid="depot-envoi"][data-statut="ignore"]').first()).toBeVisible();
 });
 
+test('même nom, contenu modifié : « Nouvelle version » archive l’ancienne sans créer un second document', async ({ page }) => {
+  // Cas Waelti : l'Excel retravaillé est redéposé sous le même nom, dans le même dossier.
+  const nom = 'E2E Homonyme.pdf';
+  await page.goto(`/documents?dossier=${encodeURIComponent(amorce.dossier_autorise)}`);
+  await expect(page.getByTestId('explorateur-liste')).toBeVisible();
+
+  await glisser(page, '[data-liste-hote]', nom, `%PDF-1.4\n% homonyme A ${amorce.jeton}\n%%EOF\n`);
+  await expect(page.locator('[data-testid="depot-envoi"][data-statut="recu"]').first()).toBeVisible({ timeout: 20_000 });
+  const avant = (await documentsDuDossier(page, amorce.dossier_autorise))
+    .find((d) => d.titre === 'E2E Homonyme');
+  expect(avant, 'le premier dépôt existe').toBeTruthy();
+
+  await glisser(page, '[data-liste-hote]', nom, `%PDF-1.4\n% homonyme B ${amorce.jeton}\n%%EOF\n`);
+  const boite = page.getByTestId('depot-homonyme');
+  await expect(boite).toBeVisible({ timeout: 20_000 });
+  await expect(boite).toContainText('contenu a changé');
+  await expect(boite.getByTestId('depot-homonyme-version')).toBeVisible();
+  await expect(boite.getByTestId('depot-homonyme-garder')).toBeVisible();
+  await expect(boite.getByTestId('depot-homonyme-annuler')).toBeVisible();
+  await boite.getByTestId('depot-homonyme-version').click();
+
+  const recu = page.locator('[data-testid="depot-envoi"][data-statut="recu"]').last();
+  await expect(recu).toContainText('Nouvelle version v2', { timeout: 20_000 });
+
+  const apres = (await documentsDuDossier(page, amorce.dossier_autorise))
+    .filter((d) => d.titre === 'E2E Homonyme');
+  expect(apres.length, 'un seul document : aucune copie suffixée').toBe(1);
+  const versions = await page.evaluate(async (id) => {
+    const reponse = await fetch(`/explorateur/document/${id}/versions`, {
+      credentials: 'same-origin', headers: { Accept: 'application/json' },
+    });
+    return (await reponse.json()).versions ?? [];
+  }, (avant as { id: number }).id);
+  expect(versions.length, 'la version précédente est conservée').toBeGreaterThanOrEqual(2);
+});
+
 test('bilan d’import : panneau mis en forme (compteurs en grille, flottant), jamais du HTML brut', async ({ page }) => {
   await page.goto(`/documents?dossier=${encodeURIComponent(amorce.dossier_autorise)}`);
   await expect(page.getByTestId('explorateur-liste')).toBeVisible();

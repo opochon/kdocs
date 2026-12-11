@@ -203,6 +203,29 @@ final class DepotPartoutTest extends TestCase
         self::assertNotSame($original['document']['id'] ?? -1, $resultat['document']['id'] ?? null);
     }
 
+    public function testMemeNomContenuModifieDansLeMemeDossierDonneUneNouvelleVersion(): void
+    {
+        // 11.12 (Olivier) : « pas de créer une nouvelle version, c'est normal ? ». Contenu IDENTIQUE : non
+        // (rien ne change). Contenu MODIFIÉ sous le même nom, au même endroit : c'est le cas Waelti
+        // (l'Excel retravaillé et redéposé), il doit devenir la version suivante du même document.
+        $chemin = 'Tests/Version-' . bin2hex(random_bytes(3));
+        $this->creerDossierFonds($chemin);
+        $depot = new Depot($this->config);
+
+        $premier = $this->envoyer($depot, $chemin, 'Budget.xlsx', 'contenu A ' . bin2hex(random_bytes(4)), 'refuser');
+        self::assertSame('recu', $premier['statut']);
+        $id = (int) ($premier['document']['id'] ?? 0);
+
+        $second = $this->envoyer($depot, $chemin, 'Budget.xlsx', 'contenu B modifie ' . bin2hex(random_bytes(4)), 'refuser');
+        $ids = array_map('intval', $this->pdo->query(
+            "SELECT id FROM documents WHERE supprime_le IS NULL AND chemin_relatif LIKE " . $this->pdo->quote($chemin . '/%'),
+        )->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertSame([$id], $ids, 'un seul document dans le dossier (pas de « Budget_1.xlsx »), état : '
+            . json_encode($second, JSON_UNESCAPED_UNICODE));
+        $fiche = (new DepotFichiers($this->config))->fiche($id);
+        self::assertCount(1, $this->versions((string) $fiche['chemin_relatif']), 'la version précédente est conservée');
+    }
+
     public function testLaRouteDeContexteEstDeclareeEtRefuseSansSession(): void
     {
         self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/depot/contexte'));

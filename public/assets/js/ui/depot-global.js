@@ -34,6 +34,7 @@ const champFichiers = $('[data-depot-champ]');
 const champDossier = $('[data-depot-champ-dossier]');
 const boiteVersion = $('[data-depot-confirmation]');
 const boiteDoublon = $('[data-depot-doublon]');
+const boiteHomonyme = $('[data-depot-homonyme]');
 
 /** État local : jeton CSRF à usage unique, contexte de l'écran, envois affichés. */
 let csrf = '';
@@ -77,6 +78,7 @@ function sauverEnvois() {
 
 const LIBELLES = {
   attente: 'En attente', en_cours: 'En cours…', recu: 'Reçu', doublon: 'Doublon',
+  homonyme: 'Homonyme',
   erreur: 'Échec', refuse: 'Refusé', ignore: 'Ignoré', interrompu: 'Interrompu',
 };
 
@@ -319,6 +321,42 @@ function demanderDoublon(fichier, resultat) {
   });
 }
 
+/**
+ * Même nom, contenu différent dans le dossier visé (cas de l'Excel retravaillé et redéposé).
+ * Aucun fichier n'est écrasé : Nouvelle version (historique conservé), Garder les deux, ou Annuler.
+ */
+function demanderHomonyme(fichier, resultat) {
+  return new Promise((resolve) => {
+    if (!boiteHomonyme) { resolve('annuler'); return; }
+    const texte = boiteHomonyme.querySelector('[data-depot-homonyme-texte]');
+    const original = (resultat && resultat.document) || {};
+    const titre = String(original.titre || fichier.name);
+    if (texte) {
+      texte.textContent = `Un fichier « ${fichier.name} » existe déjà dans ce dossier sous le nom « ${titre} », `
+        + 'mais son contenu a changé. En faire une nouvelle version conserve l’ancienne ; « Garder les deux » '
+        + 'crée un second document.';
+    }
+    const boutons = [...boiteHomonyme.querySelectorAll('[data-depot-homonyme-choix]')];
+    let resolu = false;
+    const terminer = (choix) => {
+      if (resolu) return;
+      resolu = true;
+      for (const bouton of boutons) bouton.removeEventListener('click', surClic);
+      boiteHomonyme.removeEventListener('close', surFermeture);
+      resolve(choix);
+    };
+    const surClic = (evenement) => {
+      const choix = evenement.currentTarget.getAttribute('data-depot-homonyme-choix') || 'annuler';
+      boiteHomonyme.close();
+      terminer(choix);
+    };
+    const surFermeture = () => terminer('annuler');
+    for (const bouton of boutons) bouton.addEventListener('click', surClic);
+    boiteHomonyme.addEventListener('close', surFermeture);
+    boiteHomonyme.showModal();
+  });
+}
+
 /* ------------------------------------------------------------------ transport HTTP */
 
 async function posterJson(url, donnees, progression) {
@@ -420,6 +458,26 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
         return;
       }
       majEnvoi(envoi, { statut: 'ignore', detail: 'Ignoré : le document existant est conservé', progression: 100 });
+      return;
+    }
+    if (resultat.statut === 'homonyme') {
+      envoi.statut = 'homonyme';
+      envoi.detail = resultat.document && resultat.document.titre
+        ? `Même nom qu’un document existant : « ${resultat.document.titre} »`
+        : 'Un fichier de ce nom existe déjà dans ce dossier';
+      rendrePanneau();
+      const choix = await demanderHomonyme(fichier, resultat);
+      if (choix === 'version' && resultat.document && resultat.document.id) {
+        // Le flux de version existant archive l'ancien contenu et écrit l'auteur : rien n'est écrasé.
+        await envoyerVersion(fichier, resultat.document, envoi);
+        return;
+      }
+      if (choix === 'garder') {
+        // Second document, nom suffixé par le Socle : l'ancien reste intact.
+        await envoyerDansFile(fichier, contexte, envoi, 'garder');
+        return;
+      }
+      majEnvoi(envoi, { statut: 'ignore', detail: 'Annulé : le document existant est conservé', progression: 100 });
       return;
     }
     if (resultat.statut === 'recu') {

@@ -14,6 +14,7 @@ use Ged\Jonctions\Dossiers;
 use Ged\Jonctions\SourceApi;
 use Ged\Securite\DroitsDossiers;
 use Ged\Socle\DepotFichiers;
+use Ged\Socle\Fichiers;
 use PDO;
 use Psr\Http\Message\UploadedFileInterface;
 use Slim\Psr7\UploadedFile;
@@ -291,6 +292,28 @@ final class Depot
                     continue;
                 }
 
+                // Même NOM, contenu DIFFÉRENT, dans le dossier visé : c'est l'Excel retravaillé et
+                // redéposé (cas Waelti). On ne crée pas un second document en suffixant le nom :
+                // l'écran demande « Nouvelle version / Garder les deux / Annuler ». Aucune écriture ici.
+                if ($destination === 'dossier' && $doublon !== 'garder') {
+                    $cible = self::sousDossier($dossier, $sousChemin);
+                    $homonyme = $this->documentHomonyme($pdo, $cible, $nom);
+                    $visible = $homonyme !== null && ($compte === null || $compte < 1
+                        || self::permission($permissions, '*')
+                        || $this->lectureCheminAutorisee($compte, (string) $homonyme['chemin']));
+                    if ($visible) {
+                        // Le chemin interne ne sort jamais vers l'écran.
+                        $public = $homonyme;
+                        unset($public['chemin']);
+                        $resultats[] = [
+                            'nom' => $nomComplet, 'statut' => 'homonyme', 'empreinte' => (string) $empreinte,
+                            'travail' => null, 'document' => $public,
+                            'erreur' => null, 'dossier' => $cible,
+                        ];
+                        continue;
+                    }
+                }
+
                 // Original masqué : le dépôt est FORCÉ comme un fichier nouveau (second document), sinon la
                 // couche de rangement retrouverait l'original par son empreinte et le renverrait.
                 if ($destination === 'dossier' || $connu['doublon'] || $masque) {
@@ -402,6 +425,36 @@ final class Depot
 
             return false;
         }
+    }
+
+    /**
+     * Document DÉJÀ rangé sous ce nom exact dans ce dossier. C'est l'homonyme (même nom, autre
+     * contenu) que le dépôt doit annoncer au lieu de suffixer silencieusement en second document.
+     *
+     * @return array{id:int,titre:string,dossier:string,chemin:string}|null
+     */
+    private function documentHomonyme(PDO $pdo, string $dossier, string $nom): ?array
+    {
+        $nomRange = Fichiers::nomRangé(pathinfo($nom, PATHINFO_FILENAME), (string) pathinfo($nom, PATHINFO_EXTENSION));
+        $cheminRelatif = ($dossier === '' ? '' : $dossier . '/') . $nomRange;
+        try {
+            $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents WHERE chemin_relatif = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+            $requete->execute([$cheminRelatif]);
+            $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+        } catch (\PDOException) {
+            return null;   // index absent : le dossier fait foi, le dépôt continue
+        }
+        if (!is_array($ligne)) {
+            return null;
+        }
+        $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
+        if ($chemin === '' || !is_file((new DepotFichiers($this->config))->cheminAbsolu($chemin))) {
+            return null;
+        }
+        $titre = trim((string) ($ligne['titre'] ?? '')) ?: (string) ($ligne['nom'] ?? '');
+        $dossierLigne = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
+
+        return ['id' => (int) $ligne['id'], 'titre' => $titre, 'dossier' => $dossierLigne, 'chemin' => $chemin];
     }
 
     /** @return array{0:?array{id:int,titre:string}, 1:string} */
