@@ -29,26 +29,33 @@ final class PurgeAudit
         if (!is_file($fichier)) {
             return ['avant' => 0, 'apres' => 0, 'supprimes' => 0];
         }
-        $lignes = file($fichier, FILE_IGNORE_NEW_LINES);
-        if ($lignes === false) {
-            throw new RuntimeException('purge du journal : lecture impossible');
-        }
-        $limite = ($maintenant ?? time()) - $retentionJours * 86400;
-        $gardees = [];
-        $supprimes = 0;
-        foreach ($lignes as $ligne) {
-            if ($ligne === '') {
-                continue;
+        // Même verrou que l'écriture et la rotation : une purge ne peut pas réécrire le fichier
+        // pendant qu'une rotation le renomme, ni pendant qu'un écrivain y ajoute une ligne.
+        $verrou = RotationJournal::verrouiller($fichier);
+        try {
+            $lignes = file($fichier, FILE_IGNORE_NEW_LINES);
+            if ($lignes === false) {
+                throw new RuntimeException('purge du journal : lecture impossible');
             }
-            if ($this->recente($ligne, $limite)) {
-                $gardees[] = $ligne;
-            } else {
-                ++$supprimes;
+            $limite = ($maintenant ?? time()) - $retentionJours * 86400;
+            $gardees = [];
+            $supprimes = 0;
+            foreach ($lignes as $ligne) {
+                if ($ligne === '') {
+                    continue;
+                }
+                if ($this->recente($ligne, $limite)) {
+                    $gardees[] = $ligne;
+                } else {
+                    ++$supprimes;
+                }
             }
-        }
-        $this->publier($fichier, $gardees);
+            $this->publier($fichier, $gardees);
 
-        return ['avant' => count($lignes), 'apres' => count($gardees), 'supprimes' => $supprimes];
+            return ['avant' => count($lignes), 'apres' => count($gardees), 'supprimes' => $supprimes];
+        } finally {
+            RotationJournal::deverrouiller($verrou);
+        }
     }
 
     /** Une entrée est récente si son horodatage est lisible et postérieur à la limite. Illisible : gardée. */

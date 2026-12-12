@@ -18,8 +18,17 @@ final class JournalAudit
     public const ACTEUR_ANONYME = 'anonyme';
     public const IP_INCONNUE = 'inconnue';
 
-    public function __construct(private readonly string $fichier)
+    private readonly ?RotationJournal $rotation;
+
+    /**
+     * `$rotation` est injectable pour les oracles ; par défaut la rotation est celle de l'instance
+     * (`SECURITE_JOURNAL_TAILLE` / `SECURITE_JOURNAL_ARCHIVES`, désactivable par
+     * `SECURITE_JOURNAL_ROTATION=0`). Le verrou, lui, est TOUJOURS pris : deux écrivains ne peuvent
+     * pas chaîner la même ligne, même si la rotation est désactivée.
+     */
+    public function __construct(private readonly string $fichier, ?RotationJournal $rotation = null)
     {
+        $this->rotation = $rotation ?? (RotationJournal::activee() ? RotationJournal::depuisFichier($fichier) : null);
     }
 
     /** @param array<string, scalar|null> $contexte */
@@ -38,13 +47,13 @@ final class JournalAudit
             throw new RuntimeException('Impossible de créer le journal d’audit.');
         }
         // Chaîne d'intégrité : chaque entrée mémoire l'empreinte de la ligne précédente. Le calcul et
-        // l'ajout se font sous le MÊME verrou, pour que deux écrivains ne puissent pas chaîner la
-        // même ligne. Une ligne réécrite ne correspond plus à l'empreinte de la suivante.
+        // l'ajout se font sous le MÊME verrou PARTAGÉ avec la rotation, pour que deux écrivains ne
+        // puissent pas chaîner la même ligne et qu'une rotation ne renomme jamais le fichier entre
+        // l'ouverture et l'écriture. Une ligne réécrite ne correspond plus à l'empreinte de la suivante.
+        $verrou = RotationJournal::verrouiller($this->fichier);
         $poignee = fopen($this->fichier, 'c+');
-        if ($poignee === false || !flock($poignee, LOCK_EX)) {
-            if (is_resource($poignee)) {
-                fclose($poignee);
-            }
+        if ($poignee === false) {
+            RotationJournal::deverrouiller($verrou);
             throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
         }
         try {
@@ -65,12 +74,36 @@ final class JournalAudit
                 'utilisateur' => $acteur, 'contexte' => $contexte, 'precedent' => $precedent];
             fseek($poignee, 0, SEEK_END);
             $ligne = json_encode($entree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL;
-            if (fwrite($poignee, $ligne) === false || !fflush($poignee)) {
-                throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
+            $debut = (int) (fstat($poignee)['size'] ?? 0);
+            $restant = $ligne;
+            try {
+                while ($restant !== '') {
+                    $ecrits = fwrite($poignee, $restant);
+                    if ($ecrits === false || $ecrits === 0) {
+                        throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
+                    }
+                    $restant = substr($restant, $ecrits);
+                }
+                if (!fflush($poignee)) {
+                    throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
+                }
+            } catch (\Throwable $e) {
+                // Jamais de ligne coupée : un échec d'écriture ramène le journal à sa taille d'avant.
+                @ftruncate($poignee, $debut);
+                throw $e;
             }
         } finally {
-            flock($poignee, LOCK_UN);
             fclose($poignee);
+            RotationJournal::deverrouiller($verrou);
+        }
+        // Rotation best-effort APRÈS l'écriture : la ligne est déjà à l'abri. Un échec de rotation
+        // est nommé dans le journal d'erreurs PHP, il ne transforme pas une écriture réussie en échec.
+        if ($this->rotation !== null) {
+            try {
+                $this->rotation->tourner();
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 audit] rotation du journal impossible : ' . $e->getMessage());
+            }
         }
     }
 

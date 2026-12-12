@@ -44,6 +44,41 @@ final class JournauxTest extends TestCase
         self::assertSame('activite', Journaux::categorieAction('depot_document'));
     }
 
+    public function testLeLecteurLitAussiLesArchivesGzipDeLaRotation(): void
+    {
+        $active = json_encode([
+            'horodatage' => '2026-12-12T08:00:00+00:00', 'action' => 'connexion',
+            'utilisateur' => 'alice', 'contexte' => ['objet' => 'compte:alice'], 'precedent' => '',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        self::assertIsString($active);
+        file_put_contents($this->bac . '/audit.ndjson', $active . "\n");
+
+        $archive = json_encode([
+            'horodatage' => '2026-12-11T22:30:00+00:00', 'action' => 'depot_document',
+            'utilisateur' => 'marie.b', 'contexte' => ['objet' => 'document:7', 'mot' => 'archive-mot'],
+            'precedent' => '',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        self::assertIsString($archive);
+        $poignee = gzopen($this->bac . '/audit.ndjson-20261211-223000.gz', 'wb6');
+        self::assertIsResource($poignee);
+        gzwrite($poignee, $archive . "\n");
+        gzclose($poignee);
+
+        $journaux = new Journaux(new Config(dirname(__DIR__, 3)));
+        $tous = $journaux->donnees(['lignes' => 100]);
+        self::assertSame(2, $tous['total_journal'], 'active + archive gzip sont comptées');
+        self::assertCount(2, $tous['entrees']);
+        $sources = array_column($tous['sources'], 'nom');
+        self::assertContains('audit', $sources);
+        self::assertContains('audit (archive 20261211-223000.gz)', $sources);
+
+        // Le filtre texte lit AUSSI l'archive : une ligne ancienne reste trouvable après rotation.
+        $filtre = $journaux->donnees(['q' => 'archive-mot', 'lignes' => 100]);
+        self::assertSame(1, $filtre['total_filtre']);
+        self::assertSame('marie.b', $filtre['entrees'][0]['utilisateur']);
+        self::assertSame(2, $journaux->verifierIntegrite()['entrees']);
+    }
+
     public function testLaChaineDetecteUneLigneReecriteEtLExportPorteEnTete(): void
     {
         $lignes = [];

@@ -303,6 +303,20 @@ final class Journaux
             }
         }
 
+        // Archive gzip : le fichier est immuable, l'index est valide tant que taille ET mtime ne
+        // changent pas. On ne peut pas y chercher un préfixe par `fseek` (flux décompressé), donc
+        // toute invalidation reconstruit l'index par lecture en flux.
+        if ($this->estGzip($fichier)) {
+            if ($donnees !== null && (int) ($donnees['taille_fichier'] ?? -1) === $taille
+                && (int) $donnees['mtime'] === $mtime) {
+                return $this->resultatIndex($donnees);
+            }
+            $resultat = $this->reconstruireIndex($fichier, $mtime);
+            $this->ecrireIndex($cache, $resultat);
+
+            return $this->resultatIndex($resultat);
+        }
+
         if ($donnees !== null) {
             $fin = (int) $donnees['fin'];
             if ($fin === $taille && (int) $donnees['mtime'] === $mtime) {
@@ -450,7 +464,8 @@ final class Journaux
      */
     private function reconstruireIndex(string $fichier, int $mtime): array
     {
-        $poignee = @fopen($fichier, 'rb');
+        $gz = $this->estGzip($fichier);
+        $poignee = $this->ouvrir($fichier);
         if ($poignee === false) {
             throw new \RuntimeException('journal illisible');
         }
@@ -460,7 +475,7 @@ final class Journaux
         $fin = 0;
         $reste = '';
         try {
-            while (($bloc = fread($poignee, 1048576)) !== false && $bloc !== '') {
+            while (($bloc = $this->lireBloc($poignee, $gz)) !== false && $bloc !== '') {
                 $tampon = $reste . $bloc;
                 $dernier = strrpos($tampon, "\n");
                 if ($dernier === false) {
@@ -473,17 +488,64 @@ final class Journaux
                 $this->compterBloc($complet, $lignes, $actions, $utilisateurs);
             }
         } finally {
-            fclose($poignee);
+            $this->fermer($poignee, $gz);
         }
 
         return [
             'fin' => $fin,
+            'taille_fichier' => $this->tailleFichier($fichier),
             'mtime' => $mtime,
             'lignes' => $lignes,
             'actions' => array_keys($actions),
             'utilisateurs' => array_keys($utilisateurs),
-            'queue' => $this->queue($fichier, $fin),
+            'queue' => $gz ? '' : $this->queue($fichier, $fin),
         ];
+    }
+
+    private function estGzip(string $fichier): bool
+    {
+        return str_ends_with(strtolower($fichier), '.gz');
+    }
+
+    /** @return resource|false */
+    private function ouvrir(string $fichier)
+    {
+        return $this->estGzip($fichier) ? @gzopen($fichier, 'rb') : @fopen($fichier, 'rb');
+    }
+
+    /**
+     * @param resource $poignee
+     * @return string|false
+     */
+    private function lireBloc($poignee, bool $gz)
+    {
+        return $gz ? gzread($poignee, 1048576) : fread($poignee, 1048576);
+    }
+
+    /**
+     * @param resource $poignee
+     * @return string|false
+     */
+    private function lireLigne($poignee, bool $gz)
+    {
+        return $gz ? gzgets($poignee) : fgets($poignee);
+    }
+
+    /** @param resource $poignee */
+    private function fermer($poignee, bool $gz): void
+    {
+        if ($gz) {
+            gzclose($poignee);
+        } else {
+            fclose($poignee);
+        }
+    }
+
+    private function tailleFichier(string $fichier): int
+    {
+        $taille = @filesize($fichier);
+
+        return $taille === false ? 0 : $taille;
     }
 
     /**
@@ -637,6 +699,24 @@ final class Journaux
      */
     private function lignesDepuisFin(string $fichier, int $debut, int $nombre): array
     {
+        if ($this->estGzip($fichier)) {
+            // Flux gzip non seekable : on garde seulement la fenêtre demandée (mémoire bornée par
+            // le nombre de lignes de la page, jamais par la taille de l'archive).
+            $besoin = $debut + $nombre;
+            $fenetre = [];
+            foreach ($this->lignesDeFichier($fichier) as $ligne) {
+                if (trim($ligne) === '') {
+                    continue;
+                }
+                $fenetre[] = $ligne;
+                if (count($fenetre) > $besoin) {
+                    array_shift($fenetre);
+                }
+            }
+            $debutFenetre = max(0, count($fenetre) - $besoin);
+
+            return array_slice($fenetre, $debutFenetre, $nombre);
+        }
         $poignee = @fopen($fichier, 'rb');
         if ($poignee === false) {
             throw new \RuntimeException('journal illisible');
@@ -679,30 +759,43 @@ final class Journaux
      */
     private function lignesDepuisDebut(string $fichier, int $debut, int $nombre): array
     {
-        $poignee = @fopen($fichier, 'rb');
-        if ($poignee === false) {
-            throw new \RuntimeException('journal illisible');
-        }
         $lignes = [];
         $vues = 0;
-        try {
-            while (($ligne = fgets($poignee)) !== false) {
-                if (trim($ligne) === '') {
-                    continue;
-                }
-                if ($vues++ < $debut) {
-                    continue;
-                }
-                $lignes[] = rtrim($ligne, "\r\n");
-                if (count($lignes) >= $nombre) {
-                    break;
-                }
+        foreach ($this->lignesDeFichier($fichier) as $ligne) {
+            if (trim($ligne) === '') {
+                continue;
             }
-        } finally {
-            fclose($poignee);
+            if ($vues++ < $debut) {
+                continue;
+            }
+            $lignes[] = $ligne;
+            if (count($lignes) >= $nombre) {
+                break;
+            }
         }
 
         return $lignes;
+    }
+
+    /**
+     * Lignes d'un journal, gzip ou non, sans charger le fichier entier.
+     *
+     * @return \Generator<int,string>
+     */
+    private function lignesDeFichier(string $fichier): \Generator
+    {
+        $gz = $this->estGzip($fichier);
+        $poignee = $this->ouvrir($fichier);
+        if ($poignee === false) {
+            throw new \RuntimeException('journal illisible');
+        }
+        try {
+            while (($ligne = $this->lireLigne($poignee, $gz)) !== false) {
+                yield rtrim($ligne, "\r\n");
+            }
+        } finally {
+            $this->fermer($poignee, $gz);
+        }
     }
 
     /**
@@ -714,11 +807,25 @@ final class Journaux
     {
         $audit = $this->config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson';
         $archivage = $this->config->chemin('STORAGE_ROOT', 'storage/documents') . '/.archivage/journal.ndjson';
-
-        return [
+        $sources = [
             ['nom' => 'audit', 'fichier' => $audit, 'existe' => is_file($audit)],
             ['nom' => 'archivage', 'fichier' => $archivage, 'existe' => is_file($archivage)],
         ];
+        // Rotation à la logrotate : l'écran lit AUSSI les archives, du plus ancien au plus récent.
+        // Le nom d'archive est daté (`audit.ndjson-AAAAMMJJ-HHMMSS[-n][.gz]`) ; seuls ces fichiers
+        // sont retenus, jamais le verrou ni un temporaire de compression.
+        $archives = glob($audit . '-*') ?: [];
+        sort($archives, SORT_STRING);
+        foreach ($archives as $fichier) {
+            $nom = basename($fichier);
+            if (!is_file($fichier) || preg_match('/^audit\.ndjson-\d{8}-\d{6}(-\d+)?(\.gz)?$/', $nom) !== 1) {
+                continue;
+            }
+            $etiquette = substr($nom, strlen('audit.ndjson-'));
+            $sources[] = ['nom' => 'audit (archive ' . $etiquette . ')', 'fichier' => $fichier, 'existe' => true];
+        }
+
+        return $sources;
     }
 
     /**
@@ -736,39 +843,30 @@ final class Journaux
      */
     private function lireFiltre(string $nom, string $fichier, callable $garde): array
     {
-        $poignee = @fopen($fichier, 'rb');
-        if ($poignee === false) {
-            throw new \RuntimeException('journal illisible');
-        }
         $entrees = [];
         $precedent = '';
-        try {
-            while (($ligne = fgets($poignee)) !== false) {
-                $ligne = rtrim($ligne, "\r\n");
-                if ($ligne === '') {
-                    continue;
-                }
-                $decode = json_decode($ligne, true);
-                if (!is_array($decode)) {
-                    continue;
-                }
-                $empreinte = hash('sha256', $ligne);
-                $entree = [
-                    'horodatage' => (string) ($decode['horodatage'] ?? ''),
-                    'action' => (string) ($decode['action'] ?? ''),
-                    'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
-                    'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
-                    'source' => $nom,
-                    'empreinte' => $empreinte,
-                    'precedent' => $precedent,
-                ];
-                if ($garde($entree)) {
-                    $entrees[] = $entree;
-                }
-                $precedent = $empreinte;
+        foreach ($this->lignesDeFichier($fichier) as $ligne) {
+            if ($ligne === '') {
+                continue;
             }
-        } finally {
-            fclose($poignee);
+            $decode = json_decode($ligne, true);
+            if (!is_array($decode)) {
+                continue;
+            }
+            $empreinte = hash('sha256', $ligne);
+            $entree = [
+                'horodatage' => (string) ($decode['horodatage'] ?? ''),
+                'action' => (string) ($decode['action'] ?? ''),
+                'utilisateur' => (string) ($decode['utilisateur'] ?? ''),
+                'contexte' => is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [],
+                'source' => $nom,
+                'empreinte' => $empreinte,
+                'precedent' => $precedent,
+            ];
+            if ($garde($entree)) {
+                $entrees[] = $entree;
+            }
+            $precedent = $empreinte;
         }
 
         return $entrees;
@@ -852,15 +950,9 @@ final class Journaux
             if (!$source['existe']) {
                 continue;
             }
-            $poignee = @fopen($source['fichier'], 'rb');
-            if ($poignee === false) {
-                $ecarts[] = $source['nom'] . ' : journal illisible';
-                continue;
-            }
             $precedent = '';
             try {
-                while (($ligne = fgets($poignee)) !== false) {
-                    $ligne = rtrim($ligne, "\r\n");
+                foreach ($this->lignesDeFichier($source['fichier']) as $ligne) {
                     if ($ligne === '') {
                         continue;
                     }
@@ -877,8 +969,8 @@ final class Journaux
                     }
                     $precedent = $empreinte;
                 }
-            } finally {
-                fclose($poignee);
+            } catch (\Throwable $e) {
+                $ecarts[] = $source['nom'] . ' : journal illisible (' . $e->getMessage() . ')';
             }
         }
 
