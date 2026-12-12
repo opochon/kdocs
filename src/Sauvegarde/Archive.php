@@ -36,8 +36,11 @@ final class Archive
             foreach (self::fichiers($source) as $relatif => $absolu) {
                 $phar->addFile($absolu, $relatif);
             }
-            $phar->compress(Phar::GZ);
             unset($phar);
+            // Pas de PharData::compress() : il charge toute l'archive en mémoire (échec réel sur
+            // k-ged2 le 12.12 avec un fonds de 116 Mo et memory_limit à 128 Mo). On compresse en flux.
+            self::compresser($tar, $gz);
+            @unlink($tar);
             if (!is_file($gz) || filesize($gz) === 0 || !@rename($gz, $final)) {
                 throw new ErreurSauvegarde('archive : fichier final non produit — ' . $final);
             }
@@ -127,6 +130,30 @@ final class Archive
         }
     }
 
+    /** Compresse `$source` (tar) vers `$cible` (gzip) par blocs de 1 Mo : mémoire constante quelle que soit la taille du fonds. */
+    private static function compresser(string $source, string $cible): void
+    {
+        if (!function_exists('gzopen')) {
+            throw new ErreurSauvegarde('archive : extension gzip absente de PHP — compression impossible');
+        }
+        $entree = @fopen($source, 'rb');
+        $sortie = @gzopen($cible, 'wb6');
+        if ($entree === false || $sortie === false) {
+            throw new ErreurSauvegarde('archive : compression gzip impossible — ' . basename($cible));
+        }
+        try {
+            while (!feof($entree)) {
+                $bloc = fread($entree, 1_048_576);
+                if ($bloc === false || ($bloc !== '' && gzwrite($sortie, $bloc) === false)) {
+                    throw new ErreurSauvegarde('archive : compression interrompue — ' . basename($cible));
+                }
+            }
+        } finally {
+            fclose($entree);
+            gzclose($sortie);
+        }
+    }
+
     private static function decompresser(string $source, string $cible): void
     {
         $entree = @gzopen($source, 'rb');
@@ -152,13 +179,21 @@ final class Archive
         if (!is_file($fichierTarGz)) {
             return false;
         }
-        try {
-            $phar = new PharData($fichierTarGz);
-
-            return count($phar) > 0;
-        } catch (Throwable) {
+        // Lecture du seul premier en-tête tar (512 octets) : PharData ouvrirait toute l'archive en mémoire.
+        $estTar = str_ends_with(strtolower($fichierTarGz), '.tar');
+        $flux = $estTar ? @fopen($fichierTarGz, 'rb') : @gzopen($fichierTarGz, 'rb');
+        if ($flux === false) {
             return false;
         }
+        try {
+            $entete = $estTar ? fread($flux, 512) : gzread($flux, 512);
+        } catch (Throwable) {
+            return false;
+        } finally {
+            $estTar ? fclose($flux) : gzclose($flux);
+        }
+
+        return is_string($entete) && strlen($entete) === 512 && substr($entete, 257, 5) === 'ustar';
     }
 
     /**
