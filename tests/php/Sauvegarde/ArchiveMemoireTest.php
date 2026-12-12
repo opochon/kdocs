@@ -31,7 +31,18 @@ final class ArchiveMemoireTest extends TestCase
 
     protected function tearDown(): void
     {
-        exec('rm -rf ' . escapeshellarg($this->racine));
+        // Suppression en PHP (et non `rm -rf`) : le test doit aussi passer sous Windows.
+        if (!is_dir($this->racine)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->racine, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($it as $f) {
+            $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+        }
+        @rmdir($this->racine);
     }
 
     public function testUnFondsPlusGrosQueLaLimiteMemoireSArchiveEtSeRestitueALIdentique(): void
@@ -40,7 +51,7 @@ final class ArchiveMemoireTest extends TestCase
         $archive = $this->racine . '/sortie/kged-test.tar.gz';
         $restitue = $this->racine . '/restitue';
         $script = sprintf(
-            'require %s; \Ged\Sauvegarde\Archive::creer(%s, %s); echo \Ged\Sauvegarde\Archive::lisible(%s) ? "lisible" : "illisible"; \Ged\Sauvegarde\Archive::extraire(%s, %s);',
+            '<?php require %s; \Ged\Sauvegarde\Archive::creer(%s, %s); echo \Ged\Sauvegarde\Archive::lisible(%s) ? "lisible" : "illisible"; \Ged\Sauvegarde\Archive::extraire(%s, %s);',
             var_export($autoload, true),
             var_export($this->racine . '/source', true),
             var_export($archive, true),
@@ -48,7 +59,10 @@ final class ArchiveMemoireTest extends TestCase
             var_export($archive, true),
             var_export($restitue, true),
         );
-        exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=32M -r ' . escapeshellarg($script) . ' 2>&1', $sortie, $code);
+        // Script dans un fichier (et non `php -r`) : la ligne de commande reste valable sous Windows.
+        $fichierScript = $this->racine . '/archiver.php';
+        file_put_contents($fichierScript, $script);
+        exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=32M ' . escapeshellarg($fichierScript) . ' 2>&1', $sortie, $code);
 
         self::assertSame(0, $code, 'archive sous 32 Mo de mémoire : ' . implode("\n", $sortie));
         self::assertSame('lisible', trim(implode('', $sortie)));
