@@ -185,6 +185,7 @@ final class Surveillance
             'taille_affichage' => Dates::taille($taille),
             'qui' => 'compte inconnu',
             'qui_complet' => 'compte inconnu',
+            'phrase' => '',
             'par' => $par,
             'par_complet' => 'disque · ' . $hoteComplet,
             'source' => 'disque',
@@ -197,12 +198,18 @@ final class Surveillance
      */
     private function nommerAuteurs(array $evenements): array
     {
+        // L'état de l'audit est demandé UNE fois : s'il n'est pas armé, l'écran dit pourquoi au lieu
+        // de laisser croire à un compte introuvable. « compte inconnu » ne reste que pour un audit
+        // actif qui n'a réellement produit aucun événement correspondant.
+        $etat = $this->audit->etat();
+        $auditActif = (bool) $etat['actif'];
         $audit = $this->audit->evenements($this->horloge->maintenant() - 3600);
         $parChemin = [];
         foreach ($audit as $e) {
             $parChemin[$e['chemin']] = $e;
         }
         foreach ($evenements as &$evenement) {
+            $trouve = false;
             $candidats = array_filter([(string) ($evenement['chemin'] ?? ''), (string) ($evenement['ancien'] ?? '')]);
             foreach ($candidats as $chemin) {
                 if (isset($parChemin[$chemin])) {
@@ -211,14 +218,62 @@ final class Surveillance
                     if ($auteur !== '' && $auteur !== 'compte inconnu') {
                         $evenement['qui'] = $auteur;
                         $evenement['qui_complet'] = $complet;
+                        $trouve = true;
                     }
                     break;
                 }
             }
+            if (!$trouve && !$auditActif) {
+                $evenement['qui'] = AuditQui::AUDIT_INACTIF;
+                $evenement['qui_complet'] = AuditQui::AUDIT_INACTIF;
+            }
+            $evenement['phrase'] = $this->phrase($evenement);
         }
         unset($evenement);
 
         return $evenements;
+    }
+
+    /**
+     * Phrase lisible de l'écran : « ged-essai a supprimé essai.txt à 21:25 ».
+     *
+     * @param array<string,mixed> $evenement
+     */
+    private function phrase(array $evenement): string
+    {
+        $verbe = match ((string) ($evenement['action'] ?? '')) {
+            'Supprimé' => 'a supprimé',
+            'Modifié' => 'a modifié',
+            'Ajouté' => 'a ajouté',
+            'Renommé' => 'a renommé',
+            'Déplacé' => 'a déplacé',
+            default => 'a modifié',
+        };
+        $fichier = basename((string) ($evenement['chemin'] ?? ''));
+        $quand = (string) ($evenement['quand_iso'] ?? '');
+        $heure = '';
+        if ($quand !== '') {
+            try {
+                $heure = (new \DateTimeImmutable($quand))->setTimezone(Dates::fuseau())->format('H:i');
+            } catch (\Throwable) {
+                $heure = '';
+            }
+        }
+        $qui = (string) ($evenement['qui'] ?? 'compte inconnu');
+        if ($qui === AuditQui::AUDIT_INACTIF) {
+            $action = match ((string) ($evenement['action'] ?? '')) {
+                'Supprimé' => 'suppression',
+                'Ajouté' => 'ajout',
+                'Renommé' => 'renommage',
+                'Déplacé' => 'déplacement',
+                default => 'modification',
+            };
+
+            return AuditQui::AUDIT_INACTIF . ' : ' . $action . ' de ' . $fichier
+                . ($heure !== '' ? ' à ' . $heure : '');
+        }
+
+        return $qui . ' ' . $verbe . ' ' . $fichier . ($heure !== '' ? ' à ' . $heure : '');
     }
 
     /** @param list<array<string,mixed>> $evenements */

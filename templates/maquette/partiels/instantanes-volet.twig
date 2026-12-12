@@ -5,6 +5,7 @@
 {% if e %}
 <span class="kg-badge kg-self-flex-start {{ e.bg|default('#f5f5f5')|fond }} {{ e.fg|default('#616161')|encre }}">{{ e.action|default('—') }}{% if e.action|default('') == 'Supprimé' %} depuis le disque{% endif %}</span>
 <h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ e.titre|default('—') }}</h2>
+<p class="kg-m-0 kg-fs-13px" data-testid="instantanes-phrase">{{ e.phrase|default('') }}</p>
 <div class="kg-d-grid kg-cols-90px-1fr kg-gap-6px-10px">
 <span class="kg-c-var-kg-text-2">Qui</span><span><b>{{ e.qui|default('compte inconnu') }}</b>{% if e.qui_complet|default('') != '' and e.qui_complet != e.qui %} ({{ e.qui_complet }}){% endif %}</span>
 <span class="kg-c-var-kg-text-2">Quand</span><span>{{ e.quand|default('—') }}</span>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Instantanes;
 
+use Ged\Instantanes\AuditQui;
 use Ged\Instantanes\Plateforme;
 use Ged\Instantanes\Resultat;
 use PHPUnit\Framework\TestCase;
@@ -157,6 +158,6 @@ final class PlateformeTest extends TestCase
         self::assertSame('releve', $detection['surveillance']['type']);
         self::assertFalse($detection['audit']['actif']);
         self::assertTrue($detection['audit']['configurable']);
-        self::assertStringContainsString('compte inconnu', (string) $detection['audit']['detail']);
+        self::assertStringContainsString(AuditQui::AUDIT_INACTIF, (string) $detection['audit']['detail']);
     }
 }

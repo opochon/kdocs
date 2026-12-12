@@ -60,7 +60,9 @@ final class SurveillanceTest extends TestCase
         self::assertContains('2026/b-renomme.txt', $parAction['Renommé'] ?? []);
         self::assertContains('2026/c.txt', $parAction['Supprimé'] ?? []);
         self::assertContains('2026/nouveau.txt', $parAction['Ajouté'] ?? []);
-        self::assertSame('compte inconnu', $evenements[0]['qui']);
+        self::assertSame(AuditQui::AUDIT_INACTIF, $evenements[0]['qui'],
+            'un audit non armé est nommé, jamais remplacé par « compte inconnu »');
+        self::assertStringContainsString('suppression de', (string) $evenements[0]['phrase']);
         self::assertStringContainsString('disque', $evenements[0]['par']);
 
         // Un second relevé sans changement n'ajoute rien.
@@ -80,6 +82,7 @@ final class SurveillanceTest extends TestCase
         self::assertCount(1, $evenements);
         self::assertSame('luc.r', $evenements[0]['qui']);
         self::assertSame('luc.r', $evenements[0]['qui_complet']);
+        self::assertMatchesRegularExpression('/^luc\.r a modifié a\.txt à \d{2}:\d{2}$/', (string) $evenements[0]['phrase']);
     }
 
     private function executeurAudit(): ExecuteurFactice

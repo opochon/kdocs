@@ -154,7 +154,9 @@ foreach ($evenements as $evenement) {
     }
     if (array_key_exists('qui', $evenement)) {
         $quiRenseigne++;
-        if ((string) $evenement['qui'] !== '' && (string) $evenement['qui'] !== 'compte inconnu') {
+        if ((string) $evenement['qui'] !== ''
+            && (string) $evenement['qui'] !== 'compte inconnu'
+            && (string) $evenement['qui'] !== \Ged\Instantanes\AuditQui::AUDIT_INACTIF) {
             $quiConnus++;
         }
     }

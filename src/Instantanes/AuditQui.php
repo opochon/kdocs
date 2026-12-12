@@ -13,6 +13,12 @@ use Ged\Config;
  */
 final class AuditQui
 {
+    /** Message exigé quand l'audit système n'est pas armé : jamais « compte inconnu » à sa place. */
+    public const AUDIT_INACTIF = 'audit du système non activé sur ce dossier';
+    /** Clé auditd de la règle K-GED (la clé historique `kged` reste lue pour les instances déjà armées). */
+    public const CLE = 'ged';
+    public const CLE_HISTORIQUE = 'kged';
+
     private readonly string $racine;
 
     public function __construct(
@@ -34,10 +40,10 @@ final class AuditQui
         $base = [
             'actif' => false,
             'mecanisme' => 'auditd',
-            'libelle' => 'Audit « qui » inactif — compte inconnu',
-            'detail' => 'Sans règle auditd, les changements directs s’affichent « compte inconnu ». Droits nécessaires : root (CAP_AUDIT_CONTROL) pour auditctl -w ; persistance dans /etc/audit/rules.d/kged.rules avec augenrules --load.',
+            'libelle' => 'Audit du système non activé sur ce dossier',
+            'detail' => 'Sans règle auditd, les changements directs ne peuvent pas être attribués : l’écran affiche « ' . self::AUDIT_INACTIF . ' ». Droits nécessaires : root (CAP_AUDIT_CONTROL) pour auditctl -w ; persistance dans /etc/audit/rules.d/kged.rules avec augenrules --load.',
             'droits' => 'root (CAP_AUDIT_CONTROL)',
-            'regle' => '-w ' . $this->racine . ' -p wa -k kged',
+            'regle' => '-w ' . $this->racine . ' -p wa -k ' . self::CLE,
             'configurable' => true,
         ];
         if (!$this->executeur->disponible('auditctl')) {
@@ -48,9 +54,18 @@ final class AuditQui
             return $base;
         }
         $regles = $this->executeur->executer(['auditctl', '-l']);
-        if (!$regles->ok() || !str_contains(str_replace('\\', '/', $regles->sortie), str_replace('\\', '/', $this->racine))) {
-            $base['libelle'] = 'Audit « qui » partiel — aucune règle sur la bibliothèque';
-            $base['detail'] = 'auditd est actif mais aucune règle -w ne surveille ' . $this->racine . '. Les événements sans auteur s’affichent « compte inconnu ».';
+        $liste = $regles->ok() ? $regles->sortie : '';
+        if ($this->auditSupprime($liste)) {
+            // auditctl -s peut afficher « enabled 1 » alors qu'une règle terminale supprime tout
+            // l'audit des appels système (livrée ainsi par certains hôtes). On le dit, sans mentir.
+            $base['libelle'] = 'Audit du système non activé sur ce dossier — règle « -a task,never »';
+            $base['detail'] = self::AUDIT_INACTIF . ' : auditd est démarré mais la règle « -a task,never » supprime l’audit des appels système ; aucun événement de fichier ne sera produit. Retirez cette règle (auditctl -d task,never) avant de poser la surveillance.';
+
+            return $base;
+        }
+        if (!$regles->ok() || !str_contains(str_replace('\\', '/', $liste), str_replace('\\', '/', $this->racine))) {
+            $base['libelle'] = 'Audit du système non activé sur ce dossier — aucune règle sur la bibliothèque';
+            $base['detail'] = 'auditd est actif mais aucune règle -w ne surveille ' . $this->racine . '. Les changements directs s’affichent « ' . self::AUDIT_INACTIF . ' » au lieu d’un compte inventé.';
 
             return $base;
         }
@@ -61,7 +76,7 @@ final class AuditQui
             'libelle' => 'Audit « qui » actif (auditd)',
             'detail' => 'auditd journalise les écritures et changements d’attributs de la bibliothèque ; le rapport fusionne ses événements avec le journal applicatif.',
             'droits' => 'root (CAP_AUDIT_CONTROL) pour modifier la règle',
-            'regle' => '-w ' . $this->racine . ' -p wa -k kged',
+            'regle' => '-w ' . $this->racine . ' -p wa -k ' . self::CLE,
             'configurable' => false,
         ];
     }
@@ -85,8 +100,8 @@ final class AuditQui
             : [
                 'actif' => false,
                 'mecanisme' => 'audit-objet',
-                'libelle' => 'Audit « qui » inactif — compte inconnu',
-                'detail' => 'Les événements 4663/4660 exigent la stratégie Audit File System ET une SACL sur le dossier. Sans elles, l’auteur s’affiche « compte inconnu ».',
+                'libelle' => 'Audit du système non activé sur ce dossier',
+                'detail' => 'Les événements 4663/4660 exigent la stratégie Audit File System ET une SACL sur le dossier. Sans elles, l’écran affiche « ' . self::AUDIT_INACTIF . ' » au lieu d’un compte inventé.',
                 'droits' => 'Administrateur local + stratégie Audit File System',
                 'regle' => 'SACL sur ' . $this->racine . ' + Audit File System (succès et échec)',
                 'configurable' => true,
@@ -109,27 +124,34 @@ final class AuditQui
         if (!$this->executeur->disponible('ausearch')) {
             return [];
         }
-        $resultat = $this->executeur->executer(['ausearch', '-k', 'kged', '-i', '-ts', date('m/d/Y H:i:s', $depuis)]);
-        if (!$resultat->ok() || trim($resultat->sortie) === '') {
+        $sortie = $this->executerAusearch($depuis);
+        if ($sortie === '') {
             return [];
         }
 
-        /** @var array<string, array{auteur:string,qui:string,horodatage:int,chemins:list<array{nom:string,type:string}>}> $groupes */
+        /** @var array<string, array{auteur:string,horodatage:int,chemins:list<array{nom:string,type:string}>}> $groupes */
         $groupes = [];
-        foreach (preg_split('/\R/', $resultat->sortie) ?: [] as $ligne) {
-            if (preg_match('/msg=audit\((\d+)(?:\.\d+)?:\d+\)/', $ligne, $audit) !== 1) {
+        foreach (preg_split('/\R/', $sortie) ?: [] as $ligne) {
+            if (preg_match('/msg=audit\((.*):(\d+)\)/', $ligne, $audit) !== 1) {
                 continue;
             }
-            $cle = $audit[1];
-            $groupes[$cle] ??= ['auteur' => '', 'qui' => 'compte inconnu', 'horodatage' => (int) $audit[1], 'chemins' => []];
+            $cle = $audit[1] . ':' . $audit[2];
+            $groupes[$cle] ??= [
+                'auteur' => '',
+                'horodatage' => $this->horodatageAudit($audit[1], $depuis),
+                'chemins' => [],
+            ];
             if (str_contains($ligne, 'type=SYSCALL')) {
-                $auteur = $this->auteurLigne($ligne);
-                $groupes[$cle]['auteur'] = $auteur;
-                $groupes[$cle]['qui'] = $auteur !== '' ? $auteur : 'compte inconnu';
+                $groupes[$cle]['auteur'] = $this->auteurLigne($ligne);
             }
-            if (str_contains($ligne, 'type=PATH') && preg_match('/\bname="([^"]+)"/', $ligne, $nom) === 1) {
-                $type = preg_match('/\bnametype=([A-Z_]+)/', $ligne, $t) === 1 ? $t[1] : 'NORMAL';
-                $groupes[$cle]['chemins'][] = ['nom' => $nom[1], 'type' => $type];
+            // `ausearch -i` imprime `name=/chemin` SANS guillemets ; certains champs restent cités.
+            if (str_contains($ligne, 'type=PATH')
+                && preg_match('/\bname=(?:"([^"]+)"|(\S+))/', $ligne, $nom) === 1) {
+                $chemin = $nom[1] !== '' ? $nom[1] : $nom[2];
+                $type = preg_match('/\bnametype=([A-Z_]+)/', $ligne, $trouve) === 1 ? $trouve[1] : 'NORMAL';
+                if (!str_contains($type, 'PARENT')) {
+                    $groupes[$cle]['chemins'][] = ['nom' => $chemin, 'type' => $type];
+                }
             }
         }
 
@@ -140,17 +162,71 @@ final class AuditQui
                 if ($relatif === '') {
                     continue;
                 }
+                $auteur = $groupe['auteur'] !== '' ? $groupe['auteur'] : 'compte inconnu';
                 $evenements[] = [
-                    'horodatage' => Dates::iso($groupe['horodatage'] > 0 ? $groupe['horodatage'] : time()),
+                    'horodatage' => Dates::iso($groupe['horodatage']),
                     'chemin' => $relatif,
                     'action' => $this->actionDepuisNametype($chemin['type']),
-                    'auteur' => $groupe['qui'],
-                    'qui_complet' => $groupe['qui'],
+                    'auteur' => $auteur,
+                    'qui_complet' => $auteur,
                 ];
             }
         }
 
         return $evenements;
+    }
+
+    /** Interroge la clé demandée, puis la clé historique pour les instances déjà armées. */
+    private function executerAusearch(int $depuis): string
+    {
+        foreach ([self::CLE, self::CLE_HISTORIQUE] as $cle) {
+            // `-ts` attend DEUX arguments (date puis heure) ; une seule chaîne « date heure » est
+            // refusée par ausearch (« Hour, Minute, and Second are required »).
+            // `--input-logs` est indispensable ici : ausearch(8) refuse de lire les journaux quand
+            // son entrée standard est un tube (tout appel capturé par proc_open) et répond alors
+            // « <no matches> » sans erreur. Constaté sur M4 pendant la preuve.
+            $resultat = $this->executeur->executer([
+                'ausearch', '-k', $cle, '-i', '--input-logs', '-ts', date('m/d/y', $depuis), date('H:i:s', $depuis),
+            ]);
+            if ($resultat->ok() && trim($resultat->sortie) !== '') {
+                return $resultat->sortie;
+            }
+        }
+
+        return '';
+    }
+
+    /** Horodatage d'un événement ausearch : epoch ou date interprétée par `-i` (locale). */
+    private function horodatageAudit(string $valeur, int $defaut): int
+    {
+        $valeur = trim($valeur);
+        if (preg_match('/^\d{9,}$/', $valeur) === 1) {
+            return (int) $valeur;
+        }
+        if (preg_match('/^(\d{1,2})([.\/])\s*(\d{1,2})\2\s*(\d{2,4})\s+(\d{1,2}):(\d{2}):(\d{2})/', $valeur, $trouve) === 1) {
+            $jour = (int) $trouve[1];
+            $mois = (int) $trouve[3];
+            if ($trouve[2] === '/') {
+                [$jour, $mois] = [$mois, $jour];   // mm/dd/yy (locale en_US)
+            }
+            $annee = (int) $trouve[4];
+            if ($annee < 100) {
+                $annee += 2000;
+            }
+            $temps = mktime((int) $trouve[5], (int) $trouve[6], (int) $trouve[7], $mois, $jour, $annee);
+            if ($temps !== false) {
+                return $temps;
+            }
+        }
+        $temps = strtotime($valeur);
+
+        return $temps === false ? $defaut : $temps;
+    }
+
+    /** « -a task,never » ou « -a never,task » supprime l'audit des appels système malgré enabled 1. */
+    private function auditSupprime(string $regles): bool
+    {
+        return preg_match('/^-a\s+(?:task,never|never,task)\b/mi', $regles) === 1;
     }
 
     /**
@@ -195,15 +271,22 @@ final class AuditQui
     /** @return list<array{horodatage:string,chemin:string,action:string,auteur:string,qui_complet:string}> */
     private function evenementsWindows(int $depuis): array
     {
-        $script = "\$lignes = Get-WinEvent -FilterHashtable @{LogName='Security';Id=4663,4660;StartTime=[DateTime]::FromUnixTimeSeconds($depuis)} -ErrorAction SilentlyContinue |"
-            . " Select-Object @{n='Horodatage';e={\$_.TimeCreated.ToUniversalTime().ToString('o')}},@{n='Evenement';e={\$_.Id}},"
-            . "@{n='Domaine';e={\$_.Properties[2].Value}},@{n='Utilisateur';e={\$_.Properties[1].Value}},@{n='Objet';e={\$_.Properties[6].Value}},@{n='Acces';e={\$_.Properties[9].Value}};"
-            . ' if ($lignes) { $lignes | ConvertTo-Json -Compress }';
+        // On demande le XML RÉEL des événements (ToXml), pas une projection de propriétés : le
+        // HandleId et l'AccessMask sont ainsi lus tels que Windows les écrit, et une fixture XML
+        // suffit à éprouver le même analyseur hors Windows.
+        $script = "\$events = Get-WinEvent -FilterHashtable @{LogName='Security';Id=4663,4660;StartTime=[DateTime]::FromUnixTimeSeconds($depuis)} -ErrorAction SilentlyContinue;"
+            . " if (\$events) { '<Events>' + ((\$events | ForEach-Object { \$_.ToXml() }) -join '') + '</Events>' }";
         $resultat = $this->executeur->executer(['powershell', '-NoProfile', '-NonInteractive', '-Command', $script]);
         if (!$resultat->ok() || trim($resultat->sortie) === '') {
             return [];
         }
-        $decode = json_decode(trim($resultat->sortie), true);
+        $sortie = trim($resultat->sortie);
+        if (str_starts_with($sortie, '<')) {
+            return $this->evenementsWindowsXml($sortie);
+        }
+
+        // Repli pour un double de test qui rendrait encore du JSON : même normalisation qu'avant.
+        $decode = json_decode($sortie, true);
         if (!is_array($decode)) {
             return [];
         }
@@ -211,6 +294,134 @@ final class AuditQui
         $lignes = array_is_list($decode) ? $decode : [$decode];
 
         return $this->normaliserWindows($lignes);
+    }
+
+    /**
+     * Analyse une enveloppe `<Events>` de vrais événements 4663/4660. Le 4660 ne porte pas
+     * `ObjectName` : le fichier supprimé est retrouvé par le couple `ProcessId` + `HandleId` du 4663
+     * correspondant, conformément à la documentation Microsoft.
+     *
+     * @return list<array{horodatage:string,chemin:string,action:string,auteur:string,qui_complet:string}>
+     */
+    private function evenementsWindowsXml(string $xml): array
+    {
+        $racine = @simplexml_load_string($xml);
+        if ($racine === false) {
+            return [];
+        }
+        $ns = 'http://schemas.microsoft.com/win/2004/08/events/event';
+        /** @var list<\SimpleXMLElement> $noeuds */
+        $noeuds = $racine->xpath('//*[local-name()="Event"]') ?: [];
+        $candidats = [];
+        $supprimes = [];
+        foreach ($noeuds as $noeud) {
+            $systeme = $noeud->children($ns)->System;
+            $identifiant = (int) $systeme->children($ns)->EventID;
+            $donnees = [];
+            foreach ($noeud->children($ns)->EventData->children($ns)->Data as $donnee) {
+                $attributs = $donnee->attributes();
+                $donnees[(string) ($attributs['Name'] ?? '')] = trim((string) $donnee);
+            }
+            $processus = strtolower(trim((string) ($donnees['ProcessId'] ?? '')));
+            $handle = strtolower(trim((string) ($donnees['HandleId'] ?? '')));
+            $cleHandle = $processus . '|' . $handle;
+            if ($identifiant === 4660) {
+                if ($handle !== '' && $handle !== '0x0') {
+                    $supprimes[$cleHandle] = true;
+                }
+                continue;
+            }
+            if ($identifiant !== 4663) {
+                continue;
+            }
+            $masque = $this->masqueWindows((string) ($donnees['AccessMask'] ?? ''));
+            $acces = (string) ($donnees['AccessList'] ?? '');
+            $suppression = ($masque & 0x10000) !== 0 || str_contains($acces, '%%1537');
+            $ecriture = ($masque & 0x6) !== 0 || str_contains($acces, '%%4417') || str_contains($acces, '%%4418');
+            if (!$suppression && !$ecriture) {
+                continue;   // une lecture n'est pas un geste de modification
+            }
+            $objet = (string) ($donnees['ObjectName'] ?? '');
+            $relatif = $this->relatif($objet);
+            if ($relatif === '') {
+                continue;
+            }
+            [$auteur, $complet] = $this->identiteWindows(
+                (string) ($donnees['SubjectUserName'] ?? ''),
+                (string) ($donnees['SubjectDomainName'] ?? ''),
+            );
+            $candidats[] = [
+                'cle' => $cleHandle,
+                'horodatage' => Dates::iso($this->tempsWindows($this->systemTime($systeme, $ns))),
+                'chemin' => $relatif,
+                'action' => $suppression ? 'Supprimé' : 'Modifié',
+                'auteur' => $auteur,
+                'qui_complet' => $complet,
+            ];
+        }
+
+        $evenements = [];
+        $vus = [];
+        foreach ($candidats as $candidat) {
+            $action = isset($supprimes[$candidat['cle']]) ? 'Supprimé' : $candidat['action'];
+            $minute = substr($candidat['horodatage'], 0, 16);
+            $dedup = $candidat['chemin'] . '|' . $action . '|' . $minute;
+            if (isset($vus[$dedup])) {
+                continue;
+            }
+            $vus[$dedup] = true;
+            $evenements[] = [
+                'horodatage' => $candidat['horodatage'],
+                'chemin' => $candidat['chemin'],
+                'action' => $action,
+                'auteur' => $candidat['auteur'],
+                'qui_complet' => $candidat['qui_complet'],
+            ];
+        }
+        usort($evenements, static fn (array $a, array $b): int => strcmp($b['horodatage'], $a['horodatage']));
+
+        return $evenements;
+    }
+
+    /** @return array{0:string,1:string} compte court, compte complet « court (DOMAINE) ». */
+    private function identiteWindows(string $utilisateur, string $domaine): array
+    {
+        $utilisateur = trim($utilisateur);
+        $domaine = trim($domaine);
+        if ($utilisateur === '' || $utilisateur === '-' || $utilisateur === '(unknown)') {
+            return ['compte inconnu', 'compte inconnu'];
+        }
+        if ($domaine !== '' && !str_contains($utilisateur, '\\')) {
+            $utilisateur = $domaine . '\\' . $utilisateur;
+        }
+        $morceaux = explode('\\', $utilisateur);
+        $auteur = strtolower((string) end($morceaux));
+        $domaineTrouve = count($morceaux) > 1 ? strtoupper((string) $morceaux[0]) : '';
+
+        return [$auteur, $domaineTrouve !== '' ? $auteur . ' (' . $domaineTrouve . ')' : $auteur];
+    }
+
+    private function systemTime(\SimpleXMLElement $systeme, string $ns): string
+    {
+        $attributs = $systeme->children($ns)->TimeCreated->attributes();
+
+        return (string) ($attributs['SystemTime'] ?? '');
+    }
+
+    private function masqueWindows(string $masque): int
+    {
+        $masque = trim($masque);
+        $masque = preg_replace('/^0x/i', '', $masque) ?? $masque;
+
+        return (int) hexdec($masque);
+    }
+
+    private function tempsWindows(string $valeur): int
+    {
+        $valeur = preg_replace('/(\.\d{6})\d+/', '$1', trim($valeur)) ?? trim($valeur);
+        $temps = strtotime($valeur);
+
+        return $temps === false ? time() : $temps;
     }
 
     /** @return array{ok:bool,message:string,commandes:list<list<string>>} */
@@ -222,13 +433,30 @@ final class AuditQui
     /** @return array{ok:bool,message:string,commandes:list<list<string>>} */
     private function configurerLinux(): array
     {
-        $commande = ['auditctl', '-w', $this->racine, '-p', 'wa', '-k', 'kged'];
+        $commande = ['auditctl', '-w', $this->racine, '-p', 'wa', '-k', self::CLE];
+        $regles = $this->executeur->executer(['auditctl', '-l']);
+        if ($regles->ok() && $this->auditSupprime($regles->sortie)) {
+            return [
+                'ok' => false,
+                'message' => 'Audit système non activé : la règle « -a task,never » de ce poste supprime l’audit des appels système. '
+                    . 'Retirez-la d’abord (auditctl -d task,never, root), puis relancez la configuration.',
+                'commandes' => [['auditctl', '-d', 'task,never'], $commande],
+            ];
+        }
         $resultat = $this->executeur->executer($commande);
         if (!$resultat->ok()) {
             return [
                 'ok' => false,
                 'message' => 'Configuration auditd refusée : ' . $resultat->message()
                     . '. Droits nécessaires : root (CAP_AUDIT_CONTROL). La règle doit être rendue persistante dans /etc/audit/rules.d/kged.rules puis augenrules --load.',
+                'commandes' => [$commande],
+            ];
+        }
+        $verification = $this->executeur->executer(['auditctl', '-l']);
+        if (!$verification->ok() || !str_contains(str_replace('\\', '/', $verification->sortie), str_replace('\\', '/', $this->racine))) {
+            return [
+                'ok' => false,
+                'message' => 'La règle auditd a été acceptée mais elle n’apparaît pas dans auditctl -l : la surveillance du dossier n’est pas active.',
                 'commandes' => [$commande],
             ];
         }
@@ -277,25 +505,57 @@ final class AuditQui
         ];
     }
 
+    /**
+     * Compte réel d'un événement auditd. `ausearch -i` peut rendre `auid=root` alors que le geste a
+     * été fait par `uid=ged-essai` (su depuis root) ; à l'inverse sudo fait `uid=root auid=user`.
+     * On choisit donc le compte NON root parmi uid et auid, puis acct, puis le premier lisible.
+     */
     private function auteurLigne(string $ligne): string
     {
-        if (preg_match('/\bacct="([^"]*)"/', $ligne, $acct) === 1) {
-            $compte = trim($acct[1]);
-            if ($compte !== '' && $compte !== '(unknown)' && $compte !== 'unset' && $compte !== '?') {
-                return $compte;
-            }
+        $acct = $this->compte($this->champ($ligne, 'acct'));
+        $uid = $this->compte($this->champ($ligne, 'uid'));
+        $auid = $this->compte($this->champ($ligne, 'auid'));
+        if ($acct !== '') {
+            return $acct;   // compte de connexion explicite : le plus probant
         }
-        if (preg_match('/\bauid=(-?\d+)/', $ligne, $auid) === 1) {
-            $uid = (int) $auid[1];
-            if ($uid >= 0 && $uid !== 4294967295) {
-                $pw = function_exists('posix_getpwuid') ? posix_getpwuid($uid) : false;
-                if (is_array($pw) && (string) $pw['name'] !== '') {
-                    return (string) $pw['name'];
-                }
+        foreach ([$uid, $auid] as $candidat) {
+            if ($candidat !== '' && strtolower($candidat) !== 'root') {
+                return $candidat;
             }
         }
 
-        return '';
+        return $uid !== '' ? $uid : $auid;
+    }
+
+    /** Valeur d'un champ `clé=valeur` ou `clé="valeur"` du format ausearch. */
+    private function champ(string $ligne, string $nom): string
+    {
+        if (preg_match('/\b' . preg_quote($nom, '/') . '=(?:"([^"]*)"|(\S+))/', $ligne, $trouve) !== 1) {
+            return '';
+        }
+        $valeur = $trouve[1] !== '' ? $trouve[1] : ($trouve[2] ?? '');
+
+        return trim($valeur, "\"'");
+    }
+
+    /** Un identifiant de compte lisible, ou '' pour `unset` / `(unknown)` / 4294967295. */
+    private function compte(string $valeur): string
+    {
+        $valeur = trim($valeur, "\"' ");
+        if ($valeur === '' || in_array(strtolower($valeur), ['(unknown)', 'unknown', 'unset', '?', 'none', '4294967295', '-1'], true)) {
+            return '';
+        }
+        if (preg_match('/^-?\d+$/', $valeur) === 1) {
+            $uid = (int) $valeur;
+            if ($uid < 0 || $uid === 4294967295) {
+                return '';
+            }
+            $compte = function_exists('posix_getpwuid') ? posix_getpwuid($uid) : false;
+
+            return is_array($compte) && (string) $compte['name'] !== '' ? (string) $compte['name'] : (string) $uid;
+        }
+
+        return $valeur;
     }
 
     private function relatif(string $chemin): string

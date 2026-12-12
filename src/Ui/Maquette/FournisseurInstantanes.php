@@ -127,6 +127,7 @@ final class FournisseurInstantanes implements Fournisseur
             $rows[] = [
                 'id' => (string) ($evenement['id'] ?? ''),
                 'libelle' => (string) (($evenement['libelle'] ?? '') !== '' ? $evenement['libelle'] : $action),
+                'phrase' => (string) ($evenement['phrase'] ?? ''),
                 'regroupes' => (int) ($evenement['regroupes'] ?? 1),
                 'details' => $details,
             ];
@@ -179,6 +180,7 @@ final class FournisseurInstantanes implements Fournisseur
                     'par' => (string) ($selection['par_complet'] ?? $selection['par'] ?? ''),
                     'dossier' => (string) ($selection['dossier'] ?? ''),
                     'action' => (string) ($selection['action'] ?? ''),
+                    'phrase' => (string) ($selection['phrase'] ?? ''),
                     'taille' => (string) ($selection['taille_affichage'] ?? ''),
                     'bg' => self::COULEURS[(string) ($selection['action'] ?? '')][0] ?? '#f5f5f5',
                     'fg' => self::COULEURS[(string) ($selection['action'] ?? '')][1] ?? '#616161',
