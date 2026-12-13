@@ -6,7 +6,11 @@ namespace Ged\Tests\Apercu;
 
 use Ged\Apercu\Outils;
 use Ged\Apercu\Permission;
+use Ged\Base;
+use Ged\Config;
 use Ged\Kernel;
+use Ged\Socle\Fichiers;
+use Ged\Socle\Schema as SchemaSocle;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,6 +24,44 @@ use Slim\Psr7\Response;
  */
 final class ModuleTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        // Depuis le correctif « repli disque » : une base consultée fait foi, l'aperçu ne balaie plus
+        // le dossier pour un identifiant absent de l'index. Les deux pièces du corpus sont donc
+        // indexées comme en production, au lieu de dépendre du repli.
+        $this->indexerCorpus();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->pdo()->exec('DELETE FROM documents WHERE id IN (204, 209)');
+    }
+
+    private function indexerCorpus(): void
+    {
+        $config = new Config(dirname(__DIR__, 3));
+        $pdo = $this->pdo();
+        SchemaSocle::installer($pdo);
+        $racine = $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents');
+        foreach ([204 => '204-contrat-maintenance.pdf', 209 => '209-attestation-travail.docx'] as $id => $nom) {
+            $fichier = $racine . '/' . $nom;
+            $meta = (string) file_get_contents($fichier . '.meta.json');
+            $donnees = json_decode($meta, true, 512, JSON_THROW_ON_ERROR);
+            $pdo->prepare('INSERT INTO documents (id, chemin_relatif, nom, titre, empreinte, taille, mime, meta)'
+                . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                . ' ON DUPLICATE KEY UPDATE chemin_relatif = VALUES(chemin_relatif), nom = VALUES(nom),'
+                . ' titre = VALUES(titre), empreinte = VALUES(empreinte), taille = VALUES(taille),'
+                . ' mime = VALUES(mime), meta = VALUES(meta), supprime_le = NULL, absent_depuis = NULL')
+                ->execute([$id, $nom, $nom, (string) ($donnees['titre'] ?? $nom),
+                    hash_file('sha256', $fichier), (int) filesize($fichier), Fichiers::mime($fichier), $meta]);
+        }
+    }
+
+    private function pdo(): \PDO
+    {
+        return Base::pdo(new Config(dirname(__DIR__, 3)));
+    }
+
     /** @return array{int, string, array<string, string>} */
     private function get(string $chemin): array
     {

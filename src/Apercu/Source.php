@@ -14,7 +14,8 @@ use Yiisoft\Db\Connection\ConnectionInterface;
 /**
  * Source des pièces : un dossier documentaire parcouru à la demande, chaque pièce retrouvée par le `id`
  * de son `.meta.json`. L'index documentaire du Socle est interrogé d'abord (O(1)) ; le parcours du dossier
- * n'est qu'un REPLI quand l'index ne connaît pas la pièce (base absente, fonds reconstruit à la main).
+ * n'est qu'un REPLI quand la BASE est absente ou muette (fonds reconstruit à la main). Une base
+ * consultée fait foi : un document supprimé de l'index n'est jamais resservi par le disque.
  *
  * La racine vient de `STORAGE_ROOT` ; tant que le secteur Socle n'a pas posé le vrai dossier, la valeur
  * par défaut pointe sur le corpus synthétique versionné, ce qui rend l'aperçu démontrable et testable.
@@ -80,11 +81,15 @@ final class Source
 
     public function parId(int $id): ?Piece
     {
-        // L'index résout l'id en O(1) ; le parcours du dossier n'est qu'un REPLI quand l'index ne
-        // connaît pas la pièce (base absente, fonds reconstruit à la main). Le dossier fait toujours foi.
-        $piece = $this->parIdParIndex($id);
-        if ($piece !== null) {
-            return $piece;
+        // L'index résout l'id en O(1). Le parcours du dossier n'est un REPLI QUE si la base est
+        // absente ou muette. Une base consultée fait foi : un document SUPPRIMÉ (supprime_le non
+        // nul) ou inconnu ne se ressert jamais par le disque.
+        $resolution = $this->parIdParIndex($id);
+        if ($resolution['piece'] !== null) {
+            return $resolution['piece'];
+        }
+        if (!$resolution['repliDisque']) {
+            return null;
         }
         foreach ($this->toutes() as $piece) {
             if ($piece->id === $id) {
@@ -95,22 +100,30 @@ final class Source
         return null;
     }
 
-    /** Résolution par l'index documentaire (`documents.id` → `chemin_relatif`), sans balayer le fonds. */
-    private function parIdParIndex(int $id): ?Piece
+    /**
+     * Résolution par l'index documentaire (`documents.id` → `chemin_relatif`), sans balayer le fonds.
+     *
+     * `repliDisque` n'est vrai que si l'index n'a pas pu être consulté (pas de base, erreur de
+     * connexion). Quand la requête a abouti — ligne trouvée ou non — le repli est interdit : une
+     * ligne exclue de l'index (corbeille) ne doit jamais revenir par un `.meta.json` du disque.
+     *
+     * @return array{piece: Piece|null, repliDisque: bool}
+     */
+    private function parIdParIndex(int $id): array
     {
         if ($this->pdo === null) {
-            return null;
+            return ['piece' => null, 'repliDisque' => true];
         }
         try {
             $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
             $ligne = $db->createCommand('SELECT chemin_relatif, empreinte FROM documents'
                 . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryOne();
         } catch (Throwable) {
-            return null;
+            return ['piece' => null, 'repliDisque' => true];
         }
         $relatif = is_array($ligne) ? ($ligne['chemin_relatif'] ?? null) : null;
         if (!is_string($relatif) || $relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
-            return null;
+            return ['piece' => null, 'repliDisque' => false];
         }
         $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
         $absolu = $racine . '/' . str_replace('\\', '/', $relatif);
@@ -119,16 +132,16 @@ final class Source
         if (is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu)) {
             $principal = \Ged\Socle\MultiFichiers::principal($absolu);
             if ($principal === null) {
-                return null;
+                return ['piece' => null, 'repliDisque' => false];
             }
             $chemin = $absolu . '/' . $principal;
             if (!is_file($chemin)) {
-                return null;
+                return ['piece' => null, 'repliDisque' => false];
             }
             $meta = \Ged\Socle\MultiFichiers::lireMeta($absolu) ?? \Ged\Socle\MultiFichiers::metaMinimale($absolu);
             $extension = strtolower(pathinfo($principal, PATHINFO_EXTENSION));
 
-            return new Piece(
+            return ['piece' => new Piece(
                 $id,
                 realpath($chemin) ?: $chemin,
                 (string) ($meta['titre'] ?? pathinfo($principal, PATHINFO_FILENAME)),
@@ -136,15 +149,15 @@ final class Source
                 $extension,
                 max(1, (int) ($meta['pages'] ?? 1)),
                 (is_string($ligne['empreinte'] ?? null) && $ligne['empreinte'] !== '') ? (string) $ligne['empreinte'] : null,
-            );
+            ), 'repliDisque' => false];
         }
         $metaFichier = $absolu . '.meta.json';
         if (!is_file($absolu) || !is_file($metaFichier)) {
-            return null;
+            return ['piece' => null, 'repliDisque' => false];
         }
         $piece = $this->lireMeta($metaFichier, $id, (string) ($ligne['empreinte'] ?? ''));
 
-        return $piece !== null && $piece->id === $id ? $piece : null;
+        return ['piece' => $piece !== null && $piece->id === $id ? $piece : null, 'repliDisque' => false];
     }
 
     /**
@@ -164,7 +177,7 @@ final class Source
         }
         foreach ($this->idsIndex() as $id) {
             if (!isset($pieces[$id])) {
-                $piece = $this->parIdParIndex($id);
+                $piece = $this->parIdParIndex($id)['piece'];
                 if ($piece !== null) {
                     $pieces[$piece->id] = $piece;
                 }
