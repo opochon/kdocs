@@ -60,6 +60,8 @@ final class Libelles
         'changement_role' => 'Changement de rôle', 'modification_masse' => 'Modification en masse',
         'partage_externe_cree' => 'Partage externe créé', 'partage_externe_acces' => 'Accès à un partage externe',
         'partage_interne_cree' => 'Partage interne créé', 'partage_revoque' => 'Partage révoqué',
+        'instantane_cree' => 'Instantané créé',
+        'Instantane cree' => 'Instantané créé', 'retention_instantanes' => 'Conservation des instantanés',
         'refus' => 'Refus', 'connexion' => 'Connexion', 'echec_connexion' => 'Échec de connexion',
         'deconnexion' => 'Déconnexion',
         // Recette rc2 : les actions du journal d'audit s'écrivent en français accentué, pas en clé.

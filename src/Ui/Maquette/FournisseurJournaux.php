@@ -33,19 +33,19 @@ final class FournisseurJournaux implements Fournisseur
 
         $lignes = [];
         $details = [];
-        foreach ($donnees['entrees'] as $index => $entree) {
+        foreach ($donnees['entrees'] as $entree) {
             $detail = $this->detail($entree);
             $details[] = $detail;
             $lignes[] = [
-                // Colonne Date de la maquette : Â« 04.12 10:42 Â» ; l'annee reste dans le volet de detail.
-                'd' => (string) preg_replace('/^(\d{2}\.\d{2})\.\d{4} /', '$1 ', (string) $entree['horodatage_court']),
+                // Distinguer deux événements intervenus dans la même minute.
+                'd' => (string) preg_replace('/^(\d{2}\.\d{2})\.\d{4} /', '$1 ', (string) $entree['horodatage']),
                 'p' => (string) ($entree['utilisateur'] !== '' ? $entree['utilisateur'] : '—'),
                 'a' => Libelles::pour((string) $entree['action']),
                 'o' => $this->objet($entree),
                 'src' => (string) $entree['source'],
                 'c' => $this->couleur((string) $entree['action']),
                 'detailJson' => (string) json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                'style' => $index === 0 ? 'kg-row--sel' : '',
+                'style' => '',
             ];
         }
 
@@ -108,7 +108,7 @@ final class FournisseurJournaux implements Fournisseur
         foreach (['objet', 'chemin', 'cible', 'titre'] as $cle) {
             $valeur = $contexte[$cle] ?? null;
             if (is_scalar($valeur) && trim((string) $valeur) !== '') {
-                return (string) $valeur;
+                return (string) preg_replace(['~^route:/journaux$~', '~^route:/administration/comptes$~', '~^compte:~'], ['Journaux', 'Comptes', 'Compte · '], (string) $valeur);
             }
         }
 

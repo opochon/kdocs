@@ -4,10 +4,10 @@
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
-<main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
+<main class="journal kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
-<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Journaux</h1><a class="k-btn kg-deco-none kg-c-var-kg-text" href="{{export_url}}" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('journaux-exporter') }}" >Exporter (CSV)</a><form method="post" action="/journaux/verifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{csrf}}"><button class="k-btn" type="submit" data-testid="journaux-verifier">Vérifier l’intégrité</button></form></div>
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for o in onglets %}<a class="k-tab {{ o.style|classes }}" href="{{o.url}}" data-testid="journaux-onglet-{{o.id}}" role="tab">{{o.libelle}}</a>{% endfor %}</div>
+<div class="journal-titre kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Journaux</h1><span data-testid="journaux-total">{{resume}}</span><a class="k-btn kg-deco-none kg-c-var-kg-text" href="{{export_url}}" data-testid="{{ gestes['journaux.exporter-csv'].testid|default('journaux-exporter') }}" >Exporter (CSV)</a><form method="post" action="/journaux/verifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{csrf}}"><button class="k-btn" type="submit" data-testid="journaux-verifier">Vérifier l’intégrité</button></form></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for o in onglets %}<a class="k-tab {{ o.style|classes }}" href="{{o.url}}" data-testid="journaux-onglet-{{o.id}}" role="tab" aria-selected="{{ o.id == onglet ? 'true' : 'false' }}">{{o.libelle}}</a>{% endfor %}</div>
 </div>
 {% if integrite_ok %}<div role="status" data-testid="journaux-integrite-ok" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px">Chaîne d’intégrité vérifiée : {{verifiees}} entrée(s), aucun écart.</div>{% endif %}
 {% if integrite_ecarts %}<div role="alert" data-testid="journaux-integrite-ecarts" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-danger kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger kg-fs-13px">Chaîne d’intégrité rompue : un écart est nommé dans le détail de la vérification.</div>{% endif %}
@@ -15,40 +15,42 @@
 <form method="get" action="/journaux" data-testid="journaux-filtre" class="kg-d-flex kg-wrap-wrap kg-gap-8px kg-p-10px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-items-center">
 <input type="hidden" name="onglet" value="{{onglet}}">
 <input name="q" type="search" value="{{q}}" aria-label="Rechercher dans le journal" placeholder="Document, personne, action…" data-testid="journaux-recherche" class="kg-w-280px kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-14px kg-p-0-12px kg-font-inherit kg-fs-13px">
+<button type="button" class="k-btn" id="journal-filtres" aria-controls="journal-options" aria-expanded="false">Filtres</button>
+<div id="journal-options">
 <select name="periode" class="k-chip" data-testid="journaux-periode" aria-label="Période">{% for p in periodes %}<option value="{{p.valeur}}" {% if p.sel %}selected{% endif %}>{{p.libelle}}</option>{% endfor %}</select>
-<select name="utilisateur" class="k-chip" data-testid="journaux-utilisateur" aria-label="Personne"><option value="">Personne ▾</option>{% for u in utilisateurs %}<option value="{{u.valeur}}" {% if u.sel %}selected{% endif %}>{{u.libelle}}</option>{% endfor %}</select>
-<select name="action" class="k-chip" data-testid="journaux-action" aria-label="Action"><option value="">Action ▾</option>{% for a in actions %}<option value="{{a.valeur}}" {% if a.sel %}selected{% endif %}>{{a.libelle}}</option>{% endfor %}</select>
-<span class="k-chip" aria-hidden="true">Dossier ▾</span>
-<input name="lignes" type="number" min="10" max="1000" value="{{par_page}}" aria-label="Lignes" data-testid="journaux-lignes" class="k-chip kg-w-64px" >
+<select name="utilisateur" class="k-chip" data-testid="journaux-utilisateur" aria-label="Personne"><option value="">Personne</option>{% for u in utilisateurs %}<option value="{{u.valeur}}" {% if u.sel %}selected{% endif %}>{{u.libelle}}</option>{% endfor %}</select>
+<select name="action" class="k-chip" data-testid="journaux-action" aria-label="Action"><option value="">Action</option>{% for a in actions %}<option value="{{a.valeur}}" {% if a.sel %}selected{% endif %}>{{a.libelle}}</option>{% endfor %}</select>
+<label>Lignes
+<input name="lignes" type="number" min="10" max="1000" value="{{par_page}}" aria-label="Lignes" data-testid="journaux-lignes" class="k-chip kg-w-64px"></label>
+</div>
 <button class="k-chip" type="submit" data-testid="journaux-appliquer">Afficher</button>
-<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2"><span data-testid="journaux-total">{{resume}}</span></span>
+
 </form>
-<div class="kg-flex-1 kg-d-flex kg-minh-0" data-liste-volet>
+<div class="kg-flex-1 kg-d-flex kg-minh-0" data-liste-volet data-volet-au-clic>
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% if lignes %}
 <table class="k-table kg-fs-13px" data-testid="journaux-liste" >
-<colgroup><col class="kg-w-130px"><col class="kg-w-140px"><col class="kg-w-150px"><col><col class="kg-w-120px"></colgroup>
+<colgroup><col class="kg-w-150px"><col class="kg-w-140px"><col class="kg-w-150px"><col><col class="kg-w-120px"></colgroup>
 <thead><tr class="kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><th scope="col" class="kg-text-left kg-p-0-20px kg-h-34px">Date</th><th scope="col" class="kg-text-left kg-p-0-10px">Personne</th><th scope="col" class="kg-text-left kg-p-0-10px">Action</th><th scope="col" class="kg-text-left kg-p-0-10px">Objet</th><th scope="col" class="kg-text-left kg-p-0-20px">Origine</th></tr></thead>
 <tbody>
-{% for l in lignes %}<tr class="k-row {{ l.style|classes }}" data-detail="{{l.detailJson}}" data-testid="journal-ligne-{{loop.index}}" tabindex="0"><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.d}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4">{{l.p}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4"><span class="kg-dot {{ l.c|fond }}"></span>{{l.a}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" title="{{l.o}}">{{l.o}}</td><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.src}}</td></tr>{% endfor %}
+{% for l in lignes %}<tr class="k-row" data-detail="{{l.detailJson}}" data-testid="journal-ligne-{{loop.index}}" tabindex="0"><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.d}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4">{{l.p}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4"><span class="kg-dot {{ l.c|fond }}"></span>{{l.a}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" title="{{l.o}}">{{l.o}}</td><td class="kg-p-0-20px kg-h-40px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4">{{l.src}}</td></tr>{% endfor %}
 </tbody>
 </table>
 {% endif %}
 {% if vide %}<div data-testid="journaux-vide" class="kg-m-20px kg-p-20px kg-border-1px-solid-var-kg-border kg-r-6px kg-c-var-kg-text-2">Aucune entrée pour ce filtre. Élargissez la période ou retirez un filtre pour retrouver le journal.</div>{% endif %}
 </div>
-<aside data-volet aria-label="Détail de l’événement sélectionné" class="kg-w-320px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-10px kg-overflow-auto kg-fs-13px">
-<div data-volet-vide hidden><div class="kg-c-var-kg-text-2">Sélectionnez une ligne pour lire son contexte, ses valeurs avant / après et son empreinte.</div></div>
-<div data-volet-plein class="kg-d-flex kg-dir-column kg-gap-10px">
-<h2 data-volet-titre class="kg-m-0 kg-fs-16px kg-fw-600">{{detail.titre}}</h2>
-<div data-volet-sous-titre class="kg-c-var-kg-text-2">{{detail.sous_titre}}</div>
-<div class="kg-fw-600">{{detail.objet}}</div>
-<dl data-volet-champs hidden>{% for ch in detail.champs %}<dt>{{ch.libelle}}</dt><dd>{{ch.valeur}}</dd>{% endfor %}</dl>
-{% if detail.a_avant_apres %}<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden"><div class="kg-d-grid kg-cols-90px-1fr-1fr kg-gap-6px kg-p-6px-10px kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600"><span>Champ</span><span>Avant</span><span>Après</span></div>
-{% for c in detail.avant_apres %}<div class="journaux-avant-apres kg-d-grid kg-cols-90px-1fr-1fr kg-gap-6px kg-p-6px-10px kg-border-t-1px-solid-var-kg-surface-4" ><span>{{c.champ}}</span><span class="kg-c-var-kg-danger kg-deco-line-through">{{c.avant}}</span><span class="kg-c-var-kg-success">{{c.apres}}</span></div>{% endfor %}</div>{% endif %}
-<div class="kg-c-var-kg-text-2">Empreinte : {{detail.empreinte}} · précédent : {{detail.precedent}}</div>
-{% if detail.lien %}<a href="{{detail.lien}}" class="kg-c-var-kg-accent">Ouvrir le document</a>{% endif %}
+<dialog hidden data-volet aria-label="Détail de l’événement sélectionné" class="kg-fs-13px">
+<div data-volet-vide hidden></div>
+<div data-volet-plein hidden>
+  <div class="kg-d-flex kg-items-center kg-gap-10px">
+    <h2 data-volet-titre class="kg-m-0 kg-fs-16px kg-fw-600 kg-flex-1"></h2>
+    <form method="dialog"><button class="k-btn">Fermer</button></form>
+  </div>
+  <dl data-volet-champs></dl>
+  <div data-volet-avant-apres></div>
+  <a data-volet-document hidden class="kg-c-var-kg-accent" data-testid="journal-lien-document">Ouvrir le document</a>
 </div>
-</aside>
+</dialog>
 </div>
 </main>
 </div>
