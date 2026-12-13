@@ -1710,7 +1710,7 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
   .kg-atraiter-outils { flex-wrap: wrap; }
 }
 @media (max-width: 900px) {
-   .kg-header__brand, .kg-header__search label, .kg-menu__liste a, .kg-rail__plus summary,
+  .kg-header__brand, .kg-header__search label, .kg-menu__liste a, .kg-rail__plus summary,
   [data-fil-ariane] a, [data-testid="ecran-documents"] main > div:first-child a, .kg-resultat a, main a.kg-fs-13px, .nom-lien {
     display: inline-flex; align-items: center; min-width: var(--kg-touch); min-height: var(--kg-touch);
   }
@@ -1726,9 +1726,9 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
   .kg-documents-cote > .kg-rail { background: var(--kg-surface); }
   .kg-rail, .kg-documents-cote > .kg-rail { height: var(--kg-barre-mobile); box-shadow: 0 -2px 12px rgba(27,48,84,.08); }
   .kg-rail > a span:not(.kg-rail__badge) { white-space: normal; overflow-wrap: anywhere; text-align: center; }
-  .kg-rail > a .kg-rail__badge { top: 0; right: 0; }
+  .kg-rail > a .kg-rail__badge { top: 0; right: 0; max-width: 52%; padding-inline: calc(var(--kg-esp-1) / 2); }
   .kg-rail > a[aria-current="page"] { box-shadow: inset 0 3px var(--kg-accent); }
-  main { padding-bottom: calc(var(--kg-barre-mobile) + var(--kg-esp-2)); }
+  main:has(.kg-cols-personnes), [data-testid="ecran-corbeille"] main { padding-bottom: calc(var(--kg-barre-mobile) + var(--kg-esp-2)); }
   [data-fil-ariane], [data-testid="ecran-documents"] main > div:first-child > div { flex-wrap: wrap; align-items: center; }
   [data-barre-documents] > .kg-ml-auto { flex-wrap: wrap; min-width: 0; margin-left: 0; }
   [data-barre-documents] .k-btn { padding-inline: var(--kg-esp-2); }
@@ -1749,7 +1749,12 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
   [data-testid="ecran-a-traiter"] main { min-height: 0; padding-bottom: 0; }
   .kg-atraiter-detail > .kg-overflow-auto { padding: var(--kg-esp-2); max-height: 40dvh; }
   .kg-atraiter-rangee .kg-atraiter-outils { flex-wrap: wrap; gap: var(--kg-esp-1); padding: var(--kg-esp-1); }
-  .kg-atraiter-outils .k-btn { padding-inline: var(--kg-esp-1); }
+  .kg-atraiter-outils .k-btn { padding-inline: var(--kg-esp-1); font-size: var(--kg-fs-md); }
+  .kg-atraiter-outils [data-testid="apercu-pages"] { margin-left: auto; text-align: center; }
+  .kg-atraiter-outils [data-action="plein-ecran"] { margin-left: auto; }
+  [data-barre-documents] { row-gap: var(--kg-esp-2); }
+  [data-testid="ecran-documents"] main > div:first-child { padding-top: var(--kg-esp-1); }
+  [data-testid="ecran-documents"] h1 span { display: block; line-height: var(--kg-lh); }
   .kg-atraiter-rangee .volet-proposition { width: 100%; overflow: visible; padding-bottom: calc(var(--kg-barre-mobile) + 3 * var(--kg-esp-6) + var(--kg-esp-4)); }
   .kg-atraiter-rangee .kg-atraiter-actions { flex-wrap: nowrap; gap: var(--kg-esp-1); padding-inline: var(--kg-esp-1); }
   .kg-atraiter-actions .k-btn { padding-inline: var(--kg-esp-1); font-size: var(--kg-fs-md); }
@@ -1805,7 +1810,6 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
   [data-barre-documents] [role="group"] .k-btn { padding-inline: var(--kg-esp-1); gap: var(--kg-esp-1); }
   [data-testid="ecran-connexion"] .kg-card { padding: var(--kg-esp-4); }
   [data-testid="ecran-connexion"] .kg-field input { font-size: var(--kg-fs-lg); }
-  .kg-rail__plus[open] .kg-rail__plus-panneau a { min-height: var(--kg-touch); }
 }
 @media (max-width: 900px) and (forced-colors: none) {
   /* Le dessin reste compact au centre de la surface tactile. */
@@ -1862,3 +1866,9 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
   padding: var(--kg-esp-2) var(--kg-esp-4);
 }
 [data-menu-ligne-ouvert] button:is(:hover,:focus-visible) { background: var(--kg-accent-soft); outline-offset: -2px; }
+
+@media (max-width: 360px) {
+  .kg-atraiter-outils [data-testid="apercu-pages"] { max-width: 5ch; font-size: var(--kg-fs-sm); }
+  .kg-atraiter-outils [data-action="plein-ecran"] { width: 7ch; line-height: var(--kg-lh-tight); }
+  .kg-atraiter-outils [data-zoom-valeur] { width: auto; }
+}
