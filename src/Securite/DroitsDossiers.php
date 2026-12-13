@@ -138,6 +138,30 @@ final class DroitsDossiers
         return [$sql, [$compte, $compte, $compte]];
     }
 
+    /**
+     * Même règle, avec des marqueurs NOMMÉS : c'est la forme qu'emploient les requêtes qui portent
+     * d'autres paramètres nommés (recherche plein texte, explorateur). Une seule source, donc : une
+     * correction de la règle se fait ici et vaut pour l'explorateur, la recherche, les aperçus,
+     * l'API et les téléchargements.
+     *
+     * @return array{0:string, 1:array<string, int>} fragment SQL et valeurs à lier, préfixées
+     */
+    public static function predicatLectureNomme(string $aliasDocument, int $compte, string $prefixe = 'acl_'): array
+    {
+        [$sql, $valeurs] = self::predicatLecture($aliasDocument, $compte);
+        $index = 0;
+        $parametres = [];
+        $nomme = (string) preg_replace_callback('/\?/', static function () use (&$index, $valeurs, $prefixe, &$parametres): string {
+            $cle = $prefixe . $index;
+            $parametres[$cle] = (int) ($valeurs[$index] ?? 0);
+            ++$index;
+
+            return ':' . $cle;
+        }, $sql);
+
+        return [$nomme, $parametres];
+    }
+
     /** Retourne le dossier ACL le plus précis couvrant le chemin d’un document, ou null. */
     public function dossierPourChemin(string $chemin): ?int
     {

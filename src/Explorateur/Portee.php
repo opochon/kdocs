@@ -42,8 +42,7 @@ final class Portee
         $params = [];
 
         if ($this->compte !== null && !$this->administrateur) {
-            [$acl, $aclParams] = DroitsDossiers::predicatLecture($alias, $this->compte);
-            [$acl, $nommes] = self::nommer($acl, $aclParams, 'portee_acl_');
+            [$acl, $nommes] = DroitsDossiers::predicatLectureNomme($alias, $this->compte, 'portee_acl_');
             $clauses[] = $acl;
             $params = [...$params, ...$nommes];
         }
