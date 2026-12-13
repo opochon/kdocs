@@ -211,8 +211,9 @@ if (racine) {
 
   document.addEventListener('keydown', (evenement) => {
     const cible = evenement.target;
-    const saisie = cible instanceof HTMLElement && cible.matches('input, select, textarea');
-    if (saisie) return;
+    // La touche Entrée appartient au contrôle qui a le focus, notamment dans le menu du compte.
+    if (evenement.defaultPrevented || evenement.isComposing || evenement.repeat && evenement.key === 'Enter') return;
+    if (cible instanceof Element && cible.closest('input, select, textarea, button, summary, a, [contenteditable]')) return;
     if (evenement.key === 'ArrowRight' || evenement.key === 's' || evenement.key === 'S') {
       evenement.preventDefault();
       suivant();

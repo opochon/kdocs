@@ -70,3 +70,20 @@ test('le volet de détails est fermé au chargement et rend sa largeur à la lis
     expect(Math.abs(largeurApres - largeurFermee), `${ecran.chemin} : la liste retrouve sa largeur`).toBeLessThanOrEqual(1);
   }
 });
+
+test('Comptes : la sélection commande le surlignage et les actions', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/administration/comptes');
+  await expect(page.getByTestId('entete-comptes').locator('span')).toHaveText(['', '', 'Nom', 'Groupes', 'Rôle', 'Créé le', 'Statut']);
+  await expect(page.getByText('+ Inviter une personne', { exact: true })).toHaveCount(1);
+  const ligne = page.locator('[data-ligne]').first();
+  const action = page.getByTestId('action-modifier-compte');
+  await expect(action).toBeDisabled();
+  await ligne.click();
+  await expect(ligne.getByRole('checkbox')).toBeChecked();
+  await expect(ligne).toHaveClass(/kg-row--sel/);
+  await expect(action).toBeEnabled();
+  await ligne.getByRole('checkbox').uncheck();
+  await expect(action).toBeDisabled();
+  await expect(ligne).not.toHaveClass(/kg-row--sel/);
+});

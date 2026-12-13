@@ -166,13 +166,16 @@
   const selectionner = (id) => {
     selection = Number(id) || 0;
     for (const rangee of lignes) {
-      rangee.ligne.classList.toggle('maquette-ligne-selectionnee', rangee.id === selection);
+      const active = Number(rangee.id) === selection;
+      rangee.ligne.classList.toggle('maquette-ligne-selectionnee', active);
+      rangee.ligne.classList.toggle('kg-row--sel', active);
     }
     for (const bouton of document.querySelectorAll('[data-partage-commande]')) {
+      bouton.disabled = !selection;
       bouton.setAttribute('aria-disabled', selection > 0 ? 'false' : 'true');
     }
   };
-  const cible = () => selection || (lignes.length > 0 ? lignes[0].id : 0);
+  const cible = () => selection;
   const masquer = (id) => {
     const rangee = lignes.find((item) => item.id === Number(id));
     if (rangee) rangee.ligne.style.display = 'none';
@@ -209,9 +212,17 @@
         });
       });
     }
+    rangee.ligne.tabIndex = 0;
+    const basculer = () => selectionner(selection === Number(rangee.id) ? 0 : rangee.id);
+    rangee.ligne.addEventListener('keydown', e => {
+      if (e.target === rangee.ligne && e.key === ' ') {
+        e.preventDefault();
+        basculer();
+      }
+    });
     rangee.ligne.addEventListener('click', (evenement) => {
       if (evenement.target.closest('a, button, form, input')) return;
-      selectionner(rangee.id);
+      basculer();
     });
   }
 
@@ -264,8 +275,7 @@
       });
     }
   }
-  if (lignes.length > 0) selectionner(lignes[0].id);
-  else selectionner(0);
+  selectionner(0);
 
   // ---- État vide et retours nommés -------------------------------------------
   if (lignes.length === 0) {

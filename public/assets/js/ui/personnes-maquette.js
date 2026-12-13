@@ -113,12 +113,14 @@
   // Volet FERMÉ au chargement (la liste occupe toute la largeur) ; la sélection d'une ligne l'ouvre.
   if (volet) volet.style.display = 'none';
   principal.querySelector('[data-testid="volet-compte-fermer"]')?.addEventListener('click', () => {
-    if (volet) volet.style.display = 'none';
+    choisir(null);
   });
 
   const texteDe = (ligne, selecteur) => (ligne.querySelector(selecteur)?.textContent || '').trim();
   const remplirVolet = (ligne) => {
     if (!volet) return;
+    volet.hidden = false;
+    volet.dataset.compteId = ligne.dataset.id;
     volet.style.display = '';
     const nom = texteDe(ligne, 'span > span:first-child') || texteDe(ligne, 'span:nth-of-type(2) > span:first-child');
     const mail = ligne.querySelector('span:nth-of-type(2) > span:nth-child(2)')?.textContent?.trim() || '';
@@ -131,6 +133,7 @@
     const chips = volet.querySelectorAll('[data-groupe]');
     const groupes = (cellules[3] || '').split(',').map((g) => g.trim()).filter((g) => g && g !== '—');
     chips.forEach((chip, index) => {
+      chip.style.display = '';
       if (index < groupes.length) chip.textContent = groupes[index] + ' ✕';
       else chip.style.display = 'none';
     });
@@ -172,6 +175,23 @@
     }
   };
 
+  const choisir = active => {
+    for (const ligne of lignes) {
+      const selection = ligne === active;
+      ligne.classList.toggle('kg-row--sel', selection);
+      ligne.setAttribute('aria-selected', String(selection));
+      const caseCompte = ligne.querySelector('input[type="checkbox"]');
+      if (caseCompte) caseCompte.checked = selection;
+    }
+    for (const action of [modifier, reinitialiser, desactiver]) {
+      if (action) action.disabled = !active;
+    }
+    if (desactiver) (desactiver.firstElementChild || desactiver).textContent =
+      active?.dataset.actif === '0' ? 'Réactiver' : 'Désactiver';
+    if (active) remplirVolet(active);
+    else if (volet) volet.style.display = 'none';
+  };
+
   lignes.forEach((ligne, index) => {
     const id = (ligne.dataset.id || '').trim() || String(index + 1);
     testid(ligne, 'compte-' + id);
@@ -184,16 +204,15 @@
     const etat = [...ligne.children].at(-1);
     testid(etat, 'compte-etat-' + id);
     ligne.addEventListener('click', (evenement) => {
-      if (evenement.target === coche) return;
-      for (const autre of lignes) autre.setAttribute('aria-selected', 'false');
-      ligne.setAttribute('aria-selected', 'true');
-      remplirVolet(ligne);
+      if (!coche) return;
+      choisir(evenement.target === coche && !coche.checked ? null : ligne);
     });
   });
 
   const filtre = principal.querySelector('input[placeholder="Filtrer les personnes"]');
   testid(filtre, 'filtre-comptes');
   filtre?.addEventListener('input', () => {
+    choisir(null);
     const terme = filtre.value.trim().toLowerCase();
     for (const ligne of lignes) ligne.style.display = (ligne.textContent || '').toLowerCase().includes(terme) ? '' : 'none';
   });

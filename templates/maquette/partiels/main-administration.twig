@@ -1,7 +1,7 @@
 {# Commandes réelles de la bibliothèque portées dans le cadre unique : vues, colonnes,
    renommage, déplacement, corbeille, création de dossier, partage, modification en masse.
    Mêmes routes que l'ancien écran supprimé ; aucun style en ligne. #}
-<div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" data-testid="commandes-bibliotheque">
+<div class="kg-p-8px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-gap-8px kg-wrap-wrap kg-fs-13px" id="actions-mobile" data-testid="commandes-bibliotheque">
 {% if _meta.droits_dossier_url|default('') != '' %}<a class="k-btn kg-deco-none" href="{{ _meta.droits_dossier_url }}" data-testid="lien-droits-dossier">Droits du dossier</a>{% endif %}
 <a class="k-btn kg-deco-none kg-d-inline-flex kg-gap-6px kg-items-center" href="/documents" data-testid="documents-vue-tous"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Tous les documents</a>
 <a class="k-btn kg-deco-none kg-d-inline-flex kg-gap-6px kg-items-center" href="/documents" data-testid="documents-filtres-effacer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12l-4.5 5v4l-3 1V8z"/></svg>Effacer les filtres</a>

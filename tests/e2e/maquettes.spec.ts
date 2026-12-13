@@ -123,6 +123,13 @@ test('partages : l’état vide appartient à la liste, jamais au-dessus de l’
   // Un filtre sans partageur rend la liste vide : le message de compatibilité doit vivre DANS
   // la liste des partages, pas avant l'en-tête commun.
   await page.goto('/partages-avec-moi?partageur=Aucun%20partageur');
+  const entete = page.getByTestId('entete-partages');
+  await expect(entete).toContainText('Partagé le');
+  const positions = await entete.locator('span').evaluateAll(xs => xs.slice(1, 6).map(x => x.getBoundingClientRect().x));
+  expect(positions.every((x, i) => !i || x > positions[i - 1])).toBe(true);
+  for (const action of ['ouvrir', 'telecharger', 'ajouter', 'masquer']) {
+    await expect(page.getByTestId('partages-' + action)).toBeDisabled();
+  }
   const vide = page.getByTestId('partages-vide');
   await expect(vide).toBeVisible();
   expect(await vide.evaluate((el) => Boolean(el.closest('main')))).toBe(true);
@@ -159,4 +166,69 @@ test('garde : une page inconnue est refusée et la cause est nommée', async ({ 
   expect(rep?.status()).toBe(404);
   await expect(page.getByTestId('erreur-etape')).toContainText('GET /nulle-part');
   await expect(page.getByTestId('erreur-cause')).toContainText('Cette page n’existe pas');
+});
+
+test('Documents sur téléphone : dossiers, actions et filtres repliables', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.goto('/documents');
+  for (const [bouton, cible] of [['arbre-mobile', 'volet-arbre'], ['actions-mobile', 'commandes-bibliotheque'], ['documents-filtrer', 'documents-filtres']]) {
+    await expect(page.getByTestId(cible)).toBeHidden();
+    await page.getByTestId(bouton).click();
+    await expect(page.getByTestId(cible)).toBeVisible();
+    await page.getByTestId(bouton).click();
+    await expect(page.getByTestId(cible)).toBeHidden();
+  }
+  await expect(page.locator('.kg-cols-documents.k-row').first()).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Vignettes', exact: true }).click();
+  await expect(page.getByTestId('documents-sous-titre')).toHaveText(/^[1-9]\d* document/);
+});
+
+test('Recherche : un document Word propose le téléchargement sans erreur PDF', async ({ page }) => {
+  // Simuler un résultat Word sur le corpus de recherche synthétique.
+  await page.route('**/recherche-maquette.js*', async route => {
+    const reponse = await route.fetch();
+    await route.fulfill({ response: reponse, body: `
+      {
+        const noeud = document.querySelector('[data-maquette-recherche]');
+        const meta = JSON.parse(noeud.dataset.maquetteRecherche);
+        for (const id of Object.keys(meta.extensions)) meta.extensions[id] = 'docx';
+        noeud.dataset.maquetteRecherche = JSON.stringify(meta);
+      }
+    ` + await reponse.text() });
+  });
+  await page.goto('/recherche?q=maintenance');
+  await expect(page.getByTestId('recherche-apercu-indisponible')).toContainText('DOCX');
+  await expect(page.getByTestId('details-recherche-telecharger')).toBeVisible();
+  await expect(page.getByTestId('recherche-apercu-visionneuse')).toHaveCount(0);
+});
+
+test('À traiter : la proposition précède les actions et Entrée respecte le menu du compte', async ({ page }) => {
+  await page.goto('/a-traiter');
+  const proposition = page.getByTestId('bloc-suggere');
+  await expect(proposition).toBeVisible();
+  expect((await proposition.boundingBox())!.y).toBeLessThan((await page.getByTestId('action-valider').boundingBox())!.y);
+  await expect(page.getByTestId('bilan-auto').locator('.valeur')).toHaveCSS('margin-right', '6px');
+  await page.setViewportSize({ width: 412, height: 839 });
+  await expect(page.locator('[data-raccourcis]')).toBeHidden();
+  await page.getByTestId('utilisateur').press('Enter');
+  await expect(page.getByTestId('avatar-deconnecter')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('avatar-deconnecter').press('Enter');
+  await expect(page).toHaveURL(/\/connexion/);
+});
+
+test('Corbeille : conservation expliquée et aucune sélection à vide', async ({ page }) => {
+  await page.goto('/corbeille');
+  await expect(page.locator('main')).toContainText('La conservation légale interdit la purge.');
+  await expect(page.getByTestId('corbeille-vide')).toContainText('La corbeille est vide');
+  await expect(page.getByTestId('corbeille-tout-selectionner')).toBeDisabled();
+  await expect(page.getByTestId('corbeille-liste')).toBeHidden();
+  await expect(page.getByTestId('corbeille-restaurer-selection')).toBeHidden();
+});
+
+test('Métadonnées : initialisation et champs sans jargon', async ({ page }) => {
+  await page.goto('/metadonnees');
+  await expect(page.getByTestId('action-poser-graine')).toHaveText('Initialiser les types par défaut');
+  await expect(page.getByTestId('formule-graine')).not.toContainText(/idempotent|graine/i);
+  await expect(page.getByTestId('formule-graine')).toHaveCSS('padding-top', '16px');
+  await expect(page.locator('[data-testid="champs-vides"], .kg-cols-champs.k-row').first()).toBeVisible();
 });
