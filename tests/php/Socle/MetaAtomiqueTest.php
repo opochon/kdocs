@@ -158,6 +158,34 @@ final class MetaAtomiqueTest extends TestCase
         self::assertFileExists("$avant.meta.json", 'son .meta.json n’a pas bougé');
     }
 
+    public function testDeplacementVersionsBloqueesRemetDocumentEtMeta(): void
+    {
+        $avant = $this->documentNu('source.pdf');
+        $apres = $this->racine . '/fonds/arrivee/cible.pdf';
+        file_put_contents("$avant.meta.json", '{"titre":"Source"}');
+        $versions = Fichiers::dossierVersions($avant);
+        $cible = Fichiers::dossierVersions($apres);
+        mkdir($versions, 0775, true);
+        mkdir($cible, 0775, true);
+        file_put_contents("$versions/v1.pdf", 'historique');
+        file_put_contents("$cible/autre.pdf", 'existant');
+
+        $erreur = null;
+        try {
+            Fichiers::deplacerAvecAnnexes($avant, $apres);
+        } catch (RuntimeException $e) {
+            $erreur = $e;
+        }
+        self::assertNotNull($erreur, 'Déplacement annoncé réussi malgré un historique bloqué');
+        self::assertStringContainsString('.versions', $erreur->getMessage());
+        self::assertStringEqualsFile($avant, 'contenu');
+        self::assertStringEqualsFile("$avant.meta.json", '{"titre":"Source"}');
+        self::assertStringEqualsFile("$versions/v1.pdf", 'historique');
+        self::assertStringEqualsFile("$cible/autre.pdf", 'existant');
+        self::assertFileDoesNotExist($apres);
+        self::assertFileDoesNotExist("$apres.meta.json");
+    }
+
     private function documentNu(string $nom): string
     {
         $dossier = $this->racine . '/fonds/essais';

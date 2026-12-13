@@ -679,7 +679,8 @@ final class Fichiers
         }
         // Le .meta.json fait foi : un document arrivé sans lui perdrait ses métadonnées. Si le .meta.json ne
         // peut pas suivre, le document est remis à sa place et l'erreur est nommée (jamais avalée).
-        if (is_file("$avant.meta.json")) {
+        $avecMeta = is_file("$avant.meta.json");
+        if ($avecMeta) {
             if (!@rename("$avant.meta.json", "$apres.meta.json")) {
                 $remis = @rename($apres, $avant);
                 throw new \RuntimeException("déplacement : le .meta.json de $avant ne peut pas suivre vers $apres"
@@ -692,10 +693,17 @@ final class Fichiers
         $versionsAvant = self::dossierVersions($avant);
         if (is_dir($versionsAvant)) {
             $versionsApres = self::dossierVersions($apres);
-            if (!is_dir(dirname($versionsApres)) && !mkdir(dirname($versionsApres), 0775, true)) {
-                throw new \RuntimeException('déplacement : impossible de créer le dossier .versions');
+            $parent = dirname($versionsApres);
+            $pret = is_dir($parent) || @mkdir($parent, 0775, true) || is_dir($parent);
+            if (!$pret || !@rename($versionsAvant, $versionsApres)) {
+                $metaRemise = !$avecMeta || @rename("$apres.meta.json", "$avant.meta.json");
+                $remis = @rename($apres, $avant);
+                $motif = $pret ? "impossible de déplacer $versionsAvant vers $versionsApres"
+                    : "impossible de créer le dossier .versions dans $dossierApres";
+                throw new \RuntimeException("déplacement : $motif"
+                    . ($remis ? ' ; document remis à sa place' : " ; ATTENTION document resté en $apres")
+                    . ($metaRemise ? '' : " ; ATTENTION métadonnées restées en $apres.meta.json"));
             }
-            @rename($versionsAvant, $versionsApres);
             self::cacher(dirname($versionsApres));
         }
 
