@@ -71,7 +71,7 @@ final class EcransServisSansMaquetteTest extends TestCase
         'Instantanés (168)', 'Listes de valeurs (6)', 'Étiquettes (24)',
         'Types de document (12)',
         // Textes de chantier visibles.
-        'donnée de maquette', 'donnees de maquette', 'écran maquette',
+        'donnée de maquette', 'donnees de maquette', 'écran maquette', 'maquette',
     ];
 
     private int $document;
@@ -160,15 +160,21 @@ final class EcransServisSansMaquetteTest extends TestCase
     }
 
     /**
-     * Texte réellement affiché : nœuds texte et valeurs de champs, hors scripts et styles.
+     * Texte réellement affiché : nœuds texte, valeurs de champs et textes d'invite (placeholder
+     * visible dans un champ vide), hors scripts et styles.
      * Les noms d'attributs et les identifiants de test ne sont pas des données affichées.
      */
     private function texteAffiche(string $html): string
     {
-        $sansScripts = (string) preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', ' ', $html);
+        // Un <template> n'est pas rendu ; les champs cachés ne s'affichent pas non plus.
+        $sansGabarits = (string) preg_replace('/<template\b[^>]*>.*?<\/template>/is', ' ', $html);
+        $sansScripts = (string) preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', ' ', $sansGabarits);
         $sansBalises = (string) preg_replace('/<[^>]+>/u', ' ', $sansScripts);
-        preg_match_all('/\bvalue="([^"]*)"/u', $html, $valeurs);
-        $texte = $sansBalises . ' ' . implode(' ', $valeurs[1] ?? []);
+        // Valeur et invite d'un champ VISIBLE seulement : un `<input type="hidden">` porte des
+        // jetons techniques, jamais un texte lu par l'utilisateur.
+        preg_match_all('/<input\b(?![^>]*type="hidden")[^>]*\bvalue="([^"]*)"/iu', $sansGabarits, $valeurs);
+        preg_match_all('/<input\b(?![^>]*type="hidden")[^>]*\bplaceholder="([^"]*)"/iu', $sansGabarits, $invites);
+        $texte = $sansBalises . ' ' . implode(' ', $valeurs[1] ?? []) . ' ' . implode(' ', $invites[1] ?? []);
 
         return (string) preg_replace('/\s+/u', ' ', html_entity_decode($texte, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
