@@ -52,3 +52,9 @@
     if ((raccourci.textContent || '').trim() === 'Ctrl K') raccourci.classList.add('kbd');
   }
 })();
+
+for (const commande of document.querySelectorAll('[data-action="deplier-mobile"]')) {
+  commande.addEventListener('click', () => {
+    commande.setAttribute('aria-expanded', String(commande.getAttribute('aria-expanded') !== 'true'));
+  });
+}

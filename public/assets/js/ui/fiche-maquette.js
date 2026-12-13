@@ -125,8 +125,8 @@
 
     // Pagination de l'aperçu : le nombre de pages réel remplace « Page 1 / 6 ».
     for (const span of document.querySelectorAll('main span')) {
-      if (/^Page \d+ \/ \d+$/.test((span.textContent || '').trim())) {
-        span.textContent = `Page 1 / ${Math.max(1, Number(meta.pages) || 1)}`;
+      if (/^Page \d+ \/ (?:\d+|—)$/.test((span.textContent || '').trim())) {
+        span.textContent = Number(meta.pages) > 0 ? `Page 1 / ${Number(meta.pages)}` : 'Page 1';
       }
     }
 
@@ -221,6 +221,37 @@
         }
       }
     }
+  }
+
+  const corps = document.querySelector('[data-corps-fiche]');
+  const bascule = document.querySelector('[data-bascule]');
+  const menuMobile = document.querySelector('[data-menu-fiche]');
+  if (corps && bascule && menuMobile) {
+    const afficher = vue => {
+      corps.dataset.corpsFiche = vue;
+      for (const bouton of bascule.children) {
+        bouton.setAttribute('aria-pressed', String(bouton.dataset.vue === vue));
+      }
+      if (vue === 'apercu') window.dispatchEvent(new Event('resize'));
+    };
+    afficher(new URLSearchParams(location.search).has('onglet') ? 'proprietes' : 'apercu');
+    bascule.addEventListener('click', e => {
+      if (e.target.dataset.vue) afficher(e.target.dataset.vue);
+    });
+    const fermer = () => menuMobile.setAttribute('aria-expanded', 'false');
+    menuMobile.addEventListener('click', () => menuMobile.setAttribute('aria-expanded', String(menuMobile.getAttribute('aria-expanded') !== 'true')));
+    document.addEventListener('click', e => {
+      if (!menuMobile.contains(e.target)) fermer();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menuMobile.getAttribute('aria-expanded') === 'true') {
+        fermer();
+        menuMobile.focus();
+      }
+    });
+    document.querySelector('[data-commandes-fiche]').addEventListener('click', e => {
+      if (matchMedia('(max-width: 900px)').matches && e.target.closest('button')?.textContent.trim() === 'Nouvelle version') afficher('proprietes');
+    }, true);
   }
 
   // ---- Onglets et panneaux ---------------------------------------------------

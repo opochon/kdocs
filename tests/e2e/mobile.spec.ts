@@ -307,6 +307,15 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
     try {
       await connecter(page);
 
+      const rail = page.locator('.kg-rail > a:visible');
+      await expect(rail).toHaveCount(4);
+      expect(await rail.locator('span').evaluateAll(xs => xs.every(x => x.scrollWidth <= x.clientWidth))).toBe(true);
+      await page.getByTestId('onglet-plus').click();
+      await expect(page.locator('.kg-rail__plus-panneau')).toContainText('Partagés avec moi');
+      await page.getByTestId('onglet-plus').click();
+      await page.getByTestId('utilisateur').click();
+      await expect(page.getByTestId('avatar-deconnecter')).toBeInViewport({ ratio: 1 });
+      await page.getByTestId('utilisateur').click();
       // 4) Navigation : barre latérale → onglets en bas, « À traiter » courant.
       await expect(page.getByTestId('menu')).toBeVisible();
       await expect(page.getByTestId('menu-a-traiter')).toHaveAttribute('aria-current', 'page');
@@ -366,18 +375,30 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       // recouvrement (boîtes englobantes) ; et l'avis « écran conçu pour l'ordinateur » ne s'affiche pas.
       await expect(page.getByTestId('ecran-ordinateur')).toHaveCount(0);
       const boutonFiltres = page.getByTestId('action-filtres');
-      if (await boutonFiltres.isVisible().catch(() => false)) await boutonFiltres.click();
+      await expect(page.getByTestId('filtre-type')).toBeHidden();
+      await boutonFiltres.click();
+      await expect(page.getByTestId('filtre-type')).toBeVisible();
       await expect(page.locator('.recherche-filtres .recherche-puce').first()).toBeVisible();
       expect(await chevauchementsFiltres(page), 'aucun filtre ne recouvre un autre élément').toEqual([]);
 
       const carte = page.getByTestId(`resultat-${prep.id_recherche}`);
       await expect(carte).toBeVisible();
+      await boutonFiltres.click();
+      await expect(carte.locator('[data-chemin-resultat]')).toBeHidden();
       await expect(carte).toContainText(prep.titre_recherche);
       await carte.locator('a').first().click();
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.id_recherche}$`));
       await expect(page.getByTestId('ecran-document')).toBeVisible();
       await expect(page.getByTestId('ecran-document')).toContainText(prep.jeton);
       await expect(page.getByTestId('action-telecharger')).toBeVisible();
+      const apercu = page.locator('[data-corps-fiche] > div').first();
+      expect((await apercu.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * .95);
+      await expect(page.getByTestId('action-nouvelle-version')).toBeHidden();
+      await page.locator('[data-menu-fiche]').click();
+      await expect(page.getByTestId('action-nouvelle-version')).toBeVisible();
+      await page.locator('[data-menu-fiche]').click();
+      await page.locator('[data-vue="proprietes"]').click();
+      await expect(apercu).toBeHidden();
       await expect(page.getByTestId('panneau-metadonnees')).toBeVisible();
       // La fiche fait partie du périmètre mobile : aucun avis d'ordinateur ne s'y affiche.
       await expect(page.getByTestId('ecran-ordinateur')).toHaveCount(0);
@@ -423,6 +444,7 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await expect(carteFenetre).toContainText(prep.titre_fenetre);
       const extraitFenetre = page.getByTestId(`extraits-${prep.id_fenetre}`);
       await expect(extraitFenetre).toBeVisible();
+      expect((await extraitFenetre.boundingBox())!.height).toBeLessThanOrEqual(39);
       const texteFenetre = await extraitFenetre.innerText();
       expect(texteFenetre, 'le terme cherché est montré').toContain(prep.terme_fenetre);
       expect(texteFenetre, 'ce n’est plus le début du texte').not.toMatch(/pr[ée]ambule/i);

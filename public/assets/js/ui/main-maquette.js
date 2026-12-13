@@ -351,6 +351,7 @@
   const lignes = [...racine.querySelectorAll('.k-row')];
   const dossierNom = dossier === '' ? 'Documents' : dossier.split('/').pop();
   if (titre) {
+    const nombre = lignes.length || racine.querySelectorAll('.kg-tiles-grid > .kg-tile').length;
     titre.setAttribute('data-testid', 'documents-titre');
     titre.textContent = dossierNom;
     const parent = dossier.includes('/') ? dossier.slice(0, dossier.lastIndexOf('/')) : dossier;
@@ -358,7 +359,7 @@
     sousTitre.setAttribute('data-testid', 'documents-sous-titre');
     sousTitre.setAttribute('data-droits-dossier', '');
     sousTitre.style.cssText = 'margin:4px 0 0;font-size:14px;color:#616161';
-    sousTitre.textContent = lignes.length + ' document' + (lignes.length > 1 ? 's' : '')
+    sousTitre.textContent = nombre + ' document' + (nombre > 1 ? 's' : '')
       + ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
     const compteLisible = document.createElement('span');
     compteLisible.setAttribute('data-testid', 'explorateur-compte');
@@ -373,7 +374,7 @@
       const resteCompte = cheminCompte.slice(prefixeCompte.length);
       if (resteCompte !== '' && !resteCompte.includes('/')) dossiersCompte.add(cheminCompte);
     }
-    compteLisible.textContent = lignes.length + ' document' + (lignes.length > 1 ? 's' : '')
+    compteLisible.textContent = nombre + ' document' + (nombre > 1 ? 's' : '')
       + ' dans ' + dossierNom
       + (dossiersCompte.size > 0
         ? ' · ' + dossiersCompte.size + ' dossier' + (dossiersCompte.size > 1 ? 's' : '')

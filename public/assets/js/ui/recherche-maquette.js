@@ -146,7 +146,7 @@
   const champ = document.querySelector('input[aria-label="Rechercher"]');
   if (champ) champ.dataset.testid = 'recherche-champ';
   const barreRecherche = champ ? champ.closest('label') : null;
-  const jeuDeFiltres = barreRecherche ? barreRecherche.nextElementSibling : null;
+  const jeuDeFiltres = document.getElementById('options-recherche');
   // Volet « Filtrer » de la recherche : le conteneur des facettes, repère historique.
   // Une liste de « documents semblables » n'applique AUCUN filtre de recherche : les puces
   // seraient des contrôles sans effet, donc elles ne sont pas montrées (défaut relevé à la
@@ -154,6 +154,7 @@
   if (jeuDeFiltres) {
     if (meta.semblable) {
       jeuDeFiltres.hidden = true;
+      jeuDeFiltres.previousElementSibling.hidden = true;
     } else {
       jeuDeFiltres.dataset.testid = 'filtres';
     }
@@ -245,9 +246,7 @@
       meta.miniatures?.[String(id)] === true,
       titre);
     // Extrait RÉEL (pas le repli sur le titre) : le parcours mobile le nomme et le mesure.
-    const extrait = [...ligne.querySelectorAll('span')]
-      .filter((s) => s.querySelector('mark') && s !== ancre)
-      .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length)[0];
+    const extrait = ligne.querySelector('[data-extrait]');
     if (extrait) {
       extrait.classList.add('resultat-extrait');
       if (!(extrait.textContent || '').includes(titre)) extrait.dataset.testid = `extraits-${id}`;
@@ -412,7 +411,7 @@
       const extension = String(meta.extensions?.[String(premierResultat?.id)] || '').toLowerCase();
       const categorie = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff'].includes(extension)
         ? 'image'
-        : (['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'ppt', 'pptx', 'odp', 'rtf'].includes(extension)
+        : (extension === 'pdf'
           ? 'pdf' : 'inconnu');
       const message = (texte, testid) => {
         const bloc = document.createElement('p');
@@ -469,7 +468,9 @@
           zone.appendChild(repere);
         }
       } else if (premierResultat !== null) {
-        message('Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
+        message(categorie === 'inconnu' && extension
+          ? 'Aperçu indisponible pour ce fichier ' + extension.toUpperCase() + '. Téléchargez-le pour le consulter.'
+          : 'Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
       } else {
         message('Aucun document à prévisualiser.', 'recherche-apercu-vide');
       }
