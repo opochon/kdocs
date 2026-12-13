@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installation · {{ produit.nom }}</title>
+  <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
+  <script src="{{ asset('/assets/js/ui/theme.js') }}"></script>
+</head>
+<body class="kg-bg-var-kg-surface-3">
+<main class="kg-d-flex kg-items-flex-start kg-justify-center kg-minh-100vh kg-p-16px" data-testid="ecran-installation">
+<section class="kg-card kg-card--pad kg-w-100p kg-maxw-900px kg-d-flex kg-dir-column kg-gap-12px">
+<div class="kg-fs-20px kg-fw-600 kg-c-var-kg-accent">{{ produit.nom }}</div>
+<h1 class="kg-m-0 kg-fs-22px">{{ 'Installation de la GED' }}</h1>
+<p class="kg-muted kg-m-0">{{ 'L’assistant pose le schéma, le compte administrateur et, si vous le décidez, la connexion Active Directory. L’annuaire est FACULTATIF : par défaut, les droits sont gérés uniquement dans la GED.' }}</p>
+<div class="kg-p-10px-14px kg-r-6px kg-bg-var-kg-accent-soft kg-fs-13px" data-testid="installation-domaine">
+<span class="kg-fw-600">{{ 'Appartenance au domaine :' }}</span> {{ domaine.message }}
+</div>
+{% if resultat is not null %}
+<div class="kg-p-12px-16px kg-r-6px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px" role="status" data-testid="installation-reussie">
+<div class="kg-fs-16px kg-fw-600">{{ 'Installation terminée.' }}</div>
+<div class="kg-mt-6px">{{ 'Base :' }} {{ resultat.base }} — {{ resultat.tables }} {{ 'tables' }} — {{ 'administrateur :' }} {{ resultat.admin }}</div>
+<div class="kg-mt-4px">{{ 'Annuaire Active Directory :' }} {% if resultat.ad is not null %}{{ resultat.ad.message }}{% else %}{{ 'non activé (aucune dépendance).' }}{% endif %}</div>
+<div class="kg-mt-4px">{{ resultat.droits.message }}</div>
+<div class="kg-mt-8px"><a href="/connexion" class="kg-btn kg-btn--pri" data-testid="installation-lien-connexion">{{ 'Se connecter' }}</a></div>
+</div>
+{% else %}
+{% if erreur != '' %}<div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="installation-erreur">{{ erreur }}</div>{% endif %}
+<form action="/installation" method="post" data-testid="formulaire-installation" class="kg-d-flex kg-dir-column kg-gap-10px">
+<input type="hidden" name="csrf" value="{{ csrf }}" data-testid="installation-csrf">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ 'Base de données' }}</h2>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="kg-field" for="db_host">Serveur<input class="kg-input" id="db_host" name="db_host" value="{{ valeurs.db_host|default('127.0.0.1') }}" required data-testid="installation-db-host"></label>
+<label class="kg-field" for="db_port">Port<input class="kg-input" id="db_port" name="db_port" value="{{ valeurs.db_port|default('3307') }}" required data-testid="installation-db-port"></label>
+<label class="kg-field" for="db_name">Base<input class="kg-input" id="db_name" name="db_name" value="{{ valeurs.db_name|default('kged_instance') }}" required data-testid="installation-db-name"></label>
+</div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="kg-field" for="db_user">Utilisateur<input class="kg-input" id="db_user" name="db_user" value="{{ valeurs.db_user|default('') }}" required data-testid="installation-db-user"></label>
+<label class="kg-field" for="db_pass">Mot de passe<input class="kg-input" id="db_pass" name="db_pass" type="password" value="" data-testid="installation-db-pass"></label>
+</div>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ 'Administrateur local (porte de secours)' }}</h2>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="kg-field" for="admin">Courriel<input class="kg-input" id="admin" name="admin" type="email" value="{{ valeurs.admin|default('') }}" required data-testid="installation-admin"></label>
+<label class="kg-field" for="mot_de_passe">Mot de passe (12 caractères min.)<input class="kg-input" id="mot_de_passe" name="mot_de_passe" type="password" minlength="12" required data-testid="installation-mot-de-passe"></label>
+</div>
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600">{{ 'Active Directory : activer ?' }}</h2>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="ad_actif" value="1" data-testid="installation-ad-actif"{% if valeurs.ad_actif|default('') == '1' %} checked{% endif %}> {{ 'Activer la connexion par Active Directory (décoché = aucun annuaire)' }}</label>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="kg-field" for="ad_serveur">Serveur LDAPS<input class="kg-input" id="ad_serveur" name="ad_serveur" value="{{ valeurs.ad_serveur|default('') }}" placeholder="ldaps://dc.exemple.lan:636" data-testid="installation-ad-serveur"></label>
+<label class="kg-field" for="ad_base_dn">Base DN<input class="kg-input" id="ad_base_dn" name="ad_base_dn" value="{{ valeurs.ad_base_dn|default('') }}" placeholder="DC=exemple,DC=lan" data-testid="installation-ad-base-dn"></label>
+</div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="kg-field" for="ad_compte">Compte de service<input class="kg-input" id="ad_compte" name="ad_compte" value="{{ valeurs.ad_compte|default('') }}" placeholder="svc-ged@exemple.lan" data-testid="installation-ad-compte"></label>
+<label class="kg-field" for="ad_secret">Mot de passe du compte de service<input class="kg-input" id="ad_secret" name="ad_secret" type="password" value="" data-testid="installation-ad-secret"></label>
+<label class="kg-field" for="ad_tls">Sécurité<select class="kg-input" id="ad_tls" name="ad_tls" data-testid="installation-ad-tls"><option value="ldaps">LDAPS</option><option value="starttls">StartTLS</option></select></label>
+</div>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="ad_certificat" value="1" checked data-testid="installation-ad-certificat"> {{ 'Vérifier le certificat (recommandé ; décocher seulement pour un banc de test)' }}</label>
+<label class="kg-d-flex kg-gap-8px kg-items-start kg-fs-13px"><input type="checkbox" name="ad_droits_max" value="1" data-testid="installation-ad-droits-max"> <span>{{ 'Le compte de service doit-il avoir les droits les plus élevés sur les partages pour servir tous les fichiers ?' }}<span class="kg-d-block kg-muted">{{ 'Oui implique que le service peut parcourir tous les dossiers du serveur de fichiers ; les droits fins restent ceux de la GED et un dossier inaccessible sera affiché « Accès réservé ».' }}</span></span></label>
+<details class="kg-p-8px-10px">
+<summary class="kg-fs-13px kg-fw-600">{{ 'Table de correspondance des groupes (facultative)' }}</summary>
+<div class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-8px">
+<div class="kg-d-flex kg-gap-8px kg-fs-12px kg-fw-600"><span class="kg-w-320px">{{ 'Groupe AD' }}</span><span class="kg-w-260px">{{ 'Groupe K-GED' }}</span></div>
+{% for i in 1..3 %}
+<div class="kg-d-flex kg-gap-8px"><input class="kg-input kg-w-320px" name="ad_correspondance_ad[]" value="" placeholder="GG-GED-Comptabilite" data-testid="installation-correspondance-ad"><input class="kg-input kg-w-260px" name="ad_correspondance_ged[]" value="" placeholder="Comptabilité" data-testid="installation-correspondance-ged"></div>
+{% endfor %}
+</div>
+</details>
+<div class="kg-mt-8px"><button class="kg-btn kg-btn--pri" type="submit" data-testid="installation-lancer">{{ 'Installer' }}</button></div>
+</form>
+{% endif %}
+<p class="kg-muted kg-m-0 kg-fs-12px">{{ produit.nom }} {{ build.libelle }} — {{ 'l’assistant web refuse toute seconde installation ; l’annuaire s’active ensuite dans l’administration.' }}</p>
+</section>
+</main>
+</body>
+</html>

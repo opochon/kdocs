@@ -114,6 +114,13 @@ final class DdlHorsHttpTest extends TestCase
                 if ($fichier->getFilename() === 'RbacSchema.php') {
                     continue;
                 }
+                // SEULE exception motivée (R7) : l'ASSISTANT D'INSTALLATION WEB est l'installateur,
+                // pas un écran ordinaire. Il est public uniquement tant qu'aucune installation
+                // n'existe (`dejaInstallee` renvoie ensuite un refus nommé), et c'est lui qui pose
+                // le schéma initial. Aucun autre écran ne l'appelle.
+                if ($fichier->getPathname() === $racine . '/src/Installation/Module.php') {
+                    continue;
+                }
                 if (self::appelleUnPointDEntree((string) file_get_contents($fichier->getPathname()))) {
                     $infractions[] = str_replace('\\', '/', substr($fichier->getPathname(), strlen($racine) + 1));
                 }

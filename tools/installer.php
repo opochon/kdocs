@@ -8,6 +8,13 @@ declare(strict_types=1);
  *
  *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer] [--tache-planifiee]
  *   php tools/installer.php [base] --migrer
+ *   php tools/installer.php [base] --admin=… --ad --ad-serveur=ldaps://… --ad-base-dn=DC=… \
+ *       --ad-compte=svc-ged@… --ad-secret=… [--ad-tls=ldaps|starttls] [--ad-certificat=0|1] \
+ *       [--ad-droits-max=0|1] [--ad-correspondance=GG-GED-Comptabilite=Comptabilité]
+ *
+ * Sans `--ad`, AUCUN annuaire n'est activé : l'installation est « blanche » et les droits restent
+ * entièrement gérés par la GED. Même sans AD, l'appartenance éventuelle du serveur à un domaine est
+ * détectée et affichée (information, jamais une obligation).
  *
  * --migrer n'écrase RIEN : il applique les migrations en attente (yiisoft/db-migration : paquet rbac puis
  * `migrations/`) et affiche le nombre de tables. Pour une mise à niveau complète (migrations, droits rbac
@@ -49,6 +56,10 @@ if (PHP_VERSION_ID < 80400) {
 
 require $racine . '/vendor/autoload.php';
 
+use Ged\Annuaire\Annuaire;
+use Ged\Annuaire\Configuration as ConfigurationAnnuaire;
+use Ged\Annuaire\DetecteurDomaine;
+use Ged\Annuaire\DroitsPartages;
 use Ged\Base;
 use Ged\Config;
 use Ged\Ingestion\EditeurPdf;
@@ -75,6 +86,17 @@ $motdepasse = null;
 $remplacer = false;
 $tachePlanifiee = false;
 $migrer = false;
+// Étape Active Directory : FACULTATIVE et désactivée par défaut. Aucune installation ne dépend de
+// l'AD si `--ad` n'est pas donné.
+$ad = false;
+$adServeur = '';
+$adBaseDn = '';
+$adCompte = '';
+$adSecret = '';
+$adTls = 'ldaps';
+$adCertificat = true;
+$adDroitsMax = false;
+$adCorrespondances = [];
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--remplacer') {
         $remplacer = true;
@@ -86,6 +108,27 @@ foreach (array_slice($argv, 1) as $arg) {
         $tachePlanifiee = true;
     } elseif ($arg === '--migrer') {
         $migrer = true;
+    } elseif ($arg === '--ad') {
+        $ad = true;
+    } elseif (str_starts_with($arg, '--ad-serveur=')) {
+        $adServeur = substr($arg, 13);
+    } elseif (str_starts_with($arg, '--ad-base-dn=')) {
+        $adBaseDn = substr($arg, 13);
+    } elseif (str_starts_with($arg, '--ad-compte=')) {
+        $adCompte = substr($arg, 12);
+    } elseif (str_starts_with($arg, '--ad-secret=')) {
+        $adSecret = substr($arg, 12);
+    } elseif (str_starts_with($arg, '--ad-tls=')) {
+        $adTls = substr($arg, 9);
+    } elseif (str_starts_with($arg, '--ad-certificat=')) {
+        $adCertificat = substr($arg, 16) !== '0';
+    } elseif (str_starts_with($arg, '--ad-droits-max=')) {
+        $adDroitsMax = substr($arg, 16) !== '0';
+    } elseif (str_starts_with($arg, '--ad-correspondance=')) {
+        $paire = explode('=', substr($arg, 20), 2);
+        if (count($paire) === 2 && trim($paire[0]) !== '' && trim($paire[1]) !== '') {
+            $adCorrespondances[] = ['ad' => trim($paire[0]), 'ged' => trim($paire[1])];
+        }
     } elseif (!str_starts_with($arg, '--')) {
         $base = $arg;
     }
@@ -240,6 +283,46 @@ try {
     }
     echo 'Droits : ' . $droits['roles'] . ' rôle(s), ' . $droits['permissions'] . ' permission(s), '
         . $droits['liens'] . ' lien(s), ' . $droits['affectations'] . " affectation(s)\n";
+
+    // ------------------------------------------------------------------ étape Active Directory (R7)
+    // L'information d'appartenance au domaine est TOUJOURS affichée ; elle n'active jamais l'AD.
+    $domaine = (new DetecteurDomaine())->detecter();
+    echo 'Domaine : ' . $domaine['message'] . "\n";
+    if ($ad) {
+        if (trim($adServeur) === '' || trim($adBaseDn) === '' || trim($adCompte) === '' || $adSecret === '') {
+            throw new RuntimeException('Active Directory : serveur, base DN, compte de service et mot de passe sont exigés pour activer l’annuaire.');
+        }
+        $configurationAnnuaire = new ConfigurationAnnuaire($config);
+        $resultat = (new Annuaire($configurationAnnuaire))->testerConnexion([
+            'serveur' => $adServeur, 'base_dn' => $adBaseDn, 'compte_service' => $adCompte,
+            'secret' => $adSecret, 'tls' => $adTls, 'verifier_certificat' => $adCertificat,
+        ]);
+        if (!$resultat['ok']) {
+            throw new RuntimeException('Active Directory : ' . $resultat['message']);
+        }
+        $droitsPartages = (new DroitsPartages($config))->controler($adDroitsMax);
+        if ($adDroitsMax && !$droitsPartages['droits_max']) {
+            throw new RuntimeException('Active Directory : ' . $droitsPartages['message']);
+        }
+        $configurationAnnuaire->enregistrer([
+            'actif' => true, 'serveur' => $adServeur, 'base_dn' => $adBaseDn,
+            'compte_service' => $adCompte, 'secret' => $adSecret, 'tls' => $adTls,
+            'verifier_certificat' => $adCertificat, 'droits_max' => $adDroitsMax,
+            'correspondances' => $adCorrespondances,
+        ]);
+        echo 'Active Directory : activé sur ' . $adServeur . ' (' . $adTls . ")\n";
+        echo 'Test de connexion : ' . $resultat['message'] . "\n";
+        echo "Synchronisation d'essai — utilisateurs vus : " . (implode(', ', $resultat['utilisateurs']) ?: 'aucun') . "\n";
+        echo "Synchronisation d'essai — groupes vus : " . (implode(', ', $resultat['groupes']) ?: 'aucun') . "\n";
+        if ($adCorrespondances !== []) {
+            echo 'Correspondances de groupes : ' . implode(', ', array_map(
+                static fn (array $p): string => $p['ad'] . ' → ' . $p['ged'], $adCorrespondances)) . "\n";
+        }
+        echo 'Droits du compte de service : ' . $droitsPartages['message'] . "\n";
+    } else {
+        echo "Active Directory : NON activé — aucun annuaire, les droits sont gérés uniquement dans la GED.\n";
+        echo 'Droits du compte de service : ' . (new DroitsPartages($config))->controler(false)['message'] . "\n";
+    }
 
     echo "Installation de « $nomBase » : " . count($tables) . ' tables (' . implode(', ', $tables) . ")\n";
     echo $compte !== null

@@ -25,6 +25,10 @@
         "phpunit/phpunit": "^11.5",
         "shipmonk/dead-code-detector": "^1.5"
     },
+    "suggest": {
+        "ext-ldap": "Connexion Active Directory / LDAP (R7). Facultative : sans cette extension, la GED reste utilisable sans annuaire.",
+        "ext-sodium": "Chiffrement au repos du secret du compte de service de l’annuaire."
+    },
     "autoload": {
         "psr-4": {
             "Ged\\": "src/",

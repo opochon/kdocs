@@ -145,7 +145,9 @@ final class EnumerationRoutesTest extends TestCase
             // serait une porte ouverte : l'oracle refuse la route.
             $chemin = $route['pattern'];
             self::assertTrue(
-                $chemin === '/connexion' || str_starts_with($chemin, '/api/v1/'),
+                // L'assistant d'installation web est la SEULE autre exception : il porte son propre
+                // jeton CSRF (cookie à usage unique) et se ferme dès qu'une installation existe.
+                $chemin === '/connexion' || $chemin === '/installation' || str_starts_with($chemin, '/api/v1/'),
                 "Mutation publique hors porte jeton : {$route['method']} $chemin",
             );
         }
