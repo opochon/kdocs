@@ -6,11 +6,6 @@
 <summary class="kg-fw-600 kg-cursor-pointer">Plus d’actions sur ce document</summary>
 {% if docId > 0 %}
 <div class="kg-d-flex kg-dir-column kg-gap-12px kg-mt-12px">
-<form method="post" action="/documents/{{ docId }}/titre" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-titre-objet">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<label class="k-f kg-flex-1 kg-minw-200px">Titre de l’objet<input name="titre" value="{{ _meta.titre|default('') }}"></label>
-<button class="k-btn" type="submit" data-testid="titre-objet-enregistrer">Enregistrer le titre</button>
-</form>
 <form method="post" action="/documents/{{ docId }}/nom-fichier" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-nom-fichier">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label class="k-f kg-flex-1 kg-minw-200px">Nom du fichier<input name="nom" value="{{ _meta.nom_fichier|default('') }}"></label>
@@ -26,7 +21,7 @@
 </details>
 <form method="post" action="/documents/{{ docId }}/sceller" class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="formulaire-sceller">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<span class="kg-fs-12px kg-c-var-kg-text-2">Scellement légal par horodatage (TSA) : la pièce validée et ses métadonnées sont figées.</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">Le scellement horodate et fige la pièce validée et ses métadonnées.</span>
 <button class="k-btn" type="submit" data-testid="document-sceller-formulaire">Sceller</button>
 </form>
 <form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="formulaire-note">
@@ -61,7 +56,7 @@
 </div>
 {% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucun lien.</p>{% endfor %}
 </div>
-<div data-testid="panneau-partager" class="kg-d-flex kg-dir-column kg-gap-8px">
+<div id="partages-fiche" data-testid="panneau-partager" class="kg-d-flex kg-dir-column kg-gap-8px">
 <form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-interne">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
 <label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>

@@ -488,7 +488,7 @@ final class Ecrans
                 : '<div style="color:#616161" data-testid="pdfa-definitif">Cause attachée au document : aucune relance automatique.</div>';
         } elseif ($statut === 'en_attente' || $statut === 'absent') {
             $html .= '<div><strong data-testid="pdfa-statut-attente">Copie d’archivage PDF/A en attente</strong></div>'
-                . '<div style="color:#616161">Le rattrapage la produira depuis l’écran Application.</div>';
+                . '<div style="color:#616161">La création de la copie se lance depuis l’écran Application.</div>';
         } else {
             $html .= '<div><strong data-testid="pdfa-statut-sans-objet">Copie d’archivage PDF/A sans objet</strong></div>'
                 . '<div style="color:#616161">Seuls les PDF et les images ont une copie d’archivage.</div>';
@@ -635,9 +635,6 @@ final class Ecrans
             . '<span data-testid="apercu-fiche-titre" hidden>' . $e($titre) . '</span>'
             . '<span data-testid="document-fichier" hidden>' . $e($nomFichier) . '</span>'
             . '<span data-testid="document-apercu-pdf" hidden>' . $e($apercu) . '</span>'
-            . '<form hidden method="post" action="/documents/' . $id . '/titre" data-testid="titre-objet-form">'
-            . '<input type="hidden" name="csrf" value="' . $csrf . '">'
-            . '<input name="titre" value="' . $e($titre) . '" data-testid="titre-objet-champ"></form>'
             . '<form hidden method="post" action="/documents/' . $id . '/nom-fichier" data-testid="nom-fichier-form">'
             . '<input type="hidden" name="csrf" value="' . $csrf . '">'
             . '<input name="nom_fichier" value="' . $e($nomFichier) . '" data-testid="nom-fichier-champ"></form>'

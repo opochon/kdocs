@@ -3,7 +3,7 @@
 
 <div data-testid="ecran-document" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-14px-20px-0">
@@ -26,30 +26,61 @@
 </div>
 <div data-corps-fiche class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-bg-var-kg-surface-3 kg-d-flex kg-dir-column">
-<div class="kg-d-flex kg-items-center kg-gap-6px kg-p-6px-12px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border kg-fs-13px"><button class="k-btn" aria-label="Zoom arrière" data-testid="{{ gestes['fiche.zoom-arriere'].testid|default('zoom-arriere') }}">−</button>100 %<button class="k-btn" aria-label="Zoom avant" data-testid="{{ gestes['fiche.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" data-testid="{{ gestes['fiche.ajuster'].testid|default('ajuster') }}">Ajuster</button><span class="kg-ml-auto kg-c-var-kg-text-2" data-pages>Page 1 / {{ _meta.apercu_pages|default(0) > 0 ? _meta.apercu_pages : (_meta.pages|default(0) > 0 ? _meta.pages : '—') }}</span></div>
+<div data-outils-fiche class="kg-d-flex kg-items-center kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border kg-fs-13px">
+  <button class="k-btn" data-action="zoom-arriere" aria-label="Zoom arrière" data-testid="{{ gestes['fiche.zoom-arriere'].testid|default('zoom-arriere') }}">−</button>
+  <span data-zoom-valeur>100 %</span>
+  <button class="k-btn" data-action="zoom-avant" aria-label="Zoom avant" data-testid="{{ gestes['fiche.zoom-avant'].testid|default('zoom-avant') }}">+</button>
+  <button class="k-btn" data-action="ajuster" data-testid="{{ gestes['fiche.ajuster'].testid|default('ajuster') }}">Ajuster</button>
+  <div data-pagination-fiche hidden>
+    <button class="k-btn" data-action="page-precedente" aria-label="Page précédente" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span data-pages aria-live="polite"></span>
+    <button class="k-btn" data-action="page-suivante" aria-label="Page suivante" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <button class="k-btn" data-action="rotation" title="Pivoter" aria-label="Pivoter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg></button>
+  <button class="k-btn" data-action="plein-ecran" title="Plein écran" aria-label="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-24px kg-d-flex kg-justify-center">
 {% include 'composants/Piece.twig' with _inc[2] only %}
 </div>
 </div>
 <aside class="kg-w-380px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-d-flex kg-dir-column kg-minh-0">
 {% set ongletTestid = {'Propriétés': 'onglet-proprietes', 'Versions': 'onglet-versions', 'Accès': 'onglet-acces', 'Activité': 'onglet-activite', 'Relations': 'onglet-relations', 'Liens et notes': 'onglet-liens-notes'} %}
-<div role="tablist" class="kg-d-flex kg-wrap-wrap kg-gap-18px kg-p-0-16px kg-border-b-1px-solid-var-kg-border">{% for t in tabs %}<a role="tab" class="k-tab {{ t.style|classes }}" href="?onglet={{ t.label|url_encode }}" data-testid="{{ ongletTestid[t.label]|default('onglet') }}">{{t.label}}</a>{% endfor %}<a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-notes">Notes</a><a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-liens">Liens</a><a class="k-tab kg-deco-none" href="?onglet=Liens%20et%20notes" data-testid="onglet-partager">Partages</a></div>
+<div role="tablist" class="kg-d-flex kg-items-center kg-border-b-1px-solid-var-kg-border">
+  {% for t in tabs %}
+    {% if t.label != 'Accès' %}
+      <a role="tab" class="k-tab {{ t.style|classes }}" href="?onglet={{ t.label|url_encode }}" data-testid="{{ ongletTestid[t.label]|default('onglet') }}">{% if t.label == 'Liens et notes' %}<span data-testid="onglet-liens">Liens</span> et <span data-testid="onglet-notes">notes</span>{% else %}{{ t.label }}{% endif %}</a>
+    {% endif %}
+  {% endfor %}
+  <button class="k-btn" data-action="autres-onglets" popovertarget="autres-onglets" aria-label="Autres onglets" data-icone="plus">⋯</button>
+  <div popover id="autres-onglets">
+    <a href="?onglet=Acc%C3%A8s" data-testid="onglet-acces">Accès</a>
+    <a href="#partages-fiche" data-testid="onglet-partager">Partages</a>
+  </div>
+</div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px">
 {% if tProps %}
-<div class="kg-d-grid kg-cols-1fr-1fr kg-gap-10px">
-<label class="k-f kg-col-span-2" >Titre<input value="{{ _meta.titre|default('') }}"></label>
-<label class="k-f">Type<input value="{{ _meta.type|default('') }}"></label><label class="k-f">Date<input value="{{ _meta.date|default('') }}"></label>
-<label class="k-f kg-col-span-2" >Émetteur<input value="{{ _meta.emetteur|default('') }}"></label>
-<label class="k-f">Montant<input value="{{ _meta.montant|default('—') }}"></label><label class="k-f">Échéance<input value="{{ _meta.echeance|default('—') }}"></label>
-<label class="k-f kg-col-span-2" >Étiquettes<input value="{{ _meta.etiquettes|default('') }}"></label>
+<form method="post" action="/documents/{{ _meta.id|default(0) }}/titre" data-testid="titre-objet-form" class="kg-d-flex kg-dir-column kg-gap-12px">
+<label class="k-f">Titre<input name="titre" data-testid="titre-objet-champ" value="{{ _meta.titre|default('') }}" required></label>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="kg-d-flex kg-gap-8px">
+  <button type="submit" class="k-btn k-pri" data-action="titre" data-testid="{{ gestes['fiche.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button>
+  <button type="reset" class="k-btn" data-action="annuler-titre" data-testid="{{ gestes['fiche.annuler'].testid|default('annuler') }}">Annuler</button>
 </div>
-<div class="kg-fs-12px kg-c-var-kg-text-2 kg-d-grid kg-cols-auto-1fr kg-gap-4px-12px"><span>Dossier</span><span>{{ _meta.dossier_lisible|default('—') }}</span><span>Fichier</span><span>{{ _meta.fichier|default('—') }}</span><span>N° d’archive</span><span>{{ _meta.asn|default('—') }}</span><span>Empreinte</span><span>{{ _meta.empreinte|default('—') }}</span></div>
-<div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['fiche.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['fiche.annuler'].testid|default('annuler') }}">Annuler</button></div>
+</form>
+<div class="kg-d-grid kg-cols-1fr-1fr kg-gap-10px">
+<label class="k-f">Type<input readonly value="{{ _meta.type|default('') }}"></label><label class="k-f">Date<input readonly value="{{ _meta.date|default('') }}"></label>
+<label class="k-f kg-col-span-2" >Émetteur<input readonly value="{{ _meta.emetteur|default('') }}"></label>
+<label class="k-f">Montant<input readonly value="{{ _meta.montant|default('—') }}"></label><label class="k-f">Échéance<input readonly value="{{ _meta.echeance|default('—') }}"></label>
+<label class="k-f kg-col-span-2" >Étiquettes<input readonly value="{{ _meta.etiquettes|default('') }}"></label>
+</div>
+<div data-infos-fiche class="kg-fs-12px kg-c-var-kg-text-2 kg-d-grid kg-cols-auto-1fr kg-gap-4px-12px"><span>Dossier</span><span>{{ _meta.dossier_lisible|default('—') }}</span><span>Fichier</span><span>{{ _meta.fichier|default('—') }}</span><span>N° d’archive</span><span>{{ _meta.asn|default('—') }}</span>{% if _meta.empreinte|default('—') != '—' %}<span>Empreinte</span><details><summary>Afficher</summary>{{ _meta.empreinte }}</details>{% endif %}</div>
+
 {% endif %}
 {% if tVersions %}
 {% for v in versions %}<div class="kg-d-flex kg-gap-10px kg-pb-10px kg-border-b-1px-solid-var-kg-surface-4"><span class="kg-fw-600 kg-w-30px">v{{v.n}}</span><span class="kg-flex-1"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}} · {{v.qui}}</span></span><a href="#" class="kg-fs-13px">{{v.action}}</a></div>{% endfor %}
 {% endif %}
 {% if tAcces %}
+<h2 class="kg-m-0 kg-fs-14px">Accès au document</h2>
 <div class="kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités du dossier <strong>{{ _meta.dossier_lisible|default('—') }}</strong></div>
 {% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span class="kg-avatar--m {{ a.coul|fond }}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span>{% if a.etat %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="partage-etat-{{ loop.index0 }}">{{a.etat}}</span>{% endif %}</div>{% endfor %}
 <button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>

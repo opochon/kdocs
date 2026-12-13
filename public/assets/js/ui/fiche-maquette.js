@@ -31,7 +31,7 @@
     }
   };
   const meta = lireJson();
-  const csrf = document.querySelector('[data-testid="titre-objet-form"] input[name="csrf"]');
+  const csrf = document.querySelector('[data-testid="nom-fichier-form"] input[name="csrf"]');
   // Le parcours mobile nomme le geste « action-telecharger » : la fiche maquette porte le même bouton.
   const boutonTelecharger = document.querySelector('[data-testid="telecharger"]');
   if (boutonTelecharger) boutonTelecharger.setAttribute('data-testid', 'action-telecharger');
@@ -120,13 +120,6 @@
         } else {
           pastille.remove();
         }
-      }
-    }
-
-    // Pagination de l'aperçu : le nombre de pages réel remplace « Page 1 / 6 ».
-    for (const span of document.querySelectorAll('main span')) {
-      if (/^Page \d+ \/ (?:\d+|—)$/.test((span.textContent || '').trim())) {
-        span.textContent = Number(meta.pages) > 0 ? `Page 1 / ${Number(meta.pages)}` : 'Page 1';
       }
     }
 
@@ -278,7 +271,7 @@
   for (const onglet of document.querySelectorAll('[role="tab"]')) {
     const libelle = (onglet.textContent || '').trim();
     if (ongletParLibelle[libelle]) onglet.dataset.testid = ongletParLibelle[libelle];
-    if ((onglet.getAttribute('style') || '').includes('font-weight:600') && actif === '') actif = libelle;
+    onglet.setAttribute('aria-selected', String(libelle === (actif || 'Propriétés')));
     onglet.addEventListener('click', () => {
       if (libelle === '') return;
       const cible = url();
@@ -291,15 +284,19 @@
   const panneau = listeOnglets ? listeOnglets.nextElementSibling : null;
   if (panneau && panneauParLibelle[actif]) panneau.dataset.testid = panneauParLibelle[actif];
 
-  // Le gabarit combine « Liens et notes » : les deux repères historiques restent présents.
-  for (const ancien of ['onglet-notes', 'onglet-liens']) {
-    if (document.querySelector(`[data-testid="${ancien}"]`) === null) {
-      const repere = document.createElement('span');
-      repere.hidden = true;
-      repere.dataset.testid = ancien;
-      repere.textContent = ancien === 'onglet-notes' ? 'Notes' : 'Liens';
-      document.body.append(repere);
-    }
+  const autres = document.querySelector('#autres-onglets');
+  if (autres) {
+    const bouton = autres.previousElementSibling;
+    autres.addEventListener('beforetoggle', e => {
+      if (e.newState !== 'open') return;
+      const cadre = bouton.getBoundingClientRect();
+      autres.style.top = `${cadre.bottom}px`;
+      autres.style.right = `${innerWidth - cadre.right}px`;
+    });
+    autres.addEventListener('click', () => {
+      autres.hidePopover();
+      document.querySelector('[data-testid="fiche-actions"]').open = true;
+    });
   }
 
   // ---- Version courante et lignes de version ---------------------------------
@@ -709,11 +706,11 @@
     else bouton.addEventListener('click', classique);
   }
 
-  // Champs de l'onglet Propriétés : enregistrer / annuler passent par la vue complète.
+  // Actions avancées de la vue complète.
   for (const bouton of document.querySelectorAll('button')) {
     const libelle = (bouton.textContent || '').trim();
     if (bouton.dataset.action || bouton.dataset.bsToggle) continue;
-    if (libelle === 'Enregistrer' || libelle === 'Annuler' || libelle === "Gérer l’accès" || libelle === 'Lier un document') {
+    if (libelle === "Gérer l’accès" || libelle === 'Lier un document') {
       bouton.dataset.action = 'vue-classique';
       bouton.addEventListener('click', classique);
     }
@@ -721,7 +718,7 @@
 
   // Zoom de l'aperçu (geste local, aucune donnée). Quand le serveur a posé la visionneuse
   // réelle, c'est elle qui zoome les pages : on ne transforme pas son conteneur.
-  const zone = [...document.querySelectorAll('div')].find((element) =>
+  const zone = document.querySelector('[data-outils-fiche]')?.nextElementSibling || [...document.querySelectorAll('div')].find((element) =>
     (element.getAttribute('style') || '').includes('justify-content:center')
     && (element.getAttribute('style') || '').includes('overflow:auto'));
   const visionneuseServeur = zone ? zone.querySelector('[data-visionneuse]') : null;

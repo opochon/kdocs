@@ -140,6 +140,20 @@ class Visionneuse {
 
   ecouterOutils() {
     const trouver = (sel) => this.racine.querySelector(sel) || this.portee.querySelector(sel);
+    this.paginationFiche = this.portee.querySelector('[data-pagination-fiche]');
+    if (this.paginationFiche && this.categorie === 'pdf') {
+      this.precedente = this.paginationFiche.querySelector('[data-action="page-precedente"]');
+      this.suivante = this.paginationFiche.querySelector('[data-action="page-suivante"]');
+      this.precedente.addEventListener('click', () => this.allerPage(this.pageCourante - 1));
+      this.suivante.addEventListener('click', () => this.allerPage(this.pageCourante + 1));
+      // Un lien direct vers un onglet peut masquer la visionneuse au premier rendu.
+      let largeur = this.zone.clientWidth;
+      new ResizeObserver(() => {
+        if (!this.zone.clientWidth || largeur === this.zone.clientWidth) return;
+        largeur = this.zone.clientWidth;
+        if (this.documentPdf) this.chaineRendu = this.chaineRendu.then(() => this.dessinerPdf());
+      }).observe(this.zone);
+    }
     const zoomAvant = trouver('[data-action="zoom-avant"], [aria-label="Zoom avant"]');
     const zoomArriere = trouver('[data-action="zoom-arriere"], [aria-label="Zoom arrière"]');
     zoomAvant?.addEventListener('click', () => this.zoomer(1.2));
@@ -435,6 +449,12 @@ class Visionneuse {
   }
 
   majIndicateurPage() {
+    if (this.paginationFiche && this.documentPdf) {
+      this.paginationFiche.hidden = false;
+      this.paginationFiche.querySelector('[data-pages]').textContent = `${this.pageCourante} / ${this.pages}`;
+      this.precedente.disabled = this.pageCourante <= 1;
+      this.suivante.disabled = this.pageCourante >= this.pages;
+    }
     if (this.indicateurPage) this.indicateurPage.textContent = `page ${this.pageCourante} / ${this.pages}`;
     // Indicateurs de la barre de l'écran maquette (Fiche, volet Documents) : même page,
     // même total, sans créer un second contrôle.
