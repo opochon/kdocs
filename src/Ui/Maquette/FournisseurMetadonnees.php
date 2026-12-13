@@ -119,7 +119,20 @@ final class FournisseurMetadonnees implements Fournisseur
     /** @param list<string> $indices */
     private static function indices(array $indices): string
     {
-        $propres = array_values(array_filter(array_map('strval', $indices), static fn (string $i): bool => trim($i) !== ''));
+        // Regrouper les variantes pour l’affichage sans modifier les motifs de reconnaissance.
+        $propres = [];
+        foreach ($indices as $indice) {
+            $texte = trim((string) $indice);
+            if ($texte === '') {
+                continue;
+            }
+            $minuscules = mb_strtolower($texte);
+            $decompose = \Normalizer::normalize($minuscules, \Normalizer::FORM_D) ?: $minuscules;
+            $cle = preg_replace('/\p{Mn}+/u', '', $decompose) ?? $minuscules;
+            if (!isset($propres[$cle]) || $cle !== $decompose) {
+                $propres[$cle] = $texte;
+            }
+        }
         if ($propres === []) {
             return '—';
         }

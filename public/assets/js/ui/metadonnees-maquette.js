@@ -1,11 +1,4 @@
-/**
- * Métadonnées — gestes de l'écran maquette (lot v5-brancher-admin1).
- *
- * Le gabarit ne porte aucune logique : ce fichier branche les boutons et
- * liens sur les routes réelles. Les onglets absents de la maquette (listes,
- * étiquettes, règles, correspondances) restent atteignables sur l'ancien écran ;
- * les gestes d'édition (type, champ) y mènent aussi, sans rien retirer.
- */
+/** Métadonnées — navigation et actions de la nomenclature. */
 (() => {
   const valeurs = (() => {
     const noeud = document.getElementById('ged-maquette-valeurs');
@@ -79,23 +72,22 @@
     // Le repère de parcours `onglet-<famille>` prime sur l'identifiant généré du gabarit : sans
     // cela le bouton « Listes de valeurs (6) » gardait `listes-de-valeurs-6` et restait introuvable.
     if (onglet) onglet.setAttribute('data-testid', id);
-    if (onglet && libelle !== 'Types de document') onglet.addEventListener('click', () => naviguer(url));
+    if (onglet && !onglet.hasAttribute('aria-current')) onglet.addEventListener('click', () => naviguer(url));
   }
 
   // ---------------------------------------------------------------- liste des types
-  const nouveauType = bouton('+ Type');
-  testid(nouveauType, 'action-ouvrir-nouveau-type');
-  nouveauType?.addEventListener('click', () => {
-    const nom = window.prompt('Nom du nouveau type de document');
-    if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'ajouter', nom: nom.trim(), origine: 'maquette' });
-  });
+  for (const bouton of principal.querySelectorAll('[aria-haspopup="dialog"][aria-controls]')) {
+    const panneau = document.getElementById(bouton.getAttribute('aria-controls'));
+    bouton.addEventListener('click', () => panneau.showModal());
+  }
+  principal.querySelector('.kg-meta-choix')?.addEventListener('change', (e) => naviguer(e.target.value));
 
   const filtre = principal.querySelector('input[placeholder="Filtrer"]');
   testid(filtre, 'filtre-types');
   // Les types vivent dans le volet de GAUCHE : restreindre à cette zone évite qu'un type nommé
   // « Correspondance » capture le clic de l'onglet « Correspondances » (collision de préfixe).
-  const zoneTypes = principal.querySelector('.kg-w-320px') || principal;
-  const lignesTypes = [...zoneTypes.querySelectorAll('button')].filter((b) => !b.textContent.match(/^\+|Exporter|Importer|Renommer|Désactiver/));
+  const zoneTypes = principal.querySelector('[data-testid="table-types"]');
+  const lignesTypes = zoneTypes?.querySelectorAll('button') || [];
   filtre?.addEventListener('input', () => {
     const terme = filtre.value.trim().toLowerCase();
     for (const ligne of lignesTypes) {
@@ -106,17 +98,15 @@
   });
 
   const types = [...(valeurs.types || [])];
-  const boutonsTypes = [...zoneTypes.querySelectorAll('button')].filter((b) =>
-    types.some((t) => (b.textContent || '').trim().startsWith(t.nom)));
-  boutonsTypes.forEach((b, index) => {
-    const type = types.find((t) => (b.textContent || '').trim().startsWith(t.nom));
+  lignesTypes.forEach((b, index) => {
+    const type = types[index];
     if (!type) return;
     testid(b, 'type-' + (index + 1));
     b.addEventListener('click', () => naviguer(type.pick));
   });
 
   // ---------------------------------------------------------------- détail du type
-  const renommer = bouton('Renommer');
+  const renommer = principal.querySelector('.kg-meta-fiche') && bouton('Renommer');
   testid(renommer, 'action-renommer-type');
   renommer?.addEventListener('click', () => {
     const id = idCourant();
@@ -125,24 +115,16 @@
     if (nom && nom.trim() !== '') poster('/metadonnees/type', { action: 'renommer', id, nom: nom.trim(), origine: 'maquette' });
   });
 
-  const desactiver = bouton('Désactiver');
+  const desactiver = principal.querySelector('.kg-meta-fiche') && bouton('Désactiver');
   testid(desactiver, 'action-basculer-type');
   desactiver?.addEventListener('click', () => {
     const id = idCourant();
     if (id > 0) poster('/metadonnees/type', { action: 'desactiver', id, origine: 'maquette' });
   });
 
-  const ajouterChamp = bouton('+ Champ');
-  testid(ajouterChamp, 'action-ouvrir-champ');
-  // Le gabarit porte déjà un repère généré (`champ`) : le repère de parcours prime.
-  if (ajouterChamp) ajouterChamp.setAttribute('data-testid', 'action-ouvrir-champ');
-  ajouterChamp?.addEventListener('click', () => {
-    const id = idCourant();
-    // Le formulaire de champ vit dans l'ancien écran (modale) : on y mène sans le retirer.
-    naviguer('/metadonnees?classique=1&onglet=types' + (id > 0 ? '&type=' + id : ''));
-  });
+  principal.querySelector('[aria-controls="creation-champ"]')?.setAttribute('data-testid', 'action-ouvrir-champ');
 
-  // Menu « … » d'une ligne de champ : même destination, l'action reste atteignable.
+  // Menu de chaque champ.
   [...principal.querySelectorAll('button[aria-label="Plus"]')].forEach((plus, index) => {
     testid(plus, 'champ-' + (index + 1) + '-menu');
     plus.addEventListener('click', () => {

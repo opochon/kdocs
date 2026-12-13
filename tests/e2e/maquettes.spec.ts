@@ -256,8 +256,20 @@ test('Corbeille : conservation expliquée et aucune sélection à vide', async (
 
 test('Métadonnées : initialisation et champs sans jargon', async ({ page }) => {
   await page.goto('/metadonnees');
-  await expect(page.getByTestId('action-poser-graine')).toHaveText('Poser les types par défaut');
+  await expect(page.getByTestId('action-poser-graine')).toHaveText('Initialiser les types par défaut');
   await expect(page.getByTestId('formule-graine')).not.toContainText(/idempotent|graine/i);
   await expect(page.getByTestId('formule-graine')).toHaveCSS('padding-top', '16px');
   await expect(page.locator('[data-testid="champs-vides"], .kg-cols-champs.k-row').first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Renommer', exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Désactiver', exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  for (const creation of ['type', 'champ']) {
+    const formulaire = page.getByTestId('formulaire-nouveau-' + creation);
+    await expect(formulaire).toBeHidden();
+    await page.locator('[aria-controls="creation-' + creation + '"]').click();
+    await expect(formulaire).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(formulaire).toBeHidden();
+  }
 });
