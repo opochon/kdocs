@@ -69,7 +69,7 @@ final class DroitsDossiers
             . "SELECT CASE role WHEN 'admin' THEN 'administrateur' WHEN 'lecteur' THEN 'utilisateur' "
             . "WHEN 'contributeur' THEN 'manager' WHEN 'archiveur' THEN 'manager' ELSE role END FROM comptes WHERE id = ? "
             . 'UNION SELECT g.role_code FROM securite_groupes g '
-            . 'INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id WHERE gc.compte_id = ?)';
+            . 'INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id WHERE gc.compte_id = ? AND gc.actif = 1)';
         return array_values(array_map('strval', $this->db->createCommand($sql, [1 => $compte, $compte])->queryColumn()));
     }
 
@@ -115,19 +115,19 @@ final class DroitsDossiers
         $chemin = $aliasDocument . '.chemin_relatif';
         $sql = 'EXISTS (' . "\n"
             . '  SELECT 1 FROM securite_dossiers_droits droit' . "\n"
-            . '  INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = droit.groupe_id' . "\n"
+            . '  INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = droit.groupe_id AND membre.actif = 1' . "\n"
             . '  INNER JOIN securite_dossiers dossier ON dossier.id = droit.dossier_id' . "\n"
             . "  WHERE membre.compte_id = ?\n"
             . "    AND ($chemin = dossier.chemin_relatif OR LEFT($chemin, CHAR_LENGTH(dossier.chemin_relatif) + 1) = CONCAT(dossier.chemin_relatif, '/'))\n"
             . "    AND droit.action_code IN ('lire', 'deposer', 'modifier', 'gerer') AND droit.autorise = 1\n"
             . '    AND NOT EXISTS (' . "\n"
             . '      SELECT 1 FROM securite_dossiers_droits refus' . "\n"
-            . '      INNER JOIN securite_groupes_comptes membre_refus ON membre_refus.groupe_id = refus.groupe_id' . "\n"
+            . '      INNER JOIN securite_groupes_comptes membre_refus ON membre_refus.groupe_id = refus.groupe_id AND membre_refus.actif = 1' . "\n"
             . "      WHERE refus.dossier_id = droit.dossier_id AND membre_refus.compte_id = ?\n"
             . "        AND refus.action_code = 'lire' AND refus.autorise = 0)\n"
             . '    AND NOT EXISTS (' . "\n"
             . '      SELECT 1 FROM securite_dossiers_droits plus_proche' . "\n"
-            . '      INNER JOIN securite_groupes_comptes membre_proche ON membre_proche.groupe_id = plus_proche.groupe_id' . "\n"
+            . '      INNER JOIN securite_groupes_comptes membre_proche ON membre_proche.groupe_id = plus_proche.groupe_id AND membre_proche.actif = 1' . "\n"
             . '      INNER JOIN securite_dossiers dossier_proche ON dossier_proche.id = plus_proche.dossier_id' . "\n"
             . "      WHERE membre_proche.compte_id = ?\n"
             . "        AND ($chemin = dossier_proche.chemin_relatif OR LEFT($chemin, CHAR_LENGTH(dossier_proche.chemin_relatif) + 1) = CONCAT(dossier_proche.chemin_relatif, '/'))\n"
@@ -182,7 +182,7 @@ final class DroitsDossiers
             sprintf(
                 'SELECT candidat.chemin_relatif, (%s) AS lisible FROM securite_dossiers candidat'
                 . ' WHERE EXISTS (SELECT 1 FROM securite_dossiers_droits regle'
-                . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id'
+                . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id AND membre.actif = 1'
                 . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)',
                 $predicat,
             ),
@@ -260,7 +260,7 @@ final class DroitsDossiers
     /** @return list<int> */
     private function groupesDuCompte(int $compte): array
     {
-        return array_map('intval', $this->db->createCommand('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?', [1 => $compte])->queryColumn());
+        return array_map('intval', $this->db->createCommand('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ? AND actif = 1', [1 => $compte])->queryColumn());
     }
 
     /** @param list<int> $groupes null signifie héritage ; une permission haute inclut les niveaux précédents. */

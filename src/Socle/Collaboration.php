@@ -141,7 +141,7 @@ final class Collaboration
         $sql = "SELECT p.id, p.document_id document, p.auteur, p.cree_le, d.titre FROM document_collaboration p"
             . " INNER JOIN documents d ON d.id = p.document_id WHERE p.type = 'partage' AND p.type_partage = 'interne'"
             . " AND p.revoque_le IS NULL AND ((p.cible_type = 'compte' AND p.cible_id = ?)"
-            . " OR (p.cible_type = 'groupe' AND p.cible_id IN (SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?)))"
+            . " OR (p.cible_type = 'groupe' AND p.cible_id IN (SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ? AND actif = 1)))"
             . ' AND ' . $predicat
             . ' ORDER BY p.cree_le DESC';
 
@@ -198,5 +198,5 @@ final class Collaboration
     private function expiration(string $valeur): string { $d = \DateTimeImmutable::createFromFormat('Y-m-d', $valeur); if (!$d || $d->format('Y-m-d') !== $valeur || $d <= new \DateTimeImmutable('today')) throw new RuntimeException('partage externe : date d’expiration future obligatoire'); return $d->setTime(23, 59, 59)->format('Y-m-d H:i:s'); }
     private function peutLire(int $compte, int $document): bool { $d = $this->droits->dossierPourDocument($document); return $d !== null && $this->droits->autorise($compte, $d, 'lire'); }
     private function exigerDestinataireLisible(int $doc, string $type, int $cible): void { $comptes = $type === 'compte' ? [$cible] : $this->comptesGroupe($cible); if ($comptes === []) throw new RuntimeException('partage interne : destinataire introuvable'); foreach ($comptes as $compte) if (!$this->peutLire($compte, $doc)) throw new RuntimeException('partage interne : le destinataire doit déjà lire le dossier'); }
-    /** @return list<int> */ private function comptesGroupe(int $groupe): array { return array_map('intval', $this->db->createCommand('SELECT compte_id FROM securite_groupes_comptes WHERE groupe_id=?', [1 => $groupe])->queryColumn()); }
+    /** @return list<int> */ private function comptesGroupe(int $groupe): array { return array_map('intval', $this->db->createCommand('SELECT compte_id FROM securite_groupes_comptes WHERE groupe_id=? AND actif = 1', [1 => $groupe])->queryColumn()); }
 }

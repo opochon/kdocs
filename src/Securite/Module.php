@@ -32,7 +32,7 @@ final class Module
         // Décision centrale : yiisoft/rbac par défaut, ancien modèle sur DROITS_MOTEUR=ancien.
         $droits = new Droits($config, $pdo);
         $controleur = new ConnexionController(
-            new Authentification($config, $pdo, $droits), $sessions, new ProtectionBruteForce($dossier . '/brute-force.json'), $audit, $vue,
+            Authentification::avecAnnuaire($config, $pdo, $droits), $sessions, new ProtectionBruteForce($dossier . '/brute-force.json'), $audit, $vue,
             new Totp($pdo),
             $config,
         );

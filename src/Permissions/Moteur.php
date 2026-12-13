@@ -56,7 +56,7 @@ final class Moteur
             return $contexte;
         }
         try {
-            $stmt = $this->pdo->prepare('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ?');
+            $stmt = $this->pdo->prepare('SELECT groupe_id FROM securite_groupes_comptes WHERE compte_id = ? AND actif = 1');
             $stmt->execute([$compte]);
             $contexte['groupes'] = array_values(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
 
@@ -65,7 +65,7 @@ final class Moteur
             $role = $stmt->fetchColumn();
 
             $stmt = $this->pdo->prepare('SELECT g.role_code FROM securite_groupes g'
-                . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id WHERE gc.compte_id = ?');
+                . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id WHERE gc.compte_id = ? AND gc.actif = 1');
             $stmt->execute([$compte]);
             $roles = array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
             if ($role !== false && $role !== null) {

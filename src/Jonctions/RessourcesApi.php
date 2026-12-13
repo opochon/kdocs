@@ -1681,7 +1681,7 @@ final class RessourcesApi
             $corps = is_array($requete->getParsedBody()) ? $requete->getParsedBody() : [];
             $identifiant = trim((string) ($corps['username'] ?? $corps['identifiant'] ?? ''));
             $motDePasse = (string) ($corps['password'] ?? $corps['mot_de_passe'] ?? '');
-            $utilisateur = (new Authentification($this->config, $this->pdo))->verifier($identifiant, $motDePasse);
+            $utilisateur = Authentification::avecAnnuaire($this->config, $this->pdo)->verifier($identifiant, $motDePasse);
             if ($utilisateur === null) {
                 throw new ErreurApi(400, 'identifiant ou mot de passe incorrect', $etape);
             }

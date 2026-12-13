@@ -61,6 +61,20 @@ final class ConnexionController
         $utilisateur = $this->authentification->verifier($identifiant, (string) ($corps['mot_de_passe'] ?? ''));
         if ($utilisateur === null) {
             $attente = $this->protection->echec($identifiant);
+            if ($this->authentification->derniereCause() === 'annuaire_indisponible') {
+                // Message clair, aucune erreur technique : le compte local de l'administrateur reste
+                // la porte de secours voulue par Olivier quand l'annuaire est injoignable.
+                $this->audit->ajouter('echec_connexion', $identifiant !== '' ? $identifiant : JournalAudit::ACTEUR_ANONYME, [
+                    'cause' => 'annuaire injoignable', 'attente_secondes' => $attente,
+                    'objet' => 'compte:' . $identifiant, 'ip' => self::adresseIp($requete),
+                ]);
+                return $this->formulaireErreur(
+                    $requete,
+                    $reponse,
+                    'L’annuaire Active Directory est momentanément injoignable. Réessayez plus tard, ou connectez-vous avec le compte administrateur local de la GED.',
+                    'annuaire Active Directory injoignable — repli sur le compte administrateur local',
+                );
+            }
             $this->audit->ajouter('echec_connexion', $identifiant !== '' ? $identifiant : JournalAudit::ACTEUR_ANONYME, ['attente_secondes' => $attente, 'objet' => 'compte:' . $identifiant, 'ip' => self::adresseIp($requete)]);
             return $this->formulaireErreur(
                 $requete,

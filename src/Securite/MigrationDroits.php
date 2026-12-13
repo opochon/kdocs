@@ -89,7 +89,7 @@ final class MigrationDroits
             $groupes[(int) $ligne['id']] = (string) $ligne['role_code'];
         }
         $membres = [];
-        foreach ($this->db->createCommand('SELECT groupe_id, compte_id FROM securite_groupes_comptes ORDER BY groupe_id, compte_id')->queryAll() as $ligne) {
+        foreach ($this->db->createCommand('SELECT groupe_id, compte_id FROM securite_groupes_comptes WHERE actif = 1 ORDER BY groupe_id, compte_id')->queryAll() as $ligne) {
             $membres[] = ['groupe' => (int) $ligne['groupe_id'], 'compte' => (int) $ligne['compte_id']];
         }
 
