@@ -30,7 +30,7 @@ INSTANTANES=$TMP/instantanes
 DEPOT=$TMP/depot
 JOURNAL=$TMP/curl
 
-IMAGE_PHP=${KGED_PHP_IMAGE:-localhost/kged-verif-php84:latest}
+IMAGE_PHP=${KGED_PHP_IMAGE:-localhost/kged-verif-php84-composer:latest}
 IMAGE_DB=docker.io/library/mariadb:10.11
 
 echec() {
@@ -61,11 +61,13 @@ echo "== 1/5 images"
 # L'image php:8.4-cli officielle n'embarque pas pdo_mysql. On construit UNE fois une image dédiée,
 # réutilisée ensuite : le contrôle reste rejouable et ne dépend pas de l'extension du poste.
 if ! podman image exists "$IMAGE_PHP"; then
-    echo "construction de $IMAGE_PHP (php:8.4-cli + pdo_mysql, une seule fois)…"
+    echo "construction de $IMAGE_PHP (php:8.4-cli + pdo_mysql + composer, une seule fois)…"
     mkdir -p "$TMP/image"
     cat > "$TMP/image/Containerfile" <<'CONTAINERFILE'
 FROM docker.io/library/php:8.4-cli
-RUN docker-php-ext-install -j"$(nproc)" pdo_mysql
+RUN apt-get update && apt-get install -y --no-install-recommends unzip git && rm -rf /var/lib/apt/lists/* \
+ && docker-php-ext-install -j"$(nproc)" pdo_mysql
+COPY --from=docker.io/library/composer:2 /usr/bin/composer /usr/local/bin/composer
 CONTAINERFILE
     podman build -t "$IMAGE_PHP" -f "$TMP/image/Containerfile" "$TMP/image" >/dev/null \
         || echec "construction de l'image PHP 8.4 + pdo_mysql impossible"
@@ -123,7 +125,13 @@ VOLUMES=(
     -v "$DEPOT":/depot
 )
 
-echo "== 3/5 installation complète"
+echo "== 3/5 dépendances (composer install sous PHP 8.4) puis installation complète"
+if [ ! -f "$RACINE/vendor/autoload.php" ]; then
+    podman run --rm --security-opt label=disable -v "$RACINE":/app -w /app "$IMAGE_PHP" \
+        composer install --no-dev --no-interaction --prefer-dist --no-progress > "$JOURNAL/composer.log" 2>&1 \
+        || { cat "$JOURNAL/composer.log" >&2; echec "composer install a échoué sous PHP 8.4"; }
+fi
+
 podman run --rm --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}" "${ENV[@]}" \
     -w /app "$IMAGE_PHP" php tools/installer.php "$BASE" \
     --admin="$ADMIN" --motdepasse="$MOTDEPASSE" > "$JOURNAL/installation.log" 2>&1 \
