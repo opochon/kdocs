@@ -2284,3 +2284,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .volet-proposition [type="radio"] { margin: 0; }
   .kg-atraiter-rangee { scroll-padding-bottom: calc(var(--kg-barre-mobile) + var(--kg-touch) + var(--kg-esp-4) + 12dvh); }
 }
+@media (max-width: 900px) {
+  /* Téléphone : le bouton « Autres onglets » de la fiche garde une cible tactile de 44 px. */
+  [data-corps-fiche] [popovertarget] { min-width: var(--kg-touch); min-height: var(--kg-touch); }
+}
