@@ -225,15 +225,25 @@ test('À traiter : la proposition précède les actions et Entrée respecte le m
   await expect(page.getByTestId('bilan-auto').locator('.valeur')).toHaveCSS('margin-right', '6px');
   await page.setViewportSize({ width: 412, height: 839 });
   await expect(page.locator('[data-raccourcis]')).toBeHidden();
+  const validations: string[] = [];
+  page.on('request', requete => {
+    if (/\/a-traiter\/\d+\/valider$/.test(new URL(requete.url()).pathname)) validations.push(requete.url());
+  });
   await page.getByTestId('utilisateur').press('Enter');
   await expect(page.getByTestId('avatar-deconnecter')).toBeInViewport({ ratio: 1 });
   await page.getByTestId('avatar-deconnecter').press('Enter');
   await expect(page).toHaveURL(/\/connexion/);
+  expect(validations).toEqual([]);
 });
 
 test('Corbeille : conservation expliquée et aucune sélection à vide', async ({ page }) => {
   await page.goto('/corbeille');
-  await expect(page.locator('main')).toContainText('La conservation légale interdit la purge.');
+  const conservation = page.getByTestId('corbeille-conservation');
+  await expect(conservation).toBeVisible();
+  await expect(conservation).toContainText('Les documents restent ici jusqu’à leur restauration ou leur purge.');
+  await expect(conservation).toContainText('Vous pouvez purger les documents non protégés.');
+  await expect(conservation).toContainText('Un gel juridique ou un scellement actif interdit la purge.');
+  await expect(page.getByTestId('corbeille-vide')).toBeVisible();
   await expect(page.getByTestId('corbeille-vide')).toContainText('La corbeille est vide');
   const dessin = await page.getByTestId('corbeille-vide').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
   expect(dessin).toContain('svg');
@@ -244,7 +254,7 @@ test('Corbeille : conservation expliquée et aucune sélection à vide', async (
 
 test('Métadonnées : initialisation et champs sans jargon', async ({ page }) => {
   await page.goto('/metadonnees');
-  await expect(page.getByTestId('action-poser-graine')).toHaveText('Initialiser les types par défaut');
+  await expect(page.getByTestId('action-poser-graine')).toHaveText('Poser les types par défaut');
   await expect(page.getByTestId('formule-graine')).not.toContainText(/idempotent|graine/i);
   await expect(page.getByTestId('formule-graine')).toHaveCSS('padding-top', '16px');
   await expect(page.locator('[data-testid="champs-vides"], .kg-cols-champs.k-row').first()).toBeVisible();

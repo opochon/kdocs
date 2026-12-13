@@ -379,6 +379,8 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       indexerCible();
       await page.goto(`/recherche?q=${prep.jeton}`);
       await expect(page.getByTestId('recherche-globale-champ')).toBeVisible();
+      await expect(page.getByTestId('recherche-globale-champ')).toBeInViewport({ ratio: 1 });
+      await verifierInviteRecherche(page);
 
       // V2-10b : les filtres sont repliés derrière « Filtres » ; ouverts, un champ par ligne, sans aucun
       // recouvrement (boîtes englobantes) ; et l'avis « écran conçu pour l'ordinateur » ne s'affiche pas.

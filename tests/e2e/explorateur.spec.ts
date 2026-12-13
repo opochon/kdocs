@@ -147,6 +147,9 @@ async function mesurerBarreCommandes(page: Page): Promise<{
 }
 
 async function verifierBarreCommandes(page: Page, largeur: number, avecSelection: boolean): Promise<void> {
+  const barre = page.getByTestId('barre-commandes');
+  await expect(barre.locator('.commandes-actions').getByTestId('documents-nouveau')).toBeVisible();
+  await expect(barre.locator('.commandes-vue').getByTestId('documents-filtrer')).toBeVisible();
   const mesure = await mesurerBarreCommandes(page);
   // La barre de commandes PERMANENTE ne change pas avec la sélection : une rangée, bornée.
   expect(mesure.hauteur, `barre de commandes bornée à ${largeur} px`).toBeLessThanOrEqual(46);
@@ -366,6 +369,7 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
 
   await rechercher(page, 'zzzintrouvable');
   await expect(page.getByTestId('explorateur-vide')).toBeVisible();
+  await expect(page.getByTestId('explorateur-vide')).toHaveText('Aucun document ne correspond à cette recherche.');
 });
 
 test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {

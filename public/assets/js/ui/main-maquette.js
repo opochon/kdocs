@@ -388,7 +388,7 @@
     const nom = testid.split('-').pop();
     if (['partager', 'telecharger', 'supprimer'].includes(nom)) bouton.dataset.icone = nom;
   };
-  const barre = principal ? principal.querySelector(':scope > div:nth-of-type(2)') : null;
+  const barre = principal ? principal.querySelector(':scope > [data-barre-documents]') : null;
   const boutons = [...(principal || racine).querySelectorAll('button')];
   const parTexte = (texte) => boutons.find((b) => (b.textContent || '').trim().startsWith(texte));
   const parAria = (aria) => racine.querySelector(`button[aria-label="${aria}"]`);
@@ -592,6 +592,7 @@
   // Services conservés hors du gabarit : menu « … » à droite de la barre.
   if (barre) {
     const droite = barre.querySelector(':scope > span.kg-ml-auto') || barre;
+    droite.classList.add('commandes-vue');
     const service = document.createElement('div');
     service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0';
     service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:28px;padding:0;justify-content:center">⋯</button>'
@@ -1258,12 +1259,15 @@
   }
 
   const vide = racine.querySelector('[role="grid"]');
-  if (vide && lignes.length === 0 && !vide.querySelector('.ligne-dossier')) {
+  const rechercheActive = Boolean(url.searchParams.get('q')?.trim());
+  if (vide && lignes.length === 0 && (rechercheActive || !vide.querySelector('.ligne-dossier'))) {
     const message = document.createElement('div');
     message.setAttribute('data-testid', 'explorateur-vide');
     message.className = 'kg-c-var-kg-text-2';
-    message.textContent = 'Ce dossier ne contient aucun document.';
-    vide.appendChild(message);
+    message.textContent = rechercheActive
+      ? 'Aucun document ne correspond à cette recherche.'
+      : 'Ce dossier ne contient aucun document.';
+    vide.insertBefore(message, vide.querySelector('.ligne-dossier'));
   }
 
   // ---------------------------------------------------------------- arbre

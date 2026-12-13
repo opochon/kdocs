@@ -219,8 +219,9 @@ if (fileATraiter || formulaireValidation) {
   }
 
   document.addEventListener('keydown', (e) => {
-    const saisie = e.target instanceof HTMLElement && e.target.matches('input, select, textarea');
-    if (saisie) return;
+    // Laisser Entrée au contrôle actif, notamment dans le menu du compte.
+    if (e.defaultPrevented || e.isComposing || (e.repeat && e.key === 'Enter')) return;
+    if (e.target instanceof Element && e.target.closest('input, select, textarea, button, summary, a, [contenteditable]')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); suivant(); }
     if (e.key === 'Enter') { e.preventDefault(); valider(); }
   });

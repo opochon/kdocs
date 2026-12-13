@@ -5,7 +5,14 @@
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
-<div class="kg-p-16px-20px-10px kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Corbeille</h1><div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-4px">{{ 'Les documents restent ici jusqu’à leur restauration ou leur purge par un administrateur. La conservation légale interdit la purge.' }}</div></div>
+<div class="kg-p-16px-20px-10px kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Corbeille</h1><div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-4px">
+{% set proteges = items|default([])|filter(piece => piece.gel)|length %}
+<span data-testid="corbeille-conservation">
+{{ 'Les documents restent ici jusqu’à leur restauration ou leur purge.' }}
+{{ permission('application:administrer') ? 'Vous pouvez purger les documents non protégés.' : 'Seul un administrateur peut purger les documents non protégés.' }}
+{{ 'Un gel juridique ou un scellement actif interdit la purge.' }}
+{% if proteges > 0 %}{{ proteges }} {{ proteges == 1 ? 'document protégé.' : 'documents protégés.' }}{% endif %}
+</span></div></div>
 <div {% if vide %}hidden{% endif %} class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border kg-items-center"><button class="k-btn kg-c-var-kg-accent" type="button"  data-restaurer-selection data-commande-selection data-testid="corbeille-restaurer-selection" {% if restaurer_desactive %}disabled{% endif %}>↺ Restaurer ({{selection_nombre}})</button><button class="k-btn" type="button" title="Réservé aux administrateurs" data-purger-selection data-commande-selection data-testid="corbeille-purger" {% if restaurer_desactive %}disabled{% endif %}>Purger… (administrateur)</button><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-compte-selection data-compte-total="{{total}}" data-compte-taille="{{taille}}">{{selection_texte}}</span></div>
 {% if message %}<div role="status" data-testid="corbeille-message" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
 {% if indisponible %}<div role="alert" data-testid="corbeille-indisponible" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-danger kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger kg-fs-13px">Corbeille indisponible : l’index ne répond pas. Aucune donnée n’a été modifiée.</div>{% endif %}
