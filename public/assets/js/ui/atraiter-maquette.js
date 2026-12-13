@@ -70,16 +70,6 @@ if (racine) {
     });
     formulaireValidation.prepend(corriger);
 
-    // Barre d'actions COLLANTE en haut du volet : après une correction, « Valider et suivant » reste
-    // visible quel que soit le défilement (exigence d'Olivier : jamais besoin de défiler).
-    const actions = formulaireValidation.querySelector('.kg-atraiter-actions');
-    // Sur téléphone (≤ 900 px), la feuille de style FIXE déjà la barre en bas de l'écran : un style posé ici
-    // l'emporterait et la renverrait sous la pièce, hors de l'écran (parcours mobile iPhone 13).
-    if (actions instanceof HTMLElement && !window.matchMedia('(max-width: 900px)').matches) {
-      actions.style.cssText += ';position:sticky;top:0;z-index:2;background:var(--kg-surface,#fff);'
-        + 'padding:6px 0;border-bottom:1px solid var(--kg-border,#e0e0e0)';
-    }
-
     // Validation en FRANÇAIS, jamais la bulle native du navigateur : on nomme le champ qui manque,
     // on l'ouvre et on laisse l'utilisateur cocher l'exception quand elle existe.
     formulaireValidation.setAttribute('novalidate', '');
@@ -104,44 +94,21 @@ if (racine) {
   // Au téléphone, la file est un compteur replié (comme l'ancien écran), pas une colonne fixe.
   const blocFile = $('[data-testid="bloc-file"]');
   const fileListe = $('[data-testid="file-a-traiter"]');
-  if (blocFile && fileListe && window.matchMedia('(max-width: 768px)').matches) {
+  if (blocFile && fileListe) {
     const repli = document.createElement('button');
     repli.type = 'button';
     repli.dataset.testid = 'file-repli';
     const nombre = fileListe.querySelectorAll('[data-testid^="file-item-"]').length;
     repli.textContent = 'File (' + nombre + ')';
-    repli.style.cssText = 'display:block;width:100%;padding:10px 12px;background:#f5f5f5;border:0;border-bottom:1px solid #e0e0e0;text-align:left;font-weight:600';
-    fileListe.hidden = true;
-    repli.addEventListener('click', () => { fileListe.hidden = !fileListe.hidden; });
+    const mobile = window.matchMedia('(max-width: 900px)');
+    const afficherFile = (visible) => {
+      fileListe.hidden = !visible;
+      repli.setAttribute('aria-expanded', String(visible));
+    };
+    afficherFile(!mobile.matches);
+    mobile.addEventListener('change', () => afficherFile(!mobile.matches));
+    repli.addEventListener('click', () => afficherFile(fileListe.hidden));
     blocFile.prepend(repli);
-  }
-
-  // Le gabarit ferme la rangée avant le volet de classement (le volet sort du corps).
-  // On le remet dans la rangée liste + aperçu + classement, comme la maquette le dessine.
-  const main = racine.querySelector('main');
-  if (main && main.children.length >= 4) {
-    const rangee = main.children[1];
-    const separateur = main.children[2];
-    const volet = main.children[3];
-    if (rangee instanceof HTMLElement && separateur instanceof HTMLElement
-      && volet instanceof HTMLElement && volet.matches('aside')) {
-      rangee.append(separateur, volet);
-      // La rangée tient dans la fenêtre ; c'est le volet qui défile, jamais la page.
-      const conteneur = main.parentElement;
-      if (conteneur instanceof HTMLElement) {
-        conteneur.style.height = '100%';
-        conteneur.style.minHeight = '0';
-        conteneur.style.overflow = 'hidden';
-      }
-      main.style.height = '100%';
-      main.style.maxHeight = '100%';
-      main.style.minHeight = '0';
-      main.style.overflow = 'hidden';
-      rangee.style.minHeight = '0';
-      rangee.style.overflow = 'hidden';
-      volet.style.height = '100%';
-      volet.style.boxSizing = 'border-box';
-    }
   }
 
   const navigation = (url) => {

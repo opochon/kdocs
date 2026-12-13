@@ -42,7 +42,6 @@
 {% if cur.id > 0 %}{# Lot v5-chirurgie-1 : l'enveloppe prend toute la largeur utile ; sans `flex:1` elle se réduisait à la largeur intrinsèque de la page (≈ 300 px centrés dans du vide). #}<div class="kg-d-flex kg-justify-center kg-flex-1 kg-minw-0 kg-w-100p kg-atraiter-apercu">{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}</div>{% else %}<div data-testid="apercu-vide" class="kg-p-20px kg-c-var-kg-text-2">Aucune pièce à prévisualiser.</div>{% endif %}
 </div>
 </div>
-</div>
 <div class="k-split" role="separator" aria-label="Largeur du volet de classement"></div>
 <aside class="volet-proposition kg-w-340px kg-flex-none kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-border-l-1px-solid-var-kg-border" aria-label="Classement proposé" >
 <form method="{{ gestes['atraiter.formulaire-validation'].method|default('post') }}" action="{{cur.valider_url}}" data-testid="{{ gestes['atraiter.formulaire-validation'].testid|default('formulaire-validation') }}" data-doc="{{cur.id}}" data-suivant-url="{{cur.suivant_url}}" class="kg-d-flex kg-dir-column kg-gap-12px kg-w-100p"><input type="hidden" name="csrf" value="{{csrf}}">

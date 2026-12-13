@@ -8,9 +8,9 @@
 </head>
 <body class="kg-bg-var-kg-surface-3">
 <main class="kg-d-flex kg-items-center kg-justify-center kg-minh-100vh kg-p-16px" data-testid="ecran-connexion">
-  <section class="kg-card kg-card--pad kg-w-360px kg-maxw-100p kg-d-flex kg-dir-column kg-gap-12px" aria-labelledby="titre-connexion">
+  <section class="kg-card kg-card--pad kg-w-420px kg-maxw-100p kg-d-flex kg-dir-column kg-gap-12px" aria-labelledby="titre-connexion">
     <div class="kg-fs-20px kg-fw-600 kg-c-var-kg-accent">{{ produit.nom }}</div>
-    <div><h1 id="titre-connexion" class="kg-m-0 kg-fs-22px">Connexion</h1><p class="kg-muted">Accédez à votre espace documentaire sécurisé.</p></div>
+    <div><h1 id="titre-connexion" class="kg-m-0 kg-fs-22px">Connexion</h1><p class="kg-muted kg-m-0">Accédez à votre espace documentaire sécurisé.</p></div>
     {% if erreur %}
     <div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="erreur-connexion">{{ erreur }}</div>
     <dl class="kg-m-0" data-testid="refus-nomme">
@@ -25,7 +25,7 @@
         <input class="kg-input" id="identifiant" name="identifiant" type="email" autocomplete="username" required data-testid="identifiant-connexion"></label>
       <label class="kg-field" for="mot_de_passe">Mot de passe
         <input class="kg-input" id="mot_de_passe" name="mot_de_passe" type="password" autocomplete="current-password" required data-testid="mot-de-passe-connexion"></label>
-      <label class="kg-field" for="code">Code de vérification (si la double authentification est active)
+      <label class="kg-field" for="code">Code de vérification <span class="kg-muted">Uniquement si la double authentification est active</span>
         <input class="kg-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" data-testid="code-connexion"></label>
       <div><button class="kg-btn kg-btn--pri" type="submit" data-testid="action-connexion">Se connecter</button></div>
     </form>

@@ -48,6 +48,14 @@
   if (champ && !champ.hasAttribute('data-invite-courte')) {
     champ.setAttribute('data-invite-courte', 'Rechercher');
   }
+  if (champ) {
+    const compact = window.matchMedia('(max-width: 900px)');
+    const adapterInvite = () => {
+      champ.placeholder = compact.matches ? champ.dataset.inviteCourte : champ.getAttribute('aria-label');
+    };
+    adapterInvite();
+    compact.addEventListener('change', adapterInvite);
+  }
   for (const raccourci of recherche ? recherche.querySelectorAll('span') : []) {
     if ((raccourci.textContent || '').trim() === 'Ctrl K') raccourci.classList.add('kbd');
   }
