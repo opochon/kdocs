@@ -861,6 +861,7 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
 .kg-p-0-4px { padding: 0 var(--kg-esp-1); }
 .kg-p-0-6px-12px { padding: 0 var(--kg-esp-2) var(--kg-esp-3); }
 .kg-p-10p { padding: var(--kg-marge-relative); }
+.kg-p-12px { padding: var(--kg-esp-3); }
 .kg-p-10px, .kg-p-8px, .kg-p-6px { padding: var(--kg-esp-2); }
 .kg-p-10px-12px, .kg-p-6px-12px, .kg-p-8px-12px { padding: var(--kg-esp-2) var(--kg-esp-3); }
 .kg-p-10px-14px, .kg-p-10px-16px, .kg-p-10px-18px, .kg-p-8px-14px { padding: var(--kg-esp-2) var(--kg-esp-4); }
