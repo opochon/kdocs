@@ -61,7 +61,7 @@ final class FournisseurMonEspace implements Fournisseur
         $favoris = $espace->favoris($utilisateur, $compte);
         $recents = $espace->recents($utilisateur, $compte);
         $vues = $registre->lister();
-        $lieux = self::lieux($pdo, array_map(static fn (array $f): int => (int) $f['document'], $favoris));
+        $fichiers = self::fichiers($pdo, array_map(static fn (array $f): int => (int) $f['document'], [...$favoris, ...$recents]));
         $vignettes = self::vignettes($config, array_map(static fn (array $r): int => (int) $r['document'], $recents));
         $compteur = $pdo === null ? null : new RechercheService($pdo, $compte, $administrateur, $config);
         $widgets = Widgets::depuisRacine($this->racine, $utilisateur, $compte, $administrateur);
@@ -69,7 +69,7 @@ final class FournisseurMonEspace implements Fournisseur
         return [
             'favoris' => array_map(static fn (array $f): array => [
                 'nom' => (string) $f['titre'],
-                'lieu' => $lieux[(int) $f['document']] ?? 'Document',
+                'lieu' => $fichiers[(int) $f['document']]['lieu'] ?? 'Document',
                 'quand' => self::quand((string) $f['ajoute_le']),
                 'ico' => 'M4 1.5h8l4 4v13H4z', 'fond' => '#fff', 'trait' => '#8a8886',
             ], $favoris),
@@ -107,6 +107,7 @@ final class FournisseurMonEspace implements Fournisseur
                     'id' => (int) $r['document'],
                     'href' => '/documents/' . (int) $r['document'],
                     'titre' => (string) $r['titre'],
+                    'extension' => $fichiers[(int) $r['document']]['extension'] ?? '',
                     // Vignette seulement si la route peut la servir : jamais une URL morte.
                     'miniature' => isset($vignettes[(int) $r['document']]) ? '/documents/' . (int) $r['document'] . '/miniature' : '',
                 ], $recents),
@@ -148,7 +149,7 @@ final class FournisseurMonEspace implements Fournisseur
     }
 
     /**
-     * Dossier réel de chaque favori (« Documents › 2026 › Contrat »), lu dans l'index pour les documents
+     * Extension des récents et dossier réel de chaque favori (« Documents › 2026 › Contrat »), lu dans l'index pour les documents
      * déjà filtrés par le compte. Une pièce sans index garde « Document ».
      *
      * Une requête paramétrée par identifiant (jamais de liste `IN (…)` construite dans la chaîne SQL :
@@ -156,9 +157,9 @@ final class FournisseurMonEspace implements Fournisseur
      * favoris d'un lecteur est courte). Même forme que `FournisseurRecherche::chemins`.
      *
      * @param list<int> $ids
-     * @return array<int, string>
+     * @return array<int, array{lieu: string, extension: string}>
      */
-    private static function lieux(?PDO $pdo, array $ids): array
+    private static function fichiers(?PDO $pdo, array $ids): array
     {
         $ids = array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
         if ($pdo === null || $ids === []) {
@@ -166,7 +167,7 @@ final class FournisseurMonEspace implements Fournisseur
         }
         try {
             $requete = $pdo->prepare('SELECT id, chemin_relatif FROM documents WHERE id = ?');
-            $lieux = [];
+            $fichiers = [];
             foreach ($ids as $id) {
                 $requete->execute([$id]);
                 $ligne = $requete->fetch(PDO::FETCH_ASSOC);
@@ -175,15 +176,19 @@ final class FournisseurMonEspace implements Fournisseur
                     continue;
                 }
                 $dossier = trim(str_replace('\\', '/', (string) dirname((string) $ligne['chemin_relatif'])), '/');
-                $lieux[(int) $ligne['id']] = $dossier === '' || $dossier === '.'
+                $lieu = $dossier === '' || $dossier === '.'
                     ? 'Documents'
                     : 'Documents › ' . str_replace('/', ' › ', $dossier);
+                $fichiers[$id] = [
+                    'lieu' => $lieu,
+                    'extension' => strtoupper(pathinfo((string) $ligne['chemin_relatif'], PATHINFO_EXTENSION)),
+                ];
             }
 
-            return $lieux;
+            return $fichiers;
         } catch (Throwable $erreur) {
             // L'écran reste lisible sans le chemin (« Document ») : la panne est TRACÉE, jamais silencieuse.
-            error_log('[GEDv2 mon espace maquette] chemins des favoris indisponibles : ' . $erreur->getMessage());
+            error_log('[GEDv2 mon espace maquette] chemins des documents indisponibles : ' . $erreur->getMessage());
 
             return [];
         }

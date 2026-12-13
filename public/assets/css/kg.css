@@ -2406,3 +2406,47 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .kg-partages-actions svg { flex: none; }
 .kg-partages-actions > span { min-width: 0; max-width: 100%; }
 .kg-partages-actions > span button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: var(--kg-ligne-sm); }
+
+/* Mon espace */
+[data-testid="ecran-monespace"] .kg-header__build { display: none; }
+.kg-espace-actions { flex-wrap: wrap; }
+.kg-espace-cartes > section { min-width: 0; overflow-wrap: anywhere; }
+.kg-espace-cartes > section > div:first-child {
+  min-height: 62px; gap: var(--kg-esp-2); flex-wrap: wrap;
+}
+.kg-espace-cartes .k-btn, .kg-espace-actions .k-btn { color: var(--kg-accent); white-space: nowrap; }
+.kg-espace-cartes div.k-row {
+  grid-template-columns: 20px minmax(0, 1fr) minmax(0, 25%) auto 32px;
+  padding-block: var(--kg-esp-2);
+}
+.kg-espace-cartes .kg-cursor-grab { display: none; }
+.kg-espace-cartes div.k-row button { color: var(--kg-warn); font-size: 18px; }
+.kg-espace-recents:not(:has(a)) { display: none; }
+.kg-espace-recents > a { min-width: 0; overflow-wrap: anywhere; }
+.kg-espace-recents > a > span:last-child { margin-top: auto; }
+.kg-espace-apercu { flex-direction: column; gap: var(--kg-esp-2); color: var(--kg-accent); }
+.kg-espace-apercu img { max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (min-width: 901px) {
+  [data-testid="ecran-monespace"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
+}
+@media (max-width: 1200px) {
+  .kg-espace-cartes > section { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  [data-testid="ecran-monespace"] main { padding: 16px 16px calc(var(--kg-barre-mobile) + 16px); }
+  [data-testid="ecran-monespace"] .kg-rail > a .kg-rail__badge { top: 4px; right: 4px; padding-inline: 4px; }
+}
+@media (max-width: 640px) {
+  .kg-espace-actions { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .kg-espace-actions button { grid-area: 1 / 2; }
+  .kg-espace-actions a { justify-self: start; padding-inline: 0; }
+  .kg-espace-actions a + a { justify-self: end; }
+  .kg-espace-cartes > section > div:first-child { padding-block: 10px; gap: 4px 8px; }
+  .kg-espace-cartes > section > div:first-child > span { margin-left: 0; }
+  .kg-espace-cartes h2 { font-size: 15px; }
+  .kg-espace-cartes .k-btn { padding-inline: 4px; min-height: var(--kg-touch); }
+  .kg-espace-cartes div.k-row { grid-template-columns: 20px minmax(0, 1fr) var(--kg-touch); gap: 4px 8px; }
+  .kg-espace-cartes div.k-row > span { grid-column: 2; }
+  .kg-espace-cartes div.k-row button { grid-area: 1 / 3 / 4; width: var(--kg-touch); }
+  .kg-espace-recents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -89,7 +89,7 @@
             const vide = document.createElement('p');
             vide.setAttribute('data-testid', 'favoris-vide');
             vide.style.cssText = 'margin:0;padding:14px 16px;color:#616161;font-size:13px';
-            vide.textContent = 'Aucun favori. Ouvrez une fiche et marquez-la « Favori ».';
+            vide.textContent = 'Ajoutez un favori depuis la fiche d’un document.';
             sectionFavoris.append(vide);
           }
         } catch (erreur) {
@@ -132,13 +132,15 @@
       lien.setAttribute('href', recent.href);
       lien.setAttribute('data-testid', `recent-document-${recent.id}`);
       const vignette = lien.querySelector('span');
-      if (vignette && texte(recent.miniature) !== '') {
+      if (!vignette) return;
+      const format = vignette.querySelector('strong');
+      if (format && recent.extension) format.textContent = recent.extension;
+      if (texte(recent.miniature) !== '') {
         const img = document.createElement('img');
-        img.src = recent.miniature;
         img.alt = `Aperçu de ${recent.titre}`;
-        img.style.cssText = 'width:60%;aspect-ratio:1/1.414;object-fit:contain;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)';
-        img.addEventListener('error', () => img.remove());
-        vignette.replaceChildren(img);
+        // Conserver le format visible tant que la miniature n’est pas chargée.
+        img.addEventListener('load', () => vignette.replaceChildren(img));
+        img.src = recent.miniature;
       }
     });
   }
@@ -165,13 +167,13 @@
     section.append(message);
   };
   if ((meta.favoris || []).length === 0) {
-    etatVide(sectionFavoris, 'favoris-vide', 'Aucun favori. Ouvrez une fiche et marquez-la « Favori ».');
+    etatVide(sectionFavoris, 'favoris-vide', 'Ajoutez un favori depuis la fiche d’un document.');
   }
   if ((meta.vues || []).length === 0) {
-    etatVide(sectionVues, 'vues-vide', 'Aucune vue enregistrée : créez-en une avec « + Nouvelle vue ».');
+    etatVide(sectionVues, 'vues-vide', 'Créez une vue pour retrouver vos recherches.');
   }
   if ((meta.recents || []).length === 0) {
-    etatVide(sectionRecents, 'recents-vide', 'Aucune consultation enregistrée.');
+    etatVide(sectionRecents, 'recents-vide', 'Aucun document récent pour le moment.');
   }
 
   // ---------------------------------------------------------------- personnalisation
