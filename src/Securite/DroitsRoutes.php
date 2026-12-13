@@ -247,6 +247,9 @@ final class DroitsRoutes
         'GET /administration/roles' => 'application:administrer',
         'GET /administration/matrice' => 'application:administrer',
         'POST /administration/roles' => 'application:administrer',
+        // R7 : réglages de l'annuaire Active Directory, dans « Personnes et groupes ».
+        'GET /administration/annuaire' => 'application:administrer',
+        'POST /administration/annuaire' => 'application:administrer',
         // Lot v2-admin-acces : adresses courtes de lecture des écrans « Personnes et groupes ».
         // Les routes historiques `/administration/...` restent déclarées et servies.
         'GET /comptes' => 'application:administrer',
@@ -412,6 +415,10 @@ final class DroitsRoutes
         'GET /sante' => 'publique:sante',
         'GET /connexion' => 'publique:connexion',
         'POST /connexion' => 'publique:connexion',
+        // Assistant d'installation web : public UNIQUEMENT tant qu'aucune installation n'existe.
+        // Le contrôleur refuse ensuite (403 nommé) ; l'AD s'active ensuite dans l'administration.
+        'GET /installation' => 'publique:installation',
+        'POST /installation' => 'publique:installation',
         'POST /deconnexion' => 'session:active',
         // Lot ged-parite-api-3 (Jonctions) : verbes REST des ressources et vues annexes, sous la même
         // porte jeton que DocumentsApi. Lignes hors secteur (Securite), signalées dans

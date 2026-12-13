@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Ui\Maquette;
 
+use Ged\Annuaire\Configuration as ConfigurationAnnuaire;
+use Ged\Annuaire\DetecteurDomaine;
+use Ged\Annuaire\DroitsPartages;
 use Ged\Base;
 use Ged\Config;
 use Ged\Permissions\Ecran as EcranPermissions;
@@ -54,10 +57,13 @@ final class FournisseurPersonnes implements Fournisseur
             $onglet = 'groupes';
         } elseif (str_ends_with($chemin, '/roles')) {
             $onglet = 'roles';
+        } elseif (str_ends_with($chemin, '/annuaire')) {
+            $onglet = 'annuaire';
         } elseif ($onglet === '') {
             $onglet = 'comptes';
         }
         $matriceActive = $onglet === 'matrice';
+        $annuaireActive = $onglet === 'annuaire';
 
         $permissions = (new EcranPermissions($config, $pdo))->donnees();
         $droits = new Droits($config, $pdo);
@@ -68,6 +74,9 @@ final class FournisseurPersonnes implements Fournisseur
             ['label' => 'Personnes (' . count($comptes) . ')', 'pick' => '/administration/comptes', 'style' => self::styleOnglet($onglet === 'comptes')],
             ['label' => 'Groupes (' . count((array) ($permissions['groupes'] ?? [])) . ')', 'pick' => '/administration/groupes', 'style' => self::styleOnglet($onglet === 'groupes')],
             ['label' => 'Rôles (' . count($roles) . ')', 'pick' => '/administration/roles', 'style' => self::styleOnglet($onglet === 'roles')],
+            // R7 : l'annuaire est FACULTATIF. Cet onglet ne l'active pas par sa seule existence ;
+            // il porte l'interrupteur, le test de connexion et la table de correspondance.
+            ['label' => 'Annuaire (Active Directory)', 'pick' => '/administration/annuaire', 'style' => self::styleOnglet($annuaireActive)],
             ['label' => 'Matrice des permissions', 'pick' => '/administration/comptes?onglet=matrice', 'style' => self::styleOnglet($matriceActive)],
         ];
 
@@ -77,11 +86,17 @@ final class FournisseurPersonnes implements Fournisseur
             ? $this->details[$demande]
             : ($premier !== null ? $this->details[$premier] : null);
 
+        $annuaireDonnees = [];
+        if ($annuaireActive) {
+            $annuaireDonnees = $this->annuaire($config, $requete, (array) ($permissions['groupes'] ?? []));
+        }
+
         return [
             'tabs' => $tabs,
             'tComptes' => $onglet === 'comptes',
             'tGroupes' => $onglet === 'groupes',
             'tRoles' => $onglet === 'roles',
+            'tAnnuaire' => $annuaireActive,
             'tMatrice' => $matriceActive,
             'groupes' => array_values(array_filter((array) ($permissions['groupes'] ?? []), 'is_array')),
             'rolesListe' => $roles,
@@ -97,6 +112,7 @@ final class FournisseurPersonnes implements Fournisseur
                     'code' => (string) $role['code'],
                     'libelle' => (string) $role['libelle'],
                 ], $roles),
+                'annuaire' => $annuaireDonnees,
             ],
         ];
     }
@@ -112,7 +128,7 @@ final class FournisseurPersonnes implements Fournisseur
             . " COALESCE(GROUP_CONCAT(DISTINCT g.nom ORDER BY g.nom SEPARATOR ', '), '') AS groupes"
             . ' FROM comptes c'
             . ' LEFT JOIN securite_roles r ON r.code = c.role'
-            . ' LEFT JOIN securite_groupes_comptes gc ON gc.compte_id = c.id'
+            . ' LEFT JOIN securite_groupes_comptes gc ON gc.compte_id = c.id AND gc.actif = 1'
             . ' LEFT JOIN securite_groupes g ON g.id = gc.groupe_id AND g.actif = 1'
             . ' GROUP BY c.id, c.identifiant, c.role, c.actif, c.cree_le, r.libelle'
             . ' ORDER BY c.identifiant'
@@ -259,7 +275,7 @@ final class FournisseurPersonnes implements Fournisseur
                 'SELECT gc.compte_id, d.chemin_relatif, dd.action_code'
                 . ' FROM securite_dossiers_droits dd'
                 . ' INNER JOIN securite_dossiers d ON d.id = dd.dossier_id'
-                . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = dd.groupe_id'
+                . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = dd.groupe_id AND gc.actif = 1'
                 . ' WHERE dd.autorise = 1'
                 . ' ORDER BY gc.compte_id, d.chemin_relatif, dd.action_code'
             )->fetchAll(PDO::FETCH_ASSOC);
@@ -280,6 +296,57 @@ final class FournisseurPersonnes implements Fournisseur
         }
 
         return $acces;
+    }
+
+    /**
+     * Données RÉELLES de l'onglet Annuaire : jamais de secret en clair, seulement « secret présent ».
+     *
+     * @param list<array<string, mixed>> $groupesGed
+     * @return array<string, mixed>
+     */
+    private function annuaire(Config $config, Requete $requete, array $groupesGed): array
+    {
+        $parametres = $requete->getQueryParams();
+        try {
+            $configuration = new ConfigurationAnnuaire($config);
+            $reglages = $configuration->lire();
+            $secretPresent = $reglages['secret_chiffre'] !== '';
+            unset($reglages['secret_chiffre']);
+            $reglages['secret_present'] = $secretPresent;
+            $domaine = (new DetecteurDomaine())->detecter();
+            $droits = (new DroitsPartages($config))->controler((bool) $reglages['droits_max']);
+            $noms = [];
+            foreach ($groupesGed as $groupe) {
+                $nom = trim((string) ($groupe['nom'] ?? ''));
+                if ($nom !== '') {
+                    $noms[] = $nom;
+                }
+            }
+            $test = null;
+            if (array_key_exists('test_ok', $parametres)) {
+                $test = [
+                    'ok' => (string) $parametres['test_ok'] === '1',
+                    'message' => (string) ($parametres['test_message'] ?? ''),
+                    'utilisateurs' => (string) ($parametres['test_utilisateurs'] ?? ''),
+                    'groupes' => (string) ($parametres['test_groupes'] ?? ''),
+                    'droits_ok' => (string) ($parametres['droits_ok'] ?? '') === '1',
+                    'droits_message' => (string) ($parametres['droits_message'] ?? ''),
+                ];
+            }
+
+            return [
+                'reglages' => $reglages,
+                'domaine' => $domaine,
+                'droits' => $droits,
+                'groupes_ged' => $noms,
+                'test' => $test,
+                'enregistre' => (string) ($parametres['enregistre'] ?? '') === '1',
+                'erreur' => (string) ($parametres['erreur'] ?? ''),
+                'configuration_fichier' => $configuration->fichier(),
+            ];
+        } catch (\Throwable $e) {
+            return ['erreur' => 'Réglages d’annuaire indisponibles : ' . $e->getMessage()];
+        }
     }
 
     /**
