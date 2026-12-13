@@ -2455,10 +2455,11 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-espace-actions a + a { justify-self: end; }
   .kg-espace-cartes > section > div:first-child { min-height: 56px; padding-block: 6px; gap: 4px 8px; }
   .kg-espace-apercu { height: 112px; }
-  .kg-espace-cartes > section > div:first-child > span { margin-left: 0; }
+  .kg-espace-cartes > section > div:first-child > span { margin-left: 24px; }
   .kg-espace-cartes h2 { font-size: 15px; gap: 6px; }
   .kg-espace-cartes .k-btn { padding-inline: 4px; min-height: var(--kg-touch); }
   .kg-espace-cartes div.k-row { grid-template-columns: 20px minmax(0, 1fr) var(--kg-touch); gap: 4px 8px; }
+  .kg-espace-cartes div.k-row > svg { align-self: start; }
   .kg-espace-cartes div.k-row > span { grid-column: 2; }
   .kg-espace-cartes div.k-row button { grid-area: 1 / 3 / 4; width: var(--kg-touch); }
   .kg-espace-recents { grid-template-columns: repeat(2, minmax(0, 1fr)); }

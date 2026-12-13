@@ -123,6 +123,18 @@
   }
 
   // ---------------------------------------------------------------- récents
+  // Une miniature peut être valide mais entièrement blanche ou transparente.
+  function apercuBlanc(img) {
+    const toile = document.createElement('canvas');
+    toile.width = toile.height = 64;
+    const contexte = toile.getContext('2d');
+    if (!contexte) return false;
+    contexte.fillStyle = '#fff';
+    contexte.fillRect(0, 0, 64, 64);
+    contexte.drawImage(img, 0, 0, 64, 64);
+    return contexte.getImageData(0, 0, 64, 64).data.every(canal => canal >= 250);
+  }
+
   const sectionRecents = carte('Mes documents récents');
   if (sectionRecents) {
     const liens = [...sectionRecents.querySelectorAll(':scope > div a')];
@@ -143,7 +155,7 @@
         img.alt = `Aperçu de ${recent.titre}`;
         // Conserver le format visible tant que la miniature n’est pas chargée.
         img.addEventListener('load', () => {
-          // Même une page blanche garde son indication de format.
+          if (apercuBlanc(img)) return;
           vignette.querySelector('svg')?.replaceWith(img);
         });
         img.src = recent.miniature;
