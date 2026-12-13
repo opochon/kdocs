@@ -3,16 +3,20 @@
 <div class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px" data-liste-volet data-volet-au-clic data-testid="ecran-corbeille">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
-{% include 'composants/Rail.twig' with _inc[1] only %}
+{% include 'composants/Rail.twig' with _inc[1]|merge({
+  haut: _inc[1].haut|map(entree => entree.badge is defined and entree.badge == '0' ? entree|merge({badge: ''}) : entree)
+}) only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-10px kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Corbeille</h1><div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-4px">
 {% set proteges = items|default([])|filter(piece => piece.gel)|length %}
-<span data-testid="corbeille-conservation">
-{{ 'Les documents restent ici jusqu’à leur restauration ou leur purge.' }}
-{{ permission('application:administrer') ? 'Vous pouvez purger les documents non protégés.' : 'Seul un administrateur peut purger les documents non protégés.' }}
-{{ 'Un gel juridique ou un scellement actif interdit la purge.' }}
-{% if proteges > 0 %}{{ proteges }} {{ proteges == 1 ? 'document protégé.' : 'documents protégés.' }}{% endif %}
-</span></div></div>
+<details class="kg-corbeille-regles" data-testid="corbeille-conservation">
+<summary>Conservation et suppression{% if proteges %} · {{ proteges }} {{ proteges == 1 ? 'document protégé' : 'documents protégés' }}{% endif %}</summary>
+<ul><li>
+{{ 'Les documents restent ici jusqu’à leur restauration ou leur purge.' }}</li>
+<li>{{ permission('application:administrer') ? 'Vous pouvez purger les documents non protégés.' : 'Seul un administrateur peut purger les documents non protégés.' }}</li>
+<li>{{ 'Un gel juridique ou un scellement actif interdit la purge.' }}
+</li></ul>
+</details></div></div>
 <div {% if vide %}hidden{% endif %} class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border kg-items-center"><button class="k-btn kg-c-var-kg-accent" type="button"  data-restaurer-selection data-commande-selection data-testid="corbeille-restaurer-selection" {% if restaurer_desactive %}disabled{% endif %}>↺ Restaurer ({{selection_nombre}})</button><button class="k-btn" type="button" title="Réservé aux administrateurs" data-purger-selection data-commande-selection data-testid="corbeille-purger" {% if restaurer_desactive %}disabled{% endif %}>Purger… (administrateur)</button><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-compte-selection data-compte-total="{{total}}" data-compte-taille="{{taille}}">{{selection_texte}}</span></div>
 {% if message %}<div role="status" data-testid="corbeille-message" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px">Élément purgé définitivement. Le journal d’audit garde la trace du geste.</div>{% endif %}
 {% if indisponible %}<div role="alert" data-testid="corbeille-indisponible" class="kg-m-8px-20px-0 kg-p-8px-12px kg-border-1px-solid-var-kg-danger kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger kg-fs-13px">Corbeille indisponible : l’index ne répond pas. Aucune donnée n’a été modifiée.</div>{% endif %}
@@ -20,7 +24,7 @@
 <a class="kg-pos-absolute kg-left-9999px" href="/documents" data-testid="corbeille-retour">Documents</a>
 <button class="kg-pos-absolute kg-left-9999px" type="button" disabled data-testid="corbeille-suppression-desactivee" title="La purge est un geste explicite d’administrateur.">Suppression définitive</button>
 <p class="kg-pos-absolute kg-left-9999px" data-testid="corbeille-regle">K-GED ne supprime jamais de donnée utilisateur automatiquement : un élément de la corbeille garde son fichier, son .meta.json et ses versions sous .corbeille/. Seul un administrateur peut purger, explicitement.</p>
-<div class="kg-flex-1 kg-overflow-auto">
+<div class="kg-flex-1 kg-overflow-auto{% if vide %} kg-corbeille-centre{% endif %}">
 <table {% if vide %}hidden{% endif %} class="k-table kg-fs-13px" data-testid="corbeille-liste" >
 <colgroup><col class="kg-w-44px"><col class="kg-w-34px"><col><col class="kg-w-200px"><col class="kg-w-130px"><col class="kg-w-120px"><col class="kg-w-140px"></colgroup>
 <thead><tr class="kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><th scope="col" class="kg-text-center kg-p-0 kg-h-34px"><input type="checkbox" aria-label="Tout sélectionner" data-tout {% if vide %}disabled{% endif %} data-testid="corbeille-tout-selectionner" class="kg-m-0 kg-d-block"></th><th scope="col"></th><th scope="col" class="kg-text-left kg-p-0-10px">Nom</th><th scope="col" class="kg-text-left kg-p-0-10px">Emplacement d’origine</th><th scope="col" class="kg-text-left kg-p-0-10px">Supprimé le</th><th scope="col" class="kg-text-left kg-p-0-10px">Par</th><th scope="col" class="kg-text-left kg-p-0-10px">État</th></tr></thead>
@@ -28,7 +32,12 @@
 {% for x in items %}<tr class="k-row" data-id="{{x.id}}" data-detail="{{x.detailJson}}" data-testid="corbeille-document-{{x.id}}" aria-selected="false" tabindex="0"><td class="kg-p-0-12px kg-h-42px kg-border-t-1px-solid-var-kg-surface-4"><input type="checkbox" aria-label="Sélectionner {{x.n}}" value="{{x.id}}" data-selection data-testid="corbeille-selection-{{x.id}}" class="kg-m-0 kg-d-block" {% if x.sel %}checked{% endif %}></td><td class="kg-p-0-4px kg-border-t-1px-solid-var-kg-surface-4"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{x.ico}}" fill="{{x.fond}}" stroke="{{x.trait}}"/></svg></td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4 kg-fw-600" data-colonne="titre" title="{{x.n}}">{{x.n}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4 kg-c-var-kg-text-2" data-colonne="emplacement" title="{{x.o}}">{{x.o}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" data-colonne="date">{{x.le}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" data-colonne="par">{{x.par}}</td><td class="kg-p-0-10px kg-border-t-1px-solid-var-kg-surface-4" data-colonne="etat"><span class="{{ x.pc|encre }}" data-testid="corbeille-etat-{{x.id}}">{{x.purge}}</span><details class="kg-menu kg-menu--ligne kg-d-inline-block kg-float-right"><summary class="k-btn kg-h-26px kg-p-0-8px" title="Actions sur {{x.n}}" data-testid="corbeille-menu-{{x.id}}" aria-label="Autres actions" data-icone="plus">…</summary><div class="kg-menu__liste"><form method="post" action="{{x.restaurer_url}}" data-form-restaurer class="kg-m-0"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit" data-testid="action-restaurer-{{x.id}}" class="kg-border-0 kg-bg-transparent">Restaurer</button></form><button type="button" data-purger data-purge-action="{{x.purger_url}}" data-purge-titre="{{x.n}}" data-dialogue-ouvrir="modal-purger" data-testid="action-purger-{{x.id}}" {% if x.gel %}disabled{% endif %} class="kg-border-0 kg-bg-transparent">Purger…</button></div></details></td></tr>{% endfor %}
 </tbody>
 </table>
-{% if vide %}<div data-testid="corbeille-vide" class="kg-m-20px kg-p-20px kg-border-1px-solid-var-kg-border kg-r-6px kg-c-var-kg-text-2">{{ 'La corbeille est vide. Les documents mis de côté apparaîtront ici, avec leur emplacement d’origine.' }}</div>{% endif %}
+{% if vide and not indisponible %}
+<div data-testid="corbeille-vide">
+  <h2>La corbeille est vide</h2>
+  <a href="/documents">Voir les documents</a>
+</div>
+{% endif %}
 </div>
 <aside class="carte volet kg-w-320px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-fs-13px" data-volet aria-label="Détails du document sélectionné" hidden >
 <div class="kg-fw-600 kg-mb-8px">Détails</div>
