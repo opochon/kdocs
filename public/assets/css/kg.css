@@ -2084,13 +2084,24 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-cols-personnes.k-row > :nth-child(5)::before { content: "Rôle · "; }
   .kg-cols-personnes.k-row > :nth-child(6)::before { content: "Créé le "; }
   [data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; gap: var(--kg-esp-2); }
+  /* Sur téléphone les lignes sont des grilles, sans les largeurs de colonnes du tableau. */
+  [data-testid="corbeille-liste"]:not([hidden]),
+  [data-testid="corbeille-liste"] thead tr,
   [data-testid="corbeille-liste"] thead, [data-testid="corbeille-liste"] tbody { display: block; }
+  [data-testid="corbeille-liste"] colgroup { display: none; }
+  [data-testid="corbeille-liste"] thead th:first-child { display: block; height: auto; padding: 0; }
+  [data-testid="corbeille-liste"] th:first-child label {
+    display: grid; grid-template-columns: var(--kg-touch) 1fr; align-items: center; text-align: left; min-height: var(--kg-touch);
+  }
+  [data-testid="corbeille-liste"] input[type="checkbox"] { margin: 0 auto; }
   [data-testid="corbeille-liste"] tbody tr {
+    padding: 4px 12px 4px 0;
     display: grid; grid-template-columns: var(--kg-touch) var(--kg-icone-lg) minmax(0,1fr);
     align-items: center; border-bottom: var(--kg-trait) solid var(--kg-border);
   }
   [data-testid="corbeille-liste"] td { white-space: normal; overflow-wrap: anywhere; padding: var(--kg-esp-1); border: 0; }
-  [data-testid="corbeille-liste"] td:nth-child(n+4) { grid-column: 2 / -1; }
+  [data-testid="corbeille-liste"] td:nth-child(n+4) { grid-column: 3; }
+  [data-testid="corbeille-liste"] td[data-colonne="etat"] { display: flex; align-items: center; justify-content: space-between; }
   [data-testid="file-repli"] {
     display: flex; align-items: center; justify-content: space-between; width: 100%;
     padding: var(--kg-esp-2) var(--kg-esp-3); background: var(--kg-surface-3); border: 0;
@@ -2484,6 +2495,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 .kg-corbeille-centre a:hover { text-decoration: underline; }
 @media (min-width: 901px) {
+  [data-testid="corbeille-liste"] th label span { display: none; }
   [data-testid="corbeille-liste"] tr > :first-child { padding-inline: 16px; }
   [data-testid="corbeille-liste"] input[type="checkbox"] { width: 16px; height: 16px; }
   [data-testid="ecran-corbeille"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
