@@ -33,7 +33,7 @@ final class ReponseFlux
         $taille = @filesize($chemin);
 
         $reponse = $reponse->withBody(new Stream($ressource));
-        if (is_int($taille) && $taille >= 0) {
+        if (is_int($taille)) {
             $reponse = $reponse->withHeader('Content-Length', (string) $taille);
         }
 
