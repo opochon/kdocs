@@ -332,3 +332,26 @@ php tools/recette/crash-test-instantanes.php --fichiers=20 --graine=7 --json
 Attendu : PHP sans erreur, dépendances « success », `/sante` avec `niveau_0` et `niveau_1`
 **prêts** si les moteurs sont configurés, puis un JSON `"ok": true` pour le crash-test. Un rouge
 nomme toujours sa cause ; aucun écran ne renvoie un 500 muet.
+
+## 10. Installation neuve rejouée dans des conteneurs vierges
+
+Le minimum annoncé est **PHP 8.4** (voir §1) et **MariaDB 10.11**. Pour prouver qu'une machine vierge
+passe vraiment, sans dépendre de l'état du poste :
+
+```bash
+tools/installation-vierge.sh
+```
+
+Le script démarre MariaDB 10.11 et PHP 8.4 dans des conteneurs podman neufs (aucun volume, aucune base
+réutilisée), construit une fois une image PHP 8.4 avec `pdo_mysql` si elle manque, puis rejoue :
+installation complète (`tools/installer.php`, 37 tables, compte admin, droits RBAC), connexion HTTP
+réelle (cookie de session et jeton CSRF), dépôt d'une pièce (`POST /deposer`) et vérification en base.
+Sortie attendue :
+
+```
+INSTALLATION VIERGE : OK — PHP 8.4, MariaDB 10.11, 37 tables, 1 compte, 1 travail, connexion et dépôt réels.
+```
+
+Prérequis du poste qui lance le contrôle : `podman` et `curl`. Tout écart sort en code 1 avec un
+message nommé, et les conteneurs sont retirés à la fin. La variable `KGED_PHP_IMAGE` permet de désigner
+une image PHP 8.4 + `pdo_mysql` déjà construite (utile hors ligne).

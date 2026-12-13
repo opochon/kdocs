@@ -30,6 +30,17 @@ use Yiisoft\Db\Mysql\Driver;
  */
 final class BaseYii
 {
+    /**
+     * Collation de la SESSION, identique à celle des bases et des tables (`utf8mb4_unicode_ci`).
+     *
+     * MariaDB 10.11 a `utf8mb4_general_ci` pour collation de connexion par défaut quand le seul
+     * `charset=utf8mb4` est demandé. Comparer une valeur liée (COERCIBLE, general_ci) à une colonne
+     * unicode_ci lève alors « Illegal mix of collations » — constaté à l'installation neuve dans la
+     * requête récursive de yiisoft/rbac (`TRIM(',' FROM …)`). La session reprend donc explicitement
+     * la collation du schéma.
+     */
+    private const COLLATION_CONNEXION = 'utf8mb4_unicode_ci';
+
     /** @var array<string, ConnectionInterface> */
     private static array $connexions = [];
 
@@ -139,8 +150,30 @@ final class BaseYii
                 $config->get('DB_PORT', '3307')),
             $config->get('DB_USER', 'root'),
             $config->get('DB_PASS', ''),
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                // Même collation de session que la connexion de données : l'installateur crée la base
+                // puis la compare avec des valeurs liées.
+                self::attributInitCommande() => 'SET NAMES utf8mb4 COLLATE ' . self::COLLATION_CONNEXION,
+            ],
         );
+    }
+
+    /**
+     * Attribut PDO de commande d'initialisation, sans la dépréciation de PHP 8.5.
+     *
+     * PHP 8.5 déplace les constantes MySQL dans `Pdo\Mysql` et déprécie `PDO::MYSQL_ATTR_*`. Le produit
+     * doit tourner sur 8.4 (minimum) ET 8.5 : la constante moderne est choisie quand elle existe, sans
+     * jamais lire la dépréciée sur 8.5. `defined()` sur une chaîne ne charge pas la classe : c'est sûr
+     * même si `Pdo\Mysql` n'existe qu'à partir de 8.5.
+     */
+    private static function attributInitCommande(): int
+    {
+        if (defined('Pdo\\Mysql::ATTR_INIT_COMMAND')) {
+            return (int) constant('Pdo\\Mysql::ATTR_INIT_COMMAND');
+        }
+
+        return PDO::MYSQL_ATTR_INIT_COMMAND;
     }
 
     /**
@@ -199,9 +232,16 @@ final class BaseYii
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => true,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
+                // La collation est portée par le DSN ET par l'init : sans elle, MariaDB 10.11 donne
+                // utf8mb4_general_ci à la session et la requête récursive de rbac échoue sur un
+                // TRIM entre une chaîne liée (COERCIBLE) et une colonne unicode_ci. Le driver Yii
+                // n'appelle plus SET NAMES puisque le DSN porte déjà `charset` (voir `$driver->charset`).
+                self::attributInitCommande() => 'SET NAMES utf8mb4 COLLATE ' . self::COLLATION_CONNEXION,
             ],
         );
-        $driver->charset('utf8mb4');
+        // NE PAS appeler `$driver->charset('utf8mb4')` : il exécuterait `SET NAMES 'utf8mb4'`, donc
+        // la collation par défaut du serveur, et écraserait l'init ci-dessus. `charset` est déjà
+        // dans le DSN, ce que le driver Yii respecte (`elseif (!str_contains($this->dsn, 'charset'))`).
 
         // Cache de schéma DIFFÉRÉ : sa clé est la version des migrations, qu'on ne peut lire qu'avec le PDO
         // de CETTE connexion (la lire via Base::pdo() rappellerait cette fabrique en pleine ouverture, voir
