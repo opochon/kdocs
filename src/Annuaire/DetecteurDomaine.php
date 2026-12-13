@@ -34,7 +34,9 @@ final class DetecteurDomaine
             if ($dns !== '') {
                 return self::resultat($dns, 'variable Windows USERDNSDOMAIN');
             }
-            if ($domaine !== '' && !in_array(strtoupper($domaine), ['WORKGROUP', 'GROUP WORKGROUP'], true)) {
+            // USERDOMAIN seul peut n'être qu'un groupe de travail : on n'annonce un domaine que si la
+            // valeur ressemble à un nom DNS (contient un point) et n'est pas WORKGROUP.
+            if (str_contains($domaine, '.') && !in_array(strtoupper($domaine), ['WORKGROUP', 'GROUP WORKGROUP'], true)) {
                 return self::resultat($domaine, 'variable Windows USERDOMAIN');
             }
 
@@ -51,11 +53,8 @@ final class DetecteurDomaine
         if ($realm !== '') {
             return self::resultat($realm, $smb);
         }
-        $workgroup = self::valeurIni($smb, 'workgroup');
-        if ($workgroup !== '' && strtoupper($workgroup) !== 'WORKGROUP') {
-            return self::resultat($workgroup, $smb . ' (workgroup)');
-        }
-
+        // Un `workgroup` Samba n'est PAS une appartenance à un domaine : ne jamais l'annoncer comme
+        // telle. Seul `realm` (ou `default_realm`) prouve une jonction de domaine.
         return self::resultat('', 'aucune');
     }
 
