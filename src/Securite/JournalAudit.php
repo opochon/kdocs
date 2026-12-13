@@ -78,7 +78,8 @@ final class JournalAudit
             $ligne = json_encode($entree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL;
             $stat = fstat($poignee);
             $debut = is_array($stat) ? (int) $stat['size'] : 0;
-            $attendu = $debut + strlen($ligne);
+            $longueur = strlen($ligne);
+            $attendu = $debut + $longueur;
             $erreur = null;
             // La ligne complète est écrite en ajout ; la taille finale est confrontée à la taille
             // attendue. Un échec ou un compte d'octets différent est NOMMÉ, jamais réparé en effaçant
@@ -104,7 +105,7 @@ final class JournalAudit
                 $erreur = new RuntimeException('Impossible d’ajouter l’entrée d’audit : écriture incomplète.');
             }
             if ($erreur !== null) {
-                $this->marquerEcriturePartielle($poignee, $debut, $attendu, $action, $acteur, $precedent);
+                $this->marquerEcriturePartielle($poignee, $debut, $longueur, $action, $acteur, $precedent);
                 throw $erreur;
             }
         } finally {
@@ -133,7 +134,7 @@ final class JournalAudit
     private function marquerEcriturePartielle(
         $poignee,
         int $debut,
-        int $attendu,
+        int $longueur,
         string $action,
         string $acteur,
         string $precedent,
@@ -141,7 +142,7 @@ final class JournalAudit
         try {
             $stat = fstat($poignee);
             $ecrits = is_array($stat) ? max(0, (int) $stat['size'] - $debut) : 0;
-            if ($ecrits <= 0 || $ecrits >= $attendu) {
+            if ($ecrits <= 0 || $ecrits >= $longueur) {
                 return;   // rien n'est resté sur le disque : aucune marque à ajouter
             }
             $marque = [
@@ -150,7 +151,7 @@ final class JournalAudit
                 'utilisateur' => $acteur,
                 'contexte' => [
                     'action_interrompue' => $action,
-                    'octets_attendus' => $attendu,
+                    'octets_attendus' => $longueur,
                     'octets_ecrits' => $ecrits,
                 ],
                 'precedent' => $precedent,

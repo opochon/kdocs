@@ -175,6 +175,10 @@ Preuves du 13.12 :
 - `php -l` sur `JournalAudit.php` et `RotationJournal.php` → OK.
 - `grep -rni truncate src/` → seule occurrence restante : `src/Socle/Reconstructeur.php`, autorisée.
 
+Reprise 3 (13.12) : les contrôles ci-dessus ont été rejoués à l'identique, mêmes résultats. Le
+marqueur `ecriture_partielle` enregistre maintenant la longueur de la ligne interrompue (et non la
+taille absolue du fichier), sans aucune écriture en arrière ; le journal reste en ajout seul.
+
 ## Contrôles exécutés
 
 | Contrôle | Résultat |
