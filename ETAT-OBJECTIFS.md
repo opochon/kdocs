@@ -2,8 +2,11 @@
 
 **Lot** : vague 1 du plan `/srv/lots/PLAN-RC.md`, branche `lot/objectifs`, rebasée sur `main`
 (`f8640bf3`, après `git fetch /srv/ged.git main` puis `git rebase FETCH_HEAD`). **Code validé par la
-porte** : `558048d7` ; le présent état est le commit de documentation qui suit. **Date** : 13.12.2026.
+porte** : `b50c74db` ; le présent état est le commit de documentation qui suit. **Date** : 13.12.2026.
 **Cadre** : `/srv/lots/CADRE.md`. Un commit par point, plus des correctifs de garde-fou.
+**Reprise 5** : CHECKLIST (point 20), cet état, `git status` et `git log` relus avant de continuer ;
+chaque preuve a été rejouée à froid sur le tip `b50c74db`. Aucun code n'a eu besoin d'être repris ;
+résultats dans « Reprise 5 » plus bas, `PORTE VERTE (b50c74db)`.
 **Reprise 4** : CHECKLIST (point 20), cet état, `git status` et `git log` relus avant de continuer ;
 toutes les preuves ont été rejouées à froid sur le tip rebasé (`558048d7`). Aucun code n'a eu besoin
 d'être repris ; résultats dans « Reprise 4 » plus bas, `PORTE VERTE (558048d7)`.
@@ -218,10 +221,32 @@ rebasée sur `main` `f8640bf3`). Aucun code du lot n'a eu besoin d'être modifi�
 - `git status` final : seul `node_modules` est non suivi (dépendances de l'outillage e2e, hors dépôt) ;
   aucun fichier produit par les tests.
 
+## Reprise 5 — rejeu à froid (13.12.2026)
+
+CHECKLIST (`/srv/lots/CHECKLIST.md`, point 20), cet état, `git status` et `git log` ont été relus
+avant de continuer, puis chaque preuve a été **réexécutée** sur le tip `b50c74db` (branche déjà à
+jour après `git fetch /srv/ged.git main` puis `git rebase FETCH_HEAD`). Aucun code du lot n'a eu
+besoin d'être modifié.
+
+- Tests ciblés des cinq points : `RegleDroitsUnique`, `ReponseFlux`, `SanteAnonyme`,
+  `CollationConnexion`, `PlafondRequetes`, `DossiersDisque`, `AccesBaseUnique`, `CoffreLocal` →
+  **23 tests, 140 assertions, OK**.
+- Lint de `src/`, `tools/`, `tests/`, `migrations/`, `public/` dans `php:8.4-cli` (montage `:ro,Z`) :
+  `LINT_FINI`, aucune erreur de syntaxe.
+- PHPStan niveau 6 : les mêmes **7 erreurs préexistantes** (`src/Abonnements/*`,
+  `src/Jonctions/Catalogue.php`), aucune dans les fichiers du lot ; baseline toujours vide.
+- `composer validate` : valide (2 avertissements de version exacte préexistants).
+- `tools/installation-vierge.sh` en avant-plan, conteneurs neufs : `INSTALLATION VIERGE : OK — PHP 8.4,
+  MariaDB 10.11, 37 tables, 1 compte, 1 travail, connexion et dépôt réels.`
+- `porte-rapide /srv/lots/objectifs` : suite complète **1996 tests / 27062 assertions / 18 ignorés /
+  6 dépréciations**, `OK, but there were issues!` (dépréciations seules), puis `PORTE VERTE (b50c74db)`.
+- `git status` final : seul `node_modules` est non suivi (dépendances de l'outillage e2e, hors dépôt) ;
+  aucun fichier produit par les tests.
+
 ## Porte
 
 ```
-PORTE VERTE (558048d7)
+PORTE VERTE (b50c74db)
 ```
 
 ## Limites
