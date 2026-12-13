@@ -77,12 +77,21 @@ final class Kernel
         $app->get('/application', [$ecrans, 'application']);
         $app->get('/sante', function (Requete $q, Reponse $r) use ($racine): Reponse {
             $config = new Config($racine);
+            $connecte = self::sessionOuverte($q, $config);
             $niveaux = [];
             try {
                 $niveaux = (new \Ged\Ingestion\EtatNiveaux($config, Base::pdo($config)))->tous();
             } catch (Throwable $e) {
                 // La santé répond même si la base est indisponible : la cause est nommée, jamais un 500 muet.
-                $niveaux = [['niveau' => 'indisponible', 'message' => 'état des niveaux indisponible : ' . $e->getMessage()]];
+                // Pour un ANONYME, le message brut reste dans le journal : une erreur de connexion peut
+                // citer l'hôte ou le nom de la base, deux informations d'exploitation qui ne sortent pas.
+                error_log('[GEDv2 /sante] état des niveaux indisponible : ' . $e->getMessage());
+                $niveaux = [[
+                    'niveau' => 'indisponible',
+                    'message' => $connecte
+                        ? 'état des niveaux indisponible : ' . $e->getMessage()
+                        : 'état des niveaux indisponible (diagnostic détaillé réservé à une session ouverte)',
+                ]];
             }
             // ANONYME = état seul. Le chemin du fonds et le nom de la base sont des informations
             // d'exploitation : ils ne sortent que pour une session ouverte (le diagnostic complet),
@@ -92,7 +101,7 @@ final class Kernel
                 'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau(),
                 'niveaux' => $niveaux,
             ];
-            if (self::sessionOuverte($q, $config)) {
+            if ($connecte) {
                 $etat['racine'] = str_replace('\\', '/', $racine);
                 $etat['base'] = $config->get('DB_NAME', 'gedv2');
                 $etat['php'] = PHP_VERSION;
