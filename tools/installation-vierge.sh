@@ -7,7 +7,7 @@
 #   3. la connexion réelle par HTTP (cookie de session + jeton CSRF) ;
 #   4. un dépôt réel (`POST /deposer`, multipart) et son enregistrement dans la file d'ingestion.
 #
-# Le contrôle final lit la base : 37 tables, 1 compte, 1 travail. Tout écart sort en code 1 avec un
+#   5. deux PDF jusqu’au rendu Chromium, à la recherche et au refus par dossier. Tout écart produit un
 # message nommé. Les conteneurs, le réseau et les fichiers temporaires sont retirés à la sortie.
 #
 # Usage : tools/installation-vierge.sh
@@ -15,7 +15,7 @@
 set -uo pipefail
 
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
-BASE=kged_vierge
+BASE=gedv2_test
 ADMIN=admin@example.test
 MOTDEPASSE=motdepasse-fictif
 
@@ -23,7 +23,7 @@ TAG=$$-$(date +%s)
 DB=kged-vierge-db-$TAG
 WEB=kged-vierge-web-$TAG
 RESEAU=kged-vierge-net-$TAG
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/kged-vierge.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/kged-vierge.XXXXXX") || exit 1
 FONDS=$TMP/fonds
 SECURITE=$TMP/securite
 INSTANTANES=$TMP/instantanes
@@ -57,7 +57,7 @@ trap nettoyer EXIT INT TERM
 command -v podman >/dev/null 2>&1 || echec "podman est requis (conteneurs PHP 8.4 et MariaDB 10.11)"
 command -v curl >/dev/null 2>&1 || echec "curl est requis (connexion et dépôt réels par HTTP)"
 
-echo "== 1/5 images"
+echo "== 1/6 images"
 # L'image php:8.4-cli officielle n'embarque pas pdo_mysql. On construit UNE fois une image dédiée,
 # réutilisée ensuite : le contrôle reste rejouable et ne dépend pas de l'extension du poste.
 if ! podman image exists "$IMAGE_PHP"; then
@@ -76,18 +76,27 @@ podman image exists "$IMAGE_DB" || podman pull "$IMAGE_DB" >/dev/null 2>&1 \
     || echec "image MariaDB 10.11 indisponible"
 
 mkdir -p "$FONDS" "$SECURITE" "$INSTANTANES" "$DEPOT" "$JOURNAL"
-# Diagnostic PDF : l'installateur exige un moteur nommé. On ne teste pas PyMuPDF ici, seulement la
-# chaîne d'installation ; le faux moteur répond au protocole de diagnostic d'`EditeurPdf`.
-cat > "$TMP/python3" <<'PYTHON'
-#!/bin/sh
-cat >/dev/null
-printf '%s' '{"moteur":"PyMuPDF","version":"1.24.0"}'
-PYTHON
-chmod +x "$TMP/python3"
+mkdir -p "$TMP/app"
+cp -a "$RACINE"/{src,tools,agent,public,migrations,templates,produit.json,composer.json,composer.lock} "$TMP/app/" || echec "copie de l’application"
+if [ -f "$RACINE/vendor/autoload.php" ]; then
+    cp -a "$RACINE/vendor" "$TMP/app/" || echec "copie des dépendances"
+fi
+# Couche de test dérivée aussi pour une image PHP fournie par le poste.
+mkdir -p "$TMP/moteurs"
+cat > "$TMP/moteurs/Containerfile" <<'CONTAINERFILE'
+ARG BASE_PHP
+FROM ${BASE_PHP}
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv poppler-utils tesseract-ocr tesseract-ocr-fra chromium-headless-shell && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/pdf && /opt/pdf/bin/pip install pymupdf==1.26.7 playwright==1.55.0
+ENV PATH="/opt/pdf/bin:$PATH"
+CONTAINERFILE
+podman build --build-arg BASE_PHP="$IMAGE_PHP" -t "localhost/kged-chaine-84" "$TMP/moteurs" >/dev/null \
+    || echec "construction des moteurs PDF, OCR et Chromium"
+IMAGE_PHP=localhost/kged-chaine-84
 
 podman network create "$RESEAU" >/dev/null 2>&1 || echec "création du réseau podman impossible"
 
-echo "== 2/5 MariaDB 10.11 et PHP 8.4"
+echo "== 2/6 MariaDB 10.11 et PHP 8.4"
 podman run -d --name "$DB" --network "$RESEAU" \
     -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 \
     "$IMAGE_DB" >/dev/null 2>&1 || echec "démarrage de MariaDB impossible"
@@ -111,26 +120,26 @@ SQL
 ENV=(
     -e DB_HOST="$DB" -e DB_PORT=3306 -e DB_NAME="$BASE"
     -e DB_USER=ged -e DB_PASS="$MOTDEPASSE"
-    -e APP_ENV=dev -e APP_URL=http://127.0.0.1
-    -e CMD4_PYTHON=/fauxpy/python3
+    -e APP_ENV=prod -e APP_URL=http://127.0.0.1
+    -e CMD4_PYTHON=/opt/pdf/bin/python3 -e TESSERACT_LANGUES=fra
     -e STORAGE_ROOT=/fonds -e SECURITE_DOSSIER=/securite
     -e INSTANTANES_ROOT=/instantanes -e DEPOT_SEPARE=/depot
 )
 VOLUMES=(
-    -v "$RACINE":/app
-    -v "$TMP/python3":/fauxpy/python3:ro
+    -v "$TMP/app":/app
     -v "$FONDS":/fonds
     -v "$SECURITE":/securite
     -v "$INSTANTANES":/instantanes
     -v "$DEPOT":/depot
 )
 
-echo "== 3/5 dépendances (composer install sous PHP 8.4) puis installation complète"
-if [ ! -f "$RACINE/vendor/autoload.php" ]; then
-    podman run --rm --security-opt label=disable -v "$RACINE":/app -w /app "$IMAGE_PHP" \
+podman run --rm "$IMAGE_PHP" php -r 'echo "PHP ", PHP_VERSION, PHP_EOL; exit((int) (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80500));' || echec "PHP 8.4 requis"
+podman exec "$DB" mariadb -uroot -N -e 'SELECT VERSION()' | grep '^10\.11\.' || echec "MariaDB 10.11 requise"
+
+echo "== 3/6 dépendances (composer install sous PHP 8.4) puis installation complète"
+podman run --rm --security-opt label=disable -v "$TMP/app":/app -w /app "$IMAGE_PHP" \
         composer install --no-dev --no-interaction --prefer-dist --no-progress > "$JOURNAL/composer.log" 2>&1 \
         || { cat "$JOURNAL/composer.log" >&2; echec "composer install a échoué sous PHP 8.4"; }
-fi
 
 podman run --rm --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}" "${ENV[@]}" \
     -w /app "$IMAGE_PHP" php tools/installer.php "$BASE" \
@@ -139,7 +148,7 @@ podman run --rm --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}"
 grep -q 'Installation de « '"$BASE"' » : 37 tables' "$JOURNAL/installation.log" \
     || { cat "$JOURNAL/installation.log" >&2; echec "le bilan d'installation ne nomme pas les 37 tables"; }
 
-echo "== 4/5 connexion et dépôt par HTTP"
+echo "== 4/6 connexion et dépôt par HTTP"
 podman run -d --name "$WEB" --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}" "${ENV[@]}" \
     -w /app -p 127.0.0.1::8080 "$IMAGE_PHP" \
     php -S 0.0.0.0:8080 -t public public/index.php >/dev/null 2>&1 \
@@ -180,12 +189,15 @@ CODE=$(curl -sS -b "$JAR" -c "$JAR" -D "$JOURNAL/depot.entetes" -o /dev/null \
 [ "$CODE" = "303" ] || echec "dépôt refusé (HTTP $CODE)"
 grep -qi '^Location: /deposer?recu=1' "$JOURNAL/depot.entetes" || echec "le dépôt n'a pas été accepté (recu=1 absent)"
 
-echo "== 5/5 contrôle en base"
+echo "== 5/6 contrôle en base"
 TABLES=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")
 COMPTES=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM $BASE.comptes")
 TRAVAUX=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM $BASE.ingestion_travaux")
 [ "$TABLES" = "37" ] || echec "37 tables attendues, $TABLES trouvées"
 [ "$COMPTES" -ge 1 ] || echec "aucun compte admin après installation"
 [ "$TRAVAUX" -ge 1 ] || echec "aucun travail d'ingestion après le dépôt"
+
+echo "== 6/6 chaîne documentaire en production"
+podman exec "$WEB" python3 tools/chaine-vierge.py "$ADMIN" "$MOTDEPASSE" || echec "chaîne documentaire (voir maillon ci-dessus)"
 
 echo "INSTALLATION VIERGE : OK — PHP 8.4, MariaDB 10.11, $TABLES tables, $COMPTES compte, $TRAVAUX travail, connexion et dépôt réels."
