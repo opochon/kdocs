@@ -44,11 +44,10 @@ if (racine) {
     return null;
   };
 
-  // Le résumé porte l'état du contrôle, comme la ligne compacte de l'ancien écran mobile.
-  const resume = $('[data-testid="resume-proposition"]');
-  if (resume && !/à contrôler/i.test(resume.textContent || '')) {
-    resume.textContent = (resume.textContent || '').trim() + ' · à contrôler';
-  }
+  const filtres = $('.kg-atraiter-filtres');
+  filtres?.addEventListener('click', () => {
+    filtres.setAttribute('aria-expanded', String(filtres.getAttribute('aria-expanded') !== 'true'));
+  });
 
   // Geste conservé de l'écran historique : « Corriger » ramène au premier champ de la proposition.
   const formulaireValidation = $('[data-testid="formulaire-validation"]');
@@ -62,13 +61,13 @@ if (racine) {
       // Constat 8 : « Corriger » amenait au TYPE et le volet défilait jusqu'en bas, cachant
       // « Valider ». On ouvre directement le premier champ qui BLOQUE la validation, sans perdre
       // les boutons (rendus collants juste après).
-      const incomplet = premierChampManquant(formulaireValidation);
+      const incomplet = premierChampManquant(formulaireValidation) || $('[data-testid="champ-type"]');
       if (incomplet instanceof HTMLElement) {
         incomplet.focus({ preventScroll: false });
         incomplet.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
     });
-    formulaireValidation.prepend(corriger);
+    formulaireValidation.querySelector('h2')?.after(corriger);
 
     // Validation en FRANÇAIS, jamais la bulle native du navigateur : on nomme le champ qui manque,
     // on l'ouvre et on laisse l'utilisateur cocher l'exception quand elle existe.

@@ -348,7 +348,9 @@ class Visionneuse {
     const disponible = Math.max(120, this.zone.clientWidth - rembourrage);
     const echelle = (disponible / base.width) * this.echelle;
     const viewport = page.getViewport({ scale: echelle, rotation: this.rotation });
-    const densite = Math.min(2, window.devicePixelRatio || 1);
+    // Dans un volet étroit, suréchantillonner les petits caractères des scans à taille ajustée.
+    const renduFin = this.racine.closest('[data-rendu-fin]') && viewport.width < 800;
+    const densite = renduFin ? 2 : Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.floor(viewport.width * densite);
     canvas.height = Math.floor(viewport.height * densite);
     canvas.style.width = `${Math.floor(viewport.width)}px`;
