@@ -351,6 +351,30 @@ final class RangementTest extends TestCase
             $this->pdo->query('SELECT chemin_relatif FROM documents WHERE id = ' . $id)->fetchColumn());
     }
 
+    public function testEchecArchivageRetablitLeFichierEtSonIndex(): void
+    {
+        $ancien = '%PDF-1.4 version un';
+        $nouveau = '%PDF-1.4 version deux';
+        $id = $this->depot->deposer($this->pieceADeposer('original.pdf', $ancien), ['titre' => 'Original']);
+        $avant = $this->depot->fiche($id);
+        $courant = $this->racine . '/fonds/' . $avant['chemin_relatif'];
+        // Seule la publication de v2 échoue, après le remplacement et la mise à jour SQL.
+        $archive = Fichiers::dossierVersions($courant) . '/v002_' . substr(hash('sha256', $nouveau), 0, 8) . '.pdf';
+        self::assertTrue(mkdir($archive));
+
+        try {
+            $this->depot->remplacerContenu($id, $this->pieceADeposer('suite.pdf', $nouveau), 'recette');
+            self::fail('La publication de v2 aurait dû échouer');
+        } catch (\RuntimeException $e) {
+            self::assertSame("version : publication impossible de $archive", $e->getMessage());
+        }
+
+        self::assertSame($ancien, file_get_contents($courant));
+        $apres = $this->depot->fiche($id);
+        self::assertSame($avant['empreinte'], $apres['empreinte']);
+        self::assertSame($avant['taille'], $apres['taille']);
+    }
+
     public function testNouvelleVersionConserveLaPrecedenteEtIndexeLeNouveauContenu(): void
     {
         $source = $this->pieceADeposer('version-1.pdf', '%PDF-1.4 version un');

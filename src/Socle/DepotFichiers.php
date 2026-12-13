@@ -543,7 +543,8 @@ final class DepotFichiers implements Depot
                 throw new \RuntimeException("nouvelle version : l'objet $idDocument n'a aucune pièce principale");
             }
             $absolu = $principal;
-        }        if (class_exists(\Ged\Archivage\Garde::class)) {
+        }
+        if (class_exists(\Ged\Archivage\Garde::class)) {
             \Ged\Archivage\Garde::interdireMutation($absolu, 'nouvelle version', $idDocument);
         }
         $mimeActuel = Fichiers::mime($absolu);
@@ -551,32 +552,57 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("nouvelle version : le type du fichier doit rester $mimeActuel");
         }
 
-        $empreinteActuelle = Fichiers::empreinte($absolu);
-        $existe = $this->db->createCommand('SELECT 1 FROM document_versions WHERE document_id = ? AND empreinte = ? LIMIT 1',
-            [1 => $idDocument, $empreinteActuelle])->queryScalar();
-        if ($existe === false || $existe === null) {
-            $this->archiverVersion($idDocument, $absolu, $empreinteActuelle, (int) filesize($absolu), $auteur);
-        }
+        // Les deux copies restent sur le même volume pour une publication et un retour atomiques.
+        $temporaire = dirname($absolu) . '/.v-' . bin2hex(random_bytes(12)) . '.tmp';
+        $sauvegarde = $temporaire . '.ancien.tmp';
+        $remplace = false;
+        $this->pdo->beginTransaction();
+        try {
+            $this->db->createCommand('SELECT id FROM documents WHERE id = ? FOR UPDATE',
+                [1 => $idDocument])->queryScalar();
+            $empreinteActuelle = Fichiers::empreinte($absolu);
+            $existe = $this->db->createCommand('SELECT 1 FROM document_versions WHERE document_id = ? AND empreinte = ? LIMIT 1',
+                [1 => $idDocument, $empreinteActuelle])->queryScalar();
+            if ($existe === false || $existe === null) {
+                $this->archiverVersion($idDocument, $absolu, $empreinteActuelle, (int) filesize($absolu), $auteur);
+            }
 
-        // La copie temporaire reste dans le même dossier : aucune version partiellement écrite n'est exposée.
-        $temporaire = dirname($absolu) . '/.' . basename($absolu) . '.v-' . bin2hex(random_bytes(6)) . '.tmp';
-        if (!copy($nouveauFichier, $temporaire)) {
-            throw new \RuntimeException('nouvelle version : copie temporaire impossible');
+            if (!copy($absolu, $sauvegarde) || Fichiers::empreinte($sauvegarde) !== $empreinteActuelle) {
+                throw new \RuntimeException('nouvelle version : sauvegarde du contenu précédent impossible');
+            }
+            if (!copy($nouveauFichier, $temporaire)) {
+                throw new \RuntimeException('nouvelle version : copie temporaire impossible');
+            }
+            if (!rename($temporaire, $absolu)) {
+                throw new \RuntimeException('nouvelle version : remplacement du fichier impossible');
+            }
+            $remplace = true;
+            $empreinte = Fichiers::empreinte($absolu);
+            $taille = (int) filesize($absolu);
+            $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?',
+                [1 => $empreinte, $taille, Fichiers::mime($absolu), $idDocument])->execute();
+            $numero = $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
+            $this->pdo->commit();
+        } catch (\Throwable $erreur) {
+            try {
+                if ($remplace && !@rename($sauvegarde, $absolu)) {
+                    throw new \RuntimeException("nouvelle version : restauration impossible, copie conservée dans $sauvegarde", 0, $erreur);
+                }
+            } finally {
+                if (!$remplace) {
+                    @unlink($temporaire);
+                    @unlink($sauvegarde);
+                }
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            }
+            throw $erreur;
         }
-        if (!rename($temporaire, $absolu)) {
-            @unlink($temporaire);
-            throw new \RuntimeException('nouvelle version : remplacement du fichier impossible');
-        }
-        $empreinte = Fichiers::empreinte($absolu);
-        $taille = (int) filesize($absolu);
-        $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?',
-            [1 => $empreinte, $taille, Fichiers::mime($absolu), $idDocument])->execute();
-        // Lot v5-apercu-office : une NOUVELLE version doit avoir son propre aperçu. Aucune conversion
-        // dans cette requête : la demande entre dans la file, la tâche `apercus` (ou « Lancer » dans
-        // Application) la traite hors requête. L'ancien cache par identifiant ne peut plus correspondre.
+        @unlink($sauvegarde);
         $this->demanderApercu($idDocument);
 
-        return $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
+        return $numero;
     }
 
     /** Inscrit une conversion d'aperçu dans la file, sans jamais faire échouer le remplacement de contenu. */
