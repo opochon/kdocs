@@ -152,6 +152,7 @@
   const formulaireFiltres = document.querySelector('[data-testid="formulaire-filtres"]');
   if (boutonFiltres && formulaireFiltres) {
     if (window.matchMedia('(max-width: 768px)').matches) formulaireFiltres.hidden = true;
+    boutonFiltres.setAttribute('aria-expanded', formulaireFiltres.hidden ? 'false' : 'true');
     boutonFiltres.addEventListener('click', () => {
       formulaireFiltres.hidden = !formulaireFiltres.hidden;
       boutonFiltres.setAttribute('aria-expanded', formulaireFiltres.hidden ? 'false' : 'true');
