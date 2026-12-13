@@ -24,14 +24,6 @@
   };
   const liens = lireJson('[data-maquette-liens]', 'data-maquette-liens');
 
-  // Les puces de filtre gardent les classes de l'écran historique (mesure tactile mobile).
-  const premierChip = document.querySelector('.k-chip');
-  if (premierChip && premierChip.parentElement) {
-    premierChip.parentElement.classList.add('recherche-filtres');
-    for (const puce of premierChip.parentElement.querySelectorAll('.k-chip')) {
-      puce.classList.add('recherche-puce');
-    }
-  }
   const meta = lireJson('[data-maquette-recherche]', 'data-maquette-recherche');
   const url = () => new URL(location.href);
 
@@ -142,75 +134,44 @@
     else ligne.prepend(media);
   };
 
-  // ---- Barre de recherche : terme et compteur réels --------------------------
-  const champ = document.querySelector('input[aria-label="Rechercher"]');
-  if (champ) champ.dataset.testid = 'recherche-champ';
-  const barreRecherche = champ ? champ.closest('label') : null;
-  const jeuDeFiltres = document.getElementById('options-recherche');
-  // Mobile (V2-10b) : les filtres sont repliés derrière « Filtres » ; le bouton les ouvre.
-  const boutonFiltres = document.querySelector('[data-testid="action-filtres"]');
-  const formulaireFiltres = document.querySelector('[data-testid="formulaire-filtres"]');
-  if (boutonFiltres && formulaireFiltres) {
-    if (window.matchMedia('(max-width: 768px)').matches) formulaireFiltres.hidden = true;
-    boutonFiltres.setAttribute('aria-expanded', formulaireFiltres.hidden ? 'false' : 'true');
-    boutonFiltres.addEventListener('click', () => {
-      formulaireFiltres.hidden = !formulaireFiltres.hidden;
-      boutonFiltres.setAttribute('aria-expanded', formulaireFiltres.hidden ? 'false' : 'true');
-    });
-  }
-  // Volet « Filtrer » de la recherche : le conteneur des facettes, repère historique.
-  // Une liste de « documents semblables » n'applique AUCUN filtre de recherche : les puces
-  // seraient des contrôles sans effet, donc elles ne sont pas montrées (défaut relevé à la
-  // reprise des oracles d'écran).
-  if (jeuDeFiltres) {
-    if (meta.semblable) {
-      jeuDeFiltres.hidden = true;
-      jeuDeFiltres.previousElementSibling.hidden = true;
-    } else {
-      jeuDeFiltres.dataset.testid = 'filtres';
-    }
-  }
-  if (champ && barreRecherche && !document.querySelector('[data-testid="action-rechercher"]')) {
-    const lancer = document.createElement('button');
-    lancer.type = 'button';
-    lancer.dataset.testid = 'action-rechercher';
-    lancer.dataset.action = 'rechercher';
-    lancer.textContent = 'Rechercher';
-    lancer.style.cssText = 'height:30px;padding:0 10px;border:0;border-radius:4px;'
-      + 'background:#0f6cbd;color:#fff;font:inherit;cursor:pointer';
-    lancer.addEventListener('click', () => {
-      const cible = url();
-      const valeur = (champ.value || '').trim();
-      if (valeur === '') cible.searchParams.delete('q');
-      else cible.searchParams.set('q', valeur);
-      cible.searchParams.delete('semblable');
-      location.assign(cible.toString());
-    });
-    barreRecherche.appendChild(lancer);
-  }
-  if (champ && typeof meta.q === 'string') champ.value = meta.q;
-
-  if (champ) {
-    const label = champ.closest('label');
-    const compte = label ? label.querySelector('span:last-of-type') : null;
-    if (compte) {
-      compte.dataset.testid = 'recherche-compte';
-      const total = Number(meta.total || 0);
-      const duree = String(meta.duree || '0,00');
-      compte.textContent = meta.semblable
-        ? `${total} document${total > 1 ? 's' : ''} semblable${total > 1 ? 's' : ''} · ${duree} s`
-        : `${total} résultat${total > 1 ? 's' : ''} · ${duree} s`;
-    }
-    champ.addEventListener('keydown', (evenement) => {
-      if (evenement.key !== 'Enter') return;
+  // La recherche de l’en-tête conserve les critères et le tri de la liste.
+  const champ = document.querySelector('[data-testid="recherche-globale-champ"]');
+  const formulaireFiltres = document.getElementById('formulaire-filtres');
+  for (const formulaire of [champ.form, formulaireFiltres]) {
+    formulaire.addEventListener('submit', (evenement) => {
       evenement.preventDefault();
       const cible = url();
-      const valeur = (champ.value || '').trim();
-      if (valeur === '') cible.searchParams.delete('q');
-      else cible.searchParams.set('q', valeur);
+      const terme = champ.value.trim();
+      if (terme) cible.searchParams.set('q', terme);
+      else cible.searchParams.delete('q');
       cible.searchParams.delete('semblable');
+      if (formulaire === formulaireFiltres) {
+        const type = formulaire.elements.namedItem('type').value;
+        if (type) cible.searchParams.set('type', type);
+        else cible.searchParams.delete('type');
+      }
       location.assign(cible.toString());
     });
+  }
+  const boutonFiltres = document.querySelector('[data-testid="action-filtres"]');
+  const panneau = document.getElementById('panneau-filtres');
+  const mobile = matchMedia('(max-width: 900px)');
+  const afficherFiltres = (ouvert) => {
+    panneau.hidden = !ouvert;
+    boutonFiltres.setAttribute('aria-expanded', String(ouvert));
+  };
+  if (meta.semblable) {
+    afficherFiltres(false);
+    boutonFiltres.hidden = true;
+    const total = Number(meta.total || 0);
+    const pluriel = total > 1 ? 's' : '';
+    document.querySelector('[data-testid="recherche-compte"]').textContent =
+      `${total} document${pluriel} semblable${pluriel}`;
+  } else {
+    panneau.dataset.testid = 'filtres';
+    afficherFiltres(!mobile.matches);
+    mobile.addEventListener('change', () => afficherFiltres(!mobile.matches));
+    boutonFiltres.addEventListener('click', () => afficherFiltres(panneau.hidden));
   }
 
   // ---- Lignes de résultat ----------------------------------------------------
@@ -248,7 +209,7 @@
     const id = trouve ? Number(trouve[1]) : liens[titre];
     if (id === undefined) continue;
     ancre.setAttribute('href', `/documents/${id}`);
-    const ligne = ancre.closest('.kg-resultat') || ancre.closest('div');
+    const ligne = ancre.closest('.kg-resultat');
     if (!ligne) continue;
     ligne.dataset.testid = `resultat-${id}`;
     // Lot v5-chirurgie-1 : remplace le rectangle de papier vide par la miniature réelle
@@ -263,30 +224,16 @@
       extrait.classList.add('resultat-extrait');
       if (!(extrait.textContent || '').includes(titre)) extrait.dataset.testid = `extraits-${id}`;
     }
-    const metaLigne = [...ligne.querySelectorAll('span')]
-      .filter((s) => (s.textContent || '').includes('·') && s.querySelector('span'))
-      .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length)[0];
-    if (metaLigne) metaLigne.classList.add('resultat-meta');
-    lignes.push({ id, ligne, titre });
-
-    // Chemin du DOSSIER (jamais le nom du fichier) et colonne « Type » cliquable.
-    const contenu = ligne.children[1] || null;
-    if (contenu) {
-      const morceaux = [...contenu.querySelectorAll('span')];
-      const chemin = morceaux[0] || null;
-      if (chemin) {
-        chemin.dataset.testid = `recherche-chemin-${id}`;
-        chemin.dataset.colonne = 'type';
-        lignes[lignes.length - 1].chemin = (chemin.textContent || '').trim();
-      }
-      if (chemin) {
-        chemin.style.cursor = 'pointer';
-        chemin.addEventListener('click', (evenement) => {
-          evenement.stopPropagation();
-          selectionnerResultat(id, titre);
-        });
-      }
-    }
+    const metaLigne = ligne.querySelector('.resultat-meta');
+    const chemin = metaLigne.querySelector('[data-chemin-resultat]').textContent.trim();
+    lignes.push({ id, ligne, titre, chemin });
+    metaLigne.dataset.testid = `recherche-chemin-${id}`;
+    metaLigne.dataset.colonne = 'type';
+    metaLigne.title = chemin;
+    metaLigne.addEventListener('click', (evenement) => {
+      evenement.stopPropagation();
+      selectionnerResultat(id, titre);
+    });
     // Case de sélection conservée mais masquée (c'est la ligne qui sélectionne).
     if (!ligne.querySelector(`[data-testid="coche-resultat-${id}"]`)) {
       const coche = document.createElement('input');
@@ -383,43 +330,37 @@
   const premierResultat = lignes.length > 0 ? lignes[0] : null;
   if (voletApercu) {
     voletApercu.dataset.testid = 'recherche-apercu';
-    const entete = voletApercu.firstElementChild;
+    const entete = premierResultat && voletApercu.firstElementChild;
     if (entete) {
       const titre = entete.querySelector('span');
       if (titre) {
-        titre.textContent = premierResultat ? premierResultat.titre : 'Aucun résultat';
+        titre.textContent = premierResultat.titre;
         titre.dataset.testid = 'details-recherche-titre';
       }
-      const occurrences = entete.querySelectorAll('span')[1];
-      if (occurrences) occurrences.textContent = '';
       const chemin = document.createElement('span');
       chemin.dataset.testid = 'details-recherche-chemin';
       // Le chemin du dossier est relu en séparateurs `/` (le libellé de liste porte des chevrons).
-      chemin.textContent = premierResultat
-        ? String(premierResultat.chemin || '').replace(/ › /g, '/').replace(/^Documents\//, '')
-        : '';
-      chemin.style.cssText = 'font-size:12px;color:#616161';
+      chemin.title = premierResultat.chemin.replace(/ › /g, '/').replace(/^Documents\//, '');
+      chemin.textContent = chemin.title.replaceAll('_', ' ');
       entete.appendChild(chemin);
       // Gestes réels du volet : ouvrir la fiche du premier résultat et télécharger son fichier.
       const actions = document.createElement('span');
       actions.className = 'kg-d-flex kg-gap-6px kg-ml-auto';
-      if (premierResultat) {
-        const ouvrir = document.createElement('a');
-        ouvrir.className = 'k-btn kg-h-26px kg-deco-none';
-        ouvrir.href = `/documents/${premierResultat.id}`;
-        ouvrir.textContent = 'Ouvrir';
-        ouvrir.dataset.testid = 'details-recherche-ouvrir';
-        const telecharger = document.createElement('a');
-        telecharger.className = 'k-btn kg-h-26px kg-deco-none';
-        telecharger.href = `/documents/${premierResultat.id}/fichier`;
-        telecharger.dataset.icone = 'telecharger';
-        telecharger.textContent = 'Télécharger';
-        telecharger.dataset.testid = 'details-recherche-telecharger';
-        actions.append(ouvrir, telecharger);
-      }
+      const ouvrir = document.createElement('a');
+      ouvrir.className = 'k-btn kg-h-26px kg-deco-none';
+      ouvrir.href = `/documents/${premierResultat.id}`;
+      ouvrir.textContent = 'Ouvrir';
+      ouvrir.dataset.testid = 'details-recherche-ouvrir';
+      const telecharger = document.createElement('a');
+      telecharger.className = 'k-btn kg-h-26px kg-deco-none';
+      telecharger.href = `/documents/${premierResultat.id}/fichier`;
+      telecharger.dataset.icone = 'telecharger';
+      telecharger.textContent = 'Télécharger';
+      telecharger.dataset.testid = 'details-recherche-telecharger';
+      actions.append(ouvrir, telecharger);
       entete.appendChild(actions);
     }
-    const zone = voletApercu.children[1];
+    const zone = premierResultat && voletApercu.lastElementChild;
     if (zone) {
       const extension = String(meta.extensions?.[String(premierResultat?.id)] || '').toLowerCase();
       const categorie = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff'].includes(extension)
@@ -442,8 +383,8 @@
       zone.style.justifyContent = 'stretch';
       // Aperçu monté seulement si le SERVEUR dit la pièce servable (meta.apercus) : un fichier
       // présent mais non résoluble reste un résultat cliquable, sans visionneuse en 404.
-      const apercuServable = premierResultat !== null ? meta.apercus?.[String(premierResultat.id)] !== false : false;
-      if (premierResultat !== null && categorie !== 'inconnu' && apercuServable) {
+      const apercuServable = meta.apercus?.[String(premierResultat.id)] !== false;
+      if (categorie !== 'inconnu' && apercuServable) {
         const racine = document.createElement('div');
         racine.className = 'visionneuse doc recherche-apercu-visionneuse';
         racine.dataset.testid = 'recherche-apercu-visionneuse';
@@ -463,7 +404,7 @@
         chargement.dataset.testid = 'visionneuse-chargement';
         chargement.textContent = 'Chargement de l’aperçu…';
         pages.appendChild(chargement);
-        racine.appendChild(pages);
+        racine.append(document.getElementById('outils-apercu').content.cloneNode(true), pages);
         zone.replaceChildren(racine);
         // Repères historiques (même miniature réelle, non affichée deux fois).
         if (meta.miniatures && meta.miniatures[String(premierResultat.id)] === true) {
@@ -480,12 +421,10 @@
           repere.dataset.testid = 'details-recherche-miniature';
           zone.appendChild(repere);
         }
-      } else if (premierResultat !== null) {
+      } else {
         message(categorie === 'inconnu' && extension
           ? 'Aperçu indisponible pour ce fichier ' + extension.toUpperCase() + '. Téléchargez-le pour le consulter.'
           : 'Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
-      } else {
-        message('Aucun document à prévisualiser.', 'recherche-apercu-vide');
       }
     }
   }
@@ -577,7 +516,7 @@
     ['Étiquettes', 'etiquette'],
     ['Statut', 'statut'],
   ];
-  for (const bouton of document.querySelectorAll('button')) {
+  for (const bouton of document.querySelectorAll('.recherche-commandes button')) {
     if (bouton.dataset.action) continue;
     const texte = (bouton.textContent || '').trim();
     const trouve = filtres.find(([libelle]) => texte.startsWith(libelle));
@@ -598,6 +537,8 @@
     if (/^(Pertinence|Date|Titre) ▾$/.test(texte)) {
       bouton.dataset.action = 'tri-recherche';
       bouton.dataset.testid = 'recherche-tri';
+      const tri = url().searchParams.get('tri');
+      if (tri === 'titre' || tri === 'date') bouton.textContent = tri === 'titre' ? 'Titre ▾' : 'Date ▾';
       bouton.addEventListener('click', () => {
         menu(bouton, (boite) => {
           for (const tri of ['pertinence', 'date', 'titre']) {
@@ -649,14 +590,33 @@
     }
   }
 
-  // Aperçu : le bouton « ↓ » de la colonne de droite télécharge le premier résultat.
-  const premier = lignes.length > 0 ? lignes[0].id : 0;
-  if (premier > 0) {
-    for (const bouton of document.querySelectorAll('button')) {
-      if ((bouton.textContent || '').trim() !== '↓') continue;
-      bouton.dataset.action = 'telecharger-resultat';
-      bouton.addEventListener('click', () => location.assign(`/documents/${premier}/fichier`));
-    }
+  const nombreFiltres = panneau.querySelectorAll('[data-testid$="-actif"]').length;
+  if (nombreFiltres) boutonFiltres.textContent = `Filtres (${nombreFiltres})`;
+
+  // La largeur est bornée par le CSS pour conserver une liste lisible.
+  if (voletApercu && premierResultat) {
+    const separateur = document.createElement('div');
+    separateur.className = 'recherche-separateur';
+    separateur.tabIndex = 0;
+    separateur.setAttribute('role', 'separator');
+    separateur.setAttribute('aria-label', 'Largeur de l’aperçu');
+    separateur.setAttribute('aria-orientation', 'vertical');
+    voletApercu.before(separateur);
+    const redimensionner = (largeur) => {
+      const pourcentage = largeur / voletApercu.parentElement.clientWidth * 100;
+      voletApercu.style.width = `${pourcentage}%`;
+    };
+    separateur.addEventListener('pointerdown', (e) => separateur.setPointerCapture(e.pointerId));
+    separateur.addEventListener('pointermove', (e) => {
+      if (separateur.hasPointerCapture(e.pointerId)) {
+        redimensionner(voletApercu.getBoundingClientRect().right - e.clientX);
+      }
+    });
+    separateur.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      redimensionner(voletApercu.offsetWidth + (e.key === 'ArrowLeft' ? 32 : -32));
+    });
   }
 
   // ---- Filet de sécurité : aucun bouton visible sans mécanisme ----------------

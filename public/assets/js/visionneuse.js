@@ -146,7 +146,9 @@ class Visionneuse {
       this.suivante = this.paginationFiche.querySelector('[data-action="page-suivante"]');
       this.precedente.addEventListener('click', () => this.allerPage(this.pageCourante - 1));
       this.suivante.addEventListener('click', () => this.allerPage(this.pageCourante + 1));
-      // Un lien direct vers un onglet peut masquer la visionneuse au premier rendu.
+    }
+    if (this.categorie === 'pdf' && (this.paginationFiche || this.racine.closest('.kg-recherche-apercu'))) {
+      // Onglet masqué au premier rendu ou volet de recherche redimensionné.
       let largeur = this.zone.clientWidth;
       new ResizeObserver(() => {
         if (!this.zone.clientWidth || largeur === this.zone.clientWidth) return;

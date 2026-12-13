@@ -9,9 +9,13 @@
   </div>
 
   <form class="kg-header__search" method="get" action="/recherche" role="search" data-testid="recherche-globale">
-    <label>
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
-      <input aria-label="Rechercher dans tous les documents" placeholder="Rechercher"
+    {% set loupe %}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>{% endset %}
+    {% if requete is defined %}
+      <button type="submit" class="recherche-lancer" aria-label="Rechercher" data-testid="action-rechercher">{{ loupe }}</button>
+    {% endif %}
+    <label{% if requete is defined %} data-testid="recherche-champ"{% endif %}>
+      {% if requete is not defined %}{{ loupe }}{% endif %}
+      <input aria-label="Rechercher dans tous les documents"{% if requete is defined %} value="{{ requete }}"{% endif %} placeholder="Rechercher"
              data-invite-courte="Rechercher" name="q" data-testid="recherche-globale-champ" autocomplete="off"
              aria-keyshortcuts="Control+k Meta+k">
       <span class="kg-header__kbd" aria-hidden="true">Ctrl K</span>
