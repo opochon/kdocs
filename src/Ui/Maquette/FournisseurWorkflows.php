@@ -161,6 +161,10 @@ final class FournisseurWorkflows implements Fournisseur
                     'transitions' => array_map(static fn (array $t): array => [
                         'de' => (string) ($t['de'] ?? ''),
                         'vers' => (string) ($t['vers'] ?? ''),
+                        // Libellés lisibles pour l'affichage : le code technique reste dans le
+                        // data-testid du diagramme, jamais dans le texte montré au lecteur.
+                        'de_lisible' => self::libelleEtat($etats, (string) ($t['de'] ?? '')),
+                        'vers_lisible' => self::libelleEtat($etats, (string) ($t['vers'] ?? '')),
                     ], $transitions),
                     'nom' => (string) $circuit['nom'],
                     'declencheur' => self::declencheur($circuit),

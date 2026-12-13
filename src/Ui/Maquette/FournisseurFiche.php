@@ -219,8 +219,23 @@ final class FournisseurFiche implements Fournisseur
             ];
         }
 
+        $versionCourante = '';
+        foreach ((array) ($document['versions'] ?? []) as $version) {
+            if (is_array($version) && (string) ($version['n'] ?? '') !== '' && (string) $version['n'] !== 'copie') {
+                $versionCourante = (string) $version['n'];
+                break;
+            }
+        }
+        $jusquA = (string) ($extraction['jusqu_a'] ?? '');
+        $heureExtraction = '';
+        if ($jusquA !== '') {
+            $instant = strtotime($jusquA);
+            $heureExtraction = $instant !== false ? date('H:i', $instant) : $jusquA;
+        }
+
         return [
             'titre' => (string) ($document['titre'] ?? ''),
+            'version_courante' => $versionCourante,
             'type' => (string) ($document['type'] ?? ''),
             'date' => self::dateCourte($date),
             'emetteur' => (string) ($document['emetteur'] ?? ''),
@@ -243,6 +258,7 @@ final class FournisseurFiche implements Fournisseur
                 'active' => ($extraction['active'] ?? false) === true,
                 'par' => (string) ($extraction['par'] ?? ''),
                 'jusqu_a' => (string) ($extraction['jusqu_a'] ?? ''),
+                'jusqu_a_heure' => $heureExtraction,
             ],
             'liens' => $liens,
             'notes' => $notes,

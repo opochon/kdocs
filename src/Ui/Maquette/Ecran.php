@@ -101,12 +101,6 @@ final class Ecran
     /** Requête du rendu en cours : l'onglet actif d'un écran à onglets vient de la query string. */
     private ?Requete $requeteCourante = null;
 
-    /** @var array<string, list<string>> Chaînes de repli d'un écran, lues une fois. */
-    private array $chainesDeRepli = [];
-
-    /** @var list<string>|null Textes de démonstration du composant Piece, extraits une fois. */
-    private ?array $textesPieceFactice = null;
-
     /** Vrai pendant le rendu d'un écran dont le Registre porte un fournisseur. */
     private bool $sansRepli = false;
 
@@ -159,6 +153,9 @@ final class Ecran
         // Une liste de classes est rendue telle quelle ; une ancienne déclaration CSS
         // (valeurs de mesure) est traduite en classes utilitaires existantes.
         $this->twig->addFilter(new TwigFilter('classes', static fn (?string $valeur): string => Classes::depuisStyle($valeur)));
+        // Une clé technique (statut, état de circuit…) s'affiche par son libellé français,
+        // jamais par son code interne : même table que les autres moteurs de rendu.
+        $this->twig->addFilter(new TwigFilter('libelle', static fn (?string $cle): string => \Ged\Ui\Libelles::pour($cle)));
     }
 
     public static function depuisRacine(?string $racine = null): self
@@ -185,7 +182,10 @@ final class Ecran
         if ($echelle <= 0) {
             $echelle = 1.0;
         }
-        $brut = preg_replace('/\s*CHF\s*/', '', (string) ($props['montant'] ?? '0.00')) ?? '0.00';
+        $brut = trim(str_replace(['CHF', "\u{00A0}"], ['', ' '], (string) ($props['montant'] ?? '0.00')));
+        if ($brut === '') {
+            $brut = '0.00';
+        }
         $montant = (float) str_replace(' ', '', $brut);
         $ht = $montant / 1.081;
         $format = static fn (float $valeur): string => number_format($valeur, 2, '.', ' ');
@@ -284,39 +284,15 @@ final class Ecran
             if (!isset($contexte['_inc']) || !is_array($contexte['_inc'])) {
                 $contexte['_inc'] = $this->inclusions($nom, $requete, $valeurs, $apercu);
             }
-            $html = $this->twig->render('pages/' . $nom . '.twig', $contexte);
-            if ($this->sansRepli) {
-                // Lot v5-zero-maquette-2 : les valeurs réelles calculées par le fournisseur
-                // (compte sélectionné, pastilles système, période, compteurs) sont posées AVANT
-                // le garde-fou, pour que les données réelles ne soient jamais prises pour des
-                // chaînes de la maquette.
-                $html = $this->appliquerDonneesReelles($html, $nom, $contexte);
-                // Garde-fou v5-zero-factice : avec un fournisseur, aucune valeur de repli de la
-                // maquette ne doit rester dans le rendu. Une clé absente vaut vide ; les textes
-                // de démonstration du composant Piece (fausse pièce) sont retirés aussi.
-                $html = $this->sansDonneesDeMaquette($html, $nom, $contexte);
-                // Aucun code de statut interne ne doit atteindre un texte affiché.
-                $html = $this->neutraliserCodesStatut($html);
-                // Lot v5-e2e-4 : la puce de filtre Type du gabarit de la maquette est un CONTRÔLE, pas
-                // une donnée de maquette. Elle est posée APRÈS le garde-fou (qui la réduisait à
-                // « — ») avec la valeur réelle de la requête ; un filtre vide retire la puce.
-                if ($nom === 'Recherche' && $requete !== null) {
-                    $html = $this->appliquerRecherche($html, $requete->getQueryParams());
-                }
+            // Le libellé d'ouverture de la fiche (Word/Excel/PDF) vient de l'aperçu calculé par
+            // la route : il entre dans `_meta`, donc le gabarit le rend directement.
+            if (is_array($apercu['ouverture'] ?? null)) {
+                $contexte['_meta'] = is_array($contexte['_meta'] ?? null) ? $contexte['_meta'] : [];
+                $contexte['_meta']['ouverture'] = $apercu['ouverture'];
             }
+            $html = $this->twig->render('pages/' . $nom . '.twig', $contexte);
         } finally {
             $this->sansRepli = $precedent;
-        }
-        // Lot v5-destruction : l'onglet « À détruire » garde le cadre maquette (même en-tête, même
-        // rail) et remplace seulement la zone filtres + liste + volet par la composition Bootstrap
-        // du partiel. Aucun gabarit n'est retouché à la main.
-        if ($nom === 'Archives' && is_array($valeurs['_meta']['destruction_donnees'] ?? null)) {
-            $html = $this->remplacerArchivesParDestruction($html, $valeurs['_meta']['destruction_donnees']);
-        }
-        // Le libellé d'ouverture de la Fiche est posé dès le rendu SERVEUR, sans attendre
-        // fiche-maquette.js. Un PDF n'affiche donc jamais « Ouvrir dans Word ».
-        if ($nom === 'Fiche' && is_array($apercu['ouverture'] ?? null)) {
-            $html = $this->appliquerOuverture($html, $apercu['ouverture'], $valeurs);
         }
 
         return $html;
@@ -434,70 +410,64 @@ final class Ecran
     {
         // Le cadre (thème, notifications, dépôt global, partage, dialogues) est chargé par
         // `Cadre::pied`. Ici, seulement les comportements de l'écran : aucune dépendance Bootstrap.
-        $liste = '<script src="/assets/js/ui/liste-volet-exploitation.js"></script>';
+        // Chaque balise porte l'empreinte de son fichier (`Assets`), sans réécriture du HTML rendu.
+        $s = fn (string $chemin): string => '<script src="' . $this->asset($chemin) . '"></script>';
+        $m = fn (string $chemin): string => '<script src="' . $this->asset($chemin) . '" type="module"></script>';
+        $liste = $s('/assets/js/ui/liste-volet-exploitation.js');
 
-        $html = match ($nom) {
+        return match ($nom) {
             'Journaux' => $liste,
             'Corbeille' => $liste
-                . '<script src="/assets/js/ui/corbeille-maquette.js"></script>'
-                . '<script src="/assets/js/ui/corbeille.js"></script>',
+                . $s('/assets/js/ui/corbeille-maquette.js')
+                . $s('/assets/js/ui/corbeille.js'),
             // Lot v5-visionneuse-reelle : la même visionneuse que Ged\Apercu rend le fichier
             // réel dans le volet (aucune pièce factice). Les gestes d'écran restent chargés
             // avant le module, qui initialise tous les `[data-visionneuse]`.
-            'Main' => '<script src="/assets/js/ui/main-maquette.js"></script>'
+            'Main' => $s('/assets/js/ui/main-maquette.js')
                 // L'aiguilleur AVANT la visionneuse : une pièce non PDF est retirée du document
                 // avant que la visionneuse n'initialise ses [data-visionneuse] (aucun double rendu).
-                . '<script src="/assets/js/ui/apercu-documents.js" type="module"></script>'
-                . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'Conflit' => '<script src="/assets/js/ui/conflit-maquette.js"></script>',
-            'ATraiter' => '<script src="/assets/js/ui/atraiter-maquette.js"></script>'
-                . '<script src="/assets/js/ui/suggestion-regles.js"></script>'
-                . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'BilanImport' => '<script src="/assets/js/ui/bilan-import-maquette.js"></script>',
+                . $m('/assets/js/ui/apercu-documents.js')
+                . $m('/assets/js/visionneuse.js'),
+            'Conflit' => $s('/assets/js/ui/conflit-maquette.js'),
+            'ATraiter' => $s('/assets/js/ui/atraiter-maquette.js')
+                . $s('/assets/js/ui/suggestion-regles.js')
+                . $m('/assets/js/visionneuse.js'),
+            'BilanImport' => $s('/assets/js/ui/bilan-import-maquette.js'),
             // Lot v5-brancher-fiche : gestes des trois écrans (onglets, actions réelles) et
             // repères du cadre commun posés sur l'en-tête et le rail RÉELS de la maquette.
-            'Fiche' => '<script src="/assets/js/ui/fiche-maquette.js"></script>'
-                . '<script src="/assets/js/visionneuse.js" type="module"></script>',
+            'Fiche' => $s('/assets/js/ui/fiche-maquette.js')
+                . $m('/assets/js/visionneuse.js'),
             // Lot v5-chirurgie-1 : le volet d'aperçu rend la page entière avec la même
             // visionneuse que la fiche (le script d'écran pose le `[data-visionneuse]`).
-            'Recherche' => '<script src="/assets/js/ui/recherche-maquette.js"></script>'
-                . '<script src="/assets/js/visionneuse.js" type="module"></script>',
-            'Partages' => '<script src="/assets/js/ui/partages-maquette.js"></script>',
+            'Recherche' => $s('/assets/js/ui/recherche-maquette.js')
+                . $m('/assets/js/visionneuse.js'),
+            'Partages' => $s('/assets/js/ui/partages-maquette.js'),
             // Point 16 : la commande d'appairage du connecteur se copie en un clic.
-            'AppareilsRelies' => '<script src="/assets/js/ui/appareils-maquette.js"></script>',
+            'AppareilsRelies' => $s('/assets/js/ui/appareils-maquette.js'),
             // Lot v5-brancher-admin1 : chaque écran d'administration branche ses gestes
             // (filtres, onglets, volets, menus de ligne) dans SON script.
-            // NB (lot v5-e2e-recette) : `$commun` porte déjà Bootstrap et les modules du
-            // cadre commun ; le préfixe `$bootstrap` de la base v2 est donc inutile ici.
-            'Metadonnees' => '<script src="/assets/js/ui/metadonnees-maquette.js"></script>',
-            'Personnes' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
-            'DepotSurveille' => '<script src="/assets/js/ui/depot-maquette.js"></script>'
-                . '<script src="/assets/js/ui/depot-zone.js" type="module"></script>',
-            'Workflows' => '<script src="/assets/js/ui/workflows-maquette.js"></script>',
+            'Metadonnees' => $s('/assets/js/ui/metadonnees-maquette.js'),
+            'Personnes' => $s('/assets/js/ui/personnes-maquette.js'),
+            'DepotSurveille' => $s('/assets/js/ui/depot-maquette.js')
+                . $m('/assets/js/ui/depot-zone.js'),
+            'Workflows' => $s('/assets/js/ui/workflows-maquette.js'),
             // Lot v5-brancher-accueil2 : chaque écran d'accueil branche ses gestes dans SON script
             // (données réelles posées à l'écran, validation dans le widget, favoris, vues,
             // personnalisation des widgets).
-            'Accueil' => '<script src="/assets/js/ui/accueil-maquette.js"></script>',
-            'MonEspace' => '<script src="/assets/js/ui/monespace-maquette.js"></script>',
+            'Accueil' => $s('/assets/js/ui/accueil-maquette.js'),
+            'MonEspace' => $s('/assets/js/ui/monespace-maquette.js'),
             // Lot v5-brancher-reste : chaque dernier écran branche ses gestes dans SON script.
-            'Instantanes' => '<script src="/assets/js/ui/instantanes-maquette.js"></script>',
-            'Archives' => '<script src="/assets/js/ui/archives-maquette.js"></script>',
-            'Application' => '<script src="/assets/js/ui/application-maquette.js"></script>',
-            'Reglages' => '<script src="/assets/js/ui/reglages-maquette.js"></script>',
+            'Instantanes' => $s('/assets/js/ui/instantanes-maquette.js'),
+            'Archives' => $s('/assets/js/ui/archives-maquette.js'),
+            'Application' => $s('/assets/js/ui/application-maquette.js'),
+            'Reglages' => $s('/assets/js/ui/reglages-maquette.js'),
             // La matrice est la page de Personnes : elle garde ses gestes de ligne.
-            'MatricePermissions' => '<script src="/assets/js/ui/personnes-maquette.js"></script>',
-            'SourcesDistantes' => '<script src="/assets/js/ui/sources-maquette.js"></script>',
+            'MatricePermissions' => $s('/assets/js/ui/personnes-maquette.js'),
+            'SourcesDistantes' => $s('/assets/js/ui/sources-maquette.js'),
             // Tout écran branché sans comportement propre (Pieces, etc.) reste servi :
             // la bascule du lot ne doit jamais transformer une route en 500.
             default => '',
         };
-
-        // Toutes les ressources du cadre portent leur empreinte, comme le layout.
-        return (string) preg_replace_callback(
-            '/src="(\/assets\/[^"]+)"/',
-            fn (array $m): string => 'src="' . $this->asset($m[1]) . '"',
-            $html,
-        );
     }
 
     /**
@@ -639,818 +609,6 @@ final class Ecran
         ];
     }
 
-    /**
-     * Pose sur le HTML les valeurs RÉELLES des zones que le gabarit a figées
-     * (volet d'un compte, pastilles de plateforme, période, compteurs, archive
-     * sélectionnée, en-tête d'accueil, page de la visionneuse, volet de la fiche).
-     *
-     * Aucun gabarit n'est retouché : la substitution est locale à l'écran et
-     * s'appuie sur les valeurs que le fournisseur vient de calculer. Une donnée
-     * absente est écrite « — » ou « non configuré », jamais laissée à l'exemple.
-     *
-     * @param array<string, mixed> $contexte
-     */
-    private function appliquerDonneesReelles(string $html, string $nom, array $contexte): string
-    {
-        $meta = is_array($contexte['_meta'] ?? null) ? $contexte['_meta'] : [];
-        if ($nom === 'Personnes' && is_array($meta['detail'] ?? null)) {
-            $html = $this->remplacerPremierAside($html, $this->twig->render('partiels/personnes-volet.twig', [
-                'detail' => $meta['detail'],
-                'roles' => (array) ($meta['roles'] ?? []),
-            ]));
-        }
-        if ($nom === 'Instantanes') {
-            $html = $this->appliquerInstantanes($html, $meta);
-        }
-        if ($nom === 'Archives') {
-            $html = $this->appliquerArchives($html, $meta);
-        }
-        if ($nom === 'Partages') {
-            $html = $this->appliquerPartages($html, $meta);
-        }
-        if ($nom === 'Workflows') {
-            $html = $this->appliquerWorkflows($html, $contexte);
-        }
-        if ($nom === 'Metadonnees') {
-            $html = $this->appliquerMetadonnees($html, $contexte);
-        }
-        if ($nom === 'Accueil') {
-            $html = $this->appliquerAccueil($html, is_array($contexte['meta'] ?? null) ? $contexte['meta'] : []);
-        }
-        if ($nom === 'Fiche') {
-            $html = $this->appliquerFiche($html, $contexte);
-        }
-        if ($nom === 'DepotSurveille' && is_array($meta['source'] ?? null)) {
-            $html = $this->appliquerDepot($html, $meta);
-        }
-        if ($nom === 'Reglages') {
-            $html = $this->appliquerReglages($html, $meta);
-        }
-
-        return $html;
-    }
-
-    /** Remplace le premier `<aside>…</aside>` (volet de démonstration) par le volet réel. */
-    private function remplacerPremierAside(string $html, string $aside): string
-    {
-        return (string) preg_replace('/<aside\b[^>]*>.*?<\/aside>/s', $aside, $html, 1);
-    }
-
-    /**
-     * Remplace la zone « filtres + liste + volet » de l'écran Archives par l'onglet Destruction,
-     * rendu par un partiel Bootstrap. L'en-tête, le rail et les onglets restent ceux du cadre
-     * de la maquette ; seul le corps change. Si le motif attendu n'est pas trouvé, le HTML d'origine est
-     * rendu tel quel (pas de page blanche).
-     *
-     * @param array<string, mixed> $donnees
-     */
-    private function remplacerArchivesParDestruction(string $html, array $donnees): string
-    {
-        $contenu = $this->twig->render('partiels/archives-destruction.twig', $donnees);
-        $remplace = (string) preg_replace(
-            '/<div class="[^"]*" data-archives-corps>.*?(?=<\/main>)/s',
-            $contenu,
-            $html,
-            1,
-        );
-        if ($remplace === '') {
-            return $html;
-        }
-
-        // L'onglet « À détruire » est posé côté serveur (l'état actif ne dépend pas du JavaScript) :
-        // le premier onglet perd sa classe active, le quatrième porte `aria-current`.
-        $remplace = (string) preg_replace(
-            '/<button class="k-tab kg-actif"/',
-            '<button class="k-tab"',
-            $remplace,
-            1,
-        );
-        $remplace = (string) preg_replace(
-            '/(<div role="tablist"[^>]*>.*?)(<\/div>)/s',
-            '$1<a class="k-tab" href="/archives?onglet=destruction" data-testid="archives-onglet-destruction"'
-            . ' aria-current="page">À détruire</a>$2',
-            $remplace,
-            1,
-        );
-
-        return $remplace;
-    }
-
-    /** @param array<string, mixed> $meta */
-    private function appliquerInstantanes(string $html, array $meta): string
-    {
-        $pastilles = (array) ($meta['pastilles'] ?? []);
-        $html = (string) preg_replace(
-            '/<div class="[^"]*" data-pastilles>.*?<\/div>/s',
-            '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px kg-fs-13px" data-pastilles data-testid="instantanes-pastilles">'
-            . $this->twig->render('partiels/instantanes-pastilles.twig', ['pastilles' => $pastilles]) . '</div>',
-            $html,
-            1,
-        );
-
-        $periode = is_array($meta['periode'] ?? null) ? $meta['periode'] : [];
-        $debut = (string) ($periode['debut'] ?? '');
-        $libellePeriode = $debut !== ''
-            ? 'du <b>' . htmlspecialchars(self::dateAffichage($debut), ENT_QUOTES, 'UTF-8') . '</b> à maintenant'
-            : 'toutes les dates';
-        $html = (string) preg_replace(
-            '/(<span class="[^"]*" data-periode>).*?(<\/span>)/s',
-            '$1' . $libellePeriode . '$2',
-            $html,
-            1,
-        );
-
-        $resume = is_array($meta['resume'] ?? null) ? $meta['resume'] : [];
-        $total = max(0, (int) ($resume['total'] ?? 0));
-        $suppressions = max(0, (int) ($resume['suppressions'] ?? 0));
-        $libelleResume = $total === 0
-            ? 'aucun changement'
-            : $total . ' changement' . ($total > 1 ? 's' : '') . ' · ' . $suppressions . ' suppression' . ($suppressions > 1 ? 's' : '');
-        $html = (string) preg_replace(
-            '/(<span class="[^"]*" data-resume>).*?(<\/span>)/s',
-            '$1' . htmlspecialchars($libelleResume, ENT_QUOTES, 'UTF-8') . '$2',
-            $html,
-            1,
-        );
-
-        // Barre de filtres : les libellés viennent des filtres réels ; les deux menus
-        // (Personne, Par) restent des menus, ils ne sont pas des filtres de source.
-        $actions = (array) ($meta['actions_filtre'] ?? []);
-        $puces = '';
-        foreach ($actions as $filtre) {
-            $actif = (bool) ($filtre['actif'] ?? false);
-            $puces .= '<span class="k-chip' . ($actif ? ' kg-chip--actif' : '') . '" data-filtre-action data-url="'
-                . htmlspecialchars((string) ($filtre['url'] ?? ''), ENT_QUOTES, 'UTF-8') . '">'
-                . htmlspecialchars((string) ($filtre['libelle'] ?? ''), ENT_QUOTES, 'UTF-8')
-                . ($actif ? ' ✕' : '') . '</span>';
-        }
-        $barre = '<div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-barre-filtres>'
-            . '<form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-filtre-audit">'
-            . '<input type="hidden" name="onglet" value="activite">'
-            . '<input aria-label="Filtrer" name="texte" placeholder="Fichier, dossier, personne…" class="kg-w-260px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">'
-            . '<button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-filtrer">Filtrer</button></form>'
-            . '<form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-center kg-m-0" data-testid="formulaire-periode">'
-            . '<input type="hidden" name="onglet" value="activite">'
-            . '<label class="k-f">Du<input type="date" name="debut" class="kg-h-32px"></label>'
-            . '<label class="k-f">Au<input type="date" name="fin" class="kg-h-32px"></label>'
-            . '<button class="k-btn kg-h-32px" type="submit" data-testid="instantanes-appliquer-periode">Appliquer</button></form>'
-            . $puces
-            . '<span class="k-chip">Personne ▾</span><span class="k-chip">Par l’application / par le disque ▾</span>'
-            . '<span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">'
-            . htmlspecialchars($libelleResume, ENT_QUOTES, 'UTF-8') . '</span></div>';
-        $html = (string) preg_replace('/<div class="[^"]*" data-barre-filtres>.*?<\/div>/s', $barre, $html, 1);
-
-        // Onglets réels, avec le nombre d'instantanés réellement disponibles.
-        $onglets = array_values((array) ($meta['onglets'] ?? []));
-        $nombreInstanes = max(0, (int) ($meta['instantanes_nombre'] ?? 0));
-        $index = 0;
-        $html = (string) preg_replace_callback(
-            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
-            static function (array $trouve) use (&$index, $onglets, $nombreInstanes): string {
-                $libelle = (string) ($onglets[$index]['libelle'] ?? $trouve[3]);
-                if ($index === 2) {
-                    $libelle .= ' (' . $nombreInstanes . ')';
-                }
-                ++$index;
-
-                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
-            },
-            $html,
-        );
-
-        // Pied : les restaurations réelles. Le nombre est celui de la sélection ; la date
-        // du dossier vient de la première copie disponible, sinon « non configuré ».
-        $selection = max(0, (int) ($meta['selection_nombre'] ?? 0));
-        $libelleSelection = '↺ Restaurer la sélection' . ($selection > 0 ? ' (' . $selection . ')' : '');
-        $copies = array_values((array) ($meta['copies'] ?? []));
-        $dateCopie = (string) ($copies[0]['date_affichage'] ?? $copies[0]['libelle'] ?? '');
-        $libelleDossier = $dateCopie !== ''
-            ? 'Restaurer tout le dossier au ' . self::dateHeureAffichage($dateCopie)
-            : 'Restaurer tout le dossier';
-        $html = (string) preg_replace(
-            '/(<button[^>]*data-testid="restaurer-la-selection-2"[^>]*>).*?(<\/button>)/su',
-            '$1' . htmlspecialchars($libelleSelection, ENT_QUOTES, 'UTF-8') . '$2',
-            $html,
-            1,
-        );
-        $html = (string) preg_replace(
-            '/(<button[^>]*data-testid="restaurer-tout-le-dossier-au-03-12-18-00"[^>]*>).*?(<\/button>)/su',
-            '$1' . htmlspecialchars($libelleDossier, ENT_QUOTES, 'UTF-8') . '$2',
-            $html,
-            1,
-        );
-
-        $aside = $this->twig->render('partiels/instantanes-volet.twig', [
-            'evenement' => is_array($meta['evenement'] ?? null) ? $meta['evenement'] : null,
-            'copies' => $copies,
-        ]);
-
-        return $this->remplacerPremierAside($html, $aside);
-    }
-
-    /** @param array<string, mixed> $meta */
-    private function appliquerArchives(string $html, array $meta): string
-    {
-        $documents = max(0, (int) ($meta['documents'] ?? 0));
-        $echeances = max(0, (int) ($meta['echeances'] ?? 0));
-        $paquets = max(0, (int) ($meta['paquets'] ?? 0));
-        $libelles = [
-            'Documents archivés (' . $documents . ')',
-            'Échéances de conservation (' . $echeances . ')',
-            'Paquets exportés (' . $paquets . ')',
-        ];
-        $index = 0;
-        $html = (string) preg_replace_callback(
-            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
-            static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[3];
-                ++$index;
-
-                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
-            },
-            $html,
-        );
-        // Le champ de recherche ne préremplit jamais un numéro d'exemple.
-        $recherche = htmlspecialchars((string) ($meta['recherche'] ?? ''), ENT_QUOTES, 'UTF-8');
-        $html = (string) preg_replace(
-            '/(<input aria-label="Numéro d’archive" value=")[^"]*(")/u',
-            '$1' . $recherche . '$2',
-            $html,
-            1,
-        );
-
-        return $this->remplacerPremierAside($html, $this->twig->render('partiels/archives-volet.twig', [
-            'selection' => is_array($meta['selection'] ?? null) ? $meta['selection'] : null,
-        ]));
-    }
-
-    /**
-     * Onglets de Partages : les compteurs réels viennent du fournisseur, jamais des
-     * nombres figés du gabarit.
-     *
-     * @param array<string, mixed> $meta
-     */
-    private function appliquerPartages(string $html, array $meta): string
-    {
-        $compteurs = is_array($meta['compteurs'] ?? null) ? $meta['compteurs'] : [];
-        $libelles = [
-            'Avec moi (' . max(0, (int) ($compteurs['avec-moi'] ?? 0)) . ')',
-            'Par moi (' . max(0, (int) ($compteurs['par-moi'] ?? 0)) . ')',
-            'Liens publics (' . max(0, (int) ($compteurs['liens-publics'] ?? 0)) . ')',
-        ];
-        $index = 0;
-
-        return (string) preg_replace_callback(
-            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
-            static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[3];
-                ++$index;
-
-                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
-            },
-            $html,
-        );
-    }
-
-    /**
-     * Onglets de Workflows : les deux compteurs réels (tâches, circuits) remplacent les
-     * nombres figés. « Suivis par moi » n'a pas de compteur réel dans le contrat : le
-     * libellé reste sans nombre inventé.
-     *
-     * @param array<string, mixed> $contexte
-     */
-    private function appliquerWorkflows(string $html, array $contexte): string
-    {
-        $taches = count((array) ($contexte['taches'] ?? []));
-        $circuits = count((array) ($contexte['circuits'] ?? []));
-        $libelles = ['Mes tâches (' . $taches . ')', 'Suivis par moi', 'Circuits (' . $circuits . ')'];
-
-        return $this->remplacerOnglets($html, $libelles);
-    }
-
-    /**
-     * Onglets de Métadonnées : le nombre de types est réel ; les listes et étiquettes
-     * n'ont pas de compteur dans le contrat, donc aucun nombre n'est inventé.
-     *
-     * @param array<string, mixed> $contexte
-     */
-    private function appliquerMetadonnees(string $html, array $contexte): string
-    {
-        $types = count((array) ($contexte['types'] ?? []));
-        $libelles = ['Types de document (' . $types . ')', 'Listes de valeurs', 'Étiquettes', 'Règles de rangement'];
-        $html = $this->remplacerOnglets($html, $libelles);
-
-        // L'ONGLET ACTIF est celui de l'URL (`?onglet=`), pas toujours le premier : un lecteur qui
-        // ouvre « Règles de classement » doit voir cet onglet sélectionné (aria-current), sinon la
-        // barre désigne « Types de document » alors que le contenu est ailleurs.
-        $onglet = (string) ($this->requeteCourante?->getQueryParams()['onglet'] ?? '');
-        $cible = [
-            'types' => 'types-de-document-12',
-            'listes' => 'listes-de-valeurs-6',
-            'etiquettes' => 'etiquettes-24',
-            'regles' => 'regles-de-rangement',
-            'correspondances' => 'onglet-correspondances',
-            'regles-classement' => 'onglet-regles-classement',
-        ][$onglet] ?? 'types-de-document-12';
-
-        return (string) preg_replace_callback(
-            '/<button (class="k-tab[^"]*")([^>]*)>/s',
-            static function (array $trouve) use ($cible): string {
-                $classes = (string) preg_replace('/\s*kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent/', '', $trouve[1]);
-                $attributs = (string) preg_replace('/\s*aria-current="[^"]*"/', '', $trouve[2]);
-                if (str_contains($attributs, 'data-testid="' . $cible . '"')) {
-                    $classes .= ' kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent';
-                    $attributs .= ' aria-current="page"';
-                }
-
-                return '<button ' . $classes . $attributs . '>';
-            },
-            $html,
-        );
-    }
-
-    /**
-     * Remplace le libellé des onglets `class="k-tab"` par une liste ordonnée.
-     *
-     * @param list<string> $libelles
-     */
-    private function remplacerOnglets(string $html, array $libelles): string
-    {
-        $index = 0;
-
-        return (string) preg_replace_callback(
-            '/<button (class="k-tab[^"]*")([^>]*)>(.*?)<\/button>/s',
-            static function (array $trouve) use (&$index, $libelles): string {
-                $libelle = $libelles[$index] ?? $trouve[3];
-                ++$index;
-
-                return '<button ' . $trouve[1] . $trouve[2] . '>' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '</button>';
-            },
-            $html,
-        );
-    }
-
-    /** @param array<string, mixed> $meta */
-    private function appliquerAccueil(string $html, array $meta): string
-    {
-        $prenom = trim((string) ($meta['prenom'] ?? ''));
-        $date = trim((string) ($meta['date'] ?? ''));
-        $resume = trim((string) ($meta['resume'] ?? ''));
-        $titre = 'Bonjour' . ($prenom !== '' ? ' ' . $prenom : '');
-        $sousTitre = $date . ($date !== '' && $resume !== '' ? ' · ' : '') . $resume;
-        $motif = '/<h1([^>]*)>Bonjour[^<]*<\/h1>\s*<div([^>]*)>[^<]*<\/div>/s';
-        $remplacement = '<h1$1>' . htmlspecialchars($titre, ENT_QUOTES, 'UTF-8') . '</h1>'
-            . '<div$2>' . htmlspecialchars($sousTitre, ENT_QUOTES, 'UTF-8') . '</div>';
-
-        return (string) preg_replace($motif, $remplacement, $html, 1);
-    }
-
-    /**
-     * @param array<string, mixed> $c
-     */
-    private function appliquerFiche(string $html, array $c): string
-    {
-        $titre = trim((string) ($c['titre'] ?? ''));
-        if ($titre !== '') {
-            // Titre de la fiche et champ Titre : même valeur réelle.
-            $html = (string) preg_replace(
-                '/(<h1[^>]*>)[^<]*(<\/h1>)/u',
-                '$1' . htmlspecialchars($titre, ENT_QUOTES, 'UTF-8') . '$2',
-                $html,
-                1,
-            );
-            $html = (string) preg_replace(
-                '/(<label class="k-f"[^>]*>Titre<input value=")[^"]*(")/u',
-                '$1' . htmlspecialchars($titre, ENT_QUOTES, 'UTF-8') . '$2',
-                $html,
-                1,
-            );
-        }
-        $pages = max(0, (int) ($c['pages'] ?? 0));
-        $html = (string) preg_replace(
-            '/(<span class="[^"]*" data-pages>).*?(<\/span>)/u',
-            '$1Page 1 / ' . ($pages > 0 ? $pages : '—') . '$2',
-            $html,
-            1,
-        );
-        // Le fil d'Ariane du gabarit porte un dossier FIGÉ (« 2026 › Contrat ») : il est
-        // reconstruit avec les niveaux du dossier réel, ou « — » quand la fiche n'en a pas
-        // (oracle MaquetteZeroFacticeTest). `_meta` porte la fiche réelle hors contrat de clés.
-        $meta = is_array($c['_meta'] ?? null) ? $c['_meta'] : [];
-        $dossier = trim((string) ($c['dossier_lisible'] ?? $meta['dossier_lisible'] ?? ''));
-        if ($dossier === '') {
-            $dossier = '—';
-        }
-        $html = $this->appliquerFilAriane($html, $dossier);
-        // Badge d'extraction de l'en-tête. Le gabarit annonce « Extrait par vous jusqu'à 17:00 » :
-        // c'est un texte de maquette. On ne l'affiche QUE si une extraction vit réellement sur ce
-        // document (auteur + échéance réels) ; sinon le badge disparaît — la fiche annonçait
-        // « Extraction non configurée » à tort sur tout document, relevé le 09.12.
-        $extraction = is_array($c['extraction'] ?? null) ? $c['extraction']
-            : (is_array($meta['extraction'] ?? null) ? $meta['extraction'] : []);
-        $badgeExtraction = '';
-        if (($extraction['active'] ?? false) === true) {
-            $par = trim((string) ($extraction['par'] ?? ''));
-            $jusqua = trim((string) ($extraction['jusqu_a'] ?? ''));
-            $heure = '';
-            if ($jusqua !== '') {
-                $stamp = strtotime($jusqua);
-                $heure = ' jusqu’à ' . ($stamp !== false ? date('H:i', $stamp) : $jusqua);
-            }
-            $badgeExtraction = '<span class="kg-fs-12px kg-c-var-kg-text-2 kg-d-inline-flex kg-items-center kg-gap-4px" data-testid="fiche-extraction">'
-                . '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#616161" stroke-width="1.3" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1"/><path d="M4 5V3.5a2 2 0 014 0V5"/></svg>'
-                . 'Extrait par ' . htmlspecialchars($par !== '' ? $par : 'un utilisateur', ENT_QUOTES, 'UTF-8')
-                . $heure . '</span>';
-        }
-        $html = (string) preg_replace(
-            '#<span class="[^"]*"><svg[^>]*>.*?</svg>Extrait par vous jusqu.à 17:00</span>#su',
-            $badgeExtraction,
-            $html,
-            1,
-        );
-        $remplacements = [
-            '2026 › Contrat' => $dossier,
-            'Contrat_maintenance_2027.docx · 88 Ko · aperçu PDF généré' => (string) ($c['fichier'] ?? '—'),
-            'ARC-2026-00412' => (string) ($c['asn'] ?? '—'),
-            'vérifiée ce matin' => (string) ($c['empreinte'] ?? '—'),
-        ];
-        foreach ($remplacements as $avant => $apres) {
-            if ($apres === '') {
-                $apres = '—';
-            }
-            $html = str_replace($avant, htmlspecialchars($apres, ENT_QUOTES, 'UTF-8'), $html);
-        }
-
-        return $html;
-    }
-
-    /**
-     * Reconstruit le fil d'Ariane de la fiche (`Documents › 2026 › Contrat`) avec les niveaux
-     * du dossier réel. Le premier niveau garde le libellé d'interface « Documents » ; les
-     * suivants reçoivent le chemin du document. Un dossier inconnu affiche « — », jamais le
-     * dossier de démonstration. Les liens (href, data-testid, style) restent intacts.
-     */
-    private function appliquerFilAriane(string $html, string $dossierLisible): string
-    {
-        $niveaux = [];
-        foreach (explode('›', $dossierLisible) as $niveau) {
-            $niveau = trim($niveau);
-            if ($niveau !== '' && $niveau !== '—') {
-                $niveaux[] = $niveau;
-            }
-        }
-
-        return (string) preg_replace_callback(
-            '/(<div class="[^"]*" data-fil-ariane>)(.*?)(<\/div>)/su',
-            static function (array $bloc) use ($niveaux): string {
-                $rang = 0;
-                $corps = (string) preg_replace_callback(
-                    '/(<a\b[^>]*>)(.*?)(<\/a>)/su',
-                    static function (array $lien) use (&$rang, $niveaux): string {
-                        $libelle = $rang === 0 ? 'Documents' : ($niveaux[$rang - 1] ?? '—');
-                        ++$rang;
-
-                        return $lien[1] . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . $lien[3];
-                    },
-                    $bloc[2],
-                );
-
-                return $bloc[1] . $corps . $bloc[3];
-            },
-            $html,
-            1,
-        );
-    }
-
-    /**
-     * Le dépôt surveillé affiche l'adresse de dépôt RÉELLE et le nom de la source
-     * sélectionnée ; le reste du volet est un formulaire, jamais une donnée de ligne.
-     *
-     * @param array<string, mixed> $meta
-     */
-    private function appliquerDepot(string $html, array $meta): string
-    {
-        $source = is_array($meta['source'] ?? null) ? $meta['source'] : [];
-        $adresse = trim((string) ($meta['adresse_depot'] ?? ''));
-        $html = str_replace((string) ($meta['adresse_exemple'] ?? 'depot@k-ged.local'),
-            $adresse !== '' ? htmlspecialchars($adresse, ENT_QUOTES, 'UTF-8') : 'non configuré', $html);
-        $nom = trim((string) ($source['nom'] ?? ''));
-        if ($nom !== '') {
-            $html = (string) preg_replace(
-                '/(<h2[^>]*>Source « )[^<]*( »<\/h2>)/u',
-                '$1' . htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') . '$2',
-                $html,
-                1,
-            );
-        }
-        // L'état de la veille et le dernier passage sont des mesures réelles. Le texte
-        // garde « Veille active / Veille suspendue » : le script de l'écran continue de
-        // le retrouver après chargement.
-        $actif = (bool) ($meta['veille_active'] ?? true);
-        $dernier = trim((string) ($source['dernier'] ?? ''));
-        $etat = '● ' . ($actif ? 'Veille active' : 'Veille suspendue')
-            . ' · dernier passage ' . ($dernier !== '' ? $dernier : '—');
-        $html = (string) preg_replace(
-            '/<span([^>]*)>●?\s*Veille (?:active|suspendue)[^<]*<\/span>/u',
-            '<span$1>' . htmlspecialchars($etat, ENT_QUOTES, 'UTF-8') . '</span>',
-            $html,
-            1,
-        );
-
-        return $html;
-    }
-
-    /**
-     * Réglages : l'état de la double authentification et les initiales du compte sont
-     * ceux du compte réel. La maquette affichait « activée » et « OP » sans les lire.
-     *
-     * @param array<string, mixed> $meta
-     */
-    private function appliquerReglages(string $html, array $meta): string
-    {
-        $totp = (bool) ($meta['totp_actif'] ?? false);
-        $libelle = 'Double authentification : ' . ($totp ? 'activée' : 'désactivée');
-        $html = (string) preg_replace(
-            '/(<button[^>]*data-testid="double-authentification-activee"[^>]*>).*?(<\/button>)/su',
-            '$1' . htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') . '$2',
-            $html,
-            1,
-        );
-        $initiales = trim((string) ($meta['initiales'] ?? ''));
-        if ($initiales !== '') {
-            $html = (string) preg_replace(
-                // L'avatar du PROFIL (56 px), pas l'initiale de l'en-tête commun.
-                '/(<span[^>]*width:56px[^>]*border-radius:50%[^>]*>)[^<]*(<\/span>)/u',
-                '$1' . htmlspecialchars($initiales, ENT_QUOTES, 'UTF-8') . '$2',
-                $html,
-                1,
-            );
-        }
-
-        return $html;
-    }
-
-    /**
-     * Neutralise un code de statut qui occupe TOUT un nœud texte (« a_controler »,
-     * « valide »…). Un remplacement de sous-chaîne corromprait la prose française
-     * (« Aucune archive sélectionnée » deviendrait « Aucune Archivé sélectionnée »).
-     */
-    private function neutraliserCodesStatut(string $html): string
-    {
-        $remplacements = [];
-        foreach (\Ged\Ui\Libelles::STATUTS as $code) {
-            $remplacements[$code] = \Ged\Ui\Libelles::pour($code);
-        }
-
-        return (string) preg_replace_callback(
-            '/>([^<>]*)</u',
-            static function (array $trouve) use ($remplacements): string {
-                $texte = $trouve[1];
-                $nu = trim($texte);
-                if (!isset($remplacements[$nu])) {
-                    return '>' . $texte . '<';
-                }
-                $position = strpos($texte, $nu);
-                if ($position === false) {
-                    return '>' . $texte . '<';
-                }
-
-                return '>' . substr($texte, 0, $position) . $remplacements[$nu]
-                    . substr($texte, $position + strlen($nu)) . '<';
-            },
-            $html,
-        );
-    }
-
-    private static function dateAffichage(string $date): string
-    {
-        $instant = \DateTimeImmutable::createFromFormat('Y-m-d', substr($date, 0, 10));
-
-        return $instant instanceof \DateTimeImmutable ? $instant->format('d.m.Y') : $date;
-    }
-
-    private static function dateHeureAffichage(string $valeur): string
-    {
-        // « Instantané 04.12 09:00 » ou « Version 2 … — 06.12.2026 12:01:48 » : on garde
-        // la partie date/heure lisible, sans le préfixe de copie.
-        if (preg_match('/(\d{1,2}\.\d{1,2}(?:\.\d{4})?(?:\s+\d{1,2}:\d{2})?)/u', $valeur, $trouve) === 1) {
-            return $trouve[1];
-        }
-
-        return $valeur;
-    }
-
-    /**
-     * Remplit la puce « Type : … ✕ » de la recherche maquette avec le filtre RÉEL.
-     *
-     * Le gabarit porte un exemple figé (« Type : Contrat ✕ »), qui est un CONTRÔLE et
-     * non une donnée. Avant cette passe, le garde-fou « zéro donnée de maquette » le remplaçait
-     * par « — » : la puce active n'avait plus ni valeur ni `data-testid`.
-     *
-     * @param array<string, mixed> $parametres
-     */
-    private function appliquerRecherche(string $html, array $parametres): string
-    {
-        $type = trim((string) ($parametres['type'] ?? ''));
-
-        // La puce « Type » du gabarit porte des CLASSES en plus de `k-chip` : l'ancienne expression
-        // n'acceptait que `class="k-chip"` et ne remplaçait donc jamais rien (le garde-fou réduisait la
-        // puce de démonstration à « — »). Elle est un CONTRÔLE : valeur réelle, ou disparition.
-        return (string) preg_replace_callback(
-            '/<span\s+class="k-chip([^"]*)"([^>]*)>([^<]*)<\/span>/u',
-            static function (array $trouve) use ($type): string {
-                if ($type === '') {
-                    return '';
-                }
-                $attributs = $trouve[2];
-                if (!str_contains($attributs, 'data-testid=')) {
-                    $attributs .= ' data-testid="filtre-type-actif"';
-                }
-
-                return '<span class="k-chip' . $trouve[1] . '"' . $attributs . '>Type : '
-                    . htmlspecialchars($type, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' ✕</span>';
-            },
-            $html,
-            1,
-        );
-    }
-
-    /**
-     * Retire du HTML les chaînes de repli de la maquette qui ne viennent PAS des valeurs réelles
-     * fournies. C'est le garde-fou du lot v5-zero-factice : quand un fournisseur existe, une clé
-     * absente vaut vide et aucun texte de la maquette ne s'affiche comme une donnée réelle.
-     *
-     * Les textes de démonstration du composant Piece (fausse facture, fausse lettre) sont traités
-     * de la même façon : la pièce n'affiche que les valeurs fournies par le fournisseur.
-     *
-     * @param array<string, mixed> $contexte
-     */
-    private function sansDonneesDeMaquette(string $html, string $nom, array $contexte): string
-    {
-        $reelles = [];
-        $this->collecterChaines($contexte, $reelles, '');
-        // Une chaîne de la maquette incluse dans une valeur RÉELLE (ex. « Facture » dans
-        // « Facture n° 4471 ») n'est pas un repli : la retirer corromprait la donnée réelle.
-        $texteReel = implode("\n", array_keys($reelles));
-
-        // Remplacements limités aux TEXTES affichés et aux valeurs de champs (`value="…"`) :
-        // jamais dans `data-testid`, `class`, `style`, `href` ou `name`, qui portent la structure
-        // et les gestes de l'écran. `strtr` applique les chaînes les plus longues d'abord.
-        $remplacements = [];
-        foreach ($this->chainesDeRepli($nom) as $chaine) {
-            if ($chaine === '' || isset($reelles[$chaine]) || str_contains($texteReel, $chaine)) {
-                continue;
-            }
-            // Lot v5-zero-maquette-2 : une donnée non branchée ne disparaît plus en
-            // silence, elle affiche « — » (ou « non configuré » pour un état système).
-            $remplacement = TextesMaquette::remplacement($chaine);
-            $remplacements[$chaine] = $remplacement;
-            $echappee = htmlspecialchars($chaine, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if ($echappee !== $chaine) {
-                $remplacements[$echappee] = $remplacement;
-            }
-        }
-        if ($remplacements === []) {
-            return $html;
-        }
-        $remplacer = static fn (string $texte): string => strtr($texte, $remplacements);
-
-        $html = (string) preg_replace_callback(
-            '/>([^<>]*)</u',
-            static fn (array $trouve): string => '>' . $remplacer($trouve[1]) . '<',
-            $html,
-        );
-        $html = (string) preg_replace_callback(
-            '/(\bvalue=")([^"]*)(")/u',
-            static fn (array $trouve): string => $trouve[1] . $remplacer($trouve[2]) . $trouve[3],
-            $html,
-        );
-
-        return $html;
-    }
-
-    /**
-     * Pose le libellé d'ouverture calculé selon le TYPE du fichier sur le bouton de la Fiche.
-     * Seul le TEXTE du bouton change : `data-testid`, classes et gestes du script restent intacts.
-     *
-     * @param array<string, mixed> $ouverture
-     * @param array<string, mixed> $valeurs
-     */
-    private function appliquerOuverture(string $html, array $ouverture, array $valeurs): string
-    {
-        $libelle = trim((string) ($ouverture['libelle'] ?? ''));
-        if ($libelle === '') {
-            return $html;
-        }
-        $geste = is_array($valeurs['gestes']['fiche.ouvrir-dans-word'] ?? null)
-            ? $valeurs['gestes']['fiche.ouvrir-dans-word'] : [];
-        $testid = (string) ($geste['testid'] ?? 'ouvrir-dans-word');
-        $motif = '/<button([^>]*data-testid="' . preg_quote($testid, '/') . '"[^>]*)>.*?<\/button>/su';
-        $remplacement = '<button$1>' . htmlspecialchars($libelle, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</button>';
-
-        return (string) preg_replace($motif, $remplacement, $html, 1);
-    }
-
-    /**
-     * Toutes les chaînes de données de la maquette d'un écran : valeurs de `valeurs/<Ecran>.json`
-     * (donc de `donnees/<Ecran>.js`), plus les textes figés du composant Piece quand l'écran
-     * l'inclut. La liste est extraite, jamais recopiée à la main.
-     *
-     * @return list<string>
-     */
-    private function chainesDeRepli(string $nom): array
-    {
-        if (isset($this->chainesDeRepli[$nom])) {
-            return $this->chainesDeRepli[$nom];
-        }
-
-        $fichier = $this->racine . '/templates/maquette/valeurs/' . $nom . '.json';
-        $valeurs = json_decode((string) @file_get_contents($fichier), true);
-        $chaines = [];
-        if (is_array($valeurs)) {
-            $indexPiece = $this->indexInclusion($nom, 'Piece');
-            foreach ($valeurs as $cle => $valeur) {
-                if ($cle === '_inc') {
-                    // Les inclusions Entete/Rail portent les libellés COMMUNS du cadre : ils sont
-                    // rendus par le fournisseur réel (Contexte) et ne doivent jamais être retirés.
-                    // Seule la pièce de démonstration porte des données de document fictives.
-                    if ($indexPiece !== null && is_array($valeur) && is_array($valeur[$indexPiece] ?? null)) {
-                        $this->collecterChaines($valeur[$indexPiece], $chaines, '');
-                    }
-                    continue;
-                }
-                $this->collecterChaines($valeur, $chaines, (string) $cle);
-            }
-        }
-
-        if ($this->indexInclusion($nom, 'Piece') !== null) {
-            foreach ($this->textesPieceFactice() as $texte) {
-                if (mb_strlen($texte) > 6 && preg_match('/\s/u', $texte) === 1) {
-                    $chaines[$texte] = true;
-                }
-            }
-        }
-
-        // Lot v5-zero-maquette-2 : les VALEURS d'exemple écrites en dur dans le gabarit
-        // généré (date de maquette, compte « Marie B. », OS « Windows Server 2022 »,
-        // compteur « (168) »…) sont extraites par la même règle que l'oracle. Un libellé
-        // d'interface n'est pas une donnée et reste affiché.
-        foreach (TextesMaquette::duGabarit($this->racine, $nom, TextesMaquette::ongletsReels($nom)) as $texte) {
-            $chaines[$texte] = true;
-        }
-
-        $liste = array_map('strval', array_keys($chaines));
-        usort($liste, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-        $this->chainesDeRepli[$nom] = $liste;
-
-        return $liste;
-    }
-
-    /** Index de l'inclusion d'un composant dans le contrat de l'écran, ou null. */
-    private function indexInclusion(string $nom, string $composant): ?int
-    {
-        $inclusions = $this->contrat[$nom]['inclusions'] ?? null;
-        if (!is_array($inclusions)) {
-            return null;
-        }
-        foreach (array_values($inclusions) as $index => $inclusion) {
-            if (is_array($inclusion) && ($inclusion['nom'] ?? '') === $composant) {
-                return $index;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param array<string, bool> $chaines
-     */
-    private function collecterChaines(mixed $valeur, array &$chaines, string $cle): void
-    {
-        if (is_string($valeur)) {
-            $texte = trim($valeur);
-            // Un texte court n'est pas tenu pour réel (« Oui », « 12 » se retrouvent partout)… sauf un NOM DE
-            // DOSSIER de l'arbre (label) : « 2025 » est aussi un exemple de la maquette, et le garde-fou
-            // effaçait le vrai dossier dès que la page ne citait pas 2025 ailleurs (11.12).
-            $courtReel = $cle === 'label' && $texte !== '';
-            if ($texte === '' || (mb_strlen($texte) <= 6 && !$courtReel) || in_array($cle, self::CLES_TECHNIQUES, true)) {
-                return;
-            }
-            if (self::chaineTechnique($texte)) {
-                return;
-            }
-            $chaines[$texte] = true;
-
-            return;
-        }
-        if (!is_array($valeur)) {
-            return;
-        }
-        foreach ($valeur as $index => $element) {
-            $this->collecterChaines($element, $chaines, is_string($index) ? $index : $cle);
-        }
-    }
-
     /** Une valeur de style, d'icône, de couleur ou de routage n'est pas une donnée affichée. */
     public static function chaineTechnique(string $texte): bool
     {
@@ -1458,39 +616,6 @@ final class Ecran
             || preg_match('#^(https?://|\#|display[:;]|color[:;]|background[:;]|border|font-|padding|margin|width:|height:|transform|box-shadow|flex|grid|text-|align-|justify-|position|opacity|cursor|overflow)#i', $texte) === 1
             || preg_match('/\.dc\.html$/', $texte) === 1
             || preg_match('/^[Mm][0-9 .,\-MmLlHhVvCcSsQqTtAaZz]+$/', $texte) === 1;
-    }
-
-    /**
-     * Textes FIGÉS du composant Piece : tout ce qui n'est pas une variable Twig. Ce sont les
-     * adresses, articles et mentions de la pièce de démonstration ; ils ne doivent jamais
-     * s'afficher comme le contenu d'un document réel.
-     *
-     * @return list<string>
-     */
-    private function textesPieceFactice(): array
-    {
-        if ($this->textesPieceFactice !== null) {
-            return $this->textesPieceFactice;
-        }
-        $source = (string) @file_get_contents($this->racine . '/templates/maquette/composants/Piece.twig');
-        $trouves = [];
-        $textes = [];
-        if (preg_match_all('/>([^<>]+)</u', $source, $trouves) > 0) {
-            foreach ($trouves[1] as $fragment) {
-                $fragment = (string) preg_replace('/\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}/su', ' ', $fragment);
-                $fragment = trim((string) preg_replace('/\s+/u', ' ', $fragment));
-                if (mb_strlen($fragment) <= 6 || preg_match('/\s/u', $fragment) !== 1 || preg_match('/\p{L}/u', $fragment) !== 1) {
-                    continue;
-                }
-                if (preg_match('/[{};]/', $fragment) === 1) {
-                    continue;
-                }
-                $textes[$fragment] = true;
-            }
-        }
-        $this->textesPieceFactice = array_keys($textes);
-
-        return $this->textesPieceFactice;
     }
 
     private function exiger(string $nom): void

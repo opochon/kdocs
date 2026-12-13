@@ -5,7 +5,7 @@
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
-<div class="kg-p-16px-20px kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Dépôt surveillé</h1><span class="kg-fs-13px kg-c-var-kg-success kg-bg-var-kg-success-soft kg-r-10px kg-p-2px-10px">● Veille active · dernier passage il y a 40 s</span><button class="k-btn" data-testid="{{ gestes['depotsurveille.suspendre'].testid|default('suspendre') }}">Suspendre</button><button class="k-btn k-pri" data-testid="{{ gestes['depotsurveille.source'].testid|default('source') }}">+ Source</button></div>
+<div class="kg-p-16px-20px kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Dépôt surveillé</h1><span class="kg-fs-13px {{ _meta.veille_active|default(true) ? 'kg-c-var-kg-success kg-bg-var-kg-success-soft' : 'kg-c-var-kg-warn kg-bg-var-kg-warn-soft' }} kg-r-10px kg-p-2px-10px">● {{ _meta.veille_active|default(true) ? 'Veille active' : 'Veille suspendue' }} · dernier passage {{ _meta.source.dernier|default('—') }}</span><button class="k-btn" data-testid="{{ gestes['depotsurveille.suspendre'].testid|default('suspendre') }}">Suspendre</button><button class="k-btn k-pri" data-testid="{{ gestes['depotsurveille.source'].testid|default('source') }}">+ Source</button></div>
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-16px">
 <div class="kg-d-grid kg-cols-repeat-4-minmax-0-1fr kg-gap-12px">

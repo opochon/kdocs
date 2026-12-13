@@ -250,6 +250,11 @@ final class FournisseurRecherche implements Fournisseur
             'duree' => $this->duree,
             'suggestion' => $this->suggestion,
             'suggestion_q' => $this->suggestionQ,
+            // Lien réel de chaque résultat, pour le rendu Twig direct (aucune réécriture HTML).
+            'liens' => $this->liens,
+            // Vignettes réellement présentes dans le cache : le volet d'aperçu ne
+            // demande jamais une image qui rendrait un 404.
+            'apercus' => $this->apercus,
         ];
     }
 

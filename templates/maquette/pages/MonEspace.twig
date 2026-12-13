@@ -13,7 +13,7 @@
 <div class="k-row kg-d-grid kg-cols-20px-24px-minmax-0-1fr-150px-96px-32px kg-gap-8px kg-items-center kg-minh-44px kg-p-0-16px kg-border-b-1px-solid-var-kg-surface-3" >
 <span class="kg-c-var-kg-text-disabled kg-cursor-grab" aria-hidden="true">⋮⋮</span>
 <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{f.ico}}" fill="{{f.fond}}" stroke="{{f.trait}}"/></svg>
-<a href="Fiche.dc.html" class="kg-c-var-kg-text kg-deco-none kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{f.nom}}">{{f.nom}}</a>
+<a href="/documents/{{ f.id|default(0) }}" class="kg-c-var-kg-text kg-deco-none kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{f.nom}}">{{f.nom}}</a>
 <span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{f.lieu}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{f.quand}}</span>
 <button class="k-btn kg-w-30px kg-h-28px kg-p-0 kg-justify-center kg-border-c-transparent kg-c-var-kg-warn" aria-label="Retirer des favoris"  data-testid="{{ gestes['monespace.retirer-des-favoris'].testid|default('retirer-des-favoris') }}">★</button>
 </div>
@@ -22,14 +22,14 @@
 <section class="k-card kg-col-span-5" >
 <div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes vues enregistrées</h2><button class="k-btn kg-ml-auto kg-h-28px"  data-testid="{{ gestes['monespace.nouvelle-vue'].testid|default('nouvelle-vue') }}">+ Nouvelle vue</button></div>
 {% for v in vues %}
-<a href="Main.dc.html" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" ><span class="kg-flex-1 kg-minw-0"><span class="kg-d-block kg-fw-600">{{v.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.regle}}</span></span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-0-8px">{{v.n}}</span></a>
+<a href="/documents" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" ><span class="kg-flex-1 kg-minw-0"><span class="kg-d-block kg-fw-600">{{v.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.regle}}</span></span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-0-8px">{{v.n}}</span></a>
 {% endfor %}
 </section>
 <section class="k-card kg-col-span-12" >
 <div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes documents récents</h2><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">ouverts ou modifiés par moi</span></div>
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-150px-1fr kg-gap-12px kg-p-14px-16px">
 {% for r in recents %}
-<a href="Fiche.dc.html" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-160px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-60p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span class="kg-h-7p kg-w-50p {{ r.coul|fond }}"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
+<a href="/documents/{{ r.id|default(0) }}" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px"><span class="kg-h-160px kg-bg-var-kg-surface-3 kg-r-6px kg-d-flex kg-items-center kg-justify-center"><span class="kg-w-60p kg-ratio-1-1.414 kg-bg-var-kg-surface kg-shadow-0-1px-3px-rgba-0-0-0-.18 kg-p-10p kg-box-border-box kg-d-flex kg-dir-column kg-gap-6p"><span class="kg-h-7p kg-w-50p {{ r.coul|fond }}"></span><span class="kg-h-5p kg-w-70p kg-bg-var-kg-border"></span><span class="kg-h-5p kg-w-45p kg-bg-var-kg-border"></span></span></span><span class="kg-fs-13px kg-fw-600 kg-lh-17px kg-d-webkit-box kg-webkit-line-clamp-2 kg-webkit-box-orient-vertical kg-overflow-hidden">{{r.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{r.quand}}</span></a>
 {% endfor %}
 </div>
 </section>
