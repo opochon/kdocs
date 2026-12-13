@@ -8,7 +8,16 @@
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Personnes et groupes</h1>
 <div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}</div></div>
 {% if tComptes %}
-<div class="personnes-actions kg-d-flex kg-wrap-wrap kg-gap-8px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button><input type="search" aria-label="Filtrer les personnes" placeholder="Filtrer les personnes" class="kg-ml-auto kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
+<div class="personnes-actions kg-d-flex kg-wrap-wrap kg-gap-8px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border">
+  <button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button>
+  <button disabled class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button>
+  <button disabled class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button>
+  <button disabled class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button>
+  <label class="personnes-filtre kg-ml-auto">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 2.5h13L10 8v4l-4 2V8z"/></svg>
+    <input type="search" aria-label="Filtrer les personnes" placeholder="Filtrer les personnes" class="kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit">
+  </label>
+</div>
 <details class="kg-p-8px-14px kg-border-b-1px-solid-var-kg-border" data-testid="volet-creation-compte">
 <summary class="k-btn" data-testid="creation-compte-ouvrir">{{ 'Fermer le formulaire' }}</summary>
 <form method="post" action="/administration/comptes" data-testid="formulaire-compte" class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end kg-mt-8px">

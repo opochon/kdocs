@@ -1378,7 +1378,7 @@ body[data-ecran="explorateur"] .k-tab { height: var(--kg-ligne-sm); }
 .kg-cursor-pointer { cursor: pointer; }
 .kg-cols-personnes {
   display: grid;
-  grid-template-columns: 24px 36px minmax(180px,1.6fr) minmax(120px,1.2fr) minmax(140px,1.2fr) 90px 90px;
+  grid-template-columns: 24px 36px minmax(0,1.6fr) repeat(2,minmax(0,1.2fr)) 90px 90px;
   gap: var(--kg-esp-2); align-items: center; min-height: 54px; padding: 0 var(--kg-esp-4);
   border-bottom: var(--kg-trait) solid var(--kg-border); overflow-wrap: anywhere;
 }
@@ -2573,7 +2573,11 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 [data-testid="ecran-personnes"] .kg-header__build { display: none; }
 [data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; row-gap: 0; }
 .personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 24px; }
+.personnes-filtre { position: relative; display: flex; align-items: center; color: var(--kg-text-2); }
+.personnes-filtre svg { position: absolute; left: 10px; pointer-events: none; }
+.personnes-filtre input { padding-left: 34px; }
 [data-testid="ecran-personnes"] .personnes-actions button:disabled {
+  opacity: .72;
   color: var(--kg-text-2); background: var(--kg-surface-2); border-color: var(--kg-border);
   box-shadow: none; cursor: not-allowed;
 }
@@ -2601,11 +2605,9 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 16px; }
   .personnes-actions input, [data-testid="formulaire-compte"] > * { width: 100%; min-width: 0; }
   .personnes-actions { display: grid; grid-template-columns: 1fr auto; }
-  .personnes-actions input { grid-column: 1 / -1; }
+  .personnes-filtre { grid-column: 1 / -1; width: 100%; }
   [data-testid="formulaire-compte"] :is(input, select) { width: 100%; min-width: 0; }
-  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(3) { grid-column: 3 / -1; }
-  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(7) { grid-column: 4; grid-row: 2; }
-  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(4) { grid-column: 3; grid-row: 2; }
+  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(4) { margin-top: 4px; }
   .personnes-actions button { white-space: normal; height: auto; }
   .personnes-contenu .kg-cols-personnes.k-row { grid-template-columns: var(--kg-touch) 32px minmax(0,1fr) auto; padding: 12px 16px 12px 4px; }
   .personnes-contenu aside { gap: 8px; scroll-margin-bottom: calc(var(--kg-barre-mobile) + 8px); }
