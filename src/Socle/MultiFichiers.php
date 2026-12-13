@@ -66,7 +66,7 @@ final class MultiFichiers
             return [];
         }
         $noms = [];
-        foreach (scandir($absolu) ?: [] as $nom) {
+        foreach (@scandir($absolu) ?: [] as $nom) {
             if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.') || str_ends_with($nom, '.meta.json')) {
                 continue;
             }
@@ -324,7 +324,7 @@ final class MultiFichiers
     private static function descendre(string $racine, string $relatif, array &$documents): void
     {
         $absolu = $relatif === '' ? $racine : $racine . '/' . $relatif;
-        $noms = scandir($absolu) ?: [];
+        $noms = @scandir($absolu) ?: [];
         sort($noms, SORT_NATURAL | SORT_FLAG_CASE);
         foreach ($noms as $nom) {
             if ($nom === '.' || $nom === '..' || Fichiers::estInterne($nom) || str_ends_with($nom, '.meta.json')) {

@@ -234,13 +234,27 @@ final class Arbre
         return $liste;
     }
 
-    /** @return array{chemin:string,nom:string,libelle:string,compte:int,date:string} */
+    /** @return array{chemin:string,nom:string,libelle:string,compte:int,date:string,verrouille:bool} */
     private function noeudVide(string $chemin): array
     {
         $morceaux = explode('/', $chemin);
         $nom = (string) end($morceaux);
 
-        return ['chemin' => $chemin, 'nom' => $nom, 'libelle' => self::libelle($nom), 'compte' => 0, 'date' => ''];
+        return [
+            'chemin' => $chemin, 'nom' => $nom, 'libelle' => self::libelle($nom),
+            'compte' => 0, 'date' => '',
+            // Un dossier que le compte du service ne peut pas parcourir reste AFFICHÉ, mais verrouillé :
+            // il ne prétend pas être vide, et son ouverture est refusée par la route.
+            'verrouille' => $this->verrouille($chemin),
+        ];
+    }
+
+    /** Le compte du service peut-il parcourir ce chemin relatif du fonds ? */
+    private function verrouille(string $chemin): bool
+    {
+        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+
+        return \Ged\Socle\AccesFichiers::verrouille($racine . ($chemin === '' ? '' : '/' . $chemin));
     }
 
     /** Signature de l'index : un dépôt ou une veille change `maj_le`, donc l'arbre est reconstruit. */
@@ -534,6 +548,16 @@ final class Arbre
             ];
         }
 
+        // Un dossier inaccessible au COMPTE DU SERVICE ne s'ouvre pas : refus nommé, jamais un écran
+        // blanc ni une erreur 500. Le nœud reste visible dans l'arbre, marqué « Accès réservé ».
+        if ($dossier !== '' && $this->verrouille($dossier)) {
+            throw new ErreurExplorateur(423, 'explorateur', 'Accès réservé : le compte du service ne peut pas lire ce dossier.');
+        }
+        foreach ($enfants as &$enfant) {
+            $enfant['verrouille'] = $this->verrouille((string) $enfant['chemin']);
+        }
+        unset($enfant);
+
         // LE DOSSIER FAIT FOI : un répertoire réel existe même sans document (dossier créé à la main ou
         // depuis la bibliothèque). Il apparaît donc dans l'arbre avec un compte de 0 ; les droits de
         // lecture filtrent ce qu'un compte non administrateur peut voir.
@@ -566,6 +590,7 @@ final class Arbre
                     'libelle' => self::libelle($segment),
                     'compte' => 0,
                     'date' => '',
+                    'verrouille' => $this->verrouille($chemin),
                 ];
                 if (++$ajoutes >= 5_000) {
                     break;

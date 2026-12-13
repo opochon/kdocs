@@ -136,7 +136,7 @@ final class Scellement
         if (!is_dir($dossier)) {
             return $trouves;
         }
-        foreach (scandir($dossier) ?: [] as $nom) {
+        foreach (@scandir($dossier) ?: [] as $nom) {
             if ($nom === '.' || $nom === '..') {
                 continue;
             }

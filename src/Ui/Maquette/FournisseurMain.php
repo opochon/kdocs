@@ -81,6 +81,9 @@ final class FournisseurMain implements Fournisseur
      */
     public array $meta = [];
 
+    /** @var list<string> Chemins verrouillés pour le compte du service, hors contrat de clés. */
+    private array $verrouilles = [];
+
     public function __construct(private readonly ?string $racine = null)
     {
     }
@@ -106,10 +109,22 @@ final class FournisseurMain implements Fournisseur
             $parametres['limite'] = 100;
         }
         $donnees = ['documents' => [], 'total' => 0];
-        try {
-            $donnees = (new Liste($config, $compte, $administrateur))->donnees($parametres);
-        } catch (Throwable $e) {
-            error_log('[GEDv2 maquette Main] liste indisponible : ' . $e->getMessage());
+        $accesReserve = '';
+        if ($dossier !== '') {
+            $racineFonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+            $etatAcces = \Ged\Socle\AccesFichiers::etat($racineFonds . '/' . $dossier);
+            if ($etatAcces['motif'] === 'acces_reserve') {
+                $accesReserve = $etatAcces['message'];
+            }
+        }
+        if ($accesReserve === '') {
+            try {
+                $donnees = (new Liste($config, $compte, $administrateur))->donnees($parametres);
+            } catch (Throwable $e) {
+                error_log('[GEDv2 maquette Main] liste indisponible : ' . $e->getMessage());
+                $accesReserve = $e instanceof \Ged\Explorateur\ErreurExplorateur && $e->statut === 423
+                    ? $e->cause : '';
+            }
         }
         $documents = is_array($donnees['documents'] ?? null) ? $donnees['documents'] : [];
 
@@ -154,7 +169,11 @@ final class FournisseurMain implements Fournisseur
         $detailId = (int) ($parametres['doc'] ?? 0);
         $details = (string) ($parametres['details'] ?? '1') !== '0';
 
-        $this->meta = ['champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures, 'doc_id' => $detailId];
+        $this->meta = [
+            'champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures, 'doc_id' => $detailId,
+            // Dossier inaccessible au compte du service : l'écran le NOMME, il ne l'ouvre pas.
+            'acces_reserve' => $accesReserve,
+        ];
         // Filtres courants : le formulaire « Enregistrer cette vue » les poste tous (comme
         // l'ancien ecran) ; sans eux la vue enregistree ne filtrait rien.
         $this->meta['filtres_courants'] = array_intersect_key($parametres, array_flip([
@@ -459,7 +478,9 @@ final class FournisseurMain implements Fournisseur
         }
 
         $lignes = [];
+        $this->verrouilles = [];
         $this->aplatir($arbre, 0, $dossier, $ouverts, $lignes);
+        $this->meta['verrouilles'] = $this->verrouilles;
 
         return $lignes;
     }
@@ -475,6 +496,12 @@ final class FournisseurMain implements Fournisseur
             $chemin = trim(str_replace('\\', '/', (string) ($noeud['chemin'] ?? '')), '/');
             $enfants = is_array($noeud['enfants'] ?? null) ? $noeud['enfants'] : [];
             $ouvert = in_array($chemin, $ouverts, true);
+            // Hors contrat de clés : la liste des chemins verrouillés vit dans `_meta.verrouilles`.
+            // Le tableau de l'arbre garde EXACTEMENT les clés de `renderVals()`.
+            $verrouille = (bool) ($noeud['verrouille'] ?? false);
+            if ($verrouille) {
+                $this->verrouilles[] = $chemin;
+            }
             $lignes[] = [
                 // Libellé LISIBLE du dossier (soulignés remplacés, première lettre en capitale) :
                 // `libelle` est fourni par l'arbre ; `nom` (segment brut du disque) ne sert que de repli.
@@ -483,7 +510,9 @@ final class FournisseurMain implements Fournisseur
                 'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
                     . ($chemin === $dossier ? ' kg-tree--sel' : ''),
                 'chemin' => $chemin,
-                'chevStyle' => $enfants === [] ? 'kg-invisible' : '',
+                // Verrouillé = le compte du service ne peut pas parcourir ce dossier : il reste
+                // visible (« Accès réservé ») mais ne se déplie pas et ne s'ouvre pas.
+                'chevStyle' => $enfants === [] || $verrouille ? 'kg-invisible' : '',
                 'chevPath' => $ouvert ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
                 'pick' => null,
                 'toggle' => null,

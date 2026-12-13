@@ -44,6 +44,16 @@ final class Liste
     public function donnees(array $parametres): array
     {
         $debut = microtime(true);
+        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $dossier = trim(str_replace('\\', '/', (string) ($parametres['dossier'] ?? '')), '/');
+        if ($dossier !== '') {
+            // Seul un dossier EXISTANT mais illisible est refusé. Un chemin seulement indexé (dossier
+            // absent du disque) garde son comportement historique : il ne devient pas « verrouillé ».
+            $etat = \Ged\Socle\AccesFichiers::etat($racine . '/' . $dossier);
+            if ($etat['motif'] === 'acces_reserve') {
+                throw new ErreurExplorateur(423, 'liste du dossier', 'Accès réservé : le compte du service ne peut pas lire ce dossier.');
+            }
+        }
         $requete = $this->avecVue(RequeteListe::depuis($parametres));
 
         // Recherche plein texte : UNE requête ramène le périmètre (dossier + texte + droits), puis la

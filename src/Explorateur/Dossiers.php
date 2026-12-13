@@ -191,6 +191,11 @@ final class Dossiers
                     continue;
                 }
                 $trouves[] = $chemin;
+                // Un dossier inaccessible au compte du service est AFFICHÉ (verrouillé) mais jamais
+                // parcouru : son contenu ne doit ni fuiter ni faire tourner l'indexation dans le vide.
+                if (!\Ged\Socle\AccesFichiers::lisible($racine . '/' . $chemin)) {
+                    continue;
+                }
                 $aVoir[] = $chemin;
                 if (count($trouves) >= self::MAX_DOSSIERS) {
                     break;

@@ -473,7 +473,7 @@ final class DepotFichiers implements Depot
 
     private function supprimerDossier(string $dossier): void
     {
-        foreach (scandir($dossier) ?: [] as $nom) {
+        foreach (@scandir($dossier) ?: [] as $nom) {
             if ($nom === '.' || $nom === '..') {
                 continue;
             }

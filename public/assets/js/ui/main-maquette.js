@@ -271,6 +271,7 @@
   document.addEventListener('contextmenu', (evenement) => {
     const dossierEl = evenement.target.closest('[data-ligne-arbre]');
     const ligne = evenement.target.closest('[data-ged-id]');
+    if (dossierEl && dossierEl.hasAttribute('data-verrouille')) return;
     if (dossierEl) {
       const chemin = dossierEl.getAttribute('data-chemin') || '';
       ouvrirMenuContexte(evenement, [
@@ -1283,6 +1284,12 @@
       const chemin = noeud.dataset.chemin || '';
       noeud.setAttribute('data-id', chemin);
       noeud.setAttribute('data-chemin', chemin);
+      // Dossier « Accès réservé » : le compte du service ne peut pas le lire. Il reste visible et
+      // nommé, mais aucun clic ni clavier ne l'ouvre (la route refuse aussi, en dernier ressort).
+      if (noeud.hasAttribute('data-verrouille')) {
+        noeud.setAttribute('aria-disabled', 'true');
+        continue;
+      }
       noeud.addEventListener('click', (evenement) => {
         if (evenement.target.closest('button')) return;
         naviguer({}, { dossier: chemin, doc: null, sel: null });
