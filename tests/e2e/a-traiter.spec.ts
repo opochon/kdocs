@@ -117,10 +117,11 @@ test('l’écran montre le fonds réel, la proposition du Classeur et l’aperç
     await expect(recap.getByTestId('action-valider')).toBeVisible();
     await expect(recap.getByTestId('action-passer')).toBeVisible();
     await expect(recap.getByTestId('action-ecarter')).toBeVisible();
-    // Les actions sont AU-DESSUS du détail du classement (travail rapide sans faire défiler).
+    // Les actions sont AU-DESSUS des champs de correction (travail rapide sans faire défiler) ;
+    // la proposition du Classeur, elle, reste au-dessus des actions (oracle « maquettes »).
     const yRecap = (await recap.boundingBox())?.y ?? 0;
-    const ySuggere = (await page.getByTestId('bloc-suggere').boundingBox())?.y ?? 0;
-    expect(yRecap, 'le récapitulatif précède le détail').toBeLessThan(ySuggere);
+    const yChamps = (await page.getByTestId('champ-type').boundingBox())?.y ?? 0;
+    expect(yRecap, 'le récapitulatif précède les champs').toBeLessThan(yChamps);
 
     // « Classement proposé » pré-rempli par ce que le Classeur a proposé : source (règle) et raison.
     await expect(page.getByTestId('formulaire-validation').locator('.source').first()).toContainText('Règle');
