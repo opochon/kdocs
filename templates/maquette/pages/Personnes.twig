@@ -27,7 +27,7 @@
 {% set ids = _meta.details|default({})|keys %}
 {% for c in comptes %}
 {% set id = ids[loop.index0]|default('') %}
-<div class="kg-row k-row kg-cols-personnes" data-id="{{ id }}" data-actif="{{ c.actif }}" data-role="{{ _meta.details[id].role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner {{ c.nom }}" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px" data-colonne="role" title="{{c.role}}">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
+<div class="kg-row k-row kg-cols-personnes" data-id="{{ id }}" data-actif="{{ c.actif }}" data-role="{{ _meta.details[id].role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner {{ c.nom }}" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{ c.groupes == '—' ? 'Aucun' : c.groupes }}</span><span class="kg-fs-13px" data-colonne="role" title="{{c.role}}">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
 {% endfor %}
 <p role="status" class="kg-p-16px-20px kg-c-var-kg-text-2" data-personnes-vide{% if comptes %} hidden{% endif %}>Aucune personne trouvée.</p>
 </div>

@@ -83,7 +83,9 @@
   inviter?.addEventListener('click', () => {
     const boite = document.querySelector('[data-testid="volet-creation-compte"]');
     if (boite) {
+      choisir(null);
       boite.open = true;
+      boite.querySelector('input[type="email"]')?.focus({ preventScroll: true });
       boite.scrollIntoView({ block: 'nearest' });
     }
   });
@@ -112,7 +114,6 @@
   const volet = principal.querySelector('aside');
   testid(volet, 'volet-compte');
   // Volet FERMÉ au chargement (la liste occupe toute la largeur) ; la sélection d'une ligne l'ouvre.
-  if (volet) volet.style.display = 'none';
   principal.querySelector('[data-testid="volet-compte-fermer"]')?.addEventListener('click', () => {
     choisir(null);
   });
@@ -124,7 +125,6 @@
     if (!detail) return;
     volet.hidden = false;
     volet.dataset.compteId = id;
-    volet.style.display = '';
     const identite = volet.querySelector('[data-testid="volet-compte-initiales"]').nextElementSibling;
     identite.firstElementChild.textContent = detail.nom;
     identite.lastElementChild.textContent = detail.mail;
@@ -165,8 +165,7 @@
       const liste = Array.isArray(detail.acces) ? detail.acces : [];
       if (liste.length === 0) {
         const dossier = document.createElement('span'); dossier.textContent = 'Aucun accès indiqué';
-        const droit = document.createElement('span'); droit.textContent = '—';
-        acces.append(dossier, droit);
+        acces.append(dossier);
       } else {
         liste.forEach((entree) => {
           const dossier = document.createElement('span'); dossier.textContent = entree.dossier || '—';
@@ -193,7 +192,7 @@
     if (active) {
       remplirVolet(active);
       if (matchMedia('(max-width: 1100px)').matches) volet?.scrollIntoView({ block: 'nearest' });
-    } else if (volet) volet.style.display = 'none';
+    } else if (volet) volet.hidden = true;
   };
 
   lignes.forEach((ligne, index) => {
@@ -212,6 +211,8 @@
       choisir(evenement.target === coche && !coche.checked ? null : ligne);
     });
   });
+
+  choisir(null);
 
   const filtre = principal.querySelector('input[placeholder="Filtrer les personnes"]');
   testid(filtre, 'filtre-comptes');

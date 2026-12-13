@@ -2570,10 +2570,19 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 /* Personnes et groupes */
+[data-testid="ecran-personnes"] .kg-header__build { display: none; }
 [data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; row-gap: 0; }
 .personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 24px; }
-[data-testid="ecran-personnes"] .personnes-actions button:disabled { color: var(--kg-text-2); background: var(--kg-surface-2); }
-.personnes-contenu .kg-liste-entete { min-height: 38px; }
+[data-testid="ecran-personnes"] .personnes-actions button:disabled {
+  color: var(--kg-text-2); background: var(--kg-surface-2); border-color: var(--kg-border);
+  box-shadow: none; cursor: not-allowed;
+}
+.personnes-contenu .kg-liste-entete { min-height: 38px; background: var(--kg-surface-2); }
+.personnes-contenu .kg-cols-personnes > input { justify-self: center; accent-color: var(--kg-accent); }
+@media (min-width: 901px) {
+  .personnes-contenu .kg-cols-personnes { padding-inline: 18px 24px; }
+  .personnes-contenu .kg-cols-personnes.k-row { padding-block: 8px; }
+}
 .personnes-contenu .kg-badge { justify-self: start; font-size: 12px; }
 .personnes-contenu aside { overflow-wrap: anywhere; }
 .personnes-contenu aside > :first-child > button { order: 1; flex: none; font-size: 20px; }
@@ -2593,6 +2602,10 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .personnes-actions input, [data-testid="formulaire-compte"] > * { width: 100%; min-width: 0; }
   .personnes-actions { display: grid; grid-template-columns: 1fr auto; }
   .personnes-actions input { grid-column: 1 / -1; }
+  [data-testid="formulaire-compte"] :is(input, select) { width: 100%; min-width: 0; }
+  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(3) { grid-column: 3 / -1; }
+  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(7) { grid-column: 4; grid-row: 2; }
+  .personnes-contenu .kg-cols-personnes.k-row > :nth-child(4) { grid-column: 3; grid-row: 2; }
   .personnes-actions button { white-space: normal; height: auto; }
   .personnes-contenu .kg-cols-personnes.k-row { grid-template-columns: var(--kg-touch) 32px minmax(0,1fr) auto; padding: 12px 16px 12px 4px; }
   .personnes-contenu aside { gap: 8px; scroll-margin-bottom: calc(var(--kg-barre-mobile) + 8px); }
