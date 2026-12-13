@@ -157,11 +157,7 @@ final class FournisseurAccueil implements Fournisseur
             'recents' => array_map(static fn (array $r): array => [
                 'titre' => (string) $r['titre'], 'quand' => self::date((string) $r['quand']), 'coul' => '#0f6cbd',
             ], (array) ($recents['documents'] ?? [])),
-            'activite' => array_map(static fn (array $a): array => [
-                'ini' => Contexte::initiales($utilisateur),
-                'quoi' => (string) $a['action'] . ' · ' . (string) $a['objet'],
-                'quand' => (string) $a['quand'], 'coul' => '#0f6cbd',
-            ], (array) ($activite['entrees'] ?? [])),
+            'activite' => self::activite((array) ($activite['entrees'] ?? []), $utilisateur),
             // Hors contrat : gestes du gabarit de la maquette (repli maquette si absents).
             'gestes' => [
                 'accueil.modifier-la-page' => ['testid' => 'bouton-modifier-page'],
@@ -241,6 +237,37 @@ final class FournisseurAccueil implements Fournisseur
     }
 
     /** « olivier.p@… » → « Olivier » ; « lecteur-fictif@… » → « Lecteur ». Jamais un nom de la maquette. */
+    /**
+     * Lignes d'activité : une suite d'entrées identiques (même action, même objet) devient une
+     * seule ligne « … (3 fois) » datée de la plus récente ; l'objet « compte:<moi> » n'est pas répété.
+     *
+     * @param list<array<string, mixed>> $entrees
+     * @return list<array{ini: string, quoi: string, quand: string, coul: string}>
+     */
+    public static function activite(array $entrees, string $utilisateur): array
+    {
+        $lignes = [];
+        $cle = null;
+        foreach ($entrees as $a) {
+            $action = (string) ($a['action'] ?? '');
+            $objet = (string) ($a['objet'] ?? '');
+            $courante = $action . "\0" . $objet;
+            if ($courante === $cle) {
+                $lignes[count($lignes) - 1]['n']++;
+                continue;
+            }
+            $cle = $courante;
+            $soi = $objet === 'compte:' . $utilisateur;
+            $lignes[] = ['quoi' => $soi || $objet === '' ? $action : $action . ' · ' . $objet,
+                'quand' => (string) ($a['quand'] ?? ''), 'n' => 1];
+        }
+        return array_map(static fn (array $l): array => [
+            'ini' => Contexte::initiales($utilisateur),
+            'quoi' => $l['n'] > 1 ? $l['quoi'] . ' (' . $l['n'] . ' fois)' : $l['quoi'],
+            'quand' => $l['quand'], 'coul' => '#0f6cbd',
+        ], $lignes);
+    }
+
     public static function prenom(string $utilisateur): string
     {
         $local = trim(explode('@', $utilisateur)[0]);

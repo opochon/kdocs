@@ -915,6 +915,8 @@ svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
 .kg-cols-repeat-auto-fill-minmax-130px-1fr { grid-template-columns: repeat(auto-fill,minmax(130px,1fr)); }
 .kg-cols-repeat-auto-fill-minmax-150px-1fr { grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); }
 .kg-cols-repeat-auto-fill-minmax-180px-1fr { grid-template-columns: repeat(auto-fill,minmax(180px,1fr)); }
+.kg-cols-repeat-auto-fit-minmax-180px-1fr { grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); }
+.accueil-activite-texte { overflow-wrap: anywhere; }
 .kg-cols-repeat-auto-fill-minmax-200px-1fr { grid-template-columns: repeat(auto-fill,minmax(200px,1fr)); }
 .kg-cols-repeat-auto-fill-minmax-220px-1fr { grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); }
 .kg-cols-repeat-auto-fill-minmax-240px-1fr { grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); }
@@ -1952,7 +1954,13 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   }
   [data-testid="ecran-accueil"] .kg-cols-repeat-12-minmax-0-1fr,
   [data-testid="ecran-accueil"] .kg-cols-minmax-0-1fr-220px-minmax-0-1fr { grid-template-columns: minmax(0, 1fr); }
-  [data-testid="ecran-accueil"] .kg-col-span-8, [data-testid="ecran-accueil"] .kg-col-span-4 { grid-column: auto; }
+  [data-testid="ecran-accueil"] .kg-col-span-8, [data-testid="ecran-accueil"] .kg-col-span-4,
+  [data-testid="ecran-accueil"] .kg-col-span-12 { grid-column: auto; }
+  [data-testid="ecran-accueil"] .accueil-compteurs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--kg-esp-2); }
+  [data-testid="ecran-accueil"] .accueil-compteurs > .k-card { padding: var(--kg-esp-2) var(--kg-esp-3); }
+  [data-testid="ecran-accueil"] .accueil-compteurs .kg-fs-28px { font-size: 22px; line-height: 1.2; }
+  [data-testid="accueil-a-traiter"] .k-row { flex-wrap: wrap; row-gap: 2px; }
+  [data-testid="accueil-a-traiter"] .k-row > :first-child { flex: 1 1 100%; white-space: normal; }
   [data-testid="ecran-accueil"] .kg-cols-minmax-0-1fr-220px-minmax-0-1fr > * {
     border-right: 0; border-bottom: var(--kg-trait) solid var(--kg-border-soft);
   }

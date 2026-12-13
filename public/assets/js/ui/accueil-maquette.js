@@ -327,7 +327,8 @@
 
   /** Message d'état vide DANS la carte (jamais un bloc vide muet). */
   const etatVide = (section, testId, libelle) => {
-    if (!section) return;
+    // Le gabarit serveur a déjà posé ce message vide : ne pas le doubler.
+    if (!section || section.querySelector(`[data-testid="${testId}"]`)) return;
     const message = document.createElement('p');
     message.setAttribute('data-testid', testId);
     message.style.cssText = 'margin:0;padding:14px 16px;color:#616161;font-size:13px';
