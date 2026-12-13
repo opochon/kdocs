@@ -8,9 +8,9 @@
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Personnes et groupes</h1>
 <div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px">{% for t in tabs %}<button role="tab" class="k-tab {{ t.style|classes }}">{{t.label}}</button>{% endfor %}</div></div>
 {% if tComptes %}
-<div class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button><input aria-label="Filtrer" placeholder="Filtrer les personnes" class="kg-ml-auto kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
+<div class="personnes-actions kg-d-flex kg-wrap-wrap kg-gap-8px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border"><button class="k-btn k-pri" data-testid="{{ gestes['personnes.inviter-une-personne'].testid|default('inviter-une-personne') }}">+ Inviter une personne</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.modifier'].testid|default('modifier') }}">Modifier</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.reinitialiser-le-mot-de-passe'].testid|default('reinitialiser-le-mot-de-passe') }}">Réinitialiser le mot de passe</button><button disabled class="k-btn" data-testid="{{ gestes['personnes.desactiver'].testid|default('desactiver') }}">Désactiver</button><input type="search" aria-label="Filtrer les personnes" placeholder="Filtrer les personnes" class="kg-ml-auto kg-w-240px kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
 <details class="kg-p-8px-14px kg-border-b-1px-solid-var-kg-border" data-testid="volet-creation-compte">
-<summary class="k-btn k-pri" data-testid="creation-compte-ouvrir">{{ 'Fermer le formulaire' }}</summary>
+<summary class="k-btn" data-testid="creation-compte-ouvrir">{{ 'Fermer le formulaire' }}</summary>
 <form method="post" action="/administration/comptes" data-testid="formulaire-compte" class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end kg-mt-8px">
 <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
 <label class="k-f">Courriel<input type="email" name="identifiant" data-testid="compte-identifiant" required></label>
@@ -19,14 +19,17 @@
 <button class="k-btn k-pri" type="submit" data-testid="action-creer-compte">Créer le compte</button>
 </form>
 </details>
-<div class="kg-flex-1 kg-d-flex kg-minh-0">
+<div class="personnes-contenu kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto volet-liste">
 <div class="kg-row kg-cols-personnes kg-liste-entete" data-testid="entete-comptes">
 <span></span><span></span><span>{{ 'Nom' }}</span><span>{{ 'Groupes' }}</span><span>{{ 'Rôle' }}</span><span>{{ 'Créé le' }}</span><span>{{ 'Statut' }}</span>
 </div>
+{% set ids = _meta.details|default({})|keys %}
 {% for c in comptes %}
-<div class="kg-row k-row kg-cols-personnes" data-id="{{ c.id }}" data-actif="{{ c.actif }}" data-role="{{ c.role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px" data-colonne="role" title="{{c.role}}">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
+{% set id = ids[loop.index0]|default('') %}
+<div class="kg-row k-row kg-cols-personnes" data-id="{{ id }}" data-actif="{{ c.actif }}" data-role="{{ _meta.details[id].role_code|default('') }}"><input type="checkbox" aria-label="Sélectionner {{ c.nom }}" class="kg-m-0"><span class="kg-avatar--m {{ c.coul|fond }}">{{c.ini}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600">{{c.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.mail}}</span></span><span class="kg-fs-13px">{{c.groupes}}</span><span class="kg-fs-13px" data-colonne="role" title="{{c.role}}">{{c.role}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{c.vu}}</span><span class="kg-badge {{ c.bg|fond }} {{ c.fg|encre }}">{{c.etat}}</span></div>
 {% endfor %}
+<p role="status" class="kg-p-16px-20px kg-c-var-kg-text-2" data-personnes-vide{% if comptes %} hidden{% endif %}>Aucune personne trouvée.</p>
 </div>
 {% include 'partiels/personnes-volet.twig' with {'detail': _meta.detail|default({}), 'roles': _meta.roles|default([])} only %}
 </div>

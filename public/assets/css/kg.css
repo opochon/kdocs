@@ -1917,7 +1917,6 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-atraiter-detail,
   [data-zone-resultats] .kg-recherche-apercu,
   #options-recherche .recherche-puce,
-  [data-testid="ecran-personnes"] input[aria-label="Filtrer"] { width: 100%; }
   .kg-atraiter-apercu .apercu-doc { min-height: 0; height: clamp(260px, 100dvh - 370px, 140vw); }
   [data-testid="ecran-a-traiter"] [data-testid="resume-proposition"] {
     position: fixed; left: 0; right: 0;
@@ -2083,7 +2082,6 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-cols-personnes.k-row > :nth-child(4)::before { content: "Groupes · "; }
   .kg-cols-personnes.k-row > :nth-child(5)::before { content: "Rôle · "; }
   .kg-cols-personnes.k-row > :nth-child(6)::before { content: "Créé le "; }
-  [data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; gap: var(--kg-esp-2); }
   /* Sur téléphone les lignes sont des grilles, sans les largeurs de colonnes du tableau. */
   [data-testid="corbeille-liste"]:not([hidden]),
   [data-testid="corbeille-liste"] thead tr,
@@ -2569,4 +2567,33 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-meta-fiche > div:first-child button { justify-content: center; }
   .kg-meta-fiche > div:nth-child(2) { grid-template-columns: 1fr; gap: 6px; }
   .kg-meta-fiche > div:nth-child(2) > div { padding: 8px 10px; }
+}
+
+/* Personnes et groupes */
+[data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; row-gap: 0; }
+.personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 24px; }
+[data-testid="ecran-personnes"] .personnes-actions button:disabled { color: var(--kg-text-2); background: var(--kg-surface-2); }
+.personnes-contenu .kg-liste-entete { min-height: 38px; }
+.personnes-contenu .kg-badge { justify-self: start; font-size: 12px; }
+.personnes-contenu aside { overflow-wrap: anywhere; }
+.personnes-contenu aside > :first-child > button { order: 1; flex: none; font-size: 20px; }
+.personnes-contenu aside .kg-avatar--l { flex: none; }
+.personnes-contenu aside select { min-width: 0; background-color: var(--kg-surface); color: var(--kg-text); }
+.personnes-contenu [data-groupes] button { white-space: normal; height: auto; min-height: 32px; }
+@media (max-width: 1100px) {
+  .personnes-contenu { flex-direction: column; }
+  .personnes-contenu .volet-liste { flex: none; }
+  .personnes-contenu aside { width: 100%; border-left: 0; border-top: 1px solid var(--kg-border); }
+}
+@media (max-width: 900px) {
+  [data-testid="ecran-personnes"] main > :first-child { padding: 12px 16px 0; }
+  [data-testid="ecran-personnes"] [role="tablist"] { column-gap: 8px; }
+  [data-testid="ecran-personnes"] .k-tab { font-size: 13px; }
+  .personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 16px; }
+  .personnes-actions input, [data-testid="formulaire-compte"] > * { width: 100%; min-width: 0; }
+  .personnes-actions { display: grid; grid-template-columns: 1fr auto; }
+  .personnes-actions input { grid-column: 1 / -1; }
+  .personnes-actions button { white-space: normal; height: auto; }
+  .personnes-contenu .kg-cols-personnes.k-row { grid-template-columns: var(--kg-touch) 32px minmax(0,1fr) auto; padding: 12px 16px 12px 4px; }
+  .personnes-contenu aside { gap: 8px; scroll-margin-bottom: calc(var(--kg-barre-mobile) + 8px); }
 }

@@ -62,6 +62,7 @@
     ['Personnes', '/administration/comptes'],
     ['Groupes', '/administration/groupes'],
     ['Rôles', '/administration/roles'],
+    ['Annuaire', '/administration/annuaire'],
     ['Matrice des permissions', '/administration/comptes?onglet=matrice'],
   ];
   for (const [libelle, url] of onglets) {
@@ -69,7 +70,7 @@
     // Repères historiques de la navigation d'administration (`menu-comptes`, `menu-groupes`,
     // `menu-roles`) : les parcours ouvrent les sections par ces noms depuis toujours.
     const id = libelle === 'Personnes' ? 'menu-comptes' : libelle === 'Groupes' ? 'menu-groupes'
-      : libelle === 'Rôles' ? 'menu-roles' : 'menu-permissions';
+      : libelle === 'Rôles' ? 'menu-roles' : libelle === 'Annuaire' ? 'menu-annuaire' : 'menu-permissions';
     testid(onglet, id);
     if (onglet) onglet.addEventListener('click', () => naviguer(url));
   }
@@ -116,61 +117,62 @@
     choisir(null);
   });
 
-  const texteDe = (ligne, selecteur) => (ligne.querySelector(selecteur)?.textContent || '').trim();
   const remplirVolet = (ligne) => {
     if (!volet) return;
+    const id = ligne.dataset.id;
+    const detail = details[id];
+    if (!detail) return;
     volet.hidden = false;
-    volet.dataset.compteId = ligne.dataset.id;
+    volet.dataset.compteId = id;
     volet.style.display = '';
-    const nom = texteDe(ligne, 'span > span:first-child') || texteDe(ligne, 'span:nth-of-type(2) > span:first-child');
-    const mail = ligne.querySelector('span:nth-of-type(2) > span:nth-child(2)')?.textContent?.trim() || '';
-    // Les cellules de la grille : 1 case, 2 avatar, 3 nom, 4 groupes, 5 rôle, 6 vu, 7 état.
-    const cellules = [...ligne.children].map((c) => (c.textContent || '').trim());
-    const titre = volet.querySelector('span strong, span > span:first-child');
-    if (titre && nom !== '') titre.textContent = nom;
-    const courriel = volet.querySelector('span > span:nth-child(2)');
-    if (courriel && mail !== '') courriel.textContent = mail;
-    const chips = volet.querySelectorAll('[data-groupe]');
-    const groupes = (cellules[3] || '').split(',').map((g) => g.trim()).filter((g) => g && g !== '—');
-    chips.forEach((chip, index) => {
-      chip.style.display = '';
-      if (index < groupes.length) chip.textContent = groupes[index] + ' ✕';
-      else chip.style.display = 'none';
+    const identite = volet.querySelector('[data-testid="volet-compte-initiales"]').nextElementSibling;
+    identite.firstElementChild.textContent = detail.nom;
+    identite.lastElementChild.textContent = detail.mail;
+    const groupes = volet.querySelector('[data-groupes]');
+    const ajouter = groupes.querySelector('button');
+    groupes.replaceChildren();
+    detail.groupes.forEach((nom, index) => {
+      const groupe = document.createElement('button');
+      groupe.type = 'button';
+      groupe.className = 'k-btn';
+      groupe.textContent = nom;
+      groupe.dataset.groupe = '';
+      testid(groupe, 'compte-groupe-' + (index + 1));
+      groupe.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
+      groupes.append(groupe);
     });
+    if (!detail.groupes.length) groupes.append('Aucun groupe');
+    groupes.append(ajouter);
     const select = volet.querySelector('select');
-    if (select && cellules[4] && cellules[4] !== '—') {
-      for (const option of select.options) if (option.text === cellules[4]) select.value = option.value;
+    select.querySelector('[data-actuel]')?.remove();
+    select.value = detail.role_code;
+    if (select.selectedIndex === -1) {
+      const actuel = new Option(detail.role_libelle, detail.role_code, true, true);
+      actuel.dataset.actuel = '';
+      select.add(actuel);
     }
     const securite = volet.querySelector('[data-securite]');
-    if (securite && cellules[6]) securite.textContent = 'Compte ' + cellules[6].toLowerCase() + ' · créé ' + (cellules[5] || '—');
-
-    // Détail RÉEL du compte lu par le serveur (2FA, dernière connexion, accès ACL).
-    // Aucune valeur de maquette n'est recyclée quand la ligne change.
-    const id = (ligne.dataset.id || '').trim();
-    const detail = details[id] || null;
-    if (detail) {
-      const avatar = volet.querySelector('[data-testid="volet-compte-initiales"]');
-      if (avatar) {
-        avatar.textContent = detail.ini || '—';
-        const jetons = { '#0f6cbd': 'accent', '#c4314b': 'danger-2', '#038387': 'teal', '#8764b8': 'purple', '#ca5010': 'orange', '#8a8886': 'text-2' };
-        avatar.className = 'kg-avatar--l kg-bg-var-kg-' + (jetons[detail.coul] || 'text-2');
-      }
-      if (securite) securite.textContent = detail.securite || 'non configuré';
-      const acces = volet.querySelector('[data-acces]');
-      if (acces) {
-        acces.innerHTML = '';
-        const liste = Array.isArray(detail.acces) ? detail.acces : [];
-        if (liste.length === 0) {
-          const dossier = document.createElement('span'); dossier.textContent = 'non configuré';
-          const droit = document.createElement('span'); droit.textContent = '—';
+    const avatar = volet.querySelector('[data-testid="volet-compte-initiales"]');
+    if (avatar) {
+      avatar.textContent = detail.ini || '—';
+      const jetons = { '#0f6cbd': 'accent', '#c4314b': 'danger-2', '#038387': 'teal', '#8764b8': 'purple', '#ca5010': 'orange', '#8a8886': 'text-2' };
+      avatar.className = 'kg-avatar--l kg-bg-var-kg-' + (jetons[detail.coul] || 'text-2');
+    }
+    if (securite) securite.textContent = detail.securite || 'non configuré';
+    const acces = volet.querySelector('[data-acces]');
+    if (acces) {
+      acces.innerHTML = '';
+      const liste = Array.isArray(detail.acces) ? detail.acces : [];
+      if (liste.length === 0) {
+        const dossier = document.createElement('span'); dossier.textContent = 'Aucun accès indiqué';
+        const droit = document.createElement('span'); droit.textContent = '—';
+        acces.append(dossier, droit);
+      } else {
+        liste.forEach((entree) => {
+          const dossier = document.createElement('span'); dossier.textContent = entree.dossier || '—';
+          const droit = document.createElement('span'); droit.textContent = entree.droit || '—';
           acces.append(dossier, droit);
-        } else {
-          liste.forEach((entree) => {
-            const dossier = document.createElement('span'); dossier.textContent = entree.dossier || '—';
-            const droit = document.createElement('span'); droit.textContent = entree.droit || '—';
-            acces.append(dossier, droit);
-          });
-        }
+        });
       }
     }
   };
@@ -188,8 +190,10 @@
     }
     if (desactiver) (desactiver.firstElementChild || desactiver).textContent =
       active?.dataset.actif === '0' ? 'Réactiver' : 'Désactiver';
-    if (active) remplirVolet(active);
-    else if (volet) volet.style.display = 'none';
+    if (active) {
+      remplirVolet(active);
+      if (matchMedia('(max-width: 1100px)').matches) volet?.scrollIntoView({ block: 'nearest' });
+    } else if (volet) volet.style.display = 'none';
   };
 
   lignes.forEach((ligne, index) => {
@@ -215,6 +219,7 @@
     choisir(null);
     const terme = filtre.value.trim().toLowerCase();
     for (const ligne of lignes) ligne.style.display = (ligne.textContent || '').toLowerCase().includes(terme) ? '' : 'none';
+    principal.querySelector('[data-personnes-vide]').hidden = lignes.some(ligne => !ligne.style.display);
   });
 
   // Les formulaires d'édition complets (rôle, invitation) restent dans l'ancien écran.
@@ -231,13 +236,6 @@
   const annuler = bouton('Annuler');
   testid(annuler, 'action-annuler-compte');
   annuler?.addEventListener('click', () => naviguer('/administration/comptes'));
-
-  // Les étiquettes de groupe (✕) sont actionnables : elles ouvrent l'édition réelle.
-  [...(volet?.querySelectorAll('[data-groupe]') || [])].forEach((chip, index) => {
-    testid(chip, 'compte-groupe-' + (index + 1));
-    chip.classList.add('kg-cursor-pointer');
-    chip.addEventListener('click', () => naviguer('/administration/comptes?classique=1'));
-  });
 
   // Le compteur du rail porte la classe lue par les parcours (badge réel du compte).
   for (const badge of document.querySelectorAll('nav.rail a > span:last-child')) {
