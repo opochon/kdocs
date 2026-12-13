@@ -8,7 +8,7 @@
 <div class="kg-espace-actions kg-d-flex kg-items-center kg-gap-12px"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Mon espace</h1><button class="k-btn" data-testid="{{ gestes['monespace.modifier-la-page'].testid|default('modifier-la-page') }}">Modifier la page</button></div>
 <div class="kg-espace-cartes kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px">
 <section class="k-card kg-col-span-7" >
-<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 18l-5.8 3 1.1-6.5-4.7-4.6 6.5-1z"/></svg>Favoris</h2></div>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 18l-5.8 3 1.1-6.5-4.7-4.6 6.5-1z"/></svg><h2>Favoris</h2></div>
 {% for f in favoris %}
 <div class="k-row kg-d-grid kg-cols-20px-24px-minmax-0-1fr-150px-96px-32px kg-gap-8px kg-items-center kg-minh-44px kg-p-0-16px kg-border-b-1px-solid-var-kg-surface-3" >
 <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="{{f.ico}}" fill="{{f.fond}}" stroke="{{f.trait}}"/></svg>
@@ -19,13 +19,13 @@
 {% endfor %}
 </section>
 <section class="k-card kg-col-span-5" >
-<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg>Mes vues enregistrées</h2><button class="k-btn kg-ml-auto kg-h-28px"  data-testid="{{ gestes['monespace.nouvelle-vue'].testid|default('nouvelle-vue') }}">+ Nouvelle vue</button></div>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg><h2>Mes vues enregistrées</h2><button class="k-btn kg-ml-auto kg-h-28px"  data-testid="{{ gestes['monespace.nouvelle-vue'].testid|default('nouvelle-vue') }}">+ Nouvelle vue</button></div>
 {% for v in vues %}
 <a href="/documents" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" ><span class="kg-flex-1 kg-minw-0"><span class="kg-d-block kg-fw-600">{{v.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.regle}}</span></span><span class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-10px kg-p-0-8px">{{v.n}}</span></a>
 {% endfor %}
 </section>
 <section class="k-card kg-col-span-12" >
-<div class="kg-d-flex kg-items-center kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg>Mes documents récents</h2><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">Ouverts ou modifiés par moi</span></div>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><h2>Mes documents récents</h2><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2">Ouverts ou modifiés par moi</span></div>
 <div class="kg-espace-recents kg-d-grid kg-cols-repeat-auto-fill-minmax-150px-1fr kg-gap-12px kg-p-14px-16px">
 {% for r in recents %}
 <a href="/documents/{{ r.id|default(0) }}" title="{{r.nom}}" class="kg-deco-none kg-c-var-kg-text kg-d-flex kg-dir-column kg-gap-6px">
