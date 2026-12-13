@@ -194,6 +194,8 @@ test('Documents sur téléphone : dossiers, actions et filtres repliables', asyn
   expect(basMenu).toBeLessThanOrEqual((await page.locator('.kg-rail').boundingBox())!.y);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+  await page.getByTestId('actions-mobile').click();
+  await expect(page.getByTestId('ouvrir-par-defaut')).toBeVisible();
   await page.getByRole('button', { name: 'Vignettes', exact: true }).click();
   await expect(page.getByTestId('documents-sous-titre')).toHaveText(/^[1-9]\d* document/);
 });

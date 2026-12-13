@@ -467,14 +467,7 @@ final class FournisseurMain implements Fournisseur
                 $ouverts[] = $prefixe;
             }
         } else {
-            // A la racine, l'annee COURANTE est depliee d'office (reference Main) : le volet
-            // montre tout de suite ses sous-dossiers au lieu d'un seul noeud ferme.
-            foreach ($arbre as $noeud) {
-                $racineNoeud = trim((string) ($noeud['chemin'] ?? ''));
-                if ($racineNoeud !== '') {
-                    $ouverts[] = $racineNoeud;
-                }
-            }
+            $ouverts[] = date('Y');
         }
 
         $lignes = [];

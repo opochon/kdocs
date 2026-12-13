@@ -316,11 +316,7 @@
     fil.innerHTML = '';
     let chemin = '';
     if (morceaux.length === 0) {
-      const actuel = document.createElement('span');
-      actuel.className = 'actuel';
-      actuel.style.cssText = 'color:#242424;font-weight:600';
-      actuel.textContent = 'Documents';
-      fil.appendChild(actuel);
+      fil.hidden = true;
     } else {
       const racineLien = document.createElement('a');
       racineLien.href = '/documents';
@@ -360,8 +356,11 @@
     sousTitre.setAttribute('data-testid', 'documents-sous-titre');
     sousTitre.setAttribute('data-droits-dossier', '');
     sousTitre.style.cssText = 'margin:4px 0 0;font-size:14px;color:#616161';
-    sousTitre.textContent = nombre + ' document' + (nombre > 1 ? 's' : '')
-      + ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
+    sousTitre.textContent = nombre + ' document' + (nombre > 1 ? 's' : '');
+    const droits = document.createElement('span');
+    droits.textContent = ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
+    if (!dossier) droits.hidden = true;
+    sousTitre.append(droits);
     const compteLisible = document.createElement('span');
     compteLisible.setAttribute('data-testid', 'explorateur-compte');
     compteLisible.style.cssText = 'position:absolute;left:-9999px';
@@ -594,34 +593,34 @@
   if (barre) {
     const droite = barre.querySelector(':scope > span.kg-ml-auto') || barre;
     droite.classList.add('commandes-vue');
-    const service = document.createElement('div');
-    service.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin:0';
-    service.innerHTML = '<button type="button" class="k-btn" aria-label="Autres commandes" title="Autres commandes" data-testid="documents-plus" data-action="menu-services" style="width:28px;padding:0;justify-content:center">⋯</button>'
-      + '<div data-menu-services hidden style="display:none;position:absolute;right:16px;top:96px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:20;font-size:13px">'
-      + '<a href="/deposer" data-testid="documents-charger" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Charger un fichier…</a>'
-      + '<button type="button" data-testid="documents-vues" data-action="vues" style="display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px">Vues enregistrées…</button>'
-      + '<a href="/deposer" data-testid="documents-deposer" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Déposer dans À traiter…</a>'
-      + '</div>';
-    // Ordre du contrat : Filtrer, « … », (i). Le menu des services se place DONC avant le bouton (i),
-    // qui reste au bord droit de la barre.
-    if (info && info.parentElement === droite) droite.insertBefore(service, info);
-    else droite.appendChild(service);
-    const declencheur = service.querySelector('[data-testid="documents-plus"]');
-    const menu = service.querySelector('[data-menu-services]');
-    // hidden seul ne suffit pas : un position:absolute du cadre neutralisait l'attribut et le menu
-    // restait posé sur la barre (il interceptait les clics de « Filtrer »). On pilote aussi display.
-    declencheur.addEventListener('click', () => {
-      menu.hidden = !menu.hidden;
-      menu.style.display = menu.hidden ? 'none' : 'block';
+    const declencheur = barre.querySelector('[data-testid="documents-plus"]');
+    const menu = principal.querySelector('#actions-mobile');
+    const afficherMenu = (ouvert) => {
+      menu.hidden = !ouvert;
+      declencheur.setAttribute('aria-expanded', String(ouvert));
+    };
+    declencheur.addEventListener('click', () => afficherMenu(menu.hidden));
+    document.addEventListener('click', (evenement) => {
+      if (!menu.contains(evenement.target) && !declencheur.contains(evenement.target)) afficherMenu(false);
     });
-    // Échap ferme aussi le menu des services : sans cela il restait ouvert au-dessus de la barre et
-    // interceptait les clics des commandes voisines (Filtrer).
     document.addEventListener('keydown', (evenement) => {
       if (evenement.key !== 'Escape' || menu.hidden) return;
-      menu.hidden = true;
-      menu.style.display = 'none';
+      afficherMenu(false);
       declencheur.focus();
     });
+    // Sur téléphone, conserver les mêmes commandes et leurs gestionnaires dans le volet.
+    const telephone = matchMedia('(max-width: 900px)');
+    const groupes = [...droite.querySelectorAll('[role="group"]')];
+    const defaut = barre.querySelector('form');
+    const ranger = () => {
+      if (telephone.matches) menu.prepend(...groupes, defaut);
+      else {
+        droite.prepend(...groupes);
+        barre.insertBefore(defaut, droite);
+      }
+    };
+    if (telephone.matches) ranger();
+    telephone.addEventListener('change', ranger);
     const ouvrirVues = () => {
       document.querySelectorAll('[data-testid="vues"][data-client="1"]').forEach((n) => n.remove());
       const vues = document.createElement('div');
@@ -648,13 +647,18 @@
         if (id < 1 || nom === '') continue;
         lien('/documents?vue=' + id, nom);
       }
-      menu.hidden = true;
+      afficherMenu(false);
+      const enregistrer = menu.querySelector('[data-testid="action-enregistrer-vue"]').closest('details');
+      vues.append(enregistrer);
       document.body.appendChild(vues);
-      setTimeout(() => document.addEventListener('click', (evenement) => {
-        if (!vues.contains(evenement.target)) vues.remove();
-      }, { once: true }), 0);
+      setTimeout(() => document.addEventListener('click', function fermerVues(evenement) {
+        if (vues.contains(evenement.target)) return;
+        menu.append(enregistrer);
+        vues.remove();
+        document.removeEventListener('click', fermerVues);
+      }), 0);
     };
-    service.querySelector('[data-testid="documents-vues"]').addEventListener('click', (evenement) => {
+    menu.querySelector('[data-testid="documents-vues"]').addEventListener('click', (evenement) => {
       evenement.stopPropagation();
       ouvrirVues();
     });
@@ -1200,9 +1204,7 @@
       // s'affichait en carré vide. Même famille visuelle que l'arbre de la bibliothèque.
       const iconeDossier = document.createElement('span');
       iconeDossier.className = 'kg-icone-dossier';
-      iconeDossier.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" '
-        + 'stroke="currentColor" stroke-width="1.3" aria-hidden="true">'
-        + '<path d="M1.5 4h4.5l1.5 1.5h7v7.5h-13z"/></svg>';
+      iconeDossier.append(noeud.querySelector(':scope > svg').cloneNode(true));
       iconeDossier.setAttribute('aria-hidden', 'true');
       iconeDossier.setAttribute('data-testid', 'icone-dossier');
       const emetteurDossier = document.createElement('span');
@@ -1217,7 +1219,15 @@
       fragmentDossiers.appendChild(ligneDossier);
     }
     if (fragmentDossiers.childElementCount > 0) {
-      grilleDossiers.insertBefore(fragmentDossiers, ancreDossiers);
+      if (fragmentDossiers.childElementCount > 3) {
+        const dossiers = document.createElement('section');
+        dossiers.className = 'kg-dossiers';
+        dossiers.setAttribute('aria-label', 'Sous-dossiers');
+        dossiers.append(fragmentDossiers);
+        grilleDossiers.prepend(dossiers);
+      } else {
+        grilleDossiers.insertBefore(fragmentDossiers, ancreDossiers);
+      }
     }
   }
 

@@ -688,6 +688,9 @@ test('bibliothèque : « + » réel, icônes, actions de sélection contextuelle
 
   // b) Chaque commande visible porte une icône ET son libellé.
   const commandes = page.getByTestId('commandes-bibliotheque');
+  await expect(commandes).toBeHidden();
+  await page.getByTestId('documents-plus').click();
+  await expect(commandes).toBeVisible();
   for (const testid of ['documents-vue-tous', 'documents-filtres-effacer', 'action-enregistrer-vue',
     'action-colonnes-menu', 'documents-renommer-administration', 'documents-nouveau-dossier-commande',
     'partager-copier']) {
@@ -697,6 +700,8 @@ test('bibliothèque : « + » réel, icônes, actions de sélection contextuelle
     await expect(commande).not.toHaveText('');
   }
 
+  await page.keyboard.press('Escape');
+  await expect(commandes).toBeHidden();
   // Les actions de sélection sont masquées sans sélection, visibles avec une.
   await expect(page.getByTestId('commandes-lot')).toBeHidden();
   await page.locator('[role="grid"] input[data-case]').first().check();
