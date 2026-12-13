@@ -19,7 +19,7 @@
 <input type="hidden" name="onglet" value="{{onglet}}">
 <input name="q" type="search" value="{{q}}" aria-label="Rechercher dans le journal" placeholder="Rechercher…" data-testid="journaux-recherche" class="kg-w-280px kg-h-28px kg-border-1px-solid-var-kg-border-strong kg-r-14px kg-p-0-12px kg-font-inherit kg-fs-13px">
 {% set actifs = 0 %}
-{% for option in periodes|merge(utilisateurs)|merge(actions) %}
+{% for option in (periodes ?? [])|merge(utilisateurs ?? [])|merge(actions ?? []) %}
   {% if option.sel and option.valeur != '' %}{% set actifs = actifs + 1 %}{% endif %}
 {% endfor %}
 <button type="button" class="k-btn" id="journal-filtres" aria-controls="journal-options" aria-expanded="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>Filtres{% if actifs %} ({{actifs}}){% endif %}</button>
