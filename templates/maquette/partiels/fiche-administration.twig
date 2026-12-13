@@ -66,7 +66,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="interne">
 <label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>
 <label class="k-f">N° de la cible<input type="number" min="1" name="cible" data-testid="partage-cible" required></label>
-<button class="k-btn" type="submit" data-testid="partage-interne-envoyer">Partager en interne</button>
+<button class="k-btn" type="submit" data-testid="partage-interne-envoyer" data-icone="partager">Partager en interne</button>
 </form>
 {% if _meta.peut_partager_externe|default(false) %}
 <form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-externe-creer">

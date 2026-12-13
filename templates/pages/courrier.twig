@@ -75,7 +75,7 @@
           {% else %}<span class="kg-badge kg-badge--warn" data-testid="compte-etat-{{ c.id }}">en veille</span>{% endif %}
         </td>
         <td><details class="kg-menu kg-menu--ligne">
-          <summary class="kg-btn kg-btn--sm" data-testid="compte-menu-{{ c.id }}" aria-label="Actions du compte {{ c.name }}">…</summary>
+          <summary class="kg-btn kg-btn--sm" data-testid="compte-menu-{{ c.id }}" aria-label="Actions du compte {{ c.name }}" data-icone="plus">…</summary>
           <div class="kg-menu__liste">
           <a href="/courrier/comptes/{{ c.id }}" data-testid="editer-compte-{{ c.id }}">Ouvrir</a>
           {% if c.account_type != 1 %}

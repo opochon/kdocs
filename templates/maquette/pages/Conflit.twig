@@ -46,9 +46,9 @@
 {% if succes %}<p role="status" class="kg-m-0 kg-p-8px-12px kg-border-1px-solid-var-kg-success kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px" data-testid="conflit-succes">{{succes}}</p>{% endif %}
 </div>
 <div class="kg-d-flex kg-gap-12px kg-wrap-wrap kg-fs-13px" data-testid="conflit-telechargements">
-<a href="{{telechargements.mine_url}}" data-testid="conflit-copie-mienne">Télécharger ma copie</a>
-{% if telechargements.autre_url %}<a href="{{telechargements.autre_url}}" data-testid="conflit-copie-autre">Télécharger la version de {{autre.auteur}}</a>{% endif %}
-{% if telechargements.base_url %}<a href="{{telechargements.base_url}}" data-testid="conflit-copie-base">Télécharger la version de départ v{{base_version}}</a>{% endif %}
+<a href="{{telechargements.mine_url}}" data-testid="conflit-copie-mienne" data-icone="telecharger">Télécharger ma copie</a>
+{% if telechargements.autre_url %}<a href="{{telechargements.autre_url}}" data-testid="conflit-copie-autre" data-icone="telecharger">Télécharger la version de {{autre.auteur}}</a>{% endif %}
+{% if telechargements.base_url %}<a href="{{telechargements.base_url}}" data-testid="conflit-copie-base" data-icone="telecharger">Télécharger la version de départ v{{base_version}}</a>{% endif %}
 </div>
 </main>
 </div>

@@ -14,7 +14,7 @@
 </div>
 <div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-mt-10px">{% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}</button>{% endfor %}</div></div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
-<a class="k-btn" href="/deposer" data-testid="action-deposer">Déposer</a>
+<a class="k-btn" href="/deposer" data-testid="action-deposer" data-icone="deposer">Déposer</a>
 <span data-raccourcis class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>
 </div>
 <div data-testid="rangee-a-traiter" class="kg-flex-1 kg-d-flex kg-minh-0 kg-atraiter-rangee">
@@ -84,7 +84,7 @@
 <p data-testid="refus-validation" hidden class="kg-m-0 kg-c-var-kg-danger-2 kg-fs-12px"></p>
 <div data-testid="resume-proposition" class="kg-fs-12px kg-c-var-kg-text-2">{{cur.type}} · {{cur.emetteur}} · {{cur.date}}</div>
 <details class="kg-fs-12px kg-c-var-kg-text-2"><summary data-testid="menu-plus-a-traiter">Plus d’options</summary>
-<span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
+<span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}" data-icone="deposer">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
 </form>
 {# Visionneuse d'édition : le lien « Éditer les pages » ouvre cette page avec ?edition=1,
    le script de l'écran révèle alors ce panneau. Les gestes sont les routes réelles. #}

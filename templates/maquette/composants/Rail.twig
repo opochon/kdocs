@@ -24,7 +24,7 @@
      d'administration, masquées dans la barre. Sans lui, un administrateur ne pouvait PLUS atteindre
      les écrans d'administration sur téléphone (défaut relevé le 09.12). #}
   <details class="kg-rail__plus">
-    <summary data-testid="onglet-plus" aria-label="Plus">Plus</summary>
+    <summary data-testid="onglet-plus" aria-label="Plus" data-icone="navigation">Plus</summary>
     <div class="kg-rail__plus-panneau">
       {% for m in haut|slice(4) %}
       <a href="{{ m.href }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>

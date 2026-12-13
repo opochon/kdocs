@@ -29,7 +29,7 @@
       </summary>
       <div class="kg-menu__liste" role="menu">
         <div class="kg-depot-options">
-          <button type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %}>Importer des fichiers</button>
+          <button type="button" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %} data-icone="deposer">Importer des fichiers</button>
           <button type="button" class="kg-btn kg-btn--sm" data-depot-choisir="dossier" data-testid="depot-global-dossier" aria-label="Importer un dossier" title="Importer un dossier en conservant son arborescence" {% if not permission('documents:deposer') %}disabled{% endif %}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1.5 3.5h4l1.5 1.5h7.5v8h-13z"/></svg>
           </button>

@@ -64,7 +64,7 @@
 <div class="kg-d-flex kg-gap-12px kg-wrap-wrap">
 {% for r in rows|default([]) %}<label class="kg-d-flex kg-gap-6px kg-items-center"><input type="checkbox" name="documents[]" value="{{ r.id }}" class="kg-m-0">{{ r.titre }}</label>{% endfor %}
 </div>
-<button class="k-btn kg-c-var-kg-danger-2 kg-self-flex-start" type="submit" data-testid="supprimer-confirmer">Mettre à la corbeille</button>
+<button class="k-btn kg-c-var-kg-danger-2 kg-self-flex-start" type="submit" data-testid="supprimer-confirmer" data-icone="supprimer">Mettre à la corbeille</button>
 </form>
 <form method="post" action="/bibliotheque/masse" class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="formulaire-masse">
 <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -1615,3 +1615,42 @@ main button[data-testid$="-compte"]:disabled, main button[data-testid="action-re
 [data-testid="metadonnees-administration"] .k-card { padding: var(--kg-esp-4); }
 [data-testid="corbeille-vide"] { text-align: center; }
 [data-testid="corbeille-tout-selectionner"] { margin: auto; }
+
+/* Pictogrammes de commande. Le masque suit la couleur du texte, même désactivé. */
+[data-icone="deposer"] { --kg-dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V3m-4 4 4-4 4 4M3 13v4h14v-4'/%3E%3C/svg%3E"); }
+[data-icone="telecharger"] { --kg-dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3v10m-4-4 4 4 4-4M3 13v4h14v-4'/%3E%3C/svg%3E"); }
+[data-icone="partager"] { --kg-dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8.5l6-3M7 11.5l6 3M7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 4.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0'/%3E%3C/svg%3E"); }
+[data-icone="supprimer"] { --kg-dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h14M8 5V2h4v3M5 5l1 13h8l1-13M8.5 8v7m3-7v7'/%3E%3C/svg%3E"); }
+[data-icone="navigation"], [data-icone="plus"] { --kg-dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10h.1M10 10h.1M16 10h.1'/%3E%3C/svg%3E"); }
+[data-icone]::before {
+  content: ""; display: inline-block; vertical-align: middle; flex: none;
+  width: var(--kg-icone); height: var(--kg-icone);
+  background-color: currentColor; mask: var(--kg-dessin) center / contain no-repeat;
+}
+[data-icone="plus"] { font-size: 0; justify-content: center; }
+.kg-rail__plus > summary { flex-direction: column; gap: calc(var(--kg-esp-1) / 2); }
+:is(a, button, summary)[data-icone]:not(.k-btn, .kg-btn, [data-icone="plus"], [data-icone="navigation"])::before {
+  margin-inline-end: var(--kg-esp-2);
+}
+svg[aria-hidden="true"]:is([width="10"], [width="12"], [width="14"], [width="16"]) {
+  width: var(--kg-icone-sm); height: var(--kg-icone-sm);
+}
+svg[aria-hidden="true"]:is([width="18"], [width="20"]) { width: var(--kg-icone); height: var(--kg-icone); }
+svg[aria-hidden="true"]:is([width="24"], [width="28"]) { width: var(--kg-icone-lg); height: var(--kg-icone-lg); }
+svg[aria-hidden="true"][stroke] {
+  flex: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+svg[aria-hidden="true"][stroke] > * { vector-effect: non-scaling-stroke; }
+
+/* Le type du fichier est un libellé, distinct d'une commande. */
+.kg-icone-type {
+  display: inline-grid; place-items: center; justify-self: start; flex: none;
+  min-width: var(--kg-icone-lg); min-height: var(--kg-icone-lg); border-radius: var(--kg-r-sm);
+  font-size: var(--kg-fs-xs); font-weight: 700; color: white; background: #565f6b;
+}
+.vignette-cadre .kg-icone-type { width: 48px; height: 48px; font-size: var(--kg-fs-md); border-radius: var(--kg-r); }
+.kg-icone-type[data-type="PDF"] { background: #b62843; }
+.kg-icone-type[data-couleur="#2b579a"], .kg-icone-type[data-type="MAIL"] { background: #2b579a; }
+.kg-icone-type[data-type="XLS"] { background: #217346; }
+.kg-icone-type[data-type="PPT"] { background: #b53d20; }
+.kg-icone-type[data-type="IMG"] { background: #7650a5; }

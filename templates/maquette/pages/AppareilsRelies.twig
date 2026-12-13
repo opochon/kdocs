@@ -33,7 +33,7 @@
       <p class="kg-m-0">Un clic sur « Ouvrir dans Word » ouvre le document sur votre poste ; chaque enregistrement revient dans la GED comme nouvelle version. Une coupure réseau ne perd rien.</p>
       <div class="outils-actions" role="toolbar" aria-label="Client local">
         {% if connecteur %}
-          <a class="k-btn k-pri" href="{{ gestes['appareils.installer-le-connecteur'].href|default('/reglages/appareils/connecteur') }}" data-testid="{{ gestes['appareils.installer-le-connecteur'].testid|default('appareils-installer-connecteur') }}">Télécharger le connecteur</a>
+          <a class="k-btn k-pri" href="{{ gestes['appareils.installer-le-connecteur'].href|default('/reglages/appareils/connecteur') }}" data-testid="{{ gestes['appareils.installer-le-connecteur'].testid|default('appareils-installer-connecteur') }}" data-icone="telecharger">Télécharger le connecteur</a>
           <a class="k-btn" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Ancien agent</a>
         {% else %}
           <a class="k-btn k-pri" href="{{ gestes['appareils.installer-lagent'].href|default('/reglages/appareils/agent') }}" data-testid="{{ gestes['appareils.installer-lagent'].testid|default('appareils-installer-agent') }}">Installer l’agent</a>

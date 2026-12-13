@@ -400,6 +400,7 @@
         const telecharger = document.createElement('a');
         telecharger.className = 'k-btn kg-h-26px kg-deco-none';
         telecharger.href = `/documents/${premierResultat.id}/fichier`;
+        telecharger.dataset.icone = 'telecharger';
         telecharger.textContent = 'Télécharger';
         telecharger.dataset.testid = 'details-recherche-telecharger';
         actions.append(ouvrir, telecharger);
