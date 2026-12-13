@@ -163,10 +163,12 @@ final class Service implements Moteur
         // sous-dossier dont la règle la plus proche n'est PAS « lire » (elle ne bloque pas).
         if ($this->compte !== null && !$this->administrateur) {
             [$acl, $aclParams] = DroitsDossiers::predicatLectureNomme('document_acl', $this->compte, 'acl_');
-            $morceaux[] = "t.document_id IS NOT NULL AND EXISTS (\n"
-                . " SELECT 1 FROM documents document_acl\n"
-                . " WHERE document_acl.id = t.document_id AND ($acl)\n"
-                . ')';
+            // `sprintf` : le fragment ACL est composé, aucune valeur n'est concaténée au SQL.
+            $morceaux[] = sprintf(
+                "t.document_id IS NOT NULL AND EXISTS (\n SELECT 1 FROM documents document_acl\n"
+                . " WHERE document_acl.id = t.document_id AND (%s)\n)",
+                $acl,
+            );
             $parametres = [...$parametres, ...$aclParams];
         }
 

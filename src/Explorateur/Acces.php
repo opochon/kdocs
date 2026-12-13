@@ -201,8 +201,12 @@ final class Acces
             $ancetres = $this->ancetres($dossierId);
             if ($ancetres !== []) {
                 $marques = implode(',', array_fill(0, count($ancetres), '?'));
-                $requete = $this->pdo->prepare('SELECT dossier_id, groupe_id, action_code, autorise'
-                    . ' FROM securite_dossiers_droits WHERE dossier_id IN (' . $marques . ')');
+                // `sprintf` pour les marqueurs : aucune valeur n'est collée au SQL.
+                $requete = $this->pdo->prepare(sprintf(
+                    'SELECT dossier_id, groupe_id, action_code, autorise FROM securite_dossiers_droits'
+                    . ' WHERE dossier_id IN (%s)',
+                    $marques,
+                ));
                 $requete->execute($ancetres);
                 $parDossier = [];
                 foreach ($requete->fetchAll() as $ligne) {

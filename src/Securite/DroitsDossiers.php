@@ -177,11 +177,15 @@ final class DroitsDossiers
     public function lisibles(int $compte): array
     {
         [$predicat, $valeurs] = self::predicatLecture('candidat', $compte);
+        // `sprintf` : le fragment ACL est composé, jamais une valeur concaténée.
         $lignes = $this->db->createCommand(
-            'SELECT candidat.chemin_relatif, (' . $predicat . ') AS lisible FROM securite_dossiers candidat'
-            . ' WHERE EXISTS (SELECT 1 FROM securite_dossiers_droits regle'
-            . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id'
-            . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)',
+            sprintf(
+                'SELECT candidat.chemin_relatif, (%s) AS lisible FROM securite_dossiers candidat'
+                . ' WHERE EXISTS (SELECT 1 FROM securite_dossiers_droits regle'
+                . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id'
+                . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)',
+                $predicat,
+            ),
             BaseYii::lies([...$valeurs, $compte]),
         )->queryAll();
         $carte = [];
