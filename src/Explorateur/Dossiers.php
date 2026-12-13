@@ -175,17 +175,19 @@ final class Dossiers
         $aVoir = [$depuis];
         $prochain = 0;   // file d'attente INDEXÉE : `array_shift` recopiait le tableau à chaque dossier (O(n²))
         $lisibles = [];
-        if ($this->compte !== null && !$this->administrateur) {
+        $filtrer = $this->compte !== null && !$this->administrateur;
+        if ($filtrer) {
             // UNE requête pour tous les dossiers ACL, puis décision en mémoire : auparavant deux
-            // requêtes (ou plus, avec l'héritage) PAR DOSSIER parcouru.
-            $lisibles = (new DroitsDossiers($this->pdo))->lisibles($this->compte);
+            // requêtes (ou plus, avec l'héritage) PAR DOSSIER parcouru. Une carte VIDE n'est pas
+            // « pas de filtre » : un compte sans aucune règle ne voit aucun dossier.
+            $lisibles = (new DroitsDossiers($this->pdo))->lisibles((int) $this->compte);
         }
         while ($prochain < count($aVoir) && count($trouves) < self::MAX_DOSSIERS) {
             $courant = $aVoir[$prochain++];
             $absolu = $racine . ($courant === '' ? '' : '/' . $courant);
             foreach (self::sousDossiers($absolu) as $nom) {
                 $chemin = $courant === '' ? $nom : $courant . '/' . $nom;
-                if ($lisibles !== [] && !self::cheminLisible($chemin, $lisibles)) {
+                if ($filtrer && !self::cheminLisible($chemin, $lisibles)) {
                     continue;
                 }
                 $trouves[] = $chemin;

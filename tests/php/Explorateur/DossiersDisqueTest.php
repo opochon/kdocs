@@ -109,6 +109,13 @@ final class DossiersDisqueTest extends TestCase
         $refus = $droits->dossierPourChemin($p . '/Refus');
         self::assertNotNull($refus);
         self::assertFalse($droits->autorise($compte, $refus, 'lire'));
+
+        // Un compte SANS aucune règle ne voit RIEN : une carte ACL vide n'est pas « pas de filtre ».
+        $this->pdo()->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
+            ->execute(['explorateur-' . $this->sel . '-sans@exemple.test', password_hash('secret', PASSWORD_DEFAULT), 'utilisateur']);
+        $sansDroit = (int) $this->pdo()->lastInsertId();
+        self::assertSame([], (new Dossiers($this->config(), $sansDroit, false))->dossiersDisque(''),
+            'un compte sans règle ACL ne découvre aucun dossier');
     }
 
     public function testUnDossierDuFondsAbsentNeRendAucunDossier(): void
