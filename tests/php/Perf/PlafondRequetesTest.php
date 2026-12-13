@@ -58,6 +58,25 @@ final class PlafondRequetesTest extends TestCase
             "le contenu d'un dossier doit tenir en une requête (mesuré : $requetes)");
     }
 
+    public function testUnDossierVideTientAussiEnUneRequete(): void
+    {
+        $vide = $this->prefixe() . '/d0001/vide';
+        $absolu = $this->fonds() . '/' . $vide;
+        if (!is_dir($absolu) && !mkdir($absolu, 0775, true) && !is_dir($absolu)) {
+            self::fail('dossier vide synthétique non créé : ' . $absolu);
+        }
+        $liste = new Liste($this->config(), null, false);
+
+        [$page, $requetes] = $this->compter(static fn (): array => $liste->donnees([
+            'dossier' => $vide, 'direct' => '1', 'limite' => '50', 'facettes' => '0',
+        ]));
+
+        self::assertSame(0, $page['total'], 'un dossier vide rend un total nul');
+        self::assertSame([], $page['documents']);
+        self::assertLessThanOrEqual(1, $requetes,
+            "le contenu d'un dossier VIDE doit tenir en une requête (mesuré : $requetes)");
+    }
+
     public function testLArbreCompletTientUnPlafondConstantPuisVientDuCache(): void
     {
         $droits = new DroitsDossiers($this->pdo());

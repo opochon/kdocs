@@ -131,7 +131,15 @@ final class Liste
     private function donneesUneRequete(RequeteListe $requete, array $conditions, float $debut): array
     {
         $resultat = $this->pageEtTotal($conditions, $requete, $requete->page);
-        if ($resultat['total'] === null) {
+        if ($resultat['total'] === null && $requete->page === 1) {
+            // Page 1 sans aucune ligne : le dossier est VIDE, le total est donc zéro sans seconde
+            // requête. C'est le cas d'un dossier fraîchement créé ; il doit tenir le plafond d'une
+            // requête comme un dossier plein.
+            $total = 0;
+            $pages = 1;
+            $page = 1;
+            $documents = [];
+        } elseif ($resultat['total'] === null) {
             $total = $this->compter($conditions);
             $pages = max(1, (int) ceil($total / $requete->taille));
             $page = min($pages, $requete->page);
