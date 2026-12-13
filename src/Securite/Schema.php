@@ -30,6 +30,9 @@ final class Schema
         // L'activation ne crée plus rien : le schéma de Sécurité inclut la table, y compris pour les
         // amorces de test et les anciens appelants qui installent ce secteur sans passer par l'outil.
         M261203000250SecuriteTotp::installer($pdo);
+        // R7 : les colonnes de l'annuaire facultatif sont posées par la migration initiale de Sécurité
+        // (`M261213000100AnnuaireAd`), donc par les MÊMES outils que le reste du schéma. Aucun appel
+        // de schéma n'est ajouté ici : une requête HTTP ne pose jamais de DDL.
     }
 
     public static function assurerDossierIdAuto(PDO $pdo): void
