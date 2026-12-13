@@ -2614,6 +2614,8 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 /* Journaux */
+[data-testid="ecran-journaux"] .kg-header__build { display: none; }
+.journal-titre .k-btn { gap: 6px; }
 .journal-titre h1 { flex: none; }
 .journal-titre [data-testid="journaux-total"] { margin-right: auto; color: var(--kg-text-2); font-size: 13px; }
 .journal [role="tablist"] { white-space: nowrap; overflow-x: auto; }
@@ -2625,6 +2627,9 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .journal input[type="search"] { min-width: 0; flex: 2 1 180px; }
 .journal [type="submit"].k-chip { background: var(--kg-accent); color: white; border-color: transparent; }
 .journal tr[data-detail] { cursor: pointer; }
+.journal tr[data-detail]:hover:not([data-choisie]) { background: var(--kg-surface-2); }
+.journal .kg-dot { vertical-align: 1px; }
+.journal [role="tab"]:first-child { padding-left: 0; }
 .journal tr[data-choisie] { background: var(--kg-accent-soft); box-shadow: inset 3px 0 var(--kg-accent); }
 .journal td { white-space: normal; overflow-wrap: anywhere; padding-block: 6px; }
 .journal td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -2644,12 +2649,14 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   [data-testid="ecran-journaux"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
 }
 @media (min-width: 1200px) {
+  .journal col:nth-child(2), .journal col:nth-child(3) { width: 180px; }
   .journal dialog:not(:modal) { position: sticky; top: 0; margin: 0; border-width: 0 0 0 1px; border-radius: 0; max-height: 100dvh; }
 }
 @media (max-width: 900px) {
   .journal > div:first-child { padding: 12px 12px 0; }
   .journal-titre { gap: 6px; }
   .journal-titre h1 { flex: 1; font-size: 20px; }
+  .journal-titre .k-btn svg { display: none; }
   .journal-titre .k-btn { font-size: 12px; padding-inline: 8px; }
   .journal-titre [data-testid="journaux-total"] { order: 1; width: 100%; }
   .journal [role="tablist"] { gap: 8px; margin-top: 0; justify-content: space-between; }

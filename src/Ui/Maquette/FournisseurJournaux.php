@@ -178,6 +178,9 @@ final class FournisseurJournaux implements Fournisseur
         $action = mb_strtolower($action, 'UTF-8');
 
         return match (true) {
+            $action === 'refus', $action === 'echec_connexion' => '#c4314b',
+            $action === 'connexion' => '#0e700e',
+            $action === 'instantane_cree' => '#038387',
             str_contains($action, 'depot') => '#0f6cbd',
             str_contains($action, 'classement') => '#038387',
             str_contains($action, 'metadonnees'), str_contains($action, 'modification') => '#8764b8',
