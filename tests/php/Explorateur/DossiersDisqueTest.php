@@ -6,6 +6,7 @@ namespace Ged\Tests\Explorateur;
 
 use Ged\Explorateur\Arbre;
 use Ged\Explorateur\Dossiers;
+use Ged\Securite\DroitsDossiers;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,6 +65,50 @@ final class DossiersDisqueTest extends TestCase
         $liste = (new Dossiers($this->config(), null, true))->dossiersDisque($p . '/2026');
 
         self::assertSame([$p . '/2026/Facture', $p . '/2026/Facture/Atelier A'], $liste);
+    }
+
+    /**
+     * Le balayage d'un LECTEUR applique la même règle que `DroitsDossiers::autorise`, sans requête
+     * par dossier : un sous-dossier SANS règle hérite du parent, un refus explicite coupe la branche.
+     */
+    public function testLeBalayageDUneLecteurSuitLaRegleACLSansRequeteParDossier(): void
+    {
+        $p = $this->prefixe();
+        $racine = $this->fonds();
+        foreach ([$p . '/SansRegle/Enfant', $p . '/Refus', $p . '/Vide'] as $dossier) {
+            self::assertTrue(mkdir($racine . '/' . $dossier, 0775, true) || is_dir($racine . '/' . $dossier), $dossier);
+        }
+
+        $droits = new DroitsDossiers($this->pdo());
+        $groupe = $droits->creerGroupe('explorateur-' . $this->sel, 'utilisateur');
+        $this->pdo()->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
+            ->execute(['explorateur-' . $this->sel . '@exemple.test', password_hash('secret', PASSWORD_DEFAULT), 'utilisateur']);
+        $compte = (int) $this->pdo()->lastInsertId();
+        $droits->ajouterCompteAuGroupe($compte, $groupe);
+        $this->pdo()->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (NULL, ?)')->execute([$p]);
+        $racineId = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)')->execute([$racineId, $p . '/Refus']);
+        $refusId = (int) $this->pdo()->lastInsertId();
+        $droits->poserRegle($racineId, $groupe, 'lire', true);
+        $droits->poserRegle($refusId, $groupe, 'lire', false);
+
+        $liste = (new Dossiers($this->config(), $compte, false))->dossiersDisque('');
+
+        self::assertContains($p, $liste);
+        self::assertContains($p . '/SansRegle', $liste, 'un dossier sans règle hérite de la lecture du parent');
+        self::assertContains($p . '/SansRegle/Enfant', $liste);
+        self::assertNotContains($p . '/Refus', $liste, 'un refus explicite de lire retire la branche');
+        self::assertNotContains($p . '/Refus/Enfant', $liste);
+
+        // La carte précalculée dit exactement ce que dirait la décision dossier par dossier.
+        foreach ($liste as $chemin) {
+            $dossier = $droits->dossierPourChemin($chemin);
+            self::assertNotNull($dossier);
+            self::assertTrue($droits->autorise($compte, $dossier, 'lire'), 'visible : ' . $chemin);
+        }
+        $refus = $droits->dossierPourChemin($p . '/Refus');
+        self::assertNotNull($refus);
+        self::assertFalse($droits->autorise($compte, $refus, 'lire'));
     }
 
     public function testUnDossierDuFondsAbsentNeRendAucunDossier(): void

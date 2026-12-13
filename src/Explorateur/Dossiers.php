@@ -174,20 +174,19 @@ final class Dossiers
         $trouves = [];
         $aVoir = [$depuis];
         $prochain = 0;   // file d'attente INDEXÉE : `array_shift` recopiait le tableau à chaque dossier (O(n²))
-        $droits = null;
+        $lisibles = [];
         if ($this->compte !== null && !$this->administrateur) {
-            $droits = new DroitsDossiers($this->pdo);
+            // UNE requête pour tous les dossiers ACL, puis décision en mémoire : auparavant deux
+            // requêtes (ou plus, avec l'héritage) PAR DOSSIER parcouru.
+            $lisibles = (new DroitsDossiers($this->pdo))->lisibles($this->compte);
         }
         while ($prochain < count($aVoir) && count($trouves) < self::MAX_DOSSIERS) {
             $courant = $aVoir[$prochain++];
             $absolu = $racine . ($courant === '' ? '' : '/' . $courant);
             foreach (self::sousDossiers($absolu) as $nom) {
                 $chemin = $courant === '' ? $nom : $courant . '/' . $nom;
-                if ($droits !== null) {
-                    $dossier = $droits->dossierPourChemin($chemin);
-                    if ($dossier === null || !$droits->autorise((int) $this->compte, $dossier, 'lire')) {
-                        continue;
-                    }
+                if ($lisibles !== [] && !self::cheminLisible($chemin, $lisibles)) {
+                    continue;
                 }
                 $trouves[] = $chemin;
                 $aVoir[] = $chemin;
@@ -199,6 +198,31 @@ final class Dossiers
         sort($trouves, SORT_NATURAL | SORT_FLAG_CASE);
 
         return $trouves;
+    }
+
+    /**
+     * Décision de lecture d'un chemin de dossier à partir de la carte ACL, sans requête.
+     *
+     * Le dossier ACL le plus proche décide : on remonte le chemin segment par segment. Aucun dossier
+     * ACL couvrant le chemin = refus (comme `DroitsDossiers::autorise`).
+     *
+     * @param array<string, bool> $lisibles
+     */
+    private static function cheminLisible(string $chemin, array $lisibles): bool
+    {
+        $courant = trim(str_replace('\\', '/', $chemin), '/');
+        while ($courant !== '') {
+            if (array_key_exists($courant, $lisibles)) {
+                return $lisibles[$courant];
+            }
+            $position = strrpos($courant, '/');
+            if ($position === false) {
+                return false;
+            }
+            $courant = substr($courant, 0, $position);
+        }
+
+        return false;
     }
 
     /**

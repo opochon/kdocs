@@ -88,6 +88,12 @@ final class Liste
     private function donneesClassiques(RequeteListe $requete, float $debut): array
     {
         $conditions = $this->conditions($requete);
+        // CONTENU D'UN DOSSIER (vue sans facettes, sans recherche) : total et page sortent de LA MÊME
+        // requête (`COUNT(*) OVER()`), au lieu d'un COUNT puis d'un SELECT. Le nombre de requêtes ne
+        // dépend donc ni du fonds ni du nombre de dossiers.
+        if (!$requete->facettes && $requete->q === '') {
+            return $this->donneesUneRequete($requete, $conditions, $debut);
+        }
         $total = $this->compter($conditions);
         $forceLike = false;
         if ($conditions['fulltext'] && $total === 0 && $requete->q !== '') {
@@ -110,6 +116,42 @@ final class Liste
             'tri' => $requete->tri,
             'mode' => $conditions['mode'],
             'facettes' => $requete->facettes ? $this->facettes($requete, $forceLike) : [],
+            'duree_ms' => round((microtime(true) - $debut) * 1000.0, 2),
+        ];
+    }
+
+    /**
+     * Contenu d'un dossier en UNE requête : la page et son total (`COUNT(*) OVER()`), sans COUNT
+     * séparé ni facettes. Si la page demandée est au-delà de la dernière, la requête ne rend aucune
+     * ligne et le total est alors relu une fois (cas rare, jamais le chargement courant).
+     *
+     * @param array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string} $conditions
+     * @return array<string, mixed>
+     */
+    private function donneesUneRequete(RequeteListe $requete, array $conditions, float $debut): array
+    {
+        $resultat = $this->pageEtTotal($conditions, $requete, $requete->page);
+        if ($resultat['total'] === null) {
+            $total = $this->compter($conditions);
+            $pages = max(1, (int) ceil($total / $requete->taille));
+            $page = min($pages, $requete->page);
+            $documents = $total === 0 ? [] : $this->page($conditions, $requete, $page);
+        } else {
+            $total = $resultat['total'];
+            $pages = max(1, (int) ceil($total / $requete->taille));
+            $page = min($pages, $requete->page);
+            $documents = $resultat['documents'];
+        }
+
+        return [
+            'documents' => $documents,
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+            'taille' => $requete->taille,
+            'tri' => $requete->tri,
+            'mode' => $conditions['mode'],
+            'facettes' => [],
             'duree_ms' => round((microtime(true) - $debut) * 1000.0, 2),
         ];
     }
@@ -522,6 +564,38 @@ final class Liste
         $requeteSql->execute($params);
 
         return array_map([$this, 'ligne'], $requeteSql->fetchAll());
+    }
+
+    /**
+     * Page ET total en UNE requête (`COUNT(*) OVER()`), pour le contenu d'un dossier.
+     *
+     * @param array{from:string, where:string, params:array<string, mixed>, fulltext:bool, mode:string, expression:string} $conditions
+     * @return array{documents:list<array<string, mixed>>, total:?int} total null quand la page est hors bornes
+     */
+    private function pageEtTotal(array $conditions, RequeteListe $requete, int $page): array
+    {
+        $offset = ($page - 1) * $requete->taille;
+        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
+            . ' d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source, COUNT(*) OVER() AS total_perimetre';
+        $params = $conditions['params'];
+        if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
+            $colonnes .= ', MATCH(t.titre, t.emetteur, t.contenu) AGAINST(:score_texte IN BOOLEAN MODE) AS score';
+            $params['score_texte'] = $conditions['expression'];
+        }
+        $ordre = $this->ordre($requete->tri, $conditions['fulltext']);
+
+        Portee::verifier($conditions['where']);
+        $sql = 'SELECT ' . $colonnes . ' FROM ' . $conditions['from'] . ' WHERE ' . $conditions['where']
+            . ' ORDER BY ' . $ordre . ' LIMIT ' . $requete->taille . ' OFFSET ' . $offset;
+        $requeteSql = $this->pdo->prepare($sql);
+        $requeteSql->execute($params);
+        $lignes = $requeteSql->fetchAll();
+        if ($lignes === []) {
+            return ['documents' => [], 'total' => null];
+        }
+        $total = (int) ($lignes[0]['total_perimetre'] ?? 0);
+
+        return ['documents' => array_map([$this, 'ligne'], $lignes), 'total' => $total];
     }
 
     private function ordre(string $tri, bool $fulltext): string

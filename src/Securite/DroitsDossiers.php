@@ -162,6 +162,39 @@ final class DroitsDossiers
         return [$nomme, $parametres];
     }
 
+    /**
+     * Dossiers ACL qui portent au moins une règle pour les groupes du compte, avec la décision de
+     * lecture, en UNE requête.
+     *
+     * Sert aux écrans qui parcourent le disque (arbre, sélecteur de destination) : appeler
+     * `dossierPourChemin()` puis `autorise()` par dossier faisait deux requêtes — ou plus avec
+     * l'héritage — PAR DOSSIER. La carte ne contient QUE les dossiers qui décident pour ce compte :
+     * un dossier ACL sans règle pour ses groupes est absent, donc la lecture continue vers le parent
+     * (c'est l'héritage, et non un refus).
+     *
+     * @return array<string, bool> chemin ACL normalisé => lecture autorisée
+     */
+    public function lisibles(int $compte): array
+    {
+        [$predicat, $valeurs] = self::predicatLecture('candidat', $compte);
+        $lignes = $this->db->createCommand(
+            'SELECT candidat.chemin_relatif, (' . $predicat . ') AS lisible FROM securite_dossiers candidat'
+            . ' WHERE EXISTS (SELECT 1 FROM securite_dossiers_droits regle'
+            . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id'
+            . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)',
+            BaseYii::lies([...$valeurs, $compte]),
+        )->queryAll();
+        $carte = [];
+        foreach ($lignes as $ligne) {
+            $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
+            if ($chemin !== '') {
+                $carte[$chemin] = (int) ($ligne['lisible'] ?? 0) === 1;
+            }
+        }
+
+        return $carte;
+    }
+
     /** Retourne le dossier ACL le plus précis couvrant le chemin d’un document, ou null. */
     public function dossierPourChemin(string $chemin): ?int
     {

@@ -193,14 +193,41 @@ final class Acces
      */
     private function regles(?int $dossierId): array
     {
+        // Les règles sont lues par DOSSIER (et non par groupe) : une requête pour le dossier, une pour
+        // ses ancêtres, une pour les liens de parenté. Une boucle par groupe faisait N+1 requêtes.
+        $directs = $dossierId === null ? [] : $this->reglesParDossier($dossierId);
+        $herites = [];
+        if ($dossierId !== null) {
+            $ancetres = $this->ancetres($dossierId);
+            if ($ancetres !== []) {
+                $marques = implode(',', array_fill(0, count($ancetres), '?'));
+                $requete = $this->pdo->prepare('SELECT dossier_id, groupe_id, action_code, autorise'
+                    . ' FROM securite_dossiers_droits WHERE dossier_id IN (' . $marques . ')');
+                $requete->execute($ancetres);
+                $parDossier = [];
+                foreach ($requete->fetchAll() as $ligne) {
+                    $parDossier[(int) $ligne['dossier_id']][(int) $ligne['groupe_id']][(string) $ligne['action_code']]
+                        = (int) $ligne['autorise'] === 1;
+                }
+                // Ancêtres du plus proche au plus lointain : le premier qui porte une règle pour un
+                // groupe gagne, comme `DroitsDossiers::decisionHeritee`.
+                foreach ($ancetres as $id) {
+                    foreach ($parDossier[$id] ?? [] as $gid => $regles) {
+                        if (!isset($herites[$gid])) {
+                            $herites[$gid] = $regles;
+                        }
+                    }
+                }
+            }
+        }
+
         $lignes = [];
         foreach ($this->groupes() as $groupe) {
             $gid = (int) $groupe['id'];
-            $direct = $dossierId === null ? [] : $this->reglesDirectes($dossierId, $gid);
-            $source = $direct;
+            $source = $directs[$gid] ?? [];
             $herite = false;
             if ($source === [] && $dossierId !== null) {
-                $source = $this->reglesHeritees($dossierId, $gid);
+                $source = $herites[$gid] ?? [];
                 $herite = $source !== [];
             }
             $niveau = 'aucun';
@@ -236,34 +263,42 @@ final class Acces
         return $groupes;
     }
 
-    /** @return array<string, bool> */
-    private function reglesDirectes(int $dossierId, int $groupe): array
+    /**
+     * Règles directes d'un dossier, groupées : groupe => action => autorisé.
+     *
+     * @return array<int, array<string, bool>>
+     */
+    private function reglesParDossier(int $dossierId): array
     {
-        $requete = $this->pdo->prepare('SELECT action_code, autorise FROM securite_dossiers_droits WHERE dossier_id = ? AND groupe_id = ?');
-        $requete->execute([$dossierId, $groupe]);
+        $requete = $this->pdo->prepare('SELECT groupe_id, action_code, autorise FROM securite_dossiers_droits WHERE dossier_id = ?');
+        $requete->execute([$dossierId]);
         $regles = [];
         foreach ($requete->fetchAll() as $ligne) {
-            $regles[(string) $ligne['action_code']] = (int) $ligne['autorise'] === 1;
+            $regles[(int) $ligne['groupe_id']][(string) $ligne['action_code']] = (int) $ligne['autorise'] === 1;
         }
 
         return $regles;
     }
 
-    /** @return array<string, bool> */
-    private function reglesHeritees(int $dossierId, int $groupe): array
+    /**
+     * Chaîne des ancêtres, du parent immédiat à la racine, en UNE lecture des liens de parenté.
+     *
+     * @return list<int>
+     */
+    private function ancetres(int $dossierId): array
     {
-        $vus = [];
-        $courant = $this->parent($dossierId);
-        while ($courant !== null && !isset($vus[$courant])) {
-            $vus[$courant] = true;
-            $regles = $this->reglesDirectes($courant, $groupe);
-            if ($regles !== []) {
-                return $regles;
-            }
-            $courant = $this->parent($courant);
+        $parents = [];
+        foreach ($this->pdo->query('SELECT id, parent_id FROM securite_dossiers')->fetchAll() as $ligne) {
+            $parents[(int) $ligne['id']] = $ligne['parent_id'] === null ? null : (int) $ligne['parent_id'];
+        }
+        $ancetres = [];
+        $courant = $parents[$dossierId] ?? null;
+        while ($courant !== null && !in_array($courant, $ancetres, true)) {
+            $ancetres[] = $courant;
+            $courant = $parents[$courant] ?? null;
         }
 
-        return [];
+        return $ancetres;
     }
 
     private function parent(int $dossierId): ?int
