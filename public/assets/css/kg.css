@@ -2679,3 +2679,43 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .journal td:nth-child(even) { grid-column: 1 / -1; }
   .journal td:nth-child(2) { color: var(--kg-text-2); }
 }
+
+/* Mes réglages */
+[data-testid="ecran-reglages"] .kg-header__build { display: none; }
+.reglages { margin-inline: auto; }
+.reglages > nav { margin-bottom: 24px; }
+.reglages-sections summary > span:nth-child(2) { display: none; }
+.reglages-sections a:hover, .reglages-sections a[aria-current] { background: var(--kg-surface-3); }
+.reglages > [role] { margin-bottom: 12px; }
+.reglages-affichage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.reglages-affichage fieldset {
+  min-width: 0; margin: 0; padding: 16px 24px 24px;
+  border: 1px solid var(--kg-border); border-radius: 8px;
+}
+.reglages-affichage legend { font-size: 16px; font-weight: 600; padding-inline: 6px; margin-left: -6px; }
+.reglages-affichage .k-f { font-size: 14px; gap: 6px; }
+.reglages-affichage .k-f + .k-f { margin-top: 18px; }
+.reglages-affichage :is(input, select) { min-height: 38px; }
+.reglages-affichage > div { grid-column: 1 / -1; text-align: right; }
+.reglages .k-pri { min-height: 38px; padding-inline: 22px; }
+@media (min-width: 901px) {
+  [data-testid="ecran-reglages"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
+}
+@media (max-width: 900px) {
+  [data-testid="ecran-reglages"] main { padding: 12px 16px calc(80px + env(safe-area-inset-bottom)); }
+  .reglages > nav, .reglages-sections summary > span:first-child { display: none; }
+  .reglages-sections summary > span:nth-child(2) { display: inline; }
+  .reglages-sections { flex-basis: 100%; margin-bottom: 16px; }
+  .reglages-sections summary { width: 100%; justify-content: space-between; font-weight: 600; }
+  .reglages-sections > div { width: 100%; min-width: 0; max-height: 55dvh; overflow: auto; }
+  .reglages-sections a { padding: 12px; }
+  .reglages-affichage :is(input, select) { min-height: 44px; }
+  .reglages .k-pri { width: 100%; min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .reglages-affichage { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .reglages-affichage fieldset { border: 0; padding: 0; }
+  .reglages-affichage legend { margin-bottom: 6px; }
+  .reglages-affichage .k-f { gap: 3px; font-size: 13px; }
+  .reglages-affichage .k-f + .k-f { margin-top: 8px; }
+}

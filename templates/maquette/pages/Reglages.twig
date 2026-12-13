@@ -7,16 +7,19 @@
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-overflow-auto kg-p-20px-32px-40px">
-<div class="kg-maxw-960px">
+<div class="reglages kg-maxw-960px">
 <div class="kg-d-flex kg-items-start kg-gap-12px kg-wrap-wrap">
 <div class="kg-flex-1 kg-minw-0">
 <h1 class="kg-m-0-0-4px kg-fs-24px kg-fw-600">Mes réglages</h1>
 <div class="kg-fs-13px kg-c-var-kg-text-2">Ces choix ne concernent que vous.</div>
 </div>
-<details class="kg-pos-relative">
-<summary class="k-btn kg-cursor-pointer" data-testid="reglages-plus" aria-label="Autres réglages" title="Autres réglages" data-icone="plus">…</summary>
+<details class="reglages-sections kg-pos-relative">
+<summary class="k-btn kg-cursor-pointer" data-testid="reglages-plus">
+<span>Sections</span><span>{{ _meta.sections[_meta.section]|default('Sections') }}</span>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+</summary>
 <div class="kg-pos-absolute kg-right-0 kg-z-1000 kg-mt-4px kg-minw-240px kg-p-6px kg-bg-var-kg-surface kg-border-1px-solid-var-kg-border kg-r-6px kg-d-flex kg-dir-column kg-shadow-lg">
-{% for slug, libelle in _meta.sections %}<a class="kg-p-8px-10px kg-r-4px kg-deco-none kg-c-var-kg-text" href="/reglages/{{ slug }}" data-testid="reglage-lien-{{ slug }}">{{ libelle }}</a>{% endfor %}
+{% for slug, libelle in _meta.sections %}<a class="kg-p-8px-10px kg-r-4px kg-deco-none kg-c-var-kg-text" href="/reglages/{{ slug }}" data-testid="reglage-lien-{{ slug }}"{% if slug == _meta.section %} aria-current="page"{% endif %}>{{ libelle }}</a>{% endfor %}
 </div>
 </details>
 </div>
@@ -28,21 +31,23 @@
 {% if _meta.erreur|default('') != '' %}<div class="kg-mt-12px kg-p-10px-12px kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger" role="alert">{{ _meta.erreur }}</div>{% endif %}
 {% if _meta.message|default('') != '' %}<div class="kg-mt-12px kg-p-10px-12px kg-r-4px kg-bg-var-kg-success-soft kg-c-var-kg-success" role="status" data-testid="reglage-message">Réglages enregistrés.</div>{% endif %}
 
-<h2 class="kg-m-18px-0-8px kg-fs-18px kg-fw-600 kg-c-var-kg-text-2" data-testid="reglage-section">{{ _meta.sections[_meta.section]|default('Mes réglages') }}</h2>
+<h2 class="kg-sr-only kg-c-var-kg-text-2" data-testid="reglage-section">{{ _meta.sections[_meta.section]|default('Mes réglages') }}</h2>
 {% set p = _meta.reglages|default({}) %}
 {% set csrf = _meta.csrf|default('') %}
 
 {% if _meta.section == 'reglages-generaux' %}
-<form method="post" action="/reglages" data-testid="formulaire-reglages-generaux" class="kg-d-flex kg-dir-column kg-gap-14px kg-maxw-720px">
+<form method="post" action="/reglages" data-testid="formulaire-reglages-generaux" class="reglages-affichage">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="reglages-generaux">
-<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-220px-1fr kg-gap-12px">
-<label class="k-f">Mode d'affichage<select name="mode_affichage" data-testid="reglage-mode-affichage">{% for m in _meta.modes %}<option value="{{ m }}"{% if p.mode_affichage|default('table') == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
-<label class="k-f">Densité<select name="densite" data-testid="reglage-densite">{% for d in _meta.densites %}<option value="{{ d }}"{% if p.densite|default('confortable') == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
-<label class="k-f">Thème<select name="theme" data-testid="reglage-theme">{% for t in _meta.themes %}<option value="{{ t }}"{% if p.theme|default('clair') == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-<label class="k-f">Page d'accueil<select name="page_accueil" data-testid="reglage-page-accueil">{% for a in _meta.pages_accueil %}<option value="{{ a }}"{% if p.page_accueil|default('accueil') == a %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
-<label class="k-f">Taille de page (documents)<input type="number" min="1" max="1000" name="taille_page" value="{{ p.taille_page|default(50) }}" data-testid="reglage-taille"></label>
-<label class="k-f">Langue<select name="langue" data-testid="reglage-langue">{% for l in _meta.langues %}<option value="{{ l }}"{% if p.langue|default('fr') == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-</div>
+<fieldset><legend>Apparence</legend>
+<label class="k-f">Mode d'affichage<select name="mode_affichage" data-testid="reglage-mode-affichage">{% for m in _meta.modes %}<option value="{{ m }}"{% if p.mode_affichage|default('table') == m %} selected{% endif %}>{{ m|libelle }}</option>{% endfor %}</select></label>
+<label class="k-f">Densité<select name="densite" data-testid="reglage-densite">{% for d in _meta.densites %}<option value="{{ d }}"{% if p.densite|default('confortable') == d %} selected{% endif %}>{{ d|libelle }}</option>{% endfor %}</select></label>
+<label class="k-f">Thème<select name="theme" data-testid="reglage-theme">{% for t in _meta.themes %}<option value="{{ t }}"{% if p.theme|default('clair') == t %} selected{% endif %}>{{ t|libelle }}</option>{% endfor %}</select></label>
+</fieldset>
+<fieldset><legend>Navigation</legend>
+<label class="k-f">Page d'accueil<select name="page_accueil" data-testid="reglage-page-accueil">{% for a in _meta.pages_accueil %}<option value="{{ a }}"{% if p.page_accueil|default('accueil') == a %} selected{% endif %}>{{ a == 'a-traiter' ? 'À traiter' : a|libelle }}</option>{% endfor %}</select></label>
+<label class="k-f">Documents par page<input type="number" min="1" max="1000" name="taille_page" value="{{ p.taille_page|default(50) }}" data-testid="reglage-taille"></label>
+<label class="k-f">Langue<select name="langue" data-testid="reglage-langue">{% for l in _meta.langues %}<option value="{{ l }}"{% if p.langue|default('fr') == l %} selected{% endif %}>{{ l|libelle }}</option>{% endfor %}</select></label>
+</fieldset>
 <div><button class="k-btn k-pri" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button></div>
 </form>
 
@@ -68,7 +73,7 @@
 <form method="post" action="/reglages" data-testid="formulaire-absence" class="kg-d-flex kg-dir-column kg-gap-12px kg-maxw-720px">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="absence">
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-200px-1fr kg-gap-12px">
-<label class="k-f">Délégué<select name="absence_delegue" data-testid="reglage-absence-delegue"><option value="">Aucun délégué</option>{% for d in _meta.delegues %}<option value="{{ d }}"{% if p.absence_delegue|default('') == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+<label class="k-f">Délégué<select name="absence_delegue" data-testid="reglage-absence-delegue"><option value="">Aucun délégué</option>{% for d in _meta.delegues %}<option value="{{ d }}"{% if p.absence_delegue|default('') == d %} selected{% endif %}>{{ d|libelle }}</option>{% endfor %}</select></label>
 <label class="k-f">Du (JJ.MM.AAAA)<input name="absence_du" value="{{ p.absence_du|default('') }}" data-testid="reglage-absence-du"></label>
 <label class="k-f">Au (JJ.MM.AAAA)<input name="absence_au" value="{{ p.absence_au|default('') }}" data-testid="reglage-absence-au"></label>
 </div>
@@ -77,7 +82,7 @@
 
 {% elseif _meta.section == 'permissions' %}
 <div class="kg-d-flex kg-dir-column kg-gap-10px kg-maxw-720px" data-testid="reglage-permissions-liste">
-{% for perm in _meta.permissions %}<span class="kg-fs-13px kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-10px kg-p-1px-8px kg-self-flex-start" data-testid="reglage-permission-{{ loop.index }}">{{ perm }}</span>
+{% for perm in _meta.permissions %}<span class="kg-fs-13px kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-10px kg-p-1px-8px kg-self-flex-start" data-testid="reglage-permission-{{ loop.index }}">{{ perm|libelle }}</span>
 {% else %}<span class="kg-c-var-kg-text-2" data-testid="reglage-permission-1">Aucune permission particulière.</span>{% endfor %}
 <a class="k-btn kg-self-flex-start kg-mt-6px" href="/administration/comptes" data-testid="reglage-permissions-comptes">Comptes et groupes</a>
 </div>
