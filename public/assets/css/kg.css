@@ -2515,6 +2515,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 /* Métadonnées */
+[data-testid="ecran-metadonnees"] .kg-header__build { display: none; }
 @media (min-width: 901px) {
   [data-testid="ecran-metadonnees"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
 }
@@ -2528,7 +2529,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .kg-meta-fiche [data-testid="metadonnees-administration"] > div { grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); }
 .kg-meta-fiche .k-card .k-btn { max-width: 100%; white-space: normal; height: auto; min-height: 34px; }
 .kg-meta-champs { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.kg-meta-champs h3 { margin-right: auto; }
+.kg-meta-champs > button { margin-left: auto; }
 .kg-meta-fiche .k-card > button { margin-top: auto; }
 .kg-meta-champs [data-testid="champs-vides"] { padding: 0; background: transparent; text-align: left; }
 .kg-meta-champs [data-testid="champs-vides"]::before { content: none; }
@@ -2541,6 +2542,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .kg-meta-panneau input[type="checkbox"] { width: 18px; height: 18px; }
 @container (max-width: 610px) {
   .kg-meta-champs [data-testid="champs-vides"] { flex-basis: 100%; }
+  .kg-meta-champs > button { width: 100%; justify-content: center; }
   .kg-meta-fiche .k-card > button { min-height: 44px; }
   .kg-meta-table > :first-child, .kg-meta-table .k-row > span:first-child { display: none; }
   .kg-meta-table .k-row { grid-template-columns: minmax(0,1fr) 32px; padding: 12px; }
@@ -2557,6 +2559,9 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 @media (max-width: 600px) {
   .kg-meta-entete, .kg-meta-fiche { padding: 12px 12px 0; }
   .kg-meta-entete h1 { flex-basis: 100%; }
+  .kg-meta-entete .k-btn { flex-grow: 1; justify-content: center; }
+  .kg-meta-entete .k-tab { white-space: normal; }
+  .kg-meta-fiche .k-card > button { width: 100%; justify-content: center; }
   .kg-meta-entete [role="tablist"] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 6px; }
   .kg-meta-entete .k-tab { font-size: 13px; justify-content: center; padding: 4px 0; min-height: 44px; }
   .kg-meta-fiche > div:first-child { display: grid; grid-template-columns: 1fr 1fr; }

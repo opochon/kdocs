@@ -130,7 +130,7 @@
 {% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes', 'listes'] %}
 <div class="kg-meta-types kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
-<div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}" aria-controls="creation-type" aria-haspopup="dialog">+ Type</button>
+<div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}" aria-controls="creation-type" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau type</button>
 <select class="kg-meta-choix" aria-label="Type de document">
 {% for t in types %}<option value="{{ t.pick }}"{% if t.nom == cur.nom %} selected{% endif %}>{{ t.nom }} ({{ t.n }})</option>{% endfor %}
 </select><input aria-label="Filtrer les types" placeholder="Filtrer" class="kg-flex-1 kg-minw-0 kg-h-32px kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-p-0-8px kg-font-inherit"></div>
@@ -141,23 +141,23 @@
 </div>
 </div>
 <div class="kg-meta-fiche kg-flex-1 kg-minw-0 kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
-<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h2 class="kg-m-0 kg-fs-18px kg-fw-600 kg-flex-1">{{cur.nom}}</h2><span class="kg-fs-13px kg-c-var-kg-text-2">{{cur.n}} documents</span><button class="k-btn" data-testid="{{ gestes['metadonnees.renommer'].testid|default('renommer') }}">Renommer</button><button class="k-btn" data-testid="{{ gestes['metadonnees.desactiver'].testid|default('desactiver') }}">Désactiver</button></div>
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h2 class="kg-m-0 kg-fs-18px kg-fw-600 kg-flex-1">{{cur.nom}}</h2><span class="kg-fs-13px kg-c-var-kg-text-2">{{ cur.n }} document{{ cur.n == 1 ? '' : 's' }}</span><button class="k-btn" data-testid="{{ gestes['metadonnees.renommer'].testid|default('renommer') }}">Renommer</button><button class="k-btn" data-testid="{{ gestes['metadonnees.desactiver'].testid|default('desactiver') }}">Désactiver</button></div>
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-240px-1fr kg-gap-10px kg-fs-13px">
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Rangement</div>{{cur.rangement}}</div>
-<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Indices de reconnaissance</div>{{cur.indices}}</div>
-<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Circuit de validation</div>{{cur.workflow}}</div>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Indices de reconnaissance</div>{{ cur.indices == '—' ? 'Aucun indice' : cur.indices|replace({'« ': '« ', ' »': ' »'}) }}</div>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px"><div class="kg-c-var-kg-text-2 kg-fs-12px">Circuit de validation</div>{{ cur.workflow == '—' ? 'Aucun circuit défini' : cur.workflow }}</div>
 </div>
 <section class="kg-meta-champs" data-testid="champs-{{ _meta.type_cle|default('type') }}">
 <h3 class="kg-m-0 kg-fs-15px kg-fw-600">Champs</h3>
 {% if champs is empty %}
 <p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2" data-testid="champs-vides">Aucun champ personnalisé pour ce type de document.</p>
 {% endif %}
-<button class="k-btn" data-testid="{{ gestes['metadonnees.champ'].testid|default('champ') }}" aria-controls="creation-champ" aria-haspopup="dialog">Ajouter un champ</button>
+<button class="k-btn" data-testid="{{ gestes['metadonnees.champ'].testid|default('champ') }}" aria-controls="creation-champ" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Ajouter un champ</button>
 {% if champs is not empty %}
 <div class="kg-meta-table kg-border-1px-solid-var-kg-border kg-r-6px">
 <div class="kg-d-grid kg-cols-champs kg-gap-8px kg-items-center kg-h-34px kg-p-0-12px kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><span></span><span>Champ</span><span>Nature</span><span>Liste / format</span><span>Obligatoire</span><span></span></div>
 {% for c in champs %}
-<div class="k-row kg-cols-champs kg-d-grid kg-gap-8px kg-items-center kg-minh-42px kg-p-0-12px kg-border-t-1px-solid-var-kg-surface-4" ><span class="kg-c-var-kg-text-disabled kg-cursor-grab" aria-hidden="true">⋮⋮</span><span class="kg-fw-600">{{c.nom}}</span><span>{{c.nature}}</span><span class="kg-c-var-kg-text-2">{{c.format}}</span><span>{{c.obl}}</span><button class="k-btn kg-w-30px kg-h-28px kg-p-0 kg-justify-center kg-border-c-transparent" aria-label="Plus"  data-testid="{{ gestes['metadonnees.plus'].testid|default('plus') }}">⋯</button></div>
+<div class="k-row kg-cols-champs kg-d-grid kg-gap-8px kg-items-center kg-minh-42px kg-p-0-12px kg-border-t-1px-solid-var-kg-surface-4" ><span class="kg-c-var-kg-text-disabled kg-cursor-grab" aria-hidden="true">⋮⋮</span><span class="kg-fw-600">{{c.nom}}</span><span>{{c.nature}}</span><span class="kg-c-var-kg-text-2">{{c.format}}</span><span>{{c.obl}}</span><button class="k-btn kg-w-30px kg-h-28px kg-p-0 kg-justify-center kg-border-c-transparent" aria-label="Plus" data-icone="plus" data-testid="{{ gestes['metadonnees.plus'].testid|default('plus') }}"></button></div>
 {% endfor %}
 </div>
 {% endif %}
