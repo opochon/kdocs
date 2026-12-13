@@ -1,8 +1,11 @@
 # ETAT-OBJECTIFS — vague 1 du plan RC (points 1 à 5)
 
 **Lot** : vague 1 du plan `/srv/lots/PLAN-RC.md`, branche `lot/objectifs`, rebasée sur `main`
-(`4c4ca575`). **Tip** : `4185b80f`. **Date** : 13.12.2026.
+(`4c4ca575`). **Tip** : `7de8e220`. **Date** : 13.12.2026.
 **Cadre** : `/srv/lots/CADRE.md`. Un commit par point, plus trois correctifs de garde-fou.
+**Reprise 2** : tout a été rejoué à froid (pas seulement relu) ; résultats dans « Reprise 2 » plus bas.
+Le seul ajout de cette reprise est un test de plus (`7de8e220`) : le balayage disque de
+l'explorateur couvre aussi une règle de sous-dossier qui n'est PAS « lire ».
 
 ## Point 1 — PHP 8.4 minimum partout : FAIT
 
@@ -64,6 +67,9 @@ Garde ajoutée : `tests/php/Socle/CollationConnexionTest.php` vérifie que la se
   la recherche (`Recherche\Service`), l'aperçu et le téléchargement (garde centrale, deux routes) et
   l'API (`Catalogue::lister`). Jeu de droits : racine autorisée, sous-dossier « refus de déposer »
   (non-lire), refus explicite de lire, règle précise autorisée, document hors ACL.
+- Le même cas non-lire est couvert pour l'**arbre/balayage disque** (`DossiersDisqueTest`, ajout de
+  reprise 2) : un dossier vide dont la règle la plus proche refuse seulement le dépôt reste visible,
+  avec ses enfants, comme le dit `autorise()`. Commit `7de8e220`.
 
 ```
 $ vendor/bin/phpunit tests/php/Permissions/RegleDroitsUniqueTest.php
@@ -121,19 +127,38 @@ OK (2 tests, 18 assertions)
 
 | Contrôle | Résultat |
 |---|---|
-| `vendor/bin/phpunit` (suite par défaut complète) | **1993 tests, 27039 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
+| `vendor/bin/phpunit` (suite par défaut complète, via la porte) | **1993 tests, 27048 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
 | `php -d memory_limit=4G vendor/bin/phpstan analyse` (niveau 6) | **7 erreurs préexistantes** (`Abonnements/*`, `Jonctions/Catalogue.php`), aucune nouvelle, baseline inchangée |
-| Lint PHP 8.4 de tout le code applicatif (conteneur `php:8.4-cli`) | aucune erreur |
+| Lint PHP 8.4 de tout le code applicatif (conteneur `php:8.4-cli`) | aucune erreur (rejoué en reprise 2) |
 | `composer validate` | valide (2 avertissements de versions exactes préexistants) |
-| `tools/installation-vierge.sh` | **OK** (37 tables, 1 compte, 1 travail, connexion et dépôt réels) |
+| `tools/installation-vierge.sh` | **OK** (37 tables, 1 compte, 1 travail, connexion et dépôt réels ; rejoué en reprise 2) |
 | `tests/php/Socle/AccesBaseUniqueTest.php` | OK (aucune concaténation de valeur dans le SQL) |
 | `tests/php/Permissions/RegleDroitsUniqueTest.php` | OK (5 surfaces identiques) |
 | `tests/php/Perf/PlafondRequetesTest.php` | OK (plafonds tenus sur 10k/2k) |
+| `tests/php/Explorateur/DossiersDisqueTest.php` | OK (4 tests, 39 assertions ; règle non-lire comprise) |
+
+## Reprise 2 — rejeu à froid (13.12.2026)
+
+Rien n'a été cru sur parole : chaque preuve ci-dessus a été **réexécutée** sur le tip `7de8e220`.
+
+- `tools/installation-vierge.sh` en avant-plan, conteneurs neufs : `INSTALLATION VIERGE : OK — PHP 8.4,
+  MariaDB 10.11, 37 tables, 1 compte, 1 travail, connexion et dépôt réels.`
+- Lint de `src/`, `tools/`, `tests/`, `migrations/`, `public/` dans `php:8.4-cli` : aucune sortie hors
+  `LINT_FINI` (aucune erreur).
+- Tests ciblés : `RegleDroitsUnique`, `ReponseFlux`, `SanteAnonyme`, `CollationConnexion` → 5 tests,
+  27 assertions, OK ; `PlafondRequetes` → 2 tests, 18 assertions, OK ; `DossiersDisque` → 4 tests,
+  39 assertions, OK.
+- PHPStan niveau 6 : les mêmes 7 erreurs préexistantes, aucune dans les fichiers du lot ; baseline
+  toujours vide (`ignoreErrors: []`).
+- `porte-rapide` : suite complète 1993 tests / 27048 assertions / 18 ignorés / 6 dépréciations, OK,
+  puis `PORTE VERTE (7de8e220)`.
+- Un fichier parasite `NUL` (sortie d'erreur shell de 38 octets) traînait à la racine : retiré, aucun
+  fichier suivi n'a été supprimé.
 
 ## Porte
 
 ```
-PORTE VERTE (4185b80f)
+PORTE VERTE (7de8e220)
 ```
 
 ## Limites
