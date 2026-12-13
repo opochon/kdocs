@@ -223,7 +223,10 @@ final class Abonnements
         return null;
     }
 
-    /** @param array<string, mixed> $abonnement */
+    /**
+     * @param array<string, mixed> $abonnement
+     * @return array<string, mixed>
+     */
     private static function public(array $abonnement): array
     {
         unset($abonnement['secret']);

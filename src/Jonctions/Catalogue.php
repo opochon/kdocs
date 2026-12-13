@@ -153,6 +153,7 @@ final class Catalogue
         return $absolu;
     }
 
+    /** @param array<string, mixed> $ligne */
     private function nombreDePages(array $ligne): ?int
     {
         try {

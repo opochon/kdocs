@@ -34,7 +34,7 @@ final class LivraisonHttp implements PortLivraison
         $reponse = @file_get_contents($url, false, $contexte);
         $duree = (int) round((microtime(true) - $debut) * 1000);
         $code = 0;
-        foreach ($http_response_header ?? [] as $ligne) {
+        foreach ($http_response_header as $ligne) {
             if (preg_match('#^HTTP/\S+\s+(\d{3})#', $ligne, $trouve) === 1) {
                 $code = (int) $trouve[1];
             }

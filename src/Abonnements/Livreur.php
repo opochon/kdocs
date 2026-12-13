@@ -68,14 +68,14 @@ final class Livreur
                 if (!isset($file[$index]) || !is_array($file[$index])) {
                     continue;
                 }
-                $code = (int) ($resultat['code'] ?? 0);
+                $code = (int) $resultat['code'];
                 $ok = $code >= 200 && $code < 300;
                 $file[$index]['etat'] = $ok ? 'livre' : 'echec';
                 $file[$index]['tentatives'] = (int) ($file[$index]['tentatives'] ?? 0) + 1;
                 $file[$index]['tente_le'] = (string) gmdate('c');
                 $file[$index]['code_http'] = $code > 0 ? $code : null;
-                $file[$index]['duree_ms'] = (int) ($resultat['duree_ms'] ?? 0);
-                $file[$index]['erreur'] = $ok ? '' : (string) ($resultat['erreur'] ?? 'réponse non 2xx');
+                $file[$index]['duree_ms'] = (int) $resultat['duree_ms'];
+                $file[$index]['erreur'] = $ok ? '' : ($resultat['erreur'] !== '' ? $resultat['erreur'] : 'réponse non 2xx');
                 $ok ? $livrees++ : $echouees++;
             }
             $etat['livraisons'] = array_values($file);

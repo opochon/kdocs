@@ -16,6 +16,7 @@ final class Diffuseur
 {
     public const REGISTRE = 'abonnements-livraisons';
 
+    /** @param array<string, mixed> $fiche */
     public static function prevenir(Config $config, string $evenement, int $document, array $fiche = []): void
     {
         if ($document < 1) {
