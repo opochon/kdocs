@@ -355,8 +355,14 @@ class Visionneuse {
     const densite = renduFin ? 2 : Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.floor(viewport.width * densite);
     canvas.height = Math.floor(viewport.height * densite);
-    canvas.style.width = `${Math.floor(viewport.width)}px`;
-    canvas.style.height = `${Math.floor(viewport.height)}px`;
+    // Sur la fiche, suivre le cadre même pendant le recalcul du PDF après rotation.
+    const ajustee = this.echelle === 1 && this.racine.closest('[data-corps-fiche]');
+    if (ajustee) {
+      canvas.parentElement.classList.add('visionneuse-feuille-ajustee');
+    } else {
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+    }
     const contexte = canvas.getContext('2d');
     contexte.setTransform(densite, 0, 0, densite, 0, 0);
     await page.render({ canvasContext: contexte, viewport }).promise;

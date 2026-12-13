@@ -404,6 +404,15 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
       await expect(page.getByTestId('action-telecharger')).toBeVisible();
       const apercu = page.locator('[data-corps-fiche] > div').first();
       expect((await apercu.boundingBox())!.width).toBeGreaterThan(page.viewportSize()!.width * .95);
+      const pdf = apercu.locator('canvas[data-rendu="1"]').first();
+      await expect(pdf).toBeVisible();
+      const cadre = apercu.getByTestId('visionneuse-pages');
+      const boite = (await cadre.boundingBox())!;
+      const feuille = (await pdf.boundingBox())!;
+      expect(feuille.width).toBeLessThanOrEqual(boite.width);
+      expect(feuille.x).toBeGreaterThanOrEqual(boite.x);
+      expect(feuille.x + feuille.width).toBeLessThanOrEqual(boite.x + boite.width);
+      expect(await cadre.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
       await expect(page.getByTestId('action-nouvelle-version')).toBeHidden();
       await page.locator('[data-menu-fiche]').click();
       await expect(page.getByTestId('action-nouvelle-version')).toBeVisible();
