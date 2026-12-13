@@ -5,6 +5,10 @@ includes:
 
 parameters:
     level: 6
+    # La syntaxe autorisée est celle des MINIMUMS annoncés (PHP 8.4), pas celle du poste qui
+    # analyse : une syntaxe 8.5 passerait sinon sur le serveur de développement puis casserait
+    # une installation neuve en 8.4.
+    phpVersion: 80400
     paths:
         - src
     tmpDir: var/phpstan-cache

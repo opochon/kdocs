@@ -11,7 +11,7 @@ sont facultatifs : leur absence est toujours une cause nommée, jamais une erreu
 
 | Élément | Minimum | Recommandé | Rôle | Obligatoire |
 |---|---|---|---|---|
-| PHP CLI + FPM | 8.3 | 8.4 (ou 8.5 avec les versions verrouillées) | Application Slim 4 / Twig 3 | oui |
+| PHP CLI + FPM | 8.4 | 8.4 (ou 8.5 avec les versions verrouillées) | Application Slim 4 / Twig 3 | oui |
 | Extensions PHP | `json`, `mbstring`, `pdo_mysql`, `xml`, `gd`, `intl`, `zip`, `curl`, `fileinfo` | idem + `opcache` | Lecture, images, courriel, cache | oui |
 | MariaDB | 10.11 | 11.8 | Index documentaire, droits, files | oui |
 | Serveur web | Apache 2.4 ou nginx + PHP-FPM | Apache 2.4 + PHP-FPM | HTTP/HTTPS | oui |

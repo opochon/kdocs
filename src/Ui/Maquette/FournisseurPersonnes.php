@@ -392,7 +392,7 @@ final class FournisseurPersonnes implements Fournisseur
             $date = new \DateTimeImmutable($valeur);
             $fuseau = new \DateTimeZone('Europe/Zurich');
             $local = $date->setTimezone($fuseau);
-            $aujourdhui = new \DateTimeImmutable('now', $fuseau)->format('Y-m-d');
+            $aujourdhui = (new \DateTimeImmutable('now', $fuseau))->format('Y-m-d');
             $hier = (new \DateTimeImmutable('yesterday', $fuseau))->format('Y-m-d');
             return match ($local->format('Y-m-d')) {
                 $aujourdhui => 'aujourd’hui',

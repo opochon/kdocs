@@ -32,6 +32,21 @@ declare(strict_types=1);
  */
 
 $racine = dirname(__DIR__);
+
+// Minimum ANNONCÉ par le produit (composer.json, docs/INSTALL.md) : la même valeur est vérifiée
+// AVANT de charger l'application. Un message nommé vaut mieux qu'une erreur de syntaxe au fond
+// d'une pile d'appels quand l'hébergement a encore PHP 8.3.
+if (PHP_VERSION_ID < 80400) {
+    fwrite(STDERR, sprintf(
+        'installation : PHP %s est trop ancien — K-GED exige PHP 8.4 ou plus récent.%s'
+        . 'Cette version de PHP ne peut pas exécuter l’application ; mettez PHP à niveau puis relancez.%s',
+        PHP_VERSION,
+        PHP_EOL,
+        PHP_EOL,
+    ));
+    exit(1);
+}
+
 require $racine . '/vendor/autoload.php';
 
 use Ged\Base;
