@@ -2419,12 +2419,24 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   grid-template-columns: 20px minmax(0, 1fr) minmax(0, 25%) auto 32px;
   padding-block: var(--kg-esp-2);
 }
-.kg-espace-cartes .kg-cursor-grab { display: none; }
+.kg-espace-cartes h2 { display: flex; align-items: center; gap: 8px; }
+.kg-espace-cartes h2 svg { flex: none; color: var(--kg-accent); }
+.kg-espace-cartes > section:has(.kg-espace-recents):not(:has(.kg-espace-recents a)) h2 + span { display: none; }
 .kg-espace-cartes div.k-row button { color: var(--kg-warn); font-size: 18px; }
 .kg-espace-recents:not(:has(a)) { display: none; }
 .kg-espace-recents > a { min-width: 0; overflow-wrap: anywhere; }
 .kg-espace-recents > a > span:last-child { margin-top: auto; }
-.kg-espace-apercu { flex-direction: column; gap: var(--kg-esp-2); color: var(--kg-accent); }
+.kg-espace-apercu {
+  position: relative; flex-direction: column; gap: 8px; overflow: hidden;
+  color: var(--kg-accent);
+}
+.kg-espace-apercu[data-format="PDF"] { color: #b42318; }
+.kg-espace-apercu:is([data-format^="XLS"], [data-format="CSV"], [data-format="ODS"]) { color: #137348; }
+.kg-espace-apercu strong {
+  max-width: 90%; padding: 3px 7px; border-radius: 4px; background: var(--kg-surface);
+  font-size: 12px; letter-spacing: .04em;
+}
+.kg-espace-apercu img + strong { position: absolute; bottom: 6px; left: 6px; box-shadow: 0 1px 4px #0002; }
 .kg-espace-apercu img { max-width: 100%; max-height: 100%; object-fit: contain; }
 @media (min-width: 901px) {
   [data-testid="ecran-monespace"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
@@ -2441,9 +2453,10 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .kg-espace-actions button { grid-area: 1 / 2; }
   .kg-espace-actions a { justify-self: start; padding-inline: 0; }
   .kg-espace-actions a + a { justify-self: end; }
-  .kg-espace-cartes > section > div:first-child { padding-block: 10px; gap: 4px 8px; }
+  .kg-espace-cartes > section > div:first-child { min-height: 56px; padding-block: 6px; gap: 4px 8px; }
+  .kg-espace-apercu { height: 112px; }
   .kg-espace-cartes > section > div:first-child > span { margin-left: 0; }
-  .kg-espace-cartes h2 { font-size: 15px; }
+  .kg-espace-cartes h2 { font-size: 15px; gap: 6px; }
   .kg-espace-cartes .k-btn { padding-inline: 4px; min-height: var(--kg-touch); }
   .kg-espace-cartes div.k-row { grid-template-columns: 20px minmax(0, 1fr) var(--kg-touch); gap: 4px 8px; }
   .kg-espace-cartes div.k-row > span { grid-column: 2; }

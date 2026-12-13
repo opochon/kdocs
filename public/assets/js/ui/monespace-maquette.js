@@ -134,12 +134,18 @@
       const vignette = lien.querySelector('span');
       if (!vignette) return;
       const format = vignette.querySelector('strong');
-      if (format && recent.extension) format.textContent = recent.extension;
+      if (format && recent.extension) {
+        format.textContent = recent.extension;
+        vignette.dataset.format = recent.extension;
+      }
       if (texte(recent.miniature) !== '') {
         const img = document.createElement('img');
         img.alt = `Aperçu de ${recent.titre}`;
         // Conserver le format visible tant que la miniature n’est pas chargée.
-        img.addEventListener('load', () => vignette.replaceChildren(img));
+        img.addEventListener('load', () => {
+          // Même une page blanche garde son indication de format.
+          vignette.querySelector('svg')?.replaceWith(img);
+        });
         img.src = recent.miniature;
       }
     });
@@ -152,11 +158,6 @@
     section.style.maxHeight = '420px';
     section.style.overflowY = 'auto';
   }
-
-  // Le libellé « glisser pour réordonner » de la maquette n'a pas d'API de réordonnancement
-  // (`EspacePerso` ne l'expose pas) : il est retiré plutôt que de promettre un geste absent.
-  const enteteFavoris = sectionFavoris?.querySelector('h2')?.nextElementSibling;
-  if (enteteFavoris) enteteFavoris.remove();
 
   const etatVide = (section, testId, libelle) => {
     if (!section) return;
@@ -188,7 +189,7 @@
     const lien = document.createElement('a');
     lien.setAttribute('href', href);
     lien.className = 'k-btn';
-    lien.style.cssText = 'text-decoration:none;color:#242424';
+    lien.style.textDecoration = 'none';
     lien.textContent = libelle;
     testid(lien, nom);
     boutonModifier.before(lien);
