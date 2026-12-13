@@ -1,13 +1,16 @@
 # ETAT-OBJECTIFS — vague 1 du plan RC (points 1 à 5)
 
 **Lot** : vague 1 du plan `/srv/lots/PLAN-RC.md`, branche `lot/objectifs`, rebasée sur `main`
-(`4c4ca575`). **Code validé par la porte** : `f55cefbc` ; le présent état est le commit de
+(`4c4ca575`). **Code validé par la porte** : `149bac12` ; le présent état est le commit de
 documentation qui suit. **Date** : 13.12.2026.
-**Cadre** : `/srv/lots/CADRE.md`. Un commit par point, plus trois correctifs de garde-fou.
-**Reprise 2** : tout a été rejoué à froid (pas seulement relu) ; résultats dans « Reprise 2 » plus bas.
-Deux ajouts de cette reprise : un test de plus (`7de8e220`) pour la règle de sous-dossier qui n'est
-PAS « lire » dans le balayage disque, et une correction de portabilité (`f55cefbc`) : la sonde Dokany
-ne crée plus de fichier `NUL` hors Windows (elle le faisait à chaque suite de tests).
+**Cadre** : `/srv/lots/CADRE.md`. Un commit par point, plus des correctifs de garde-fou.
+**Reprise 3** : CHECKLIST, cet état, `git status` et `git log` relus avant de continuer ; toutes les
+preuves rejouées à froid. Deux durcissements ajoutés : `/sante` ne livre ni hôte ni nom de base dans
+un message d'erreur à un anonyme (`73c4fb10`, test compris), et un dossier **vide** tient lui aussi
+le plafond d'une requête (`149bac12`, test compris) ; résultats dans « Reprise 3 » plus bas.
+**Reprise 2** : tout avait déjà été rejoué à froid ; deux ajouts : un test pour la règle de
+sous-dossier qui n'est PAS « lire » dans le balayage disque (`7de8e220`), et la sonde Dokany qui ne
+crée plus de fichier `NUL` hors Windows (`f55cefbc`).
 
 ## Point 1 — PHP 8.4 minimum partout : FAIT
 
@@ -88,20 +91,25 @@ OK (1 test, 10 assertions)
   ressources/logo, versions et partage externe (`Ui`).
 - `/sante` : un anonyme reçoit **l'état seul** (`app`, `produit`, `niveaux`) ; `racine`, `base` et la
   version de PHP ne sortent que pour une session réellement ouverte (cookie + registre). Un cookie
-  inventé n'ouvre pas le diagnostic.
+  inventé n'ouvre pas le diagnostic. Base tombée : l'erreur brute (qui peut citer l'hôte ou le nom de
+  la base) reste dans le journal ; l'anonyme lit un état « indisponible » sans ces valeurs
+  (`73c4fb10`).
 - Garde : `tests/php/Socle/ReponseFluxTest.php` vérifie que le corps est la ressource du fichier et
   qu'aucune route ne fait `getBody()->write((string) file_get_contents(...))` ;
-  `tests/php/Securite/SanteAnonymeTest.php` vérifie l'anonyme, la session ouverte et le faux cookie.
+  `tests/php/Securite/SanteAnonymeTest.php` vérifie l'anonyme, la session ouverte, le faux cookie et
+  la base tombée (ni hôte ni nom de base dans le corps).
 
 ```
 $ vendor/bin/phpunit tests/php/Socle/ReponseFluxTest.php tests/php/Securite/SanteAnonymeTest.php
-OK (3 tests, 15 assertions)
+OK (4 tests, 22 assertions)
 ```
 
 ## Point 5 — CHECKLIST point 20 (performances) : FAIT
 
 - `Liste::donnees()` : pour le contenu d'un dossier (sans facettes, sans recherche — le chemin utilisé
   par le fournisseur de l'écran), total et page sortent d'**une seule requête** (`COUNT(*) OVER()`).
+  Un dossier **vide** (page 1 sans ligne) rend un total nul sans seconde requête : le plafond vaut
+  aussi pour un dossier fraîchement créé (`149bac12`).
 - `DroitsDossiers::lisibles()` : tous les dossiers ACL qui décident pour un compte, avec leur décision,
   en **une requête**. `Dossiers::dossiersDisque()` consulte cette carte en mémoire : plus de
   `dossierPourChemin()` + `autorise()` par dossier (c'était le N+1 du balayage).
@@ -115,28 +123,28 @@ OK (3 tests, 15 assertions)
   disque qui l'accompagne ne fait plus de requête par dossier.
 - **Test de plafond** : `tests/php/Perf/PlafondRequetesTest.php` sème **10 000 documents / 2 000
   dossiers** dans un fonds synthétique et compte les instructions MariaDB (`Questions`) :
-  contenu d'un dossier ≤ 1 requête ; arbre froid ≤ 8 ; arbre chaud ≤ 1 ; reconstruction après
-  changement d'index ≤ 8.
+  contenu d'un dossier (plein **et vide**) ≤ 1 requête ; arbre froid ≤ 8 ; arbre chaud ≤ 1 ;
+  reconstruction après changement d'index ≤ 8.
 - Garde de fidélité ajoutée à `DossiersDisqueTest` : un sous-dossier sans règle hérite, un refus
   explicite coupe la branche, et chaque dossier visible est confirmé par `autorise()`.
 
 ```
 $ vendor/bin/phpunit tests/php/Perf/PlafondRequetesTest.php
-OK (2 tests, 18 assertions)
+OK (3 tests, 23 assertions)
 ```
 
 ## Contrôles exécutés
 
 | Contrôle | Résultat |
 |---|---|
-| `vendor/bin/phpunit` (suite par défaut complète, via la porte) | **1994 tests, 27050 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
+| `vendor/bin/phpunit` (suite par défaut complète, via la porte) | **1996 tests, 27060 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
 | `php -d memory_limit=4G vendor/bin/phpstan analyse` (niveau 6) | **7 erreurs préexistantes** (`Abonnements/*`, `Jonctions/Catalogue.php`), aucune nouvelle, baseline inchangée |
-| Lint PHP 8.4 de tout le code applicatif (conteneur `php:8.4-cli`) | aucune erreur (rejoué en reprise 2) |
+| Lint PHP 8.4 de tout le code applicatif (conteneur `php:8.4-cli`) | aucune erreur (rejoué en reprise 3) |
 | `composer validate` | valide (2 avertissements de versions exactes préexistants) |
-| `tools/installation-vierge.sh` | **OK** (37 tables, 1 compte, 1 travail, connexion et dépôt réels ; rejoué en reprise 2) |
+| `tools/installation-vierge.sh` | **OK** (37 tables, 1 compte, 1 travail, connexion et dépôt réels ; rejoué en reprise 3) |
 | `tests/php/Socle/AccesBaseUniqueTest.php` | OK (aucune concaténation de valeur dans le SQL) |
 | `tests/php/Permissions/RegleDroitsUniqueTest.php` | OK (5 surfaces identiques) |
-| `tests/php/Perf/PlafondRequetesTest.php` | OK (plafonds tenus sur 10k/2k) |
+| `tests/php/Perf/PlafondRequetesTest.php` | OK (3 tests, 23 assertions ; plein et vide sur 10k/2k) |
 | `tests/php/Explorateur/DossiersDisqueTest.php` | OK (4 tests, 39 assertions ; règle non-lire comprise) |
 | `tests/php/Coffre/CoffreLocalTest.php` | OK (6 tests, 27 assertions ; aucun `NUL` hors Windows) |
 
@@ -159,10 +167,37 @@ Rien n'a été cru sur parole : chaque preuve ci-dessus a été **réexécutée*
   cause a été corrigée (`CoffreLocal::dokanInstalle()` n'interroge plus `sc` hors Windows), et un test
   vérifie qu'aucun `NUL` n'est écrit. `git status` final : plus aucun fichier parasite.
 
+## Reprise 3 — rejeu à froid (13.12.2026)
+
+CHECKLIST (`/srv/lots/CHECKLIST.md`, point 20), cet état, `git status` et `git log` ont été relus
+avant de continuer, puis chaque preuve a été réexécutée sur le code `149bac12`.
+
+- `tools/installation-vierge.sh` en avant-plan, conteneurs neufs : `INSTALLATION VIERGE : OK — PHP 8.4,
+  MariaDB 10.11, 37 tables, 1 compte, 1 travail, connexion et dépôt réels.`
+- Lint de `src/`, `tools/`, `tests/`, `migrations/`, `public/` dans `php:8.4-cli` : `LINT_FINI`,
+  aucune erreur de syntaxe.
+- Tests ciblés : `RegleDroitsUnique`, `ReponseFlux`, `SanteAnonyme`, `CollationConnexion`,
+  `PlafondRequetes`, `DossiersDisque` → **13 tests, 96 assertions, OK**.
+- PHPStan niveau 6 : les mêmes 7 erreurs préexistantes, aucune dans les fichiers du lot ; baseline
+  toujours vide (`ignoreErrors: []`).
+- `composer validate` : valide (2 avertissements de version exacte préexistants).
+- `porte-rapide /srv/lots/objectifs` : suite complète **1996 tests / 27060 assertions / 18 ignorés /
+  6 dépréciations**, `OK, but there were issues!` (dépréciations seules), puis la ligne ci-dessous.
+- `git status` final : seul `node_modules` est non suivi (dépendances de l'outillage e2e, hors dépôt) ;
+  aucun fichier produit par les tests.
+
+Deux durcissements de cette reprise :
+
+1. `/sante` : quand la base tombe, le message brut peut citer l'hôte ou le nom de la base. Il ne
+   sort plus vers un anonyme (état « indisponible » et message générique) ; une session ouverte garde
+   le détail, et le journal garde la cause (`73c4fb10`).
+2. Contenu d'un dossier **vide** : la page 1 sans ligne conclut à un total nul sans COUNT séparé ;
+   le plafond d'une requête vaut aussi pour un dossier fraîchement créé (`149bac12`).
+
 ## Porte
 
 ```
-PORTE VERTE (f55cefbc)
+PORTE VERTE (149bac12)
 ```
 
 ## Limites
