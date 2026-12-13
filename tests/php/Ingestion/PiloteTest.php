@@ -79,6 +79,8 @@ final class PiloteTest extends TestCase
         self::assertSame(2, $r['ranges']);
         self::assertCount(2, $this->depot->deposes);
         self::assertSame('1-2', $this->depot->deposes[0]['meta']['origine']['pages']);
+        self::assertSame(2, $this->depot->deposes[0]['meta']['pages'], 'nombre de pages annoncé par la visionneuse');
+        self::assertSame(1, $this->depot->deposes[1]['meta']['pages'], 'la page 3 du lot forme une pièce d’une page');
         self::assertSame('courrier (p. 3)', $this->depot->deposes[1]['meta']['titre']);
         self::assertSame('a_controler', $this->depot->deposes[0]['meta']['statut'], 'sans classeur, rien n’est validé seul');
         // Toutes ses pièces rangées : le lot n'est plus « en cours de lecture » (défaut trouvé par le banc de charge H-6).

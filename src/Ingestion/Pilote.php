@@ -479,6 +479,7 @@ final class Pilote
             'source' => $piece['source'],
             'auteur' => $auteurDepot !== '' ? $auteurDepot : 'ingestion',
             'origine' => ['travail' => (int) $piece['id'], 'lot' => (int) $piece['parent_id'], 'pages' => $piece['pages']],
+            'pages' => self::compterPages($pages),
             'texte' => $texte,
             'statut' => $valide ? 'valide' : 'a_controler',
         ];
