@@ -1,8 +1,8 @@
 # ETAT-OBJECTIFS — vague 1 du plan RC (points 1 à 5)
 
 **Lot** : vague 1 du plan `/srv/lots/PLAN-RC.md`, branche `lot/objectifs`, rebasée sur `main`
-(`4c4ca575`). **Tip** : `ad31c2ff`. **Date** : 13.12.2026.
-**Cadre** : `/srv/lots/CADRE.md`. Un commit par point (plus deux correctifs de garde-fou).
+(`4c4ca575`). **Tip** : `4185b80f`. **Date** : 13.12.2026.
+**Cadre** : `/srv/lots/CADRE.md`. Un commit par point, plus trois correctifs de garde-fou.
 
 ## Point 1 — PHP 8.4 minimum partout : FAIT
 
@@ -98,7 +98,8 @@ OK (3 tests, 15 assertions)
   en **une requête**. `Dossiers::dossiersDisque()` consulte cette carte en mémoire : plus de
   `dossierPourChemin()` + `autorise()` par dossier (c'était le N+1 du balayage).
   Un dossier ACL sans règle pour le compte est absent de la carte, donc l'héritage continue (pas de
-  refus inventé).
+  refus inventé). Une carte **vide** n'est pas « pas de filtre » : un compte sans aucune règle ne voit
+  aucun dossier (garde ajoutée après revue du correctif).
 - `Acces::regles()` : règles du dossier, règles des ancêtres et liens de parenté lus en trois requêtes
   bornées, plus de boucle par groupe.
 - L'arbre restait déjà en une requête de documents + cache fichier invalidé par la signature
@@ -120,7 +121,7 @@ OK (2 tests, 18 assertions)
 
 | Contrôle | Résultat |
 |---|---|
-| `vendor/bin/phpunit` (suite par défaut complète) | **1993 tests, 27038 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
+| `vendor/bin/phpunit` (suite par défaut complète) | **1993 tests, 27039 assertions, 18 ignorés, 6 dépréciations préexistantes, OK** |
 | `php -d memory_limit=4G vendor/bin/phpstan analyse` (niveau 6) | **7 erreurs préexistantes** (`Abonnements/*`, `Jonctions/Catalogue.php`), aucune nouvelle, baseline inchangée |
 | Lint PHP 8.4 de tout le code applicatif (conteneur `php:8.4-cli`) | aucune erreur |
 | `composer validate` | valide (2 avertissements de versions exactes préexistants) |
@@ -132,7 +133,7 @@ OK (2 tests, 18 assertions)
 ## Porte
 
 ```
-PORTE VERTE (ad31c2ff)
+PORTE VERTE (4185b80f)
 ```
 
 ## Limites
