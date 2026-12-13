@@ -31,6 +31,12 @@ final class M261203000200SecuriteEtatInitial extends MigrationGed
             $this->colonneManquante($db, 'securite_roles', 'actif'),
             $this->colonneManquante($db, 'securite_roles', 'alias_vers'),
             $this->colonneManquante($db, 'securite_groupes', 'actif'),
+            // R7 : l'annuaire facultatif ajoute l'origine d'un compte et l'état d'une appartenance.
+            // Une base antérieure n'est pas adoptée sans ces colonnes.
+            $this->colonneManquante($db, 'comptes', 'source'),
+            $this->colonneManquante($db, 'comptes', 'annuaire_dn'),
+            $this->colonneManquante($db, 'securite_groupes_comptes', 'source'),
+            $this->colonneManquante($db, 'securite_groupes_comptes', 'actif'),
         ]));
     }
 
@@ -109,6 +115,9 @@ final class M261203000200SecuriteEtatInitial extends MigrationGed
               KEY k_securite_droit_groupe (groupe_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             SQL);
+        // R7 : colonnes d'origine et de révocation de l'annuaire facultatif. Aucune table nouvelle,
+        // donc une installation sans AD garde exactement le même nombre de tables.
+        M261213000100AnnuaireAd::installer($pdo);
         // L'audit reste le journal NDJSON en ajout seul (V2-07a) : aucune table supplémentaire.
         $audit ??= new JournalAudit((getenv('SECURITE_DOSSIER') ?: dirname(__DIR__) . '/var/securite') . '/audit.ndjson');
         self::migrerRolesHistoriques($pdo, $audit);
