@@ -86,4 +86,11 @@ test('Comptes : la sélection commande le surlignage et les actions', async ({ p
   await ligne.getByRole('checkbox').uncheck();
   await expect(action).toBeDisabled();
   await expect(ligne).not.toHaveClass(/kg-row--sel/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const liste = page.locator('.volet-liste').first();
+  expect(await liste.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(ligne.locator('[data-colonne="role"]')).toBeVisible();
+  const statut = ligne.locator(':scope > :last-child');
+  await expect(statut).toBeVisible();
+  expect(await statut.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
 });

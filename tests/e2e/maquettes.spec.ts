@@ -179,6 +179,21 @@ test('Documents sur téléphone : dossiers, actions et filtres repliables', asyn
     await expect(page.getByTestId(cible)).toBeHidden();
   }
   await expect(page.locator('.kg-cols-documents.k-row').first()).toBeInViewport({ ratio: 1 });
+  const ligne = page.locator('.kg-cols-documents.k-row').first();
+  await expect(ligne.locator('[data-colonne="dossier"]')).toHaveCount(1);
+  const emetteur = (await ligne.locator('[data-colonne="emetteur"]').boundingBox())!;
+  const date = (await ligne.locator('[data-colonne="date"]').boundingBox())!;
+  expect(emetteur.width).toBeGreaterThan(100);
+  expect(emetteur.x + emetteur.width).toBeLessThanOrEqual(date.x);
+  const caseLigne = (await ligne.getByRole('checkbox').boundingBox())!;
+  expect(Math.min(caseLigne.width, caseLigne.height)).toBeGreaterThanOrEqual(44);
+  await ligne.getByRole('button', { name: "Plus d'actions" }).click();
+  const menu = page.locator('[data-menu-ligne-ouvert]');
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const basMenu = await menu.evaluate(el => el.getBoundingClientRect().bottom);
+  expect(basMenu).toBeLessThanOrEqual((await page.locator('.kg-rail').boundingBox())!.y);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
   await page.getByRole('button', { name: 'Vignettes', exact: true }).click();
   await expect(page.getByTestId('documents-sous-titre')).toHaveText(/^[1-9]\d* document/);
 });
@@ -220,6 +235,8 @@ test('Corbeille : conservation expliquée et aucune sélection à vide', async (
   await page.goto('/corbeille');
   await expect(page.locator('main')).toContainText('La conservation légale interdit la purge.');
   await expect(page.getByTestId('corbeille-vide')).toContainText('La corbeille est vide');
+  const dessin = await page.getByTestId('corbeille-vide').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+  expect(dessin).toContain('svg');
   await expect(page.getByTestId('corbeille-tout-selectionner')).toBeDisabled();
   await expect(page.getByTestId('corbeille-liste')).toBeHidden();
   await expect(page.getByTestId('corbeille-restaurer-selection')).toBeHidden();

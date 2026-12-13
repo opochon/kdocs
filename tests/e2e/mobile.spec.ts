@@ -268,6 +268,10 @@ async function deplierFile(page: Page): Promise<void> {
 
 async function connecter(page: Page): Promise<void> {
   await page.goto('/connexion');
+  const largeurChamp = (await page.getByTestId('identifiant-connexion').boundingBox())!.width;
+  const connexion = (await page.getByTestId('action-connexion').boundingBox())!;
+  expect(connexion.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(connexion.width - largeurChamp)).toBeLessThanOrEqual(1);
   await page.getByTestId('identifiant-connexion').fill(prep.compte);
   await page.getByTestId('mot-de-passe-connexion').fill(prep.mot_de_passe);
   await page.getByTestId('action-connexion').click();
@@ -309,6 +313,11 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
 
       const rail = page.locator('.kg-rail > a:visible');
       await expect(rail).toHaveCount(4);
+      await expect(page.getByTestId('onglet-plus')).toBeInViewport({ ratio: 1 });
+      expect(await rail.evaluateAll(liens => liens.every(lien => {
+        const boite = lien.getBoundingClientRect();
+        return boite.width >= 44 && boite.height >= 44 && boite.right <= innerWidth;
+      }))).toBe(true);
       expect(await rail.locator('span').evaluateAll(xs => xs.every(x => x.scrollWidth <= x.clientWidth))).toBe(true);
       await page.getByTestId('onglet-plus').click();
       await expect(page.locator('.kg-rail__plus-panneau')).toContainText('Partagés avec moi');
