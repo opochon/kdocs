@@ -2365,3 +2365,44 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .recherche-resultats[data-affichage="liste"] .resultat-media { display: none; }
   .kg-resultat a { display: block; min-height: 0; padding-block: 4px; }
 }
+
+/* Partages : mêmes pistes pour les titres et les valeurs sur grand écran. */
+[data-testid="ecran-partages"] .kg-header__build { display: none; }
+.kg-partages-infos { display: contents; }
+.kg-cols-partages .kg-avatar--s { flex: none; }
+.kg-cols-partages.k-row { cursor: pointer; padding-block: var(--kg-esp-2); }
+.kg-cols-partages a:hover { text-decoration: underline; }
+@media (min-width: 901px) {
+  [data-testid="ecran-partages"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
+}
+@media (max-width: 1080px) {
+  [data-testid="entete-partages"] { display: none; }
+  .kg-cols-partages.k-row {
+    grid-template-columns: 20px minmax(0, 1fr) var(--kg-touch);
+    gap: var(--kg-esp-2); padding: var(--kg-esp-3) var(--kg-esp-4);
+    align-items: start;
+  }
+  .kg-cols-partages.k-row > svg { grid-area: 1 / 1; }
+  .kg-cols-partages.k-row > span { grid-column: 2; }
+  .kg-cols-partages.k-row > button { grid-area: 1 / 3; width: var(--kg-touch); }
+  .kg-cols-partages.k-row a, .kg-cols-partages.k-row span[title] { white-space: normal; }
+  .kg-cols-partages.k-row .kg-partages-infos {
+    grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--kg-esp-3);
+    font-size: var(--kg-fs-sm); color: var(--kg-text-2);
+  }
+}
+@media (max-width: 600px) {
+  [data-testid="ecran-partages"] [role="tablist"] { gap: var(--kg-esp-1); justify-content: space-between; }
+  .kg-partages-actions {
+    display: grid; grid-template-columns: 1.25fr 1fr; padding-block: var(--kg-esp-1);
+  }
+  .kg-partages-actions > .k-btn { justify-content: start; padding-inline: var(--kg-esp-2); white-space: normal; height: auto; }
+  .kg-partages-actions > span { grid-column: 1 / -1; margin-left: 0; }
+}
+.kg-partages-menu {
+  position: fixed; inset: auto; width: max-content; min-width: min(220px, calc(100vw - 16px)); max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px); overflow: auto; overflow-wrap: anywhere;
+}
+.kg-partages-actions svg { flex: none; }
+.kg-partages-actions > span { min-width: 0; max-width: 100%; }
+.kg-partages-actions > span button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: var(--kg-ligne-sm); }

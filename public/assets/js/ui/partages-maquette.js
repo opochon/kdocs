@@ -19,7 +19,6 @@
       return {};
     }
   };
-  const liens = lireJson('[data-maquette-liens]', 'data-maquette-liens');
   const meta = lireJson('[data-maquette-partages]', 'data-maquette-partages');
   const rows = Array.isArray(meta.rows) ? meta.rows : [];
   const compteurs = meta.compteurs || {};
@@ -28,8 +27,11 @@
 
   // ---- Menu d'actions commun -------------------------------------------------
   let menuOuvert = null;
+  let boutonMenu = null;
   const fermerMenu = () => {
     if (menuOuvert === null) return;
+    boutonMenu.setAttribute('aria-expanded', 'false');
+    boutonMenu = null;
     menuOuvert.remove();
     menuOuvert = null;
   };
@@ -37,7 +39,10 @@
     if (menuOuvert !== null && !menuOuvert.contains(evenement.target)) fermerMenu();
   });
   document.addEventListener('keydown', (evenement) => {
-    if (evenement.key === 'Escape') fermerMenu();
+    if (evenement.key === 'Escape' && menuOuvert) {
+      boutonMenu.focus();
+      fermerMenu();
+    }
   });
   const positionner = (boite, bouton) => {
     const cadre = bouton.getBoundingClientRect();
@@ -52,19 +57,20 @@
     boite.style.top = `${Math.max(8, haut)}px`;
   };
   const menu = (bouton, contenu) => {
-    const marque = bouton.dataset.testid || bouton.textContent || '';
-    if (menuOuvert !== null && menuOuvert.dataset.bouton === marque) {
+    if (menuOuvert !== null && bouton.getAttribute('aria-expanded') === 'true') {
       fermerMenu();
       return;
     }
     fermerMenu();
     const boite = document.createElement('div');
-    boite.className = 'menu-maquette';
-    boite.dataset.bouton = marque;
+    boite.className = 'menu-maquette kg-menu__liste kg-partages-menu';
+    bouton.setAttribute('aria-expanded', 'true');
+    boutonMenu = bouton;
     contenu(boite);
     document.body.append(boite);
     positionner(boite, bouton);
     menuOuvert = boite;
+    boite.querySelector('a, button')?.focus({ preventScroll: true });
   };
   const lienMenu = (href, libelle, testid) => {
     const a = document.createElement('a');
@@ -98,17 +104,8 @@
   const ongletCourant = ['avec-moi', 'par-moi', 'liens-publics'].includes(String(meta.onglet))
     ? String(meta.onglet)
     : 'avec-moi';
-  // Le gabarit marque « Avec moi » actif par son style en ligne (soulignement bleu).
-  // On mémorise ce style avant de le déplacer sur l'onglet réellement rendu : sans cela,
-  // `?onglet=par-moi` affichait les lignes « Par moi » sous un onglet « Avec moi » souligné.
-  const modeleActif = document.querySelector('[role="tablist"] button.k-tab');
-  const styleActif = modeleActif === null ? null : {
-    color: modeleActif.style.color,
-    fontWeight: modeleActif.style.fontWeight,
-    borderBottomColor: modeleActif.style.borderBottomColor,
-  };
-  let boutonActif = null;
-  for (const bouton of document.querySelectorAll('[role="tablist"] button, [role="tab"]')) {
+  const boutonsOnglets = [...document.querySelectorAll('[role="tablist"] button.k-tab')];
+  for (const bouton of boutonsOnglets) {
     const texte = (bouton.textContent || '').trim().toLowerCase();
     for (const [libelle, onglet] of Object.entries(onglets)) {
       if (!texte.startsWith(libelle)) continue;
@@ -119,10 +116,13 @@
       const estActif = onglet === ongletCourant;
       bouton.setAttribute('aria-selected', estActif ? 'true' : 'false');
       bouton.setAttribute('tabindex', estActif ? '0' : '-1');
-      bouton.style.color = '';
-      bouton.style.fontWeight = '';
-      bouton.style.borderBottomColor = '';
-      if (estActif) boutonActif = bouton;
+      bouton.classList.toggle('kg-actif', estActif);
+      bouton.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        const index = boutonsOnglets.indexOf(bouton) + (e.key === 'ArrowRight' ? 1 : -1);
+        boutonsOnglets[(index + boutonsOnglets.length) % boutonsOnglets.length].focus();
+      });
       bouton.addEventListener('click', () => {
         const cible = url();
         cible.searchParams.set('onglet', onglet);
@@ -132,54 +132,42 @@
       break;
     }
   }
-  if (boutonActif !== null && styleActif !== null) {
-    boutonActif.style.color = styleActif.color;
-    boutonActif.style.fontWeight = styleActif.fontWeight;
-    boutonActif.style.borderBottomColor = styleActif.borderBottomColor;
-  }
-  // L'onglet « Par moi » affiche le destinataire dans la troisième colonne, alors que le
-  // gabarit n'a qu'un en-tête statique « Partagé par ». On nomme la colonne pour la
-  // source réellement affichée (correction de fond à porter dans la maquette source).
   if (ongletCourant === 'par-moi') {
-    const entete = [...document.querySelectorAll('main span')]
-      .find((span) => (span.textContent || '').trim() === 'Partagé par');
-    if (entete) entete.textContent = 'Partagé avec';
+    document.querySelector('main [data-droit]').textContent = 'Droit accordé';
+    document.querySelector('main [data-personne]').textContent = 'Partagé avec';
   }
 
   // ---- Lignes : liens réels, sélection, menu d'actions -----------------------
+  // Deux partages peuvent concerner le même document. Conserver la ligne
+  // de la source filtrée pour viser le bon destinataire dans le menu.
   const lignes = [];
-  for (const ancre of document.querySelectorAll('a[href$=".dc.html"]')) {
-    const titre = (ancre.textContent || '').trim();
-    const identifiant = liens[titre];
-    if (identifiant === undefined) continue;
-    ancre.setAttribute('href', `/documents/${identifiant}`);
+  document.querySelectorAll('.kg-cols-partages.k-row').forEach((ligne, index) => {
+    const infos = rows[index];
+    const identifiant = Number(infos?.document);
+    const ancre = ligne.querySelector('a');
+    if (!ancre || !(identifiant > 0)) return;
+    ancre.href = `/documents/${identifiant}`;
     ancre.dataset.testid = `partage-document-${identifiant}`;
-    const ligne = ancre.closest('div');
-    if (!ligne) continue;
     ligne.dataset.testid = `partage-ligne-${identifiant}`;
-    lignes.push({ id: identifiant, ligne, titre });
-  }
+    lignes.push({ id: identifiant, ligne, infos });
+  });
 
-  const ligneMeta = (id) => rows.find((rangee) => Number(rangee.document) === Number(id)) || {};
-
-  let selection = 0;
-  const selectionner = (id) => {
-    selection = Number(id) || 0;
+  let selection = null;
+  const selectionner = (choix) => {
+    selection = choix;
     for (const rangee of lignes) {
-      const active = Number(rangee.id) === selection;
+      const active = rangee === selection;
       rangee.ligne.classList.toggle('maquette-ligne-selectionnee', active);
       rangee.ligne.classList.toggle('kg-row--sel', active);
     }
     for (const bouton of document.querySelectorAll('[data-partage-commande]')) {
       bouton.disabled = !selection;
-      bouton.setAttribute('aria-disabled', selection > 0 ? 'false' : 'true');
+      bouton.setAttribute('aria-disabled', String(!selection));
     }
   };
-  const cible = () => selection;
-  const masquer = (id) => {
-    const rangee = lignes.find((item) => item.id === Number(id));
-    if (rangee) rangee.ligne.style.display = 'none';
-    if (selection === Number(id)) selectionner(0);
+  const masquer = (rangee) => {
+    rangee.ligne.style.display = 'none';
+    if (selection === rangee) selectionner(null);
   };
 
   for (const rangee of lignes) {
@@ -190,7 +178,7 @@
       bouton.addEventListener('click', (evenement) => {
         evenement.preventDefault();
         evenement.stopPropagation();
-        const infos = ligneMeta(rangee.id);
+        const infos = rangee.infos;
         menu(bouton, (boite) => {
           boite.append(lienMenu(`/documents/${rangee.id}`, 'Ouvrir', `partage-${rangee.id}-ouvrir`));
           boite.append(lienMenu(`/documents/${rangee.id}/fichier`, 'Télécharger', `partage-${rangee.id}-telecharger`));
@@ -204,7 +192,7 @@
             boutonMasquer.dataset.testid = `partage-${rangee.id}-masquer`;
             boutonMasquer.addEventListener('click', () => {
               fermerMenu();
-              masquer(rangee.id);
+              masquer(rangee);
             });
             boite.append(boutonMasquer);
           }
@@ -213,7 +201,7 @@
       });
     }
     rangee.ligne.tabIndex = 0;
-    const basculer = () => selectionner(selection === Number(rangee.id) ? 0 : rangee.id);
+    const basculer = () => selectionner(selection === rangee ? null : rangee);
     rangee.ligne.addEventListener('keydown', e => {
       if (e.target === rangee.ligne && e.key === ' ') {
         e.preventDefault();
@@ -242,9 +230,9 @@
       document.body.append(formulaire);
       formulaire.submit();
     }],
-    ['Masquer', 'partages-masquer', (id) => masquer(id)],
+    ['Masquer', 'partages-masquer', () => masquer(selection)],
   ];
-  for (const bouton of document.querySelectorAll('button.k-btn')) {
+  for (const bouton of document.querySelectorAll('.kg-partages-actions .k-btn')) {
     const texte = (bouton.textContent || '').trim();
     const trouve = commandes.find(([libelle]) => texte === libelle);
     if (trouve) {
@@ -253,15 +241,17 @@
       bouton.dataset.action = 'partage-commande';
       bouton.dataset.partageCommande = '1';
       bouton.addEventListener('click', () => {
-        const id = cible();
-        if (id > 0) action(id);
+        if (selection) action(selection.id);
       });
       continue;
     }
     if (texte.startsWith('Filtrer')) {
+      const filtre = url().searchParams.get('partageur');
+      if (filtre) bouton.textContent = `Filtrer : ${filtre} ▾`;
       bouton.dataset.testid = 'partages-filtre';
       bouton.dataset.action = 'filtre-partages';
-      bouton.addEventListener('click', () => {
+      bouton.addEventListener('click', (evenement) => {
+        evenement.stopPropagation();
         menu(bouton, (boite) => {
           const base = url();
           base.searchParams.delete('partageur');
@@ -275,7 +265,7 @@
       });
     }
   }
-  selectionner(0);
+  selectionner(null);
 
   // ---- État vide et retours nommés -------------------------------------------
   if (lignes.length === 0) {
@@ -308,7 +298,7 @@
   }
 
   // ---- Filet de sécurité : aucun bouton visible sans mécanisme ----------------
-  for (const bouton of document.querySelectorAll('button')) {
+  for (const bouton of document.querySelectorAll('main button')) {
     if (bouton.closest('form') || bouton.dataset.action || bouton.dataset.bsToggle || bouton.getAttribute('role') === 'tab') continue;
     bouton.dataset.action = 'vue-classique';
     bouton.addEventListener('click', () => {
