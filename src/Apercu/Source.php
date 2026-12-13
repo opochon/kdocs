@@ -7,6 +7,7 @@ namespace Ged\Apercu;
 use Ged\Base;
 use Ged\Config;
 use Ged\Socle\BaseYii;
+use Ged\Socle\Fichiers;
 use PDO;
 use Throwable;
 use Yiisoft\Db\Connection\ConnectionInterface;
@@ -122,11 +123,15 @@ final class Source
             return ['piece' => null, 'repliDisque' => true];
         }
         $relatif = is_array($ligne) ? ($ligne['chemin_relatif'] ?? null) : null;
-        if (!is_string($relatif) || $relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
+        if (!is_string($relatif) || $relatif === '') {
             return ['piece' => null, 'repliDisque' => false];
         }
-        $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
-        $absolu = $racine . '/' . str_replace('\\', '/', $relatif);
+        // UNE seule décision de confinement, liens symboliques compris : le chemin construit depuis
+        // l'index doit rester sous la racine résolue du fonds.
+        $absolu = Fichiers::cheminConfine($this->racine, $relatif);
+        if ($absolu === null) {
+            return ['piece' => null, 'repliDisque' => false];
+        }
         // Objet MULTI-FICHIERS : la pièce affichée/téléchargée est la pièce PRINCIPALE ; ses
         // métadonnées viennent du `.meta.json` DU DOSSIER (convention du modèle).
         if (is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu)) {
@@ -134,8 +139,9 @@ final class Source
             if ($principal === null) {
                 return ['piece' => null, 'repliDisque' => false];
             }
-            $chemin = $absolu . '/' . $principal;
-            if (!is_file($chemin)) {
+            // La pièce principale elle-même peut être un lien symbolique : elle est reconfinée.
+            $chemin = Fichiers::cheminConfine($this->racine, rtrim($relatif, '/') . '/' . $principal);
+            if ($chemin === null || !is_file($chemin)) {
                 return ['piece' => null, 'repliDisque' => false];
             }
             $meta = \Ged\Socle\MultiFichiers::lireMeta($absolu) ?? \Ged\Socle\MultiFichiers::metaMinimale($absolu);
@@ -233,18 +239,27 @@ final class Source
      */
     private function lireMeta(string $metaFichier, ?int $idIndex = null, ?string $empreinteIndex = null): ?Piece
     {
-        $donnees = json_decode((string) file_get_contents($metaFichier), true);
+        // Le `.meta.json` vient d'un parcours du fonds : il est reconfiné AVANT d'être lu, pour
+        // qu'un lien symbolique ne fasse pas lire (ni servir) un fichier hors de la racine.
+        $relatifMeta = $this->relatifDepuisRacine($metaFichier);
+        $metaConfine = $relatifMeta === null ? null : Fichiers::cheminConfine($this->racine, $relatifMeta);
+        if ($metaConfine === null || !is_file($metaConfine)) {
+            return null;
+        }
+        $donnees = json_decode((string) file_get_contents($metaConfine), true);
         $id = $donnees['id'] ?? $idIndex;
         if (!is_array($donnees) || !is_numeric($id)) {
             return null;
         }
-        $fichier = (string) ($donnees['fichier'] ?? substr(basename($metaFichier), 0, -strlen('.meta.json')));
+        $fichier = (string) ($donnees['fichier'] ?? substr(basename($metaConfine), 0, -strlen('.meta.json')));
         // Un `.meta.json` ne peut jamais désigner un fichier hors de la racine documentaire.
         if ($fichier === '' || str_contains($fichier, '..') || str_contains($fichier, '/') || str_contains($fichier, '\\')) {
             return null;
         }
-        $chemin = dirname($metaFichier) . DIRECTORY_SEPARATOR . $fichier;
-        if (!is_file($chemin)) {
+        $dossierRelatif = dirname($relatifMeta);
+        $relatifPiece = ($dossierRelatif === '.' || $dossierRelatif === '' ? '' : $dossierRelatif . '/') . $fichier;
+        $chemin = Fichiers::cheminConfine($this->racine, $relatifPiece);
+        if ($chemin === null || !is_file($chemin)) {
             return null;
         }
         $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
@@ -264,5 +279,20 @@ final class Source
                 ? $empreinteIndex
                 : (isset($donnees['empreinte']) ? (string) $donnees['empreinte'] : null),
         );
+    }
+
+    /** Chemin relatif d'un fichier du fonds, ou null s'il n'est pas sous la racine configurée. */
+    private function relatifDepuisRacine(string $absolu): ?string
+    {
+        $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
+        $absolu = str_replace('\\', '/', $absolu);
+        if ($absolu === $racine) {
+            return '';
+        }
+        if (!str_starts_with($absolu, $racine . '/')) {
+            return null;
+        }
+
+        return substr($absolu, strlen($racine) + 1);
     }
 }

@@ -62,15 +62,15 @@ final class DepotFichiers implements Depot
         return $this->racine;
     }
 
-    /** Chemin absolu d'un chemin relatif du fonds ; refuse toute évasion (`..`). */
+    /**
+     * Chemin absolu d'un chemin relatif du fonds. La décision de confinement est UNIQUE
+     * (`Fichiers::cheminConfine`) : `..`, chemin absolu et lien symbolique qui sort de la racine
+     * sont refusés, pour les aperçus comme pour les versions et les téléchargements.
+     */
     public function cheminAbsolu(string $cheminRelatif): string
     {
-        $cheminRelatif = str_replace('\\', '/', $cheminRelatif);
-        if (str_starts_with($cheminRelatif, '/') || str_contains($cheminRelatif, '..')) {
-            throw new \InvalidArgumentException("chemin hors du fonds : $cheminRelatif");
-        }
-
-        return $this->racine . '/' . $cheminRelatif;
+        return Fichiers::cheminConfine($this->racine, $cheminRelatif)
+            ?? throw new \InvalidArgumentException("chemin hors du fonds : $cheminRelatif");
     }
 
     public function deposer(string $cheminFichier, array $metadonnees): int

@@ -59,7 +59,7 @@ final class PiecesObjet
         }
 
         return in_array($nom, MultiFichiers::fichiers($ligne['absolu']), true)
-            ? $ligne['absolu'] . '/' . $nom
+            ? Fichiers::cheminConfine($this->racine, $ligne['relatif'] . '/' . $nom)
             : null;
     }
 
@@ -163,7 +163,15 @@ final class PiecesObjet
             return null;
         }
         $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
-        $absolu = $this->racine . '/' . $relatif;
+        try {
+            $absolu = $this->depot->cheminAbsolu($relatif);
+        } catch (\InvalidArgumentException $e) {
+            if ($strict) {
+                throw new \RuntimeException('pièce : chemin hors du fonds', 0, $e);
+            }
+
+            return null;
+        }
         if (!MultiFichiers::estDossier($absolu)) {
             if ($strict) {
                 throw new \RuntimeException("pièce : le document $idDocument n’est pas un objet multi-fichiers");

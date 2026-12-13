@@ -1184,9 +1184,11 @@ final class Module
         $partage = $service->lienExterneValide((string) $args['jeton']);
         if ($partage === null) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'lien externe invalide, expiré ou révoqué', 403);
         $document = $service->cheminDocument($partage['document']);
-        $racine = realpath($config->chemin('STORAGE_ROOT', 'storage/documents'));
-        $fichier = $document === null ? false : realpath($racine . '/' . $document['chemin_relatif']);
-        if ($racine === false || $fichier === false || !str_starts_with(str_replace('\\', '/', $fichier), str_replace('\\', '/', $racine) . '/')) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'document indisponible', 404);
+        // Même confinement unique que l'aperçu et les versions : un lien symbolique du fonds ne
+        // fait jamais sortir le téléchargement de la racine.
+        $fichier = $document === null ? null : \Ged\Socle\Fichiers::cheminConfine(
+            $config->chemin('STORAGE_ROOT', 'storage/documents'), (string) $document['chemin_relatif']);
+        if ($fichier === null || !is_file($fichier)) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'document indisponible', 404);
         return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
             ->withHeader('Content-Type', (string) $document['mime'])
             ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $document['nom'], false));

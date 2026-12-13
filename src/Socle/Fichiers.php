@@ -219,6 +219,64 @@ final class Fichiers
         }
     }
 
+    /**
+     * Chemin absolu d'un chemin RELATIF confiné sous `$racine`, ou null si le chemin en sort.
+     *
+     * La décision porte sur le chemin RÉSOLU : les liens symboliques du plus long préfixe existant
+     * sont suivis par `realpath()` et le résultat doit rester sous la racine canonique. Un `..`, un
+     * chemin absolu, un lecteur Windows ou un octet nul sont refusés. Le chemin rendu garde le
+     * préfixe demandé (les écritures recopient leur racine) ; un appelant qui sert un fichier
+     * existant peut le passer à `realpath()` sans changer la décision.
+     */
+    public static function cheminConfine(string $racine, string $relatif): ?string
+    {
+        $racine = rtrim(str_replace('\\', '/', $racine), '/');
+        $relatif = str_replace('\\', '/', $relatif);
+        if ($racine === '' || str_contains($relatif, "\0")
+            || str_starts_with($relatif, '/') || preg_match('#^[A-Za-z]:#', $relatif) === 1) {
+            return null;
+        }
+        foreach (explode('/', $relatif) as $segment) {
+            if ($segment === '..') {
+                return null;
+            }
+        }
+        if ($relatif === '' || $relatif === '.') {
+            return $racine;
+        }
+
+        $candidat = $racine . '/' . $relatif;
+        // Racine pas encore créée (dépôt d'un fonds neuf) : aucun lien symbolique ne peut s'intercaler
+        // sous une racine inexistante ; la validation reprend dès qu'elle existe.
+        $racineReelle = realpath($racine);
+        if ($racineReelle === false) {
+            return $candidat;
+        }
+        $prefixe = rtrim(str_replace('\\', '/', $racineReelle), '/');
+
+        // Plus long préfixe EXISTANT : un lien symbolique peut se trouver sur un dossier parent,
+        // même quand le fichier final n'existe pas encore (écriture, version en cours de copie).
+        $existant = $candidat;
+        while (!file_exists($existant) && !is_link($existant)) {
+            $parent = dirname($existant);
+            if ($parent === $existant) {
+                return null;
+            }
+            $existant = $parent;
+        }
+        clearstatcache(true, $existant);
+        $reel = realpath($existant);
+        if ($reel === false) {
+            return null;   // lien symbolique cassé : jamais une évasion tolérée
+        }
+        $reel = rtrim(str_replace('\\', '/', $reel), '/');
+        if ($reel !== $prefixe && !str_starts_with($reel, $prefixe . '/')) {
+            return null;
+        }
+
+        return $candidat;
+    }
+
     /** Dossier `.versions/` de l'année : `.versions/<fichier>/` à côté du document. */
     public static function dossierVersions(string $cheminAbsoluDocument): string
     {
