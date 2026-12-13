@@ -75,7 +75,7 @@ final class DossiersDisqueTest extends TestCase
     {
         $p = $this->prefixe();
         $racine = $this->fonds();
-        foreach ([$p . '/SansRegle/Enfant', $p . '/Refus', $p . '/Vide'] as $dossier) {
+        foreach ([$p . '/SansRegle/Enfant', $p . '/Refus', $p . '/FermeDepot/Enfant', $p . '/Vide'] as $dossier) {
             self::assertTrue(mkdir($racine . '/' . $dossier, 0775, true) || is_dir($racine . '/' . $dossier), $dossier);
         }
 
@@ -89,8 +89,12 @@ final class DossiersDisqueTest extends TestCase
         $racineId = (int) $this->pdo()->lastInsertId();
         $this->pdo()->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)')->execute([$racineId, $p . '/Refus']);
         $refusId = (int) $this->pdo()->lastInsertId();
+        $this->pdo()->prepare('INSERT INTO securite_dossiers (parent_id, chemin_relatif) VALUES (?, ?)')->execute([$racineId, $p . '/FermeDepot']);
+        $fermeDepotId = (int) $this->pdo()->lastInsertId();
         $droits->poserRegle($racineId, $groupe, 'lire', true);
         $droits->poserRegle($refusId, $groupe, 'lire', false);
+        // Règle la plus proche qui n'est PAS « lire » : elle ne masque pas la lecture héritée.
+        $droits->poserRegle($fermeDepotId, $groupe, 'deposer', false);
 
         $liste = (new Dossiers($this->config(), $compte, false))->dossiersDisque('');
 
@@ -99,6 +103,9 @@ final class DossiersDisqueTest extends TestCase
         self::assertContains($p . '/SansRegle/Enfant', $liste);
         self::assertNotContains($p . '/Refus', $liste, 'un refus explicite de lire retire la branche');
         self::assertNotContains($p . '/Refus/Enfant', $liste);
+        self::assertContains($p . '/FermeDepot', $liste,
+            'une règle plus proche qui refuse seulement le DÉPÔT ne masque pas la lecture héritée');
+        self::assertContains($p . '/FermeDepot/Enfant', $liste);
 
         // La carte précalculée dit exactement ce que dirait la décision dossier par dossier.
         foreach ($liste as $chemin) {
