@@ -7,6 +7,7 @@ namespace Ged\Tests\Ui;
 use DateTimeImmutable;
 use DateTimeZone;
 use Ged\EspacePartage\EspacePerso;
+use Ged\Socle\Preferences;
 use Ged\Socle\Vues;
 use Ged\Tests\Archivage\SupportArchivage;
 use Ged\Ui\Maquette\Ecran;
@@ -227,6 +228,21 @@ final class MaquetteFournisseursAccueilTest extends TestCase
                 self::assertStringContainsString('session utilisateur absente', $e->getMessage());
             }
         }
+    }
+
+    /** La page d'ouverture est mémorisée PAR COMPTE : le choix de l'un ne change pas celui de l'autre. */
+    public function testLaPageDOuvertureEstPropreAChaqueCompte(): void
+    {
+        $alice = 'ouverture-a-' . bin2hex(random_bytes(4)) . '@gedv2.test';
+        $bob = 'ouverture-b-' . bin2hex(random_bytes(4)) . '@gedv2.test';
+        $preferences = new Preferences($this->configArchivage());
+        $preferences->enregistrer($alice, ['page_accueil' => 'documents']);
+        $preferences->enregistrer($bob, ['page_accueil' => 'recherche']);
+
+        self::assertSame('documents', $preferences->lire($alice)['page_accueil']);
+        self::assertSame('recherche', $preferences->lire($bob)['page_accueil']);
+        // Un compte sans choix garde la destination historique, jamais celle d'un autre.
+        self::assertSame('a-traiter', $preferences->lire('ouverture-neutre@gedv2.test')['page_accueil']);
     }
 
     /**
