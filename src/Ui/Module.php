@@ -883,6 +883,34 @@ final class Module
             }
         });
 
+        // Point 6b : « Ouvrir par défaut ». Le bouton vit sur Accueil, Documents, À traiter et
+        // Recherche ; il mémorise la page d'ouverture DU COMPTE (préférences du fonds, pas un cookie)
+        // et la connexion suivante y conduit directement.
+        $app->post('/reglages/page-accueil', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $page = (string) ($corps['page'] ?? '');
+            $retour = trim((string) ($corps['retour'] ?? ''));
+            try {
+                if (!in_array($page, Reglages::PAGES_ACCUEIL, true)) {
+                    throw new \RuntimeException('page d’ouverture inconnue : ' . $page);
+                }
+                $utilisateur = self::auteur($req);
+                $preferences = new \Ged\Socle\Preferences($config);
+                $reglages = $preferences->lire($utilisateur);
+                $reglages['page_accueil'] = $page;
+                $preferences->enregistrer($utilisateur, $reglages);
+
+                // Retour à l'écran d'origine quand c'est un chemin local ; sinon la page choisie.
+                $destination = $retour !== '' && $retour[0] === '/' && !str_starts_with($retour, '//')
+                    && !str_contains($retour, '\\') ? $retour : Reglages::urlPageAccueil($page);
+                $separateur = str_contains($destination, '?') ? '&' : '?';
+
+                return $rep->withHeader('Location', $destination . $separateur . 'page_defaut=' . $page)->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::erreur($vue, $rep, 'POST /reglages/page-accueil', $e->getMessage());
+            }
+        });
+
         $app->get('/asn', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $numero = (int) ($req->getQueryParams()['numero'] ?? 0);
             if ($numero < 1) {

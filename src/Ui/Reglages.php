@@ -42,7 +42,18 @@ final class Reglages
     public const LANGUES = ['fr', 'en', 'de', 'it'];
     public const THEMES = ['clair', 'sombre'];
     public const DENSITES = ['confortable', 'compacte'];
-    public const PAGES_ACCUEIL = ['accueil', 'a-traiter', 'documents'];
+    public const PAGES_ACCUEIL = ['accueil', 'a-traiter', 'documents', 'recherche'];
+
+    /** URL d'ouverture d'une page d'accueil choisie par le compte. */
+    public static function urlPageAccueil(string $page): string
+    {
+        return match ($page) {
+            'a-traiter' => '/a-traiter',
+            'documents' => '/documents',
+            'recherche' => '/recherche',
+            default => '/tableau-de-bord',
+        };
+    }
 
     /** Clés de notification (bornées par `Preferences::CLEFS`). */
     public const NOTIFICATIONS = ['notifications_nouveau', 'notifications_succes', 'notifications_echec', 'notifications_masquer'];

@@ -101,7 +101,7 @@ final class Preferences
             'notifications_masquer' => (bool) ($brut['notifications_masquer'] ?? false),
             'nom_affiche' => (string) ($brut['nom_affiche'] ?? ''),
             'densite' => (string) ($brut['densite'] ?? 'confortable'),
-            'page_accueil' => (string) ($brut['page_accueil'] ?? 'accueil'),
+            'page_accueil' => (string) ($brut['page_accueil'] ?? 'a-traiter'),
             'absence_delegue' => (string) ($brut['absence_delegue'] ?? ''),
             'absence_du' => (string) ($brut['absence_du'] ?? ''),
             'absence_au' => (string) ($brut['absence_au'] ?? ''),

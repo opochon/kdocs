@@ -11,6 +11,7 @@
 <input aria-label="Rechercher" value="{{ _meta.q|default('') }}" class="kg-border-0 kg-outline-0 kg-flex-1 kg-font-inherit kg-fs-16px kg-minw-0">
 <span class="kg-fs-12px kg-c-var-kg-text-2">{% if _meta.total|default(0) > 0 %}{{ _meta.total }} résultat{{ _meta.total > 1 ? 's' : '' }} · {{ _meta.duree|default('') }}{% else %}aucun résultat{% endif %}</span>
 </label>
+{% include 'partiels/ouvrir-par-defaut.twig' with {'page': 'recherche', 'retour': '/recherche', 'csrf': csrf} only %}
 <form method="get" action="/recherche" data-testid="formulaire-filtres" class="kg-d-flex kg-wrap-wrap kg-gap-8px kg-items-flex-end kg-maxw-760px">
 <input type="hidden" name="q" value="{{ _meta.q|default('') }}">
 <label class="k-f kg-minw-180px">Type<select name="type" data-testid="filtre-type"><option value="">Tous les types</option>{% for t in _meta.types|default([]) %}<option value="{{ t }}"{% if _meta.filtres.type|default('') == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
@@ -25,7 +26,7 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
 {% for r in res %}
-<div class="kg-resultat {{ r.style|classes }}">
+<div class="kg-resultat {{ r.style|classes }}" data-testid="resultat-{{ _meta.liens[r.titre]|default(0) }}">
 <span class="kg-w-56px kg-h-76px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px kg-d-flex kg-dir-column kg-gap-5px kg-p-8px kg-box-border-box"><span class="kg-h-5px kg-w-60p {{ r.coul|fond }}"></span><span class="kg-h-3px kg-bg-var-kg-border"></span><span class="kg-h-3px kg-w-70p kg-bg-var-kg-border"></span></span>
 <span class="kg-minw-0 kg-flex-1 kg-d-flex kg-dir-column kg-gap-3px">
 {# Le terme cherché est surligné LÀ OÙ IL A ÉTÉ TROUVÉ : dans le titre quand c'est lui qui
@@ -47,7 +48,7 @@
 {% set premierId = _meta.liens[premier.titre]|default(0) %}
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-10px-14px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{ premier.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">aperçu du document</span><button class="k-btn kg-h-28px kg-p-0-8px"  data-testid="{{ gestes['recherche.element'].testid|default('element') }}">↓</button></div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-justify-center">
-{% if _meta.apercus[premierId]|default(false) %}
+{% if _meta.miniatures[premierId]|default(false) %}
 <img src="/documents/{{ premierId }}/miniature" alt="Aperçu de {{ premier.titre }}" class="kg-w-100p kg-shadow-0-1px-4px-rgba-0-0-0-.15">
 {% else %}
 <p class="kg-fs-13px kg-c-var-kg-text-2" data-testid="recherche-apercu-indisponible">Aucune vignette en cache : ouvrez le document pour voir son aperçu réel.</p>

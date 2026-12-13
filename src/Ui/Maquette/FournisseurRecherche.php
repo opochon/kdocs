@@ -255,6 +255,7 @@ final class FournisseurRecherche implements Fournisseur
             // Vignettes réellement présentes dans le cache : le volet d'aperçu ne
             // demande jamais une image qui rendrait un 404.
             'apercus' => $this->apercus,
+            'miniatures' => $this->miniatures,
         ];
     }
 

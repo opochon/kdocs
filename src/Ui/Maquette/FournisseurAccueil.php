@@ -6,6 +6,8 @@ namespace Ged\Ui\Maquette;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Ged\Config;
+use Ged\EspacePartage\EspacePerso;
 use Ged\Ui\Widgets;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
@@ -88,6 +90,47 @@ final class FournisseurAccueil implements Fournisseur
 
         $documents = (array) ($file['documents'] ?? []);
 
+        // Point 6b — les listes personnelles de l'accueil, chacune lue en UNE requête :
+        //   derniers fichiers = registre des consultés du compte (EspacePerso) ;
+        //   fichiers favoris = registre des favoris du compte ;
+        //   dossiers favoris = aucun registre de dossiers favoris n'existe encore : liste vide
+        //   NOMMÉE à l'écran, jamais une donnée de maquette.
+        $espace = new EspacePerso(new Config($this->racine ?? dirname(__DIR__, 3)));
+        try {
+            $derniersPerso = array_slice($espace->recents($utilisateur, $compte, 10), 0, 10);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 accueil] derniers fichiers indisponibles : ' . $e->getMessage());
+            $derniersPerso = [];
+        }
+        try {
+            $favorisPerso = array_slice($espace->favoris($utilisateur, $compte), 0, 10);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 accueil] favoris indisponibles : ' . $e->getMessage());
+            $favorisPerso = [];
+        }
+        $derniers = array_map(static fn (array $r): array => [
+            'id' => (int) $r['document'],
+            'titre' => (string) $r['titre'],
+            'quand' => self::date((string) $r['quand']),
+            'href' => '/documents/' . (int) $r['document'],
+        ], $derniersPerso);
+        $favorisFichiers = array_map(static fn (array $f): array => [
+            'id' => (int) $f['document'],
+            'titre' => (string) $f['titre'],
+            'href' => '/documents/' . (int) $f['document'],
+        ], $favorisPerso);
+        // Bloc compact « À traiter » : le nombre réel et les CINQ premiers, jamais la file entière.
+        $premiersATraiter = [];
+        foreach (array_slice($documents, 0, 5) as $d) {
+            $premiersATraiter[] = [
+                'id' => (int) $d['id'],
+                'titre' => (string) $d['titre'],
+                'type' => (string) ($d['champs']['type'] ?? ''),
+                'emetteur' => (string) ($d['champs']['emetteur'] ?? ''),
+                'href' => '/documents/' . (int) $d['id'],
+            ];
+        }
+
         return [
             'kpi' => $kpi,
             'aclasser' => array_map(static fn (array $d): array => [
@@ -155,6 +198,15 @@ final class FournisseurAccueil implements Fournisseur
                         ? $d['proposition']['confiance'] : null,
                     'action' => '/a-traiter/' . (int) $d['id'] . '/valider',
                 ], $documents),
+                // Point 6b : listes personnelles et bloc compact « À traiter ».
+                'derniers' => $derniers,
+                'favoris_fichiers' => $favorisFichiers,
+                'favoris_dossiers' => [],
+                'a_traiter' => [
+                    'nombre' => max(0, (int) ($file['total'] ?? count($documents))),
+                    'premiers' => $premiersATraiter,
+                    'lien' => '/a-traiter',
+                ],
                 'types' => array_map('strval', (array) ($file['types'] ?? [])),
                 'taches' => array_map(static fn (array $t): array => [
                     'id' => (int) $t['id'],

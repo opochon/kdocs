@@ -18,6 +18,7 @@
 <h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
 </div>
 <div class="{{ barStyle|classes }}" data-barre-documents>
+{% include 'partiels/ouvrir-par-defaut.twig' with {'page': 'documents', 'retour': '/documents', 'csrf': csrf} only %}
 {% if noSel %}
 <button class="k-btn k-pri"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
 <button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}" data-icone="deposer">Importer</button>

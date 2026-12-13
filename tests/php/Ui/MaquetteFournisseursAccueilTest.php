@@ -202,14 +202,16 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         self::assertStringContainsString('data-testid="tb-tout-a-traiter"', $html);
         // Le repli de la maquette est un lien `ATraiter.dc.html` : ce href prouve la surcharge du geste.
         self::assertStringContainsString('href="/a-traiter"', $html);
-        // L'action rendue est celle du fournisseur pour la pièce COURANTE réelle de la file (tête de file
-        // du widget, que ce test ne présume pas être sa propre pièce). Si le gabarit retombait sur le
-        // repli de la maquette, l'action ne serait pas celle que le fournisseur vient de rendre.
-        $action = (string) $valeurs['gestes']['accueil.formulaire']['action'];
-        $file = Widgets::depuisRacine(dirname(__DIR__, 3), 'lecteur-fictif@gedv2.test')->contenu('tableau-de-bord', 'a-classer');
-        self::assertSame('/a-traiter/' . (int) $file['courant']['id'] . '/valider', $action);
-        self::assertStringContainsString('action="' . $action . '"', $html);
-        // La pièce déposée par ce test est bien dans la file, avec sa propre action.
+        // Point 6b : « À traiter » est un bloc COMPACT (nombre + 5 premiers + lien), plus la page
+        // entière du widget de classement. Le nombre affiché est celui du fournisseur.
+        self::assertStringContainsString('data-testid="accueil-a-traiter"', $html);
+        self::assertStringContainsString('>' . (int) $valeurs['meta']['a_traiter']['nombre'] . '</span>', $html);
+        self::assertStringNotContainsString('/valider"', $html, 'aucun formulaire de validation dans le bloc compact');
+        foreach ((array) $valeurs['meta']['a_traiter']['premiers'] as $rangee) {
+            self::assertStringContainsString('data-testid="accueil-document-' . $rangee['id'] . '"', $html);
+        }
+        self::assertLessThanOrEqual(5, count((array) $valeurs['meta']['a_traiter']['premiers']));
+        // La pièce déposée par ce test est bien dans la file, avec sa propre action (donnée serveur).
         $actions = array_map(static fn (array $d): string => $d['action'], $valeurs['meta']['aclasser']);
         self::assertContains('/a-traiter/' . $id . '/valider', $actions);
     }

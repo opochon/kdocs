@@ -231,12 +231,13 @@
     ouvrir.textContent = 'Ouvrir';
     barreSelection.querySelector('.selection-actions').appendChild(ouvrir);
   };
-  for (const ancre of document.querySelectorAll('a[href$=".dc.html"]')) {
+  for (const ancre of document.querySelectorAll('a[href^="/documents/"]')) {
     const titre = (ancre.textContent || '').trim();
-    const id = liens[titre];
+    const trouve = (ancre.getAttribute('href') || '').match(/^\/documents\/(\d+)$/);
+    const id = trouve ? Number(trouve[1]) : liens[titre];
     if (id === undefined) continue;
     ancre.setAttribute('href', `/documents/${id}`);
-    const ligne = ancre.closest('div');
+    const ligne = ancre.closest('.kg-resultat') || ancre.closest('div');
     if (!ligne) continue;
     ligne.dataset.testid = `resultat-${id}`;
     // Lot v5-chirurgie-1 : remplace le rectangle de papier vide par la miniature réelle

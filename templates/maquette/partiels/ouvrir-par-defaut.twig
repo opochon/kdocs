@@ -1,0 +1,10 @@
+{# Point 6b — « Ouvrir par défaut » : mémorise la page d'ouverture DU COMPTE, appliquée à la
+   connexion suivante. Le partial reçoit `page` (accueil, a-traiter, documents, recherche) et
+   `retour` (écran courant). Aucun style nouveau : classes kg-* existantes seulement. #}
+<form method="post" action="/reglages/page-accueil" class="kg-m-0 kg-d-inline-flex kg-items-center kg-gap-6px" data-testid="formulaire-page-defaut">
+<input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+<input type="hidden" name="page" value="{{ page }}">
+<input type="hidden" name="retour" value="{{ retour|default('') }}">
+<button class="k-btn" type="submit" data-testid="ouvrir-par-defaut">Ouvrir par défaut</button>
+{% if page_accueil_defaut|default('') == page %}<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="page-defaut-confirmee">Page d’ouverture du compte</span>{% endif %}
+</form>

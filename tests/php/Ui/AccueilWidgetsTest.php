@@ -60,7 +60,7 @@ final class AccueilWidgetsTest extends TestCase
         self::assertSame(200, $reponse->getStatusCode(), $html);
         self::assertStringContainsString('data-testid="ecran-accueil"', $html, 'gabarit de la maquette');
         self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html, 'repère historique des parcours');
-        foreach (['À classer', 'Mes tâches de workflow', 'Récents', 'Activité'] as $titre) {
+        foreach (['Vos derniers fichiers', 'Dossiers favoris', 'Fichiers favoris', 'À traiter', 'Mes tâches de workflow', 'Activité'] as $titre) {
             self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);
         }
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);

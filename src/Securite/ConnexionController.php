@@ -19,6 +19,8 @@ final class ConnexionController
         // Lot ged-parite-api-4 : double authentification TOTP. Optionnel pour ne pas casser les appels
         // existants (oracle V2-07a) ; le Module de production le fournit toujours.
         private readonly ?Totp $totp = null,
+        // Point 6b : la page d'ouverture choisie par le compte est lue après connexion.
+        private readonly ?\Ged\Config $config = null,
     ) {
     }
 
@@ -106,7 +108,7 @@ final class ConnexionController
 
         // Retour à la page demandée par le visiteur (point 13 de la checklist), jamais une adresse
         // externe : seule une destination locale est acceptée, sinon /a-traiter comme avant.
-        $destination = $this->destination($corps['next'] ?? null);
+        $destination = $this->destination($corps['next'] ?? null, $utilisateur['identifiant']);
 
         return $reponse->withHeader('Location', $destination)->withStatus(303)
             ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($session['id'], $this->https($requete)));
@@ -140,13 +142,27 @@ final class ConnexionController
     }
 
     /**
-     * Destination locale après connexion : uniquement un chemin de ce site, commençant par « / »,
-     * sans « // » (autre hôte) ni antislash ou saut de ligne (contournements d'open redirect).
-     * Tout le reste revient au comportement historique : /a-traiter.
+     * Destination après connexion : le `next` local demandé s'il existe, sinon la page d'ouverture
+     * CHOISIE PAR LE COMPTE (point 6b), sinon le comportement historique /a-traiter.
      */
-    private function destination(mixed $next): string
+    private function destination(mixed $next, string $utilisateur): string
     {
-        return $this->destinationLocale($next) ?? '/a-traiter';
+        $local = $this->destinationLocale($next);
+        if ($local !== null) {
+            return $local;
+        }
+        if ($this->config !== null && $utilisateur !== '') {
+            try {
+                $page = (string) ((new \Ged\Socle\Preferences($this->config))->lire($utilisateur)['page_accueil'] ?? '');
+                if (in_array($page, \Ged\Ui\Reglages::PAGES_ACCUEIL, true)) {
+                    return \Ged\Ui\Reglages::urlPageAccueil($page);
+                }
+            } catch (\Throwable) {
+                // Préférences illisibles (fonds absent) : on garde la destination historique.
+            }
+        }
+
+        return '/a-traiter';
     }
 
     /** Chemin local sûr, ou null quand la valeur n'est pas une destination de ce site. */

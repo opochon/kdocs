@@ -445,6 +445,8 @@
   // fonction perdue), avec sa destination réelle venue du fournisseur — jamais un lien de maquette.
   const lienSecondaire = (href, libelle, nom) => {
     if (!boutonModifier || !href) return;
+    // Le serveur peut déjà rendre ce lien (accueil en Twig direct) : jamais de doublon.
+    if (document.querySelector(`[data-testid="${nom}"]`)) return;
     const lien = document.createElement('a');
     lien.setAttribute('href', href);
     lien.className = 'k-btn';

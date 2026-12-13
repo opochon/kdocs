@@ -34,6 +34,7 @@ final class Module
         $controleur = new ConnexionController(
             new Authentification($config, $pdo, $droits), $sessions, new ProtectionBruteForce($dossier . '/brute-force.json'), $audit, $vue,
             new Totp($pdo),
+            $config,
         );
 
         $app->get('/connexion', [$controleur, 'formulaire']);

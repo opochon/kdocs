@@ -13,6 +13,7 @@
 <span data-testid="bilan-en-cours"><span class="valeur">{{bilan_en_cours}}</span>En cours de lecture</span>
 </div>
 <div class="kg-d-flex kg-wrap-wrap kg-gap-6px kg-mt-10px">{% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}</button>{% endfor %}</div></div>
+{% include 'partiels/ouvrir-par-defaut.twig' with {'page': 'a-traiter', 'retour': '/a-traiter', 'csrf': csrf} only %}
 <button class="k-btn" type="button" data-testid="action-valider-lot" data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
 <a class="k-btn" href="/deposer" data-testid="action-deposer" data-icone="deposer">Déposer</a>
 <span data-raccourcis class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>

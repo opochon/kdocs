@@ -98,9 +98,6 @@ final class Ecran
      */
     private ?string $ecranCourant = null;
 
-    /** Requête du rendu en cours : l'onglet actif d'un écran à onglets vient de la query string. */
-    private ?Requete $requeteCourante = null;
-
     /** Vrai pendant le rendu d'un écran dont le Registre porte un fournisseur. */
     private bool $sansRepli = false;
 
@@ -257,6 +254,19 @@ final class Ecran
         $session = $requete?->getAttribute('ged.session');
         $session = is_array($session) ? $session : [];
         $this->permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+        // Page d'ouverture du compte : les quatre écrans qui la proposent affichent « Ouvrir par
+        // défaut » et marquent le choix courant. Une préférence illisible ne casse jamais le rendu.
+        $pageAccueil = 'a-traiter';
+        $utilisateur = trim((string) ($session['utilisateur'] ?? ''));
+        if ($utilisateur !== '') {
+            try {
+                $preference = (new \Ged\Socle\Preferences(new \Ged\Config($this->racine)))->lire($utilisateur);
+                $pageAccueil = (string) ($preference['page_accueil'] ?? 'a-traiter');
+            } catch (\Throwable) {
+                $pageAccueil = 'a-traiter';
+            }
+        }
+        $this->twig->addGlobal('page_accueil_defaut', $pageAccueil);
         // Les gestes paramétrables (liens, boutons, formulaires) lisent la même
         // carte `gestes` que le fournisseur ; sans valeur, le gabarit rend la
         // valeur de la maquette (`|default`). Un global reste visible dans les
@@ -264,7 +274,6 @@ final class Ecran
         $gestes = is_array($valeurs['gestes'] ?? null) ? $valeurs['gestes'] : [];
         $this->twig->addGlobal('gestes', $gestes);
         $this->ecranCourant = $nom;
-        $this->requeteCourante = $requete;
         // Reposé à CHAQUE rendu : une mesure ne doit jamais fuir vers une route, même
         // lorsque le même objet `Ecran` enchaîne les rendus (tests, mesure).
         $this->twig->addGlobal('mesure_reference', $mesureReference);
