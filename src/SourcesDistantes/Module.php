@@ -77,11 +77,10 @@ final class Module
                     $flux->fermer();
                 });
                 $mime = $flux->mime !== '' ? $flux->mime : (string) $element['mime'];
-                $nom = str_replace(['"', "\r", "\n"], '', (string) $element['nom']);
 
                 return $rep->withBody($corps)
                     ->withHeader('Content-Type', $mime)
-                    ->withHeader('Content-Disposition', 'inline; filename="' . $nom . '"')
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $element['nom'], false))
                     ->withHeader('Cache-Control', 'private, max-age=60');
             } catch (Throwable $e) {
                 return self::refus($vue, $rep, 'source distante', 502,

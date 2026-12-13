@@ -67,7 +67,7 @@ final class Module
                 }
                 return \Ged\Socle\ReponseFlux::attacher($rep, $archive)
                     ->withHeader('Content-Type', \Ged\Socle\Fichiers::mime($archive))
-                    ->withHeader('Content-Disposition', 'attachment; filename="' . addslashes(sprintf('v%03d_', $numero) . basename((string) $fiche['chemin_relatif'])) . '"')
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition(sprintf('v%03d_', $numero) . basename((string) $fiche['chemin_relatif'])))
                     ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
             } catch (Throwable $e) {
                 return $vue->rendre($rep, 'erreur.twig', [
@@ -1161,7 +1161,7 @@ final class Module
         if ($racine === false || $fichier === false || !str_starts_with(str_replace('\\', '/', $fichier), str_replace('\\', '/', $racine) . '/')) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'document indisponible', 404);
         return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
             ->withHeader('Content-Type', (string) $document['mime'])
-            ->withHeader('Content-Disposition', 'inline; filename="' . rawurlencode((string) $document['nom']) . '"');
+            ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $document['nom'], false));
     }
 
 

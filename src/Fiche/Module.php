@@ -218,7 +218,7 @@ final class Module
 
                 return \Ged\Socle\ReponseFlux::attacher($rep, $source)
                     ->withHeader('Content-Type', Fichiers::mime($source))
-                    ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nomCopie) . '"; filename*=UTF-8\'\'' . rawurlencode($nomCopie))
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition($nomCopie))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /documents/{id}/conflit/{conflit}/copie', $id, $e);
@@ -261,9 +261,7 @@ final class Module
                 }
                 return \Ged\Socle\ReponseFlux::attacher($rep, $chemin)
                     ->withHeader('Content-Type', Fichiers::mime($chemin))
-                    ->withHeader('Content-Disposition', 'attachment; filename="'
-                        . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nom)
-                        . '"; filename*=UTF-8\'\'' . rawurlencode($nom))
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition($nom))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /documents/{id}/pieces/{nom}', $id, $e);

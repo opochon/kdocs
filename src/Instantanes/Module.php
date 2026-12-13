@@ -210,7 +210,7 @@ final class Module
                 }
                 return \Ged\Socle\ReponseFlux::attacher($rep, $absolu)
                     ->withHeader('Content-Type', Fichiers::mime($absolu))
-                    ->withHeader('Content-Disposition', 'inline; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', basename($chemin)) . '"; filename*=UTF-8\'\'' . rawurlencode(basename($chemin)))
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition(basename($chemin), false))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 'GET /instantanes/fichier', $e, 404);

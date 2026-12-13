@@ -142,7 +142,7 @@ final class Module
                 }
                 return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
                     ->withHeader('Content-Type', 'application/pdf')
-                    ->withHeader('Content-Disposition', 'attachment; filename="' . $id . '.pdf"')
+                    ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition($id . '.pdf'))
                     ->withHeader('Cache-Control', 'no-store');
             } catch (Throwable $e) {
                 return $vue->rendre($rep, 'erreur.twig', ['code' => 404, 'etape' => 'GET /archives/destructions/{id:[A-Za-z0-9_-]+}/pv.pdf',

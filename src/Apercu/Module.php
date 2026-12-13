@@ -64,7 +64,7 @@ final class Module
         $app->get('/documents/{id:[0-9]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($source): Reponse {
             $piece = self::piece($req, $source, $args);
 
-            return self::servir($rep, $piece->chemin, self::mime($piece), 'attachment; filename="' . addslashes($piece->nom()) . '"');
+            return self::servir($rep, $piece->chemin, self::mime($piece), \Ged\Socle\ReponseFlux::disposition($piece->nom()));
         })->add(new Permission());
 
         // Copie d'archivage PDF/A-2b (lot ged-pdfa-1) : la copie normalisée pour la consultation longue
@@ -81,7 +81,7 @@ final class Module
                 return self::erreur($rep, 404, 'copie d’archivage PDF/A indisponible');
             }
 
-            return self::servir($rep, $copie, 'application/pdf', 'attachment; filename="' . addslashes(basename($copie)) . '"');
+            return self::servir($rep, $copie, 'application/pdf', \Ged\Socle\ReponseFlux::disposition(basename($copie)));
         })->add(new Permission());
 
         // Vignette de première page : servie telle quelle, jamais générée dans la requête.

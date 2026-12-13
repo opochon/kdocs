@@ -82,7 +82,7 @@ final class Api
             }
             return \Ged\Socle\ReponseFlux::attacher($reponse, $chemin)
                 ->withHeader('Content-Type', $doc['mime'])
-                ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', (string) $doc['nom']) . '"; filename*=UTF-8\'\'' . rawurlencode((string) $doc['nom']))
+                ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $doc['nom']))
                 ->withHeader('X-Ged-Empreinte', (string) $doc['empreinte'])
                 ->withHeader('X-Ged-Version', (string) $doc['version'])
                 ->withStatus(200);

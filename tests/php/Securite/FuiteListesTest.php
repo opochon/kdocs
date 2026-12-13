@@ -167,6 +167,31 @@ final class FuiteListesTest extends TestCase
             'le filtre Type de la Recherche ne doit pas révéler un type porté par un document hors droits');
     }
 
+    /**
+     * L'explorateur et la recherche appliquent la MÊME règle de lecture (une seule écriture dans
+     * DroitsDossiers). Cas qui les faisait diverger : un refus d'une AUTRE action que « lire » sur un
+     * sous-dossier plus proche. La lecture héritée de A reste accordée : le document doit être visible
+     * dans la liste ET retrouvé par la recherche.
+     */
+    public function testLExplorateurEtLaRechercheAppliquentLaMemeRegleDeLecture(): void
+    {
+        [$document, $chemin] = $this->creerDocument('A/sous');
+        $sousDossier = (int) $this->droits->assurerDossierPourChemin($chemin);
+        $this->droits->poserRegle($sousDossier, $this->groupe, 'deposer', false);
+
+        self::assertTrue($this->droits->autorise($this->compte, $sousDossier, 'lire'),
+            'un refus de dépôt ne retire pas la lecture héritée du dossier parent');
+        $liste = array_map('intval', array_column((new EcranBibliotheque($this->config, $this->compte))->donnees([], 'jeton')['docs'], 'id'));
+        self::assertContains($document, $liste, 'l’explorateur montre le document');
+
+        $resultat = (new \Ged\Recherche\Service($this->pdo, $this->compte, false, $this->config))
+            ->rechercher(\Ged\Recherche\Requete::depuisParametres(['q' => 'Fuite']));
+        self::assertNull($resultat->erreur, 'la recherche répond sans erreur SQL');
+        $trouves = array_map(static fn (\Ged\Recherche\Trouvaille $t): int => $t->id, $resultat->trouvailles);
+        self::assertContains($document, $trouves, 'la recherche retrouve le même document que l’explorateur');
+        self::assertNotContains($this->documentB, $trouves, 'et ne révèle toujours pas le document hors droits');
+    }
+
     public function testUnJokerDeLikeDansUnNomDeDossierNOuvrePasLeDossierVoisin(): void
     {
         // « _ » et « % » sont des jokers de LIKE : un droit sur « P_Q » ne doit jamais ouvrir le voisin « PZQ ».

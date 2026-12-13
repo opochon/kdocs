@@ -39,4 +39,17 @@ final class ReponseFlux
 
         return $reponse;
     }
+
+    /**
+     * L'en-tête Content-Disposition de toute l'application : nom ASCII de repli et nom UTF-8
+     * (RFC 6266 / RFC 5987), pour qu'un nom accentué arrive intact. Retours chariot et séparateurs de
+     * chemin sont retirés : un nom ne peut ni injecter un en-tête, ni désigner un dossier.
+     */
+    public static function disposition(string $nom, bool $joint = true): string
+    {
+        $nom = str_replace(["\r", "\n", '/', '\\'], ['', '', '_', '_'], $nom);
+        $repli = (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nom);
+
+        return ($joint ? 'attachment' : 'inline') . '; filename="' . $repli . '"; filename*=UTF-8\'\'' . rawurlencode($nom);
+    }
 }

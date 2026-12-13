@@ -130,7 +130,7 @@ final class EcranAppareils
         return $reponse
             ->withBody(new Stream($flux))
             ->withHeader('Content-Type', 'application/zip')
-            ->withHeader('Content-Disposition', 'attachment; filename="' . $archive['nom'] . '"')
+            ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $archive['nom']))
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withStatus(200);
     }
@@ -167,7 +167,7 @@ final class EcranAppareils
         return $reponse
             ->withBody(new Stream($flux))
             ->withHeader('Content-Type', 'application/vnd.microsoft.portable-executable')
-            ->withHeader('Content-Disposition', 'attachment; filename="' . $connecteur['nom'] . '"')
+            ->withHeader('Content-Disposition', \Ged\Socle\ReponseFlux::disposition((string) $connecteur['nom']))
             ->withHeader('X-Ged-Version', $connecteur['version'])
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withStatus(200);

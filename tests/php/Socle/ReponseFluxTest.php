@@ -51,4 +51,30 @@ final class ReponseFluxTest extends TestCase
         self::assertSame([], $coupables,
             'un téléchargement ou un aperçu doit passer par Ged\\Socle\\ReponseFlux, jamais charger le fichier entier en mémoire');
     }
+
+    public function testUnNomAccentueArriveIntactEtNInjecteAucunEntete(): void
+    {
+        self::assertSame("attachment; filename=\"Facture __t__ 2026.pdf\"; filename*=UTF-8''Facture%20%C3%A9t%C3%A9%202026.pdf",
+            ReponseFlux::disposition('Facture été 2026.pdf'));
+        self::assertStringStartsWith('inline;', ReponseFlux::disposition('a.pdf', false));
+        self::assertStringNotContainsString("\n", ReponseFlux::disposition("piege\r\nSet-Cookie: x=1"));
+    }
+
+    public function testAucunTelechargementNeConstruitSonContentDispositionAuCasParCas(): void
+    {
+        $racine = dirname(__DIR__, 3) . '/src';
+        $coupables = [];
+        $iterateur = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($racine, \FilesystemIterator::SKIP_DOTS));
+        foreach ($iterateur as $fichier) {
+            if (!$fichier instanceof \SplFileInfo || $fichier->getExtension() !== 'php') {
+                continue;
+            }
+            // Un nom VARIABLE collé à la main dans l'en-tête (addslashes, rawurlencode seul, concaténation).
+            if (preg_match('/Content-Disposition\',\s*\'(attachment|inline); filename="\'\s*\./', (string) file_get_contents($fichier->getPathname())) === 1) {
+                $coupables[] = $fichier->getPathname();
+            }
+        }
+
+        self::assertSame([], $coupables, 'un nom de fichier variable passe par ReponseFlux::disposition');
+    }
 }
