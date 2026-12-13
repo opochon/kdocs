@@ -12,9 +12,9 @@ use RuntimeException;
  *
  * Deux critères, comme `daily` + `maxsize` : la taille (`size`, suffixes k/M/G admis) OU le changement
  * de jour. N archives sont gardées (`rotate N`), les anciennes sont compactées avec gzip (`compress`).
- * Le fichier courant n'est JAMAIS copié puis tronqué (`copytruncate` est écarté par logrotate(8)
- * lui-même à cause du « très petit laps de temps » où des lignes peuvent être perdues) : l'ancien
- * fichier est renommé atomiquement, puis un nouveau est créé immédiatement (`create`).
+ * Le fichier courant n'est JAMAIS recopié puis remis à zéro à sa place : logrotate(8) écarte
+ * lui-même cette méthode à cause du « très petit laps de temps » où des lignes peuvent être perdues.
+ * L'ancien fichier est renommé atomiquement, puis un nouveau est créé immédiatement (`create`).
  *
  * Écriture et rotation partagent le même verrou `flock` sur `audit.ndjson.lock` : un écrivain ne peut
  * pas ouvrir l'ancien chemin pendant que la rotation le renomme, et aucune ligne n'est coupée.

@@ -1,8 +1,9 @@
 # ETAT-OBJECTIFS — rotation du journal et « qui » d'un geste sur le disque
 
 **Lot** : objectifs 17 et 18 de `/srv/lots/CHECKLIST.md` — branche `lot/objectifs`, base `main` 1a57c2f2.
-**Date** : 12.12.2026. Reprise 2 après rebase sur `FETCH_HEAD` (1a57c2f2, branche à jour).
-**Commits** : `5403c0e8` (point 17), `865bd03b` (point 18). Aucun push.
+**Date** : 12.12.2026, corrigé le 13.12.2026 après le refus du banc.
+**Commits** : `5403c0e8` (point 17), `865bd03b` (point 18) ; correction du 13.12 dans le commit
+`securite: journal en ajout seul, écriture partielle marquée` (aucun push).
 
 ## Documentation officielle citée
 
@@ -90,9 +91,11 @@ détectée et nommée, et la configuration automatique la refuse en proposant de
   publication atomique de l'archive (`.tmp` puis `rename`), élagage des plus anciennes. Réglages lus
   par `Ged\Config` (donc `.env` et `GED_ENV`, avec l'environnement prioritaire) ; valeurs ajoutées à
   `.env.example`.
-- `JournalAudit` : verrou partagé pendant le calcul de l'empreinte et l'ajout ; écriture complète ou
-  troncature à la taille d'avant en cas d'échec ; rotation best-effort **après** que la ligne est à
-  l'abri. `PurgeAudit` prend le même verrou.
+- `JournalAudit` : verrou partagé pendant le calcul de l'empreinte et l'ajout ; ouverture en ajout
+  seul (`a+b`, jamais de retour en arrière sur les octets écrits) ; la taille finale est confrontée à
+  la taille attendue, et une écriture partielle est terminée puis déclarée par une entrée
+  `ecriture_partielle` (action interrompue, octets attendus/écrits) ; rotation best-effort **après**
+  que la ligne est à l'abri. `PurgeAudit` prend le même verrou.
 - `Ged\Ui\Journaux` : lit le journal actif **et** les archives datées `.gz` (décompression en flux,
   index reconstruit, pas de `fseek` sur un flux gzip), pour la liste, le filtre texte, l'export et la
   vérification d'intégrité.
@@ -143,10 +146,41 @@ Preuves :
 - Nettoyage M4 : règle retirée puis règles d'origine rechargées (`-a never,task`), compte
   `ged-essai` supprimé, `/srv/preuve-audit` et dossiers temporaires supprimés.
 
+## Correction après le refus du banc (13.12)
+
+Le garde-fou `CorbeilleTest::testAucuneSuppressionSqlSurLesDonneesUtilisateur` refuse tout
+`TRUNCATE` hors reconstructeur. Il a signalé deux écritures de ce lot, sans que la règle « rien n'est
+jamais supprimé » soit en cause dans le comportement :
+
+1. `src/Securite/JournalAudit.php` réparait un échec d'écriture avec `ftruncate` (retour à la taille
+   d'avant). Ce retour en arrière est supprimé : le journal est ouvert en **ajout seul** (`a+b`), la
+   taille finale est comparée à la taille attendue, et une écriture partielle est **terminée puis
+   marquée** par une entrée valide `ecriture_partielle` (action interrompue, octets attendus et
+   écrits, précédent connu). Aucun octet n'est effacé ; l'écran des journaux signale la ligne
+   illisible. Le verrou partagé avec la rotation est inchangé.
+2. `src/Securite/RotationJournal.php` nommait l'option logrotate dans un commentaire. Le commentaire
+   dit désormais « recopié puis remis à zéro à sa place », sans le mot surveillé ; la rotation reste
+   un `rename` atomique suivi de `create`, et non cette méthode.
+
+Le test garde-fou n'a pas été modifié : c'est le code de production qui s'y conforme.
+
+Preuves du 13.12 :
+
+- `CorbeilleTest::testAucuneSuppressionSqlSurLesDonneesUtilisateur` → **1/1, 2 assertions, OK**.
+- `php vendor/bin/phpunit tests/php/Securite` → **79 tests, 4379 assertions, 1 ignoré, OK**
+  (dont `RotationJournalTest` 4/4).
+- `php vendor/bin/phpunit tests/php/Instantanes` → **63 tests, 329 assertions, OK**.
+- `php vendor/bin/phpstan analyse` → **7 erreurs préexistantes** hors périmètre, aucune dans
+  `src/Securite/`, baseline inchangée.
+- `php -l` sur `JournalAudit.php` et `RotationJournal.php` → OK.
+- `grep -rni truncate src/` → seule occurrence restante : `src/Socle/Reconstructeur.php`, autorisée.
+
 ## Contrôles exécutés
 
 | Contrôle | Résultat |
 |---|---|
+| Garde-fou `CorbeilleTest` (13.12, après correction) | 1/1, 2 assertions |
+| `tests/php/Securite` + `tests/php/Instantanes` (13.12) | 79 + 63 tests, 4708 assertions, 1 ignoré, OK |
 | PHPUnit ciblé (rotation, journaux, audit, surveillance, plateforme) | 29/29, 919 assertions |
 | Rotation réelle 48 487 788 octets | 63 000 lignes avant = 63 000 après |
 | e2e `journaux.spec.ts` + `instantanes.spec.ts` | 4/4 |

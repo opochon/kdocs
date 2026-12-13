@@ -51,14 +51,17 @@ final class JournalAudit
         // puissent pas chaîner la même ligne et qu'une rotation ne renomme jamais le fichier entre
         // l'ouverture et l'écriture. Une ligne réécrite ne correspond plus à l'empreinte de la suivante.
         $verrou = RotationJournal::verrouiller($this->fichier);
-        $poignee = fopen($this->fichier, 'c+');
+        // Mode ajout seul : une écriture ne peut jamais revenir sur les octets déjà présents, même si
+        // la position du pointeur était erronée. La lecture de la dernière ligne reste possible.
+        $poignee = fopen($this->fichier, 'a+b');
         if ($poignee === false) {
             RotationJournal::deverrouiller($verrou);
             throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
         }
         try {
             $precedent = '';
-            $taille = (int) (fstat($poignee)['size'] ?? 0);
+            $stat = fstat($poignee);
+            $taille = is_array($stat) ? (int) $stat['size'] : 0;
             if ($taille > 0) {
                 fseek($poignee, max(0, $taille - 65536));
                 $queue = stream_get_contents($poignee);
@@ -72,11 +75,16 @@ final class JournalAudit
             }
             $entree = ['horodatage' => gmdate('c', $maintenant ?? time()), 'action' => $action,
                 'utilisateur' => $acteur, 'contexte' => $contexte, 'precedent' => $precedent];
-            fseek($poignee, 0, SEEK_END);
             $ligne = json_encode($entree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL;
-            $debut = (int) (fstat($poignee)['size'] ?? 0);
-            $restant = $ligne;
+            $stat = fstat($poignee);
+            $debut = is_array($stat) ? (int) $stat['size'] : 0;
+            $attendu = $debut + strlen($ligne);
+            $erreur = null;
+            // La ligne complète est écrite en ajout ; la taille finale est confrontée à la taille
+            // attendue. Un échec ou un compte d'octets différent est NOMMÉ, jamais réparé en effaçant
+            // des octets : une écriture partielle est terminée puis marquée (voir plus bas).
             try {
+                $restant = $ligne;
                 while ($restant !== '') {
                     $ecrits = fwrite($poignee, $restant);
                     if ($ecrits === false || $ecrits === 0) {
@@ -88,9 +96,16 @@ final class JournalAudit
                     throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
                 }
             } catch (\Throwable $e) {
-                // Jamais de ligne coupée : un échec d'écriture ramène le journal à sa taille d'avant.
-                @ftruncate($poignee, $debut);
-                throw $e;
+                $erreur = $e;
+            }
+            $stat = fstat($poignee);
+            $taille = is_array($stat) ? (int) $stat['size'] : 0;
+            if ($erreur === null && $taille !== $attendu) {
+                $erreur = new RuntimeException('Impossible d’ajouter l’entrée d’audit : écriture incomplète.');
+            }
+            if ($erreur !== null) {
+                $this->marquerEcriturePartielle($poignee, $debut, $attendu, $action, $acteur, $precedent);
+                throw $erreur;
             }
         } finally {
             fclose($poignee);
@@ -104,6 +119,54 @@ final class JournalAudit
             } catch (\Throwable $e) {
                 error_log('[GEDv2 audit] rotation du journal impossible : ' . $e->getMessage());
             }
+        }
+    }
+
+    /**
+     * Marque, SANS RIEN EFFACER, une ligne dont l'écriture s'est interrompue : la ligne coupée est
+     * terminée par un saut de ligne, puis une entrée valide `ecriture_partielle` la déclare (action
+     * interrompue, octets attendus et écrits). La chaîne d'intégrité reprend au précédent connu :
+     * l'écran des journaux signale la ligne illisible au lieu de la masquer.
+     *
+     * @param resource $poignee
+     */
+    private function marquerEcriturePartielle(
+        $poignee,
+        int $debut,
+        int $attendu,
+        string $action,
+        string $acteur,
+        string $precedent,
+    ): void {
+        try {
+            $stat = fstat($poignee);
+            $ecrits = is_array($stat) ? max(0, (int) $stat['size'] - $debut) : 0;
+            if ($ecrits <= 0 || $ecrits >= $attendu) {
+                return;   // rien n'est resté sur le disque : aucune marque à ajouter
+            }
+            $marque = [
+                'horodatage' => gmdate('c'),
+                'action' => 'ecriture_partielle',
+                'utilisateur' => $acteur,
+                'contexte' => [
+                    'action_interrompue' => $action,
+                    'octets_attendus' => $attendu,
+                    'octets_ecrits' => $ecrits,
+                ],
+                'precedent' => $precedent,
+            ];
+            $bloc = PHP_EOL . json_encode($marque, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+            $restant = $bloc;
+            while ($restant !== '') {
+                $n = @fwrite($poignee, $restant);
+                if ($n === false || $n === 0) {
+                    return;
+                }
+                $restant = substr($restant, $n);
+            }
+            @fflush($poignee);
+        } catch (\Throwable) {
+            // La marque est un dernier recours : l'échec d'écriture reste nommé par l'appelant.
         }
     }
 
