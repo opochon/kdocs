@@ -35,6 +35,12 @@ final class CoffreLocal
     /** Dokany réellement présent : le service `Dokan1` ou `dokanctl.exe` dans Program Files. */
     public static function dokanInstalle(): bool
     {
+        // Dokany est un pilote WINDOWS : hors Windows, `sc` n'existe pas et la redirection `2>NUL`
+        // créerait un vrai fichier « NUL » dans le dossier courant (constaté en lançant la suite).
+        // Le résultat utilisateur est le même (Dokany absent), sans effet de bord.
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return false;
+        }
         foreach (['Dokan1', 'Dokan2'] as $service) {
             $sortie = @shell_exec('sc query ' . $service . ' 2>NUL');
             if (is_string($sortie) && preg_match('/SERVICE_NAME|RUNNING|STOPPED/i', $sortie) === 1) {

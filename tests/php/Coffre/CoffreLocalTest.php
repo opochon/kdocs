@@ -104,6 +104,25 @@ final class CoffreLocalTest extends TestCase
         self::assertSame('2 Ko', $rapport['taille_lisible']);
     }
 
+    public function testLaSondeDokanNEcritRienDansLeDossierCourantHorsWindows(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('la sonde interroge le service Windows');
+        }
+        $courant = (string) getcwd();
+        $sonde = $this->bac . '/sonde';
+        mkdir($sonde, 0775, true);
+        chdir($sonde);
+        try {
+            // Même réponse qu'avant (Dokany absent), mais sans créer de fichier « NUL » au passage :
+            // `sc` et `2>NUL` sont des conventions Windows.
+            self::assertFalse(CoffreLocal::dokanInstalle());
+            self::assertFileDoesNotExist($sonde . '/NUL', 'aucun fichier NUL créé hors Windows');
+        } finally {
+            chdir($courant);
+        }
+    }
+
     public function testLEcranCoffrePorteSonEtatReelEtSesDocuments(): void
     {
         [$code, $html] = $this->get('/coffre');
