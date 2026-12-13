@@ -65,6 +65,22 @@ final class CorbeilleTest extends TestCase
         self::assertNotNull($this->depot->fiche($garde));
     }
 
+    public function testRestaurationDuSecondHomonymeSansToucherAuPremier(): void
+    {
+        $meta = ['titre' => 'Contrat'];
+        $premier = $this->depot->deposer($this->pieceADeposer('contrat.pdf', 'premier'), $meta);
+        $relatif = $this->depot->fiche($premier)['chemin_relatif'];
+        $this->depot->miseALaCorbeille($premier, 'olivia');
+        $second = $this->depot->deposer($this->pieceADeposer('contrat.pdf', 'second'), $meta);
+        self::assertSame($relatif, $this->depot->fiche($second)['chemin_relatif']);
+        $this->depot->miseALaCorbeille($second, 'olivia');
+
+        $this->depot->restaurer($second);
+
+        self::assertSame('second', file_get_contents($this->racine . '/fonds/' . $relatif));
+        self::assertSame('premier', file_get_contents($this->racine . '/fonds/.corbeille/' . $relatif));
+    }
+
     public function testLaRestaurationRemetLeDocumentOctetPourOctet(): void
     {
         $id = $this->depot->deposer($this->pieceADeposer('contrat.pdf', 'contrat contenu'), [

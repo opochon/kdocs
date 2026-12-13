@@ -362,10 +362,10 @@ final class DepotFichiers implements Depot
             \Ged\Archivage\Garde::interdireMutation($this->cheminAbsolu((string) $ligne['chemin_relatif']), 'corbeille', $idDocument);
         }
         $relatif = (string) $ligne['chemin_relatif'];
-        Fichiers::deplacerAvecAnnexes($this->cheminAbsolu($relatif), $this->cheminCorbeille($relatif));
+        $destination = Fichiers::deplacerAvecAnnexes($this->cheminAbsolu($relatif), $this->cheminCorbeille($relatif));
         Fichiers::cacher($this->racine . '/.corbeille');
-        $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = ? WHERE id = ?',
-            [1 => $auteur, $idDocument])->execute();
+        $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = ?, chemin_corbeille = ? WHERE id = ?',
+            [1 => $auteur, substr($destination, strlen($this->cheminCorbeille(''))), $idDocument])->execute();
     }
 
     /** Sort le document de la corbeille : retour à sa place dans le fonds, drapeau levé, contenu intact. */
@@ -382,14 +382,14 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("restauration : le contenu du document $idDocument est absent (purgé ou disparu) depuis {$ligne['absent_depuis']}");
         }
         $relatif = (string) $ligne['chemin_relatif'];
-        $absoluCorbeille = $this->cheminCorbeille($relatif);
+        $absoluCorbeille = $this->cheminCorbeille((string) ($ligne['chemin_corbeille'] ?? $relatif));
         if (!is_file($absoluCorbeille) && !MultiFichiers::estDossier($absoluCorbeille)) {
             throw new \RuntimeException("restauration : fichier introuvable dans la corbeille ($relatif)");
         }
         $absolu = Fichiers::deplacerAvecAnnexes($absoluCorbeille, $this->cheminAbsolu($relatif));
         // Un objet multi-fichiers restaure son DOSSIER entier : `nom` reste celui de sa pièce principale.
         $nom = MultiFichiers::estDossier($absolu) ? (MultiFichiers::principal($absolu) ?? basename($absolu)) : basename($absolu);
-        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL'
+        $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL, chemin_corbeille = NULL'
             . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), $nom, $idDocument])->execute();
         $this->rattacherDossierDeDroits($relatif);
     }
@@ -423,10 +423,13 @@ final class DepotFichiers implements Depot
             throw new \RuntimeException("purge : le document $idDocument est déjà purgé (contenu absent depuis {$ligne['absent_depuis']})");
         }
         $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
-        if ($relatif === '' || str_starts_with($relatif, '/') || str_contains($relatif, '..')) {
-            throw new \RuntimeException("purge refusée : chemin hors du fonds ($relatif)");
+        $enCorbeille = str_replace('\\', '/', (string) ($ligne['chemin_corbeille'] ?? $relatif));
+        foreach ([$relatif, $enCorbeille] as $chemin) {
+            if ($chemin === '' || str_starts_with($chemin, '/') || str_contains($chemin, '..')) {
+                throw new \RuntimeException("purge refusée : chemin hors du fonds ($chemin)");
+            }
         }
-        $absolu = $this->cheminCorbeille($relatif);
+        $absolu = $this->cheminCorbeille($enCorbeille);
         $meta = MultiFichiers::estDossier($absolu)
             ? MultiFichiers::lireMeta($absolu)
             : Fichiers::lireMeta($absolu);

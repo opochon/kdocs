@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Socle;
 
 use Ged\Migrations\M261203000100SocleEtatInitial;
+use Ged\Migrations\M261213000200CheminCorbeille;
 use PDO;
 
 /**
@@ -23,6 +24,7 @@ final class Schema
     public static function installer(PDO $pdo): void
     {
         M261203000100SocleEtatInitial::installer($pdo);
+        M261213000200CheminCorbeille::installer($pdo);
     }
 
     public static function tableExiste(PDO $pdo, string $table): bool
