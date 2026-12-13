@@ -147,6 +147,16 @@
   if (champ) champ.dataset.testid = 'recherche-champ';
   const barreRecherche = champ ? champ.closest('label') : null;
   const jeuDeFiltres = document.getElementById('options-recherche');
+  // Mobile (V2-10b) : les filtres sont repliés derrière « Filtres » ; le bouton les ouvre.
+  const boutonFiltres = document.querySelector('[data-testid="action-filtres"]');
+  const formulaireFiltres = document.querySelector('[data-testid="formulaire-filtres"]');
+  if (boutonFiltres && formulaireFiltres) {
+    if (window.matchMedia('(max-width: 768px)').matches) formulaireFiltres.hidden = true;
+    boutonFiltres.addEventListener('click', () => {
+      formulaireFiltres.hidden = !formulaireFiltres.hidden;
+      boutonFiltres.setAttribute('aria-expanded', formulaireFiltres.hidden ? 'false' : 'true');
+    });
+  }
   // Volet « Filtrer » de la recherche : le conteneur des facettes, repère historique.
   // Une liste de « documents semblables » n'applique AUCUN filtre de recherche : les puces
   // seraient des contrôles sans effet, donc elles ne sont pas montrées (défaut relevé à la
