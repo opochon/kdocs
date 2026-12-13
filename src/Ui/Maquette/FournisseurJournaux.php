@@ -34,6 +34,7 @@ final class FournisseurJournaux implements Fournisseur
         $lignes = [];
         $details = [];
         foreach ($donnees['entrees'] as $entree) {
+            $entree['source'] = ucfirst((string) $entree['source']);
             $detail = $this->detail($entree);
             $details[] = $detail;
             $lignes[] = [
@@ -180,7 +181,7 @@ final class FournisseurJournaux implements Fournisseur
         return match (true) {
             $action === 'refus', $action === 'echec_connexion' => '#c4314b',
             $action === 'connexion' => '#0e700e',
-            $action === 'instantane_cree' => '#038387',
+            $action === 'instantane_cree', $action === 'instantane cree' => '#038387',
             str_contains($action, 'depot') => '#0f6cbd',
             str_contains($action, 'classement') => '#038387',
             str_contains($action, 'metadonnees'), str_contains($action, 'modification') => '#8764b8',
