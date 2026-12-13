@@ -264,8 +264,7 @@ final class PariteApi
             $noms = [];
             foreach ($ids as $id) {
                 $fichier = $catalogue->fichier($id, null, $etape);
-                $contenu = file_get_contents($fichier['chemin']);
-                if ($contenu === false) {
+                if (!is_file($fichier['chemin'])) {
                     throw new ErreurApi(404, "le fichier du document $id a disparu du fonds", $etape);
                 }
                 $nom = $fichier['nom'];
@@ -273,15 +272,13 @@ final class PariteApi
                     $nom = $id . '-' . $nom;
                 }
                 $noms[$nom] = true;
-                $archive->addFromString($nom, $contenu);
+                // `addFile` lit la source en flux dans l'archive : aucun document entier en mémoire.
+                $archive->addFile($fichier['chemin'], $nom);
             }
             $archive->close();
-            $octets = file_get_contents($fichierZip);
-            unlink($fichierZip);
-            if ($octets === false) {
-                throw new ErreurApi(500, 'archive ZIP illisible après préparation', $etape);
-            }
-            $reponse->getBody()->write($octets);
+            $reponse = \Ged\Socle\ReponseFlux::attacher($reponse, $fichierZip);
+            // L'archive a été OUVERTE avant le retrait : sous Linux, le flux reste lisible par son inode.
+            @unlink($fichierZip);
 
             return $reponse->withHeader('Content-Type', 'application/zip')
                 ->withHeader('Content-Disposition', 'attachment; filename="documents.zip"')

@@ -211,8 +211,10 @@ final class Module
 
     private static function servir(Reponse $rep, string $chemin, string $type, ?string $disposition = null): Reponse
     {
-        $rep->getBody()->write((string) file_get_contents($chemin));
-        $rep = $rep->withHeader('Content-Type', $type)->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+        // Flux : le PDF ou l'image n'est jamais chargé entier en mémoire avant l'envoi.
+        $rep = \Ged\Socle\ReponseFlux::attacher($rep, $chemin)
+            ->withHeader('Content-Type', $type)
+            ->withHeader('Cache-Control', 'private, max-age=0, must-revalidate');
         if ($disposition !== null) {
             $rep = $rep->withHeader('Content-Disposition', $disposition);
         }

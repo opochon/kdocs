@@ -1884,9 +1884,9 @@ final class RessourcesApi
                 'etape' => 'GET logo/favicon', 'cause' => 'fichier absent : ' . basename($chemin), 'reference' => '',
             ]]);
         }
-        $reponse->getBody()->write((string) file_get_contents($chemin));
-
-        return $reponse->withHeader('Content-Type', $mime)->withStatus(200);
+        return \Ged\Socle\ReponseFlux::attacher($reponse, $chemin)
+            ->withHeader('Content-Type', $mime)
+            ->withStatus(200);
     }
 
     // -----------------------------------------------------------------------

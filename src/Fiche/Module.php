@@ -214,10 +214,10 @@ final class Module
                 if ($source === '' || !is_file($source)) {
                     throw new \RuntimeException("copie « $cote » introuvable dans le dossier");
                 }
-                $rep->getBody()->write((string) file_get_contents($source));
                 $nomCopie = ($cote === 'mine' ? 'ma-copie-' : $cote . '-') . basename($source);
 
-                return $rep->withHeader('Content-Type', Fichiers::mime($source))
+                return \Ged\Socle\ReponseFlux::attacher($rep, $source)
+                    ->withHeader('Content-Type', Fichiers::mime($source))
                     ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nomCopie) . '"; filename*=UTF-8\'\'' . rawurlencode($nomCopie))
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
@@ -233,10 +233,9 @@ final class Module
             $fichier = '';
             try {
                 $fichier = (new Extraction($config))->comparaison($id, $jeton);
-                $contenu = (string) file_get_contents($fichier);
-                $rep->getBody()->write($contenu);
 
-                return $rep->withHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
+                    ->withHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
                     ->withHeader('Content-Disposition', 'attachment; filename="Comparaison-gedv2-' . $id . '.docx"')
                     ->withHeader('Cache-Control', 'private, no-store');
             } catch (Throwable $e) {
@@ -260,9 +259,8 @@ final class Module
                 if ($chemin === null) {
                     throw new \RuntimeException("pièce « $nom » introuvable dans cet objet");
                 }
-                $rep->getBody()->write((string) file_get_contents($chemin));
-
-                return $rep->withHeader('Content-Type', Fichiers::mime($chemin))
+                return \Ged\Socle\ReponseFlux::attacher($rep, $chemin)
+                    ->withHeader('Content-Type', Fichiers::mime($chemin))
                     ->withHeader('Content-Disposition', 'attachment; filename="'
                         . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', $nom)
                         . '"; filename*=UTF-8\'\'' . rawurlencode($nom))

@@ -140,9 +140,8 @@ final class Module
                 if (!is_file($fichier)) {
                     throw new \RuntimeException("PDF du procès-verbal $id introuvable");
                 }
-                $rep->getBody()->write((string) file_get_contents($fichier));
-
-                return $rep->withHeader('Content-Type', 'application/pdf')
+                return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
+                    ->withHeader('Content-Type', 'application/pdf')
                     ->withHeader('Content-Disposition', 'attachment; filename="' . $id . '.pdf"')
                     ->withHeader('Cache-Control', 'no-store');
             } catch (Throwable $e) {

@@ -76,7 +76,6 @@ final class Kernel
         $app->get('/workflows', [$ecrans, 'workflows']);
         $app->get('/application', [$ecrans, 'application']);
         $app->get('/sante', function (Requete $q, Reponse $r) use ($racine): Reponse {
-            // Garde-fou du harness : prouve QUEL code et QUELLE base répondent.
             $config = new Config($racine);
             $niveaux = [];
             try {
@@ -85,13 +84,42 @@ final class Kernel
                 // La santé répond même si la base est indisponible : la cause est nommée, jamais un 500 muet.
                 $niveaux = [['niveau' => 'indisponible', 'message' => 'état des niveaux indisponible : ' . $e->getMessage()]];
             }
-            $r->getBody()->write((string) json_encode(['app' => 'gedv2', 'racine' => str_replace('\\', '/', $racine),
-                'base' => $config->get('DB_NAME', 'gedv2'), 'php' => PHP_VERSION,
-                'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau(), 'niveaux' => $niveaux]));
+            // ANONYME = état seul. Le chemin du fonds et le nom de la base sont des informations
+            // d'exploitation : ils ne sortent que pour une session ouverte (le diagnostic complet),
+            // jamais pour un simple `curl /sante`.
+            $etat = [
+                'app' => 'gedv2',
+                'produit' => \Ged\Ui\Produit::depuisRacine($racine)->enTableau(),
+                'niveaux' => $niveaux,
+            ];
+            if (self::sessionOuverte($q, $config)) {
+                $etat['racine'] = str_replace('\\', '/', $racine);
+                $etat['base'] = $config->get('DB_NAME', 'gedv2');
+                $etat['php'] = PHP_VERSION;
+            }
+            $r->getBody()->write((string) json_encode($etat));
 
             return $r->withHeader('Content-Type', 'application/json');
         });
 
         return $app;
+    }
+
+    /** Une session RÉELLE (cookie + registre) : un cookie inventé ne suffit pas à ouvrir le diagnostic. */
+    private static function sessionOuverte(Requete $requete, Config $config): bool
+    {
+        $id = (string) ($requete->getCookieParams()['gedv2_session'] ?? '');
+        if ($id === '') {
+            return false;
+        }
+        try {
+            $sessions = new \Ged\Securite\RegistreSessions(
+                $config->chemin('SECURITE_DOSSIER', 'var/securite') . '/sessions',
+            );
+
+            return $sessions->lire($id) !== null;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

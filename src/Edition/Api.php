@@ -80,11 +80,7 @@ final class Api
             if ($chemin === null || !is_file($chemin)) {
                 throw new ErreurApi(404, "le fichier du document $id a disparu du fonds", $etape);
             }
-            $contenu = (string) file_get_contents($chemin);
-
-            $reponse->getBody()->write($contenu);
-
-            return $reponse
+            return \Ged\Socle\ReponseFlux::attacher($reponse, $chemin)
                 ->withHeader('Content-Type', $doc['mime'])
                 ->withHeader('Content-Disposition', 'attachment; filename="' . (string) preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '_', (string) $doc['nom']) . '"; filename*=UTF-8\'\'' . rawurlencode((string) $doc['nom']))
                 ->withHeader('X-Ged-Empreinte', (string) $doc['empreinte'])

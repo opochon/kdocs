@@ -270,11 +270,11 @@ final class DocumentsApi
     /** @param array{document:int, chemin:string, nom:string, mime:string, empreinte:string, version:int} $fichier */
     private function servirFichier(Reponse $reponse, array $fichier, string $etape): Reponse
     {
-        $contenu = file_get_contents($fichier['chemin']);
-        if ($contenu === false) {
+        try {
+            $reponse = \Ged\Socle\ReponseFlux::attacher($reponse, $fichier['chemin']);
+        } catch (\RuntimeException $e) {
             throw new ErreurApi(404, 'le fichier a disparu du fonds', $etape);
         }
-        $reponse->getBody()->write($contenu);
 
         return $reponse
             ->withHeader('Content-Type', $fichier['mime'] !== '' ? $fichier['mime'] : 'application/octet-stream')
