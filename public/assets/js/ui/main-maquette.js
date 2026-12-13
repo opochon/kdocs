@@ -384,6 +384,10 @@
   }
 
   // ---------------------------------------------------------------- barre de commandes
+  const iconeAction = (bouton, testid) => {
+    const nom = testid.split('-').pop();
+    if (['partager', 'telecharger', 'supprimer'].includes(nom)) bouton.dataset.icone = nom;
+  };
   const barre = principal ? principal.querySelector(':scope > div:nth-of-type(2)') : null;
   const boutons = [...(principal || racine).querySelectorAll('button')];
   const parTexte = (texte) => boutons.find((b) => (b.textContent || '').trim().startsWith(texte));
@@ -856,7 +860,8 @@
       bouton.className = 'k-btn';
       // Libellés courts et boutons compacts : la barre de sélection tient en DEUX rangées à 1280 px.
       // « Déplacer vers… » et « Mettre à la corbeille » allongeaient la rangée jusqu'à une troisième.
-      bouton.style.cssText = 'height:28px;padding:0 8px;font-size:12px';
+      bouton.classList.add('kg-btn--sm');
+      iconeAction(bouton, testid);
       bouton.textContent = label;
       bouton.setAttribute('data-testid', testid);
       // Renommer ne s'applique qu'à UNE pièce : le refus est visible (bouton désactivé), jamais muet.
@@ -908,7 +913,7 @@
     // Repères de colonnes (l'ancien tableau `th data-colonne` devient une grille) et colonne
     // « Dossier » optionnelle, masquée par défaut comme dans la bibliothèque SharePoint.
     const entetes = [...enteteGrille.querySelectorAll(':scope > span')];
-    const colonnes = ['', '', 'emetteur', 'titre', 'date', 'montant', 'statut', ''];
+    const colonnes = ['', 'dossier', '', 'titre', 'emetteur', 'date', 'type', 'montant', 'statut', ''];
     entetes.forEach((span, i) => {
       if (colonnes[i]) span.setAttribute('data-colonne', colonnes[i]);
     });
@@ -1054,7 +1059,7 @@
     ligne.setAttribute('data-testid', 'ligne-' + id);
     ligne.setAttribute('aria-selected', id === docId ? 'true' : 'false');
     const cellules = [...ligne.children];
-    const marques = { 2: 'emetteur', 3: 'titre', 4: 'date', 5: 'montant', 6: 'statut' };
+    const marques = { 3: 'titre', 4: 'emetteur', 5: 'date', 6: 'type', 7: 'montant', 8: 'statut' };
     for (const [index, colonne] of Object.entries(marques)) {
       if (cellules[index]) cellules[index].setAttribute('data-colonne', colonne);
     }
@@ -1093,16 +1098,6 @@
       cellNom.appendChild(badge);
     }
 
-    // Colonne « Dossier » optionnelle : technique hors contrat, masquée par défaut.
-    const dossierCellule = document.createElement('span');
-    dossierCellule.setAttribute('data-colonne', 'dossier');
-    dossierCellule.setAttribute('hidden', '');
-    dossierCellule.style.cssText = 'font-size:12px;color:#616161;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-    dossierCellule.textContent = ligne.dataset.gedDossier || '';
-    const boutonLigne = ligne.querySelector('button[aria-label="Plus d\'actions"]');
-    if (boutonLigne) ligne.insertBefore(dossierCellule, boutonLigne);
-    else ligne.appendChild(dossierCellule);
-
     const menuBouton = ligne.querySelector('button[aria-label="Plus d\'actions"]');
     if (menuBouton) {
       menuBouton.setAttribute('data-testid', 'menu-ligne-' + id);
@@ -1113,7 +1108,8 @@
       // le même menu (aucun geste dupliqué).
       const ancien = document.createElement('span');
       ancien.setAttribute('data-testid', 'documents-menu-' + id);
-      ancien.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%';
+      ancien.dataset.icone = 'plus';
+      menuBouton.removeAttribute('data-icone');
       while (menuBouton.firstChild) ancien.appendChild(menuBouton.firstChild);
       menuBouton.appendChild(ancien);
       menuBouton.addEventListener('click', (evenement) => {
@@ -1122,21 +1118,21 @@
         const menu = document.createElement('div');
         menu.setAttribute('data-menu-ligne-ouvert', '');
         menu.setAttribute('role', 'menu');
-        menu.style.cssText = 'position:absolute;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:4px 0;z-index:30;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.12)';
-        const rect = menuBouton.getBoundingClientRect();
-        menu.style.left = Math.max(8, rect.left - 180) + 'px';
-        menu.style.top = (rect.bottom + window.scrollY + 4) + 'px';
         for (const [label, testid, action] of actionsLigne(id)) {
           const bouton = document.createElement('button');
           bouton.type = 'button';
           bouton.textContent = label;
           bouton.setAttribute('data-testid', testid);
           bouton.setAttribute('data-action', 'ligne-action');
-          bouton.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px;font:inherit;color:#242424';
+          iconeAction(bouton, testid);
           bouton.addEventListener('click', () => { menu.remove(); action(); });
           menu.appendChild(bouton);
         }
         document.body.appendChild(menu);
+        const rect = menuBouton.getBoundingClientRect();
+        const bas = window.innerHeight - (window.matchMedia('(max-width: 900px)').matches ? 64 : 8);
+        menu.style.left = Math.max(8, rect.right - menu.offsetWidth) + 'px';
+        menu.style.top = Math.max(8, Math.min(rect.bottom + 4, bas - menu.offsetHeight)) + 'px';
         setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
         // Échap ferme le menu (attendu au clavier, comme tout menu contextuel).
         document.addEventListener('keydown', function fermerAuClavier(evenement) {
@@ -1262,10 +1258,10 @@
   }
 
   const vide = racine.querySelector('[role="grid"]');
-  if (vide && lignes.length === 0) {
+  if (vide && lignes.length === 0 && !vide.querySelector('.ligne-dossier')) {
     const message = document.createElement('div');
     message.setAttribute('data-testid', 'explorateur-vide');
-    message.style.cssText = 'margin:20px;padding:20px;border:1px solid #e0e0e0;border-radius:6px;color:#616161';
+    message.className = 'kg-c-var-kg-text-2';
     message.textContent = 'Ce dossier ne contient aucun document.';
     vide.appendChild(message);
   }

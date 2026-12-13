@@ -600,6 +600,7 @@
     bouton.type = 'button';
     bouton.textContent = libelle;
     if (testid) bouton.dataset.testid = testid;
+    if (testid === 'action-partager') bouton.dataset.icone = 'partager';
     bouton.addEventListener('click', () => {
       fermerMenu();
       action();

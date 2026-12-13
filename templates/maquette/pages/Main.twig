@@ -17,7 +17,7 @@
 </div>
 <h1 class="kg-m-6px-0-0 kg-fs-24px kg-fw-600">Facture <span class="kg-fs-14px kg-fw-400 kg-c-var-kg-text-2">· 9 documents · droits hérités de 2025</span></h1>
 </div>
-<div class="{{ barStyle|classes }}">
+<div class="{{ barStyle|classes }}" data-barre-documents>
 {% if noSel %}
 <button class="k-btn k-pri"  data-testid="{{ gestes['main.nouveau'].testid|default('nouveau') }}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau</button>
 <button class="k-btn" data-testid="{{ gestes['main.importer'].testid|default('importer') }}" data-icone="deposer">Importer</button>
@@ -28,7 +28,7 @@
 <button class="k-btn kg-border-1px-solid-var-kg-accent kg-c-var-kg-accent"  data-testid="{{ gestes['main.annuler-la-selection'].testid|default('annuler-la-selection') }}">Annuler la sélection</button>
 {% endif %}
 <span class="kg-ml-auto kg-d-flex kg-items-center kg-gap-2px">
-<span class="kg-fs-12px kg-c-var-kg-text-2 kg-p-0-6px" title="Choix retenu pour ce dossier">vue mémorisée pour ce dossier</span>
+<span class="vue-memoisee kg-fs-12px kg-c-var-kg-text-2 kg-p-0-6px" title="Choix retenu pour ce dossier">vue mémorisée pour ce dossier</span>
 <span role="group" aria-label="Affichage" class="kg-d-inline-flex kg-border-1px-solid-var-kg-border-strong kg-r-4px kg-overflow-hidden kg-mr-6px"><button class="k-btn kg-btn--split-left {{ btnListe|classes }}" data-testid="{{ gestes['main.liste'].testid|default('liste') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Liste</button><button class="k-btn kg-btn--split-right {{ btnTuiles|classes }}" data-testid="{{ gestes['main.vignettes'].testid|default('vignettes') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Vignettes</button></span>
 {% if isTuiles %}<span role="group" aria-label="Taille des vignettes" class="kg-d-inline-flex kg-gap-2px kg-mr-6px">{% for z in tailles %}<button class="k-btn {{ z.style|classes }}" aria-label="{{z.label}}" title="{{z.label }}">{{z.court}}</button>{% endfor %}</span>{% endif %}
 <button class="k-btn" aria-label="Filtrer" data-testid="{{ gestes['main.filtrer'].testid|default('filtrer') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5z"/></svg></button>
