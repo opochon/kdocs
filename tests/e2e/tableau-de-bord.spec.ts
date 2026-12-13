@@ -7,11 +7,12 @@ import { connecter } from './connexion';
 /**
  * Accueil — point 6b (vague 2).
  *
- * L'écran garde le cadre de la maquette et les KPI réels, mais sa composition demandée par Olivier
- * est : « Vos derniers fichiers », « Dossiers favoris », « Fichiers favoris », puis « À traiter »
- * en bloc COMPACT (nombre + 5 premiers + lien). Le formulaire de la page entière et la file
- * clavier qui vivaient dans l'ancien widget ont été retirés : leurs parcours sont remplacés par
- * les vérifications du bloc compact et des états vides nommés.
+ * L'écran garde le cadre de la maquette et les KPI réels, et sa composition demandée par Olivier est :
+ * « Vos derniers fichiers », « Dossiers favoris », « Fichiers favoris », puis « À traiter » en bloc
+ * COMPACT (nombre + 5 premiers + lien). Les parcours de la file qui vivaient dans l'ancien widget
+ * restent vérifiés là où ils vivent désormais : sur l'écran « À traiter » (sélection souris et
+ * clavier, « Passer » sans écriture, cases d'exception, validation exigeant date et émetteur avec
+ * exceptions tracées). La personnalisation des widgets par utilisateur reste vérifiée sur l'Accueil.
  *
  * Base gedv2_test, corpus synthétique, aucune donnée réelle.
  */
@@ -19,8 +20,12 @@ import { connecter } from './connexion';
 const RACINE = process.cwd();
 const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
 const ETAT = path.join(RACINE, 'var', 'e2e-ecrans.json');
+const FONDS = path.join(RACINE, 'tests', 'corpus', 'apercu', 'documents');
 
-type Etat = { a_classer: { id: number; relatif: string } };
+type Etat = {
+  a_classer: { id: number; relatif: string };
+  a_classer_b: { id: number; relatif: string };
+};
 
 function surveillerConsole(page: Page): string[] {
   const erreurs: string[] = [];
@@ -31,6 +36,30 @@ function surveillerConsole(page: Page): string[] {
 
 function etat(): Etat {
   return JSON.parse(fs.readFileSync(ETAT, 'utf8')) as Etat;
+}
+
+function meta(relatif: string): Record<string, unknown> {
+  return JSON.parse(fs.readFileSync(path.join(FONDS, relatif + '.meta.json'), 'utf8')) as Record<string, unknown>;
+}
+
+/**
+ * Métadonnées d'une pièce RETROUVÉE par son jeton : la validation range la pièce (dossier recalculé
+ * depuis le type, l'émetteur et la date), son chemin relatif change donc. Le dossier fait foi.
+ */
+function metaParJeton(jeton: string): Record<string, unknown> {
+  const pile = [FONDS];
+  while (pile.length > 0) {
+    const dossier = pile.pop() as string;
+    for (const entree of fs.readdirSync(dossier, { withFileTypes: true })) {
+      const chemin = path.join(dossier, entree.name);
+      if (entree.isDirectory()) {
+        if (entree.name !== '.apercu' && entree.name !== '.ged') pile.push(chemin);
+      } else if (entree.name.includes(jeton) && entree.name.endsWith('.meta.json')) {
+        return JSON.parse(fs.readFileSync(chemin, 'utf8')) as Record<string, unknown>;
+      }
+    }
+  }
+  throw new Error(`métadonnées de la pièce ${jeton} introuvables`);
 }
 
 test.beforeAll(() => {
@@ -140,12 +169,187 @@ test('le chiffre « Documents » ouvre la liste transverse de tout le fonds', as
   await expect(lignes).toHaveCount(compteur);
 });
 
-test('« Modifier la page » ouvre encore la personnalisation serveur', async ({ page }) => {
-  test.setTimeout(60_000);
+test('la personnalisation des widgets est enregistrée par utilisateur et rétablissable', async ({ page }) => {
+  test.setTimeout(120_000);
   const erreurs = surveillerConsole(page);
+
   await connecter(page);
   await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('ecran-tableau-de-bord')).toBeVisible();
+  await expect(page.locator('[data-widget="recents"]')).toBeVisible();
+
+  // « Modifier la page » ouvre le panneau de personnalisation (la disposition du serveur).
   await page.getByTestId('bouton-modifier-page').click();
   await expect(page.getByTestId('catalogue-widgets')).toBeVisible();
+
+  // Retirer un widget : la carte disparaît et le choix survit au rechargement.
+  await page.getByTestId('widget-recents-retirer').click();
+  await expect(page.locator('[data-widget="recents"]')).toBeHidden();
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByTestId('ecran-tableau-de-bord')).toBeVisible();
+  await expect(page.locator('[data-widget="recents"]')).toBeHidden();
+
+  // Le remettre par le catalogue.
+  await page.getByTestId('bouton-modifier-page').click();
+  await page.getByTestId('catalogue-ajouter-recents').check();
+  await expect(page.locator('[data-widget="recents"]')).toBeVisible({ timeout: 15_000 });
+
+  // Rétablir par défaut réécrit la disposition du rôle.
+  await page.getByTestId('bouton-modifier-page').click();
+  await page.getByTestId('bouton-retablir-page').click();
+  await expect(page.locator('[data-widget="a-classer"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-widget="recents"]')).toBeVisible({ timeout: 15_000 });
+
+  expect(erreurs).toEqual([]);
+});
+
+test('la file se sélectionne à la souris et au clavier, et remplit le formulaire réel', async ({ page }) => {
+  test.setTimeout(90_000);
+  const erreurs = surveillerConsole(page);
+  const corpus = etat();
+
+  await connecter(page);
+  await page.goto('/a-traiter');
+  await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
+
+  // Le formulaire démarre sur la PREMIÈRE pièce : action réelle, CSRF, valeurs du fonds.
+  await expect(page.getByTestId('champ-type')).toHaveValue('Facture');
+  await expect(page.getByTestId('formulaire-validation')).toHaveAttribute('action', `/a-traiter/${corpus.a_classer.id}/valider`);
+  await expect(page.locator('[data-testid="formulaire-validation"] input[name="csrf"]')).toHaveValue(/.+/);
+  await expect(page.getByTestId(`file-item-${corpus.a_classer.id}`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('champ-date')).toHaveValue('2026-10-01');
+
+  // Clic sur la deuxième ligne : la pièce ouverte et ses champs suivent.
+  await page.getByTestId(`file-item-${corpus.a_classer_b.id}`).click();
+  await expect(page).toHaveURL(new RegExp(`doc=${corpus.a_classer_b.id}$`));
+  await expect(page.getByTestId(`file-item-${corpus.a_classer_b.id}`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('formulaire-validation')).toHaveAttribute('action', `/a-traiter/${corpus.a_classer_b.id}/valider`);
+  await expect(page.getByTestId('champ-date')).toHaveValue('2026-10-02');
+
+  // Clavier : flèche haut → la première pièce redevient courante.
+  await page.keyboard.press('ArrowUp');
+  await expect(page).toHaveURL(new RegExp(`doc=${corpus.a_classer.id}$`));
+  await expect(page.getByTestId(`file-item-${corpus.a_classer.id}`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('champ-date')).toHaveValue('2026-10-01');
+
+  expect(erreurs).toEqual([]);
+});
+
+test('« Passer » avance dans la file sans rien écrire', async ({ page }) => {
+  test.setTimeout(60_000);
+  const corpus = etat();
+
+  await connecter(page);
+  await page.goto('/a-traiter');
+  await expect(page.getByTestId(`file-item-${corpus.a_classer.id}`)).toHaveAttribute('aria-current', 'true');
+
+  await page.getByTestId('action-passer').click();
+
+  await expect(page).toHaveURL(new RegExp(`doc=${corpus.a_classer_b.id}$`));
+  await expect(page.getByTestId(`file-item-${corpus.a_classer_b.id}`)).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('champ-date')).toHaveValue('2026-10-02');
+
+  // Aucune écriture : la pièce est toujours à contrôler dans son `.meta.json`.
+  expect(meta(corpus.a_classer.relatif).statut).toBe('a_controler');
+});
+
+test('les cases d’exception tiennent sur la ligne de leur libellé, dans le volet', async ({ page }) => {
+  test.setTimeout(90_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+  await page.goto('/a-traiter');
+  const volet = page.locator('.volet-proposition');
+  const voletRect = await volet.boundingBox();
+  expect(voletRect).not.toBeNull();
+
+  // La règle générale `.k-f label { display: grid }` empilait la case et son libellé, et la case
+  // prenait la largeur d'un champ texte. On mesure la géométrie réelle, pas un balisage.
+  for (const [prefixe, champ] of [
+    ['exception-sans-date', 'f-sans-date'],
+    ['exception-emetteur-inconnu', 'f-emetteur-inconnu'],
+  ] as const) {
+    const boite = page.getByTestId(prefixe);
+    await expect(boite).toBeVisible();
+    const g = await boite.evaluate((el, identifiant) => {
+      const caseRect = el.getBoundingClientRect();
+      const libelle = document.querySelector(`label[for="${identifiant}"]`);
+      // La case et son texte sont dans le MÊME label : on mesure le texte visible, pas le label
+      // entier (dont la boîte commence à la case).
+      const noeudTexte = libelle
+        ? [...libelle.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')
+        : undefined;
+      const plage = document.createRange();
+      if (noeudTexte) plage.selectNodeContents(noeudTexte);
+      const libelleRect = noeudTexte ? plage.getBoundingClientRect() : null;
+      const voletRect = el.closest('.volet-proposition')!.getBoundingClientRect();
+      return {
+        largeur: caseRect.width,
+        hauteur: caseRect.height,
+        caseHaut: caseRect.top,
+        caseBas: caseRect.bottom,
+        caseDroite: caseRect.right,
+        libelleGauche: libelleRect?.left ?? -1,
+        libelleDroite: libelleRect?.right ?? -1,
+        libelleHaut: libelleRect?.top ?? 0,
+        libelleBas: libelleRect?.bottom ?? 0,
+        voletDroite: voletRect.right,
+      };
+    }, champ);
+
+    expect(g.largeur, `${prefixe} : la case garde la taille d'une case`).toBeLessThanOrEqual(24);
+    expect(g.hauteur, `${prefixe} : la case garde la taille d'une case`).toBeLessThanOrEqual(24);
+    // Le libellé est À DROITE de la case et sur sa ligne.
+    expect(g.libelleGauche, `${prefixe} : libellé à droite de la case`)
+      .toBeGreaterThanOrEqual(g.caseDroite - 1);
+    const memeLigne = g.libelleHaut < g.caseBas && g.libelleBas > g.caseHaut;
+    expect(memeLigne, `${prefixe} : libellé sur la même ligne que la case`).toBe(true);
+    expect(g.libelleDroite, `${prefixe} : libellé dans le volet`).toBeLessThanOrEqual(g.voletDroite);
+  }
+
+  expect(erreurs).toEqual([]);
+});
+
+test('valider exige date et émetteur, puis les exceptions cochées sont tracées', async ({ page }) => {
+  test.setTimeout(120_000);
+  const erreurs = surveillerConsole(page);
+  const corpus = etat();
+
+  await connecter(page);
+  await page.goto('/a-traiter');
+  await expect(page.getByTestId('formulaire-validation')).toBeVisible();
+  const emetteurReel = (await page.getByTestId('champ-emetteur').inputValue()).trim();
+  expect(emetteurReel).not.toBe('');
+
+  // Sans émetteur ni date : refus NOMMÉ côté écran, rien n'est envoyé.
+  await page.getByTestId('champ-emetteur').fill('');
+  await page.getByTestId('champ-date').fill('');
+  await page.getByTestId('action-valider').click();
+  await expect(page.getByTestId('refus-validation')).toContainText('Indiquez l’émetteur');
+  await expect(page).toHaveURL(/\/a-traiter/);
+
+  // Avec l'émetteur mais sans date : la date est nommée à son tour.
+  await page.getByTestId('champ-emetteur').fill(emetteurReel);
+  await page.getByTestId('action-valider').click();
+  await expect(page.getByTestId('refus-validation')).toContainText('Indiquez la date');
+  await expect(page).toHaveURL(/\/a-traiter/);
+
+  // Exceptions EXPLICITES : la validation part sur la route réelle, la pièce quitte la file et
+  // l'écran ouvre la suivante (même geste « Valider et suivant »).
+  await page.getByTestId('champ-emetteur').fill('');
+  await page.getByTestId('exception-sans-date').check();
+  await page.getByTestId('exception-emetteur-inconnu').check();
+  await page.getByTestId('action-valider').click();
+  await expect(page).toHaveURL(/\/a-traiter(\?doc=\d+)?$/, { timeout: 20_000 });
+  await expect(page.getByTestId(`file-item-${corpus.a_classer.id}`)).toHaveCount(0);
+
+  // La pièce a quitté la file et son `.meta.json` porte les deux exceptions (le dossier fait foi).
+  const fiche = metaParJeton(path.basename(corpus.a_classer.relatif).replace(/\.pdf$/, ''));
+  expect(fiche.statut).toBe('valide');
+  const exceptions = JSON.stringify(fiche.exceptions_validation ?? []);
+  expect(exceptions).toContain('sans_date');
+  expect(exceptions).toContain('emetteur_inconnu');
+
   expect(erreurs).toEqual([]);
 });

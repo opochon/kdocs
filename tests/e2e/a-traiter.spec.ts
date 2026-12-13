@@ -174,7 +174,7 @@ test('l’écran Métadonnées › Règles de classement est accessible', async 
   }
 });
 
-test('le widget « À classer » affiche la même proposition que « À traiter »', async ({ browser }) => {
+test('le bloc compact de l’accueil renvoie aux mêmes pièces que « À traiter »', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
     // L'index de la première pièce est volontairement périmé (« Courrier ») : le `.meta.json` dit
@@ -183,12 +183,18 @@ test('le widget « À classer » affiche la même proposition que « À traiter 
 
     await page.goto(`/a-traiter?doc=${prep.ids[0]}`);
     await expect(page.getByTestId('champ-type')).toHaveValue('Facture');
+    await expect(page.getByTestId(`file-item-${prep.ids[0]}`)).toContainText('Facture');
 
+    // L'accueil ne porte plus le formulaire de la file : il en montre les cinq premières pièces
+    // avec la proposition du dossier (type) et un lien vers la fiche réelle.
     await page.goto('/tableau-de-bord');
-    const widget = page.locator('[data-widget="a-classer"]');
-    await expect(widget).toHaveAttribute('data-widget-charge', '1');
-    await widget.locator(`[data-doc="${prep.ids[0]}"]`).click();
-    await expect(page.getByTestId(`widget-type-${prep.ids[0]}`)).toHaveValue('Facture');
+    const bloc = page.locator('[data-widget="a-classer"]');
+    await expect(bloc).toHaveAttribute('data-widget-charge', '1');
+    await expect(bloc.locator('form')).toHaveCount(0);
+    const ligne = page.getByTestId(`accueil-document-${prep.ids[0]}`);
+    await expect(ligne).toBeVisible();
+    await expect(ligne).toContainText('Facture');
+    await expect(ligne).toHaveAttribute('href', `/documents/${prep.ids[0]}`);
   } finally {
     await fermer();
   }

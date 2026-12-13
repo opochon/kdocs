@@ -37,9 +37,9 @@ final class FournisseurAccueil implements Fournisseur
 
     /** Carte de la maquette (titre de section) → identifiant du widget correspondant. */
     private const CARTES = [
-        'À classer' => 'a-classer',
+        'À traiter' => 'a-classer',
+        'Vos derniers fichiers' => 'recents',
         'Mes tâches de workflow' => 'workflows',
-        'Récents' => 'recents',
         'Activité' => 'activite',
     ];
 

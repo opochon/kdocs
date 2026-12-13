@@ -78,7 +78,9 @@
   Object.entries(cartes).forEach(([titreCarte, id]) => {
     const section = carte(titreCarte);
     if (!section) return;
-    section.setAttribute('data-testid', `widget-${id}`);
+    // Le gabarit porte déjà le repère sémantique de la carte (accueil-a-traiter, accueil-derniers…) :
+    // la personnalisation ajoute le repère du widget sans écraser le premier.
+    if (!section.hasAttribute('data-testid')) section.setAttribute('data-testid', `widget-${id}`);
     section.setAttribute('data-widget', id);
     // Contenu rendu par le serveur : le repère de l'ancien widget (chargement terminé) reste vrai.
     section.setAttribute('data-widget-charge', '1');
