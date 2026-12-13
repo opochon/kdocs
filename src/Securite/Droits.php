@@ -104,6 +104,27 @@ final class Droits
     }
 
     /**
+     * Vrai si le compte porte AUJOURD'HUI le rôle administrateur (ou, dans l'ancien moteur, le joker
+     * lu en base). La décision relit la source courante — jamais la copie de session : une
+     * rétrogradation prend effet à la requête suivante, sans reconnexion. Un compte désactivé n'est
+     * jamais administrateur.
+     */
+    public function estAdministrateur(int $compte): bool
+    {
+        if ($compte < 1) {
+            return false;
+        }
+        if ($this->moteur() === self::MOTEUR_ANCIEN) {
+            return $this->dansListe($this->dossiers->permissionsPourCompte($compte), '*');
+        }
+        if (!$this->compteActif($compte)) {
+            return false;
+        }
+
+        return in_array(MigrationDroits::ROLE_ADMIN, array_keys($this->manager()->getRolesByUserId((string) $compte)), true);
+    }
+
+    /**
      * Liste de permissions portée par la session. En mode rbac, elle vient du Manager et garde le
      * marqueur `*` UNIQUEMENT pour l'interface quand le compte porte le rôle administrateur ; la
      * décision centrale, elle, ne connaît aucun joker et interroge le Manager permission par permission.

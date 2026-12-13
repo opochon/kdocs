@@ -133,6 +133,46 @@ final class DroitsServiceTest extends TestCase
             'le rôle simple n’administre pas, même si sa session ne porte pas la permission');
     }
 
+    /**
+     * Constat du juge : un administrateur rétrogradé gardait ses droits jusqu'à sa reconnexion, car
+     * la garde lisait le `*` de la SESSION. La décision relit maintenant le rôle courant : la même
+     * session, sans reconnexion, est refusée dès la requête suivante.
+     */
+    public function testUnAdministrateurRetrogradePerdLAccesSansReconnexion(): void
+    {
+        $chemin = 'secret-' . $this->suffixe . '/piece.pdf';
+        $this->pdo->prepare('INSERT INTO documents (chemin_relatif, nom, titre, empreinte, taille, mime, meta)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$chemin, 'piece.pdf', 'Pièce synthétique', str_repeat('a', 64), 1, 'application/pdf', '{}']);
+        $document = (int) $this->pdo->lastInsertId();
+
+        $sessions = new RegistreSessions(sys_get_temp_dir() . '/gedv2-droits-' . $this->suffixe . '/sessions');
+        $audit = new JournalAudit(sys_get_temp_dir() . '/gedv2-droits-' . $this->suffixe . '/audit.ndjson');
+        $droits = new Droits($this->config, $this->pdo);
+        $garde = new GardeCentrale($sessions, $audit, new Vue(dirname(__DIR__, 3) . '/templates'),
+            new DroitsDossiers($this->pdo), null, $droits);
+        $session = $sessions->ouvrir('retrograde-' . $this->suffixe,
+            $droits->permissionsPourCompte($this->comptes['admin']), null, $this->comptes['admin']);
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents/' . $document . '/apercu')
+            ->withCookieParams(['gedv2_session' => $session['id']])
+            ->withHeader('X-GED-Teste-Garde', '1');
+
+        self::assertContains('*', $sessions->lire($session['id'])['permissions'] ?? [],
+            'la session connectée porte encore la copie administrateur');
+        self::assertSame(200, $garde->process($requete, $this->gestionnaire())->getStatusCode(),
+            'administrateur courant : l’aperçu d’une pièce sans ACL reste ouvert');
+
+        // Même chemin que l'écran « Personnes et groupes » : retirer les affectations puis poser le
+        // rôle utilisateur. Aucune reconnexion, le cookie et le jeton de session ne changent pas.
+        foreach (array_keys($droits->manager()->getRolesByUserId((string) $this->comptes['admin'])) as $role) {
+            $droits->manager()->revoke((string) $role, (string) $this->comptes['admin']);
+        }
+        $droits->affecterRole('utilisateur', $this->comptes['admin']);
+
+        self::assertSame(403, $garde->process($requete, $this->gestionnaire())->getStatusCode(),
+            'rétrogradé : la même session ne garde aucun droit d’administrateur');
+    }
+
     public function testLAuthentificationReelleLitLesPermissionsRbac(): void
     {
         $identifiant = 'rbac-' . $this->suffixe . '@gedv2.test';

@@ -211,26 +211,45 @@ final class GardeCentrale implements MiddlewareInterface
                 return true;
             }
             $compte = $session['compte'] ?? null;
-            return !is_int($compte) || $compte < 1 || in_array('*', $session['permissions'], true)
-                || $this->droitsDossiers->autorise($compte, (int) $trouve[1], 'gerer');
+            if (!is_int($compte) || $compte < 1) {
+                return true;
+            }
+            try {
+                return $this->administrateurCourant($compte)
+                    || $this->droitsDossiers->autorise($compte, (int) $trouve[1], 'gerer');
+            } catch (\PDOException|\Yiisoft\Db\Exception\Exception|\RuntimeException) {
+                return false;
+            }
         }
         $compte = $session['compte'] ?? null;
         if (!is_int($compte) || $compte < 1) {
             return true;
         }
-        // Le rôle administrateur (permission '*') voit tout : aucun document rangé ne peut lui être
-        // refusé faute de dossier, même pour une pièce dont l'ACL n'a pas encore été rattachée.
-        if (in_array('*', $session['permissions'], true)) {
-            return true;
-        }
         $action = DroitsRoutes::niveauDossierPour($methode, $chemin) ?? 'lire';
         try {
+            // Le rôle administrateur voit tout, même une pièce dont l'ACL n'est pas encore rattachée.
+            // Il est relu à CHAQUE décision : la rétrogradation d'un compte connecté est immédiate.
+            if ($this->administrateurCourant($compte)) {
+                return true;
+            }
             $dossier = $this->droitsDossiers->dossierPourDocument((int) $trouve[1]);
 
             return $dossier !== null && $this->droitsDossiers->autorise($compte, $dossier, $action);
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
+        } catch (\PDOException|\Yiisoft\Db\Exception\Exception|\RuntimeException) {
             return false;
         }
+    }
+
+    /**
+     * Rôle administrateur RELU à la source courante, jamais dans la copie de session (qui ne sert
+     * qu'à l'affichage du rail). Sans service de droits branché (oracles historiques), la base fait
+     * foi : la liste de session ne décide jamais d'un accès.
+     */
+    private function administrateurCourant(int $compte): bool
+    {
+        return $this->droits !== null
+            ? $this->droits->estAdministrateur($compte)
+            : in_array('*', $this->droitsDossiers->permissionsPourCompte($compte), true);
     }
 
     private function renduUnitaire(ServerRequestInterface $requete): bool
