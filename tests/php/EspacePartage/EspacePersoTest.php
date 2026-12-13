@@ -151,6 +151,44 @@ final class EspacePersoTest extends TestCase
         $espace->enregistrerConsultation('alice@exemple.test', 999999);
     }
 
+    /**
+     * CADRE §3 : une liste personnelle se lit en UNE requête, quel que soit le nombre d'éléments.
+     * Le compteur `Questions` de la session mesure les requêtes réellement exécutées ; il n'augmente
+     * pas avec le dixième favori (aucune interrogation des droits document par document).
+     */
+    public function testUneListePersonnelleTientEnUneRequeteQuelQueSoitLeNombreDeFavoris(): void
+    {
+        $utilisateur = 'alice@exemple.test';
+        $espace = new EspacePerso($this->config);
+        $compte = $this->compte($utilisateur);
+        $droits = new DroitsDossiers($this->pdo);
+        $groupe = $droits->creerGroupe('Liste ' . bin2hex(random_bytes(3)), 'lecteur');
+        $droits->ajouterCompteAuGroupe($compte, $groupe);
+
+        for ($index = 0; $index < 10; $index++) {
+            $id = $this->deposer('Favori ' . $index);
+            $espace->ajouterFavori($utilisateur, $id);
+            $dossier = $droits->dossierPourDocument($id);
+            self::assertNotNull($dossier);
+            $droits->poserRegle($dossier, $groupe, 'lire', true);
+        }
+
+        $avant = $this->questions();
+        $favoris = $espace->favoris($utilisateur, $compte);
+        $apres = $this->questions();
+
+        self::assertCount(10, $favoris, 'les dix favoris autorisés sont rendus');
+        // La mesure elle-même est une requête : une liste + ce compteur = deux au plus.
+        self::assertLessThanOrEqual(2, $apres - $avant, 'une seule requête pour la liste, jamais une par favori');
+    }
+
+    private function questions(): int
+    {
+        $ligne = $this->pdo->query("SHOW SESSION STATUS LIKE 'Questions'")->fetch();
+
+        return (int) ($ligne[1] ?? 0);
+    }
+
     private function deposer(string $titre, ?string $dossier = null): int
     {
         $nom = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $titre) ?? 'piece') . '-' . bin2hex(random_bytes(3)) . '.txt';

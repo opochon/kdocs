@@ -173,6 +173,9 @@ final class EspacePerso
      * Joint les identifiants de l'index à leurs titres VIVANTS, dans l'ordre du registre, en retirant ce que
      * le compte ne peut pas lire. Un document disparu du fonds est simplement absent de la liste.
      *
+     * UNE SEULE requête (CADRE §3) : les droits de lecture sont appliqués DANS la requête par le prédicat
+     * partagé `DroitsDossiers::predicatLecture`, jamais par une interrogation document par document.
+     *
      * @param array<int, string> $documents id => horodatage
      * @return list<array{document:int, titre:string, valeur:string}>
      */
@@ -183,40 +186,38 @@ final class EspacePerso
         }
         $ids = array_keys($documents);
         $marques = implode(',', array_fill(0, count($ids), '?'));
-        $requete = $this->pdo->prepare("SELECT id, titre FROM documents WHERE id IN ($marques) AND supprime_le IS NULL AND absent_depuis IS NULL");
-        $requete->execute($ids);
+        $sql = "SELECT id, titre FROM documents WHERE id IN ($marques) AND supprime_le IS NULL AND absent_depuis IS NULL";
+        $parametres = $ids;
+        if ($compte !== null) {
+            [$predicat, $valeursDroits] = DroitsDossiers::predicatLecture('documents', $compte);
+            $sql .= ' AND ' . $predicat;
+            $parametres = array_merge($parametres, $valeursDroits);
+        }
+        try {
+            $requete = $this->pdo->prepare($sql);
+            $requete->execute($parametres);
+        } catch (PDOException $e) {
+            if ($compte === null) {
+                throw $e;
+            }
+            // Schéma de droits indisponible : refus, mais TRACÉ (jamais un échec muet).
+            error_log('[GEDv2 espace-perso] droits indisponibles pour la liste : ' . $e->getMessage());
+
+            return [];
+        }
         $titres = [];
         foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
             $titres[(int) $ligne['id']] = (string) $ligne['titre'];
         }
         $resultat = [];
         foreach ($documents as $id => $horodatage) {
-            if (!isset($titres[$id]) || !$this->lisible($compte, $id)) {
+            if (!isset($titres[$id])) {
                 continue;
             }
             $resultat[] = ['document' => $id, 'titre' => $titres[$id], 'valeur' => $horodatage];
         }
 
         return $resultat;
-    }
-
-    /** Un compte sans droit de lecture ne voit pas la ligne ; schéma de droits absent = refus (fail-closed). */
-    private function lisible(?int $compte, int $document): bool
-    {
-        if ($compte === null) {
-            return true;
-        }
-        try {
-            $droits = new DroitsDossiers($this->pdo);
-            $dossier = $droits->dossierPourDocument($document);
-
-            return $dossier !== null && $droits->autorise($compte, $dossier, 'lire');
-        } catch (PDOException $e) {
-            // Schéma de droits indisponible : refus, mais TRACÉ (jamais un échec muet).
-            error_log('[GEDv2 espace-perso] droits indisponibles pour le document ' . $document . ' : ' . $e->getMessage());
-
-            return false;
-        }
     }
 
     /** Un favori ou une consultation ne vise qu'un document VIVANT de l'index. */
