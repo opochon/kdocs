@@ -25,7 +25,6 @@ use Ged\Tests\Annuaire\ClientLdapFactice;
 use Ged\Tests\Socle\SupportCorpus;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 
 final class ReglesSecuriteTest extends TestCase
@@ -34,7 +33,7 @@ final class ReglesSecuriteTest extends TestCase
 
     private string|false $ancien;
     private RegistreSessions $sessions;
-    private RequestHandlerInterface $app;
+    private \Slim\App $app;
     private DroitsDossiers $acl;
     private string $code;
 
@@ -206,6 +205,63 @@ final class ReglesSecuriteTest extends TestCase
             }
         }
         self::assertEqualsCanonicalizing(['__construct', 'ajouter', 'changementDroit'], get_class_methods(JournalAudit::class));
+    }
+
+    /** @return array<string, int|string> */
+    private function empreintesTables(): array
+    {
+        $tables = $this->pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(\PDO::FETCH_COLUMN);
+        // Identifiants issus du catalogue MariaDB, non paramétrables.
+        $noms = array_map(static fn (string $nom): string => '`' . str_replace('`', '``', $nom) . '`', $tables);
+        $etat = $this->pdo->query('CHECKSUM TABLE ' . implode(', ', $noms) . ' EXTENDED')->fetchAll(\PDO::FETCH_KEY_PAIR);
+        self::assertCount(count($tables), $etat);
+        self::assertNotContains(null, $etat);
+
+        return $etat;
+    }
+
+    public function testR9_AucuneRouteGetNeModifieLesTables(): void
+    {
+        $session = $this->sessions->ouvrir('responsable', ['*']);
+        $depot = new \Ged\Socle\DepotFichiers($this->config);
+        $id = $depot->deposer($this->pieceADeposer('Lecture.pdf', '%PDF-lecture'), []);
+        $lien = (new \Ged\Socle\Collaboration($this->config))->partagerExterne($id, 'responsable', '2099-01-01');
+        $valeurs = ['jeton' => $lien['jeton'], 'widget' => 'favoris',
+            'section' => 'general', 'type' => 'google', 'nom' => 'piece.pdf', 'numero' => '1', 'conflit' => 'abc'];
+        // Un secret illisible doit produire une erreur sans déconnecter la source en GET.
+        \Ged\SourcesDistantes\Schema::installer($this->pdo);
+        $this->pdo->prepare('INSERT INTO sources_distantes (type, libelle, compte, drive_id, racine_id, etat, secret_chiffre)
+            VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute(['onedrive', $this->code, '', $this->code, 'root', 'connecte', 'illisible']);
+        $this->pdo->prepare('INSERT INTO sources_elements (source_id, element_id, nom, chemin, mime, taille, empreinte, lien)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$this->pdo->lastInsertId(), 'e1', 'Lecture.pdf', 'Lecture.pdf', 'application/pdf', 12, '', '']);
+        $element = $this->pdo->lastInsertId();
+        $avant = $this->empreintesTables();
+        self::assertArrayHasKey('gedv2_test.documents', $avant);
+        $ecarts = [];
+        $statuts = [];
+        foreach ($this->app->getRouteCollector()->getRoutes() as $route) {
+            if (!in_array('GET', $route->getMethods(), true)) {
+                continue;
+            }
+            $valeurs['id'] = str_starts_with($route->getPattern(), '/sources-distantes/elements/') ? $element : (string) $id;
+            $url = (string) preg_replace_callback('/\{(\w+)[^}]*\}/', static fn ($m) => $valeurs[$m[1]], $route->getPattern());
+            $requete = (new ServerRequestFactory())->createServerRequest('GET', $url)
+                ->withHeader('X-GED-Teste-Garde', '1')
+                ->withCookieParams(['gedv2_session' => $session['id']]);
+            $statuts[$url] = $this->app->handle($requete)->getStatusCode();
+            $apres = $this->empreintesTables();
+            if ($avant != $apres) {
+                $ecarts[$url] = array_keys(array_diff_assoc($avant, $apres) + array_diff_assoc($apres, $avant));
+            }
+            $avant = $apres;
+        }
+        self::assertSame([], $ecarts);
+        self::assertSame(200, $statuts['/partages-avec-moi']);
+        self::assertSame(200, $statuts["/documents/$id"]);
+        self::assertSame(200, $statuts['/partages/' . $lien['jeton'] . '/fichier']);
+        self::assertSame(502, $statuts["/sources-distantes/elements/$element/contenu"]);
     }
 
     public function testR9_ChaqueMutationSousSessionExigeLeCsrf(): void

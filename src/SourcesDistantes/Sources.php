@@ -76,7 +76,7 @@ final class Sources
             ->execute([$chiffre, $id]);
     }
 
-    public function jeton(int $id): ?JetonOAuth
+    public function jeton(int $id, bool $lectureSeule = false): ?JetonOAuth
     {
         $ligne = $this->lire($id);
         $chiffre = (string) ($ligne['secret_chiffre'] ?? '');
@@ -88,6 +88,9 @@ final class Sources
 
             return is_array($donnees) ? JetonOAuth::depuisTableau($donnees) : null;
         } catch (Throwable $erreur) {
+            if ($lectureSeule) {
+                throw new \RuntimeException('jetons illisibles : reconnectez la source', 0, $erreur);
+            }
             // Le secret est illisible (clé changée) : la source doit être reconnectée, et la cause
             // est NOMMÉE sans jamais recopier le secret.
             $this->marquerErreur($id, 'jetons illisibles : reconnectez la source (' . $erreur->getMessage() . ')');

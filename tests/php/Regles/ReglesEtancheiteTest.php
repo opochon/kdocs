@@ -25,6 +25,7 @@ final class ReglesEtancheiteTest extends TestCase
     private RequestHandlerInterface $app;
     private string $session;
     private int $compte;
+    private int $partageVisible;
     private int $visible;
     private int $secret;
 
@@ -67,6 +68,9 @@ final class ReglesEtancheiteTest extends TestCase
             $this->pdo->prepare('INSERT INTO document_collaboration (document_id, type, type_partage, cible_type, cible_id, auteur)
                 VALUES (?, ?, ?, ?, ?, ?)')
                 ->execute([$id, 'partage', 'interne', 'compte', $compte, 'test']);
+            if ($marque === 'Public') {
+                $this->partageVisible = (int) $this->pdo->lastInsertId();
+            }
             $journal->ajouter('document_depose', $nom, ['objet' => "document:$id", 'document' => $id, 'titre' => $titre, 'apres' => $titre]);
             $acl = $droits->assurerDossierPourChemin($chemin);
             self::assertNotNull($acl);
@@ -107,6 +111,16 @@ final class ReglesEtancheiteTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/(?:Titre|Fichier|Extrait|Dossier|Vignette)Secret/i', $corps, $url);
 
         return $corps;
+    }
+
+    public function testR5_RevocationInterneVisibleDesLaRequeteSuivante(): void
+    {
+        $url = '/partages-avec-moi';
+        $this->verifier($url, 'TitrePublic');
+        (new \Ged\Socle\Collaboration($this->config))->revoquerPartageInterne($this->partageVisible, 'test');
+        $page = $this->verifier($url, 'Partagés avec moi');
+        self::assertStringNotContainsString('TitrePublic', $page);
+        $this->verifier("/documents/$this->visible", 'TitrePublic');
     }
 
     public function testR1_ListeArbreEtPartages(): void

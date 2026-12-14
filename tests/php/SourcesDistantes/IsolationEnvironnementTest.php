@@ -79,7 +79,7 @@ final class IsolationEnvironnementTest extends TestCase
         }
         self::poser(self::SENTINELLES_EDITION);
         try {
-            $banc = new class ('isolation-environnement-edition') extends TestCase {
+            $banc = new class ('ouvrir') extends TestCase {
                 use SupportEdition;
 
                 public function ouvrir(): void

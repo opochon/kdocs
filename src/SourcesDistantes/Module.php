@@ -70,7 +70,7 @@ final class Module
                 return self::refus($vue, $rep, 'source distante', 404, 'élément distant introuvable');
             }
             try {
-                $source = self::source($config, (int) $element['source_id']);
+                $source = self::source($config, (int) $element['source_id'], lectureSeule: true);
                 $flux = $source->contenu((string) $element['element_id']);
                 $corps = new \Slim\Psr7\Stream($flux->ressource());
                 register_shutdown_function(static function () use ($flux): void {
@@ -347,14 +347,14 @@ final class Module
         }
     }
 
-    private static function source(Config $config, int $sourceId): SourceDistante
+    private static function source(Config $config, int $sourceId, bool $lectureSeule = false): SourceDistante
     {
         $sources = Sources::depuisConfig($config);
         $ligne = $sources->lire($sourceId);
         if ($ligne === null) {
             throw new ErreurSource("source distante $sourceId introuvable", 404, null, 'Sources distantes');
         }
-        $jeton = $sources->jeton($sourceId);
+        $jeton = $sources->jeton($sourceId, $lectureSeule);
         if ($jeton === null) {
             throw new ErreurSource('source non connectée : reconnectez-la', 401, null, Fabrique::libelle((string) $ligne['type']));
         }
