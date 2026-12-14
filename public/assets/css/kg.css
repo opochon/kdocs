@@ -1972,6 +1972,15 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
     display: flex; position: fixed; inset: 0; z-index: 950; width: 100% !important; max-width: none;
     border-left: 0; padding-bottom: calc(var(--kg-barre-mobile) + var(--kg-esp-1)); overflow: auto;
   }
+  /* docx-preview fixe les dimensions papier et les marges en ligne. */
+  .kg-volet--details > [data-details-panneau]:has([data-details-apercu] .docx-wrapper) { flex: 0 1 auto; }
+  [data-details-apercu] .apercu-aiguilleur { min-width: 0; max-width: 100%; }
+  [data-details-apercu] .docx-wrapper { padding: 0; }
+  [data-details-apercu] .docx-wrapper > section.docx {
+    box-sizing: border-box; max-width: 100%; min-height: 0 !important;
+    padding: var(--kg-esp-4) !important; margin-bottom: 0; overflow-wrap: anywhere;
+  }
+  .kg-volet--details > [data-testid="ouvrir-fiche"] { margin-inline: var(--kg-esp-4); }
   aside[aria-label="Détails"] { box-shadow: none; }
   .kg-rail > a { position: relative; font-size: var(--kg-fs-xs); }
   .kg-rail > a:nth-child(3), .kg-rail > a:nth-child(4) { flex-grow: 1.25; }

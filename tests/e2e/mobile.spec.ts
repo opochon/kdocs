@@ -70,6 +70,7 @@ type Preparation = {
   jeton: string;
   id_pilote: number;
   id_recherche: number;
+  id_docx: number;
   titre_recherche: string;
   id_bruite: number;
   titre_bruite: string;
@@ -531,3 +532,26 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
     }
   });
 }
+
+test('Documents sur téléphone : le volet Word tient dans son cadre', async ({ browser }) => {
+  const contexte = await browser.newContext({ ...devices['iPhone 13'], baseURL: base, locale: 'fr-CH' });
+  try {
+    const page = await contexte.newPage();
+    await connecter(page);
+    await page.goto('/documents?dossier=oracle-mobile');
+    await page.getByTestId(`ligne-${prep.id_docx}`).getByText('Attestation mobile').tap();
+    const panneau = page.getByTestId('panneau-apercu');
+    const feuille = panneau.locator('[data-details-apercu] section.docx').first();
+    await expect(feuille).toBeVisible();
+    const largeur = page.viewportSize()!.width;
+    expect((await feuille.boundingBox())!.width).toBeLessThanOrEqual(largeur);
+    for (const zone of [panneau, panneau.locator('[data-details-apercu]'), page.locator('html')]) {
+      expect(await zone.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+    const bouton = (await page.getByTestId('ouvrir-fiche').boundingBox())!;
+    expect(bouton.x).toBeGreaterThan(0);
+    expect(bouton.x + bouton.width).toBeLessThan(largeur);
+  } finally {
+    await contexte.close();
+  }
+});

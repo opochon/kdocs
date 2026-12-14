@@ -145,6 +145,10 @@ try {
     @unlink($contenu);
 
     // ---- 2. Un document cherchable (jeton unique dans le titre et le texte).
+    $idDocx = $depot->deposer(dirname(__DIR__) . '/corpus/apercu/documents/209-attestation-travail.docx', [
+        'dossier' => 'oracle-mobile', 'titre' => 'Attestation mobile', 'statut' => 'valide',
+    ]);
+
     $source2 = sys_get_temp_dir() . '/gedv2-mobile-recherche-' . $jeton . '.pdf';
     ecrirePdf(['CONTRAT FICTIF ' . $jeton], $source2);
     $idRecherche = $depot->deposer($source2, [
@@ -293,6 +297,7 @@ try {
         'fonds' => $fonds,
         'jeton' => $jeton,
         'id_pilote' => $idPilote,
+        'id_docx' => $idDocx,
         'id_recherche' => $idRecherche,
         'titre_recherche' => 'Contrat recherche ' . $jeton,
         'id_bruite' => $idBruite,
