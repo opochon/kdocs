@@ -151,6 +151,7 @@ final class FournisseurATraiter implements Fournisseur
             'aria' => $id === $courantId && $id > 0 ? 'true' : '',
             'pick' => null,
             'style' => $id === $courantId && $id > 0 ? 'kg-ligne-bouton--sel' : '',
+            'regle_resume' => (string) ($ligne['regle_resume'] ?? ''),
         ];
     }
 
@@ -224,6 +225,7 @@ final class FournisseurATraiter implements Fournisseur
                 array_filter($fusion, static fn (array $p): bool => (int) ($p['id'] ?? 0) > 0),
             )),
             'justifications' => $this->justifications($courant),
+            'regle_resume' => (string) ($courant['regle_resume'] ?? ''),
         ];
     }
 
