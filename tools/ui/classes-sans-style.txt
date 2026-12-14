@@ -1,0 +1,42 @@
+# Classes sans définition : uniquement des crochets JavaScript ou des fragments Twig mal détectés.
+# Format : nom, puis raison après #.
+default # variable Twig (filtre |default)
+_meta # propriété Twig _meta.* lue dans une expression de classe
+etat # variable Twig/objet JS etat.*
+monte # variable Twig etat.monte
+executant # variable Twig
+niveau # variable Twig
+photo # variable Twig
+pgClasse # variable Twig
+hiTotal # variable Twig
+onglet # variable Twig
+veille_active # variable Twig
+statut # variable Twig
+cible # variable Twig
+test # variable Twig (a.test.ok)
+slug # variable Twig
+section # variable Twig
+ia # propriété Twig _meta.ia
+connecteurs # propriété Twig _meta.connecteurs
+ktime # propriété Twig
+relie # propriété Twig
+cmm # propriété Twig
+pastille # variable Twig
+bg # variable Twig
+coul # variable Twig
+selection # variable JS
+courant # variable JS
+has # méthode JS
+id # variable JS
+detailsOuvert # propriété JS
+ouvrir # variable JS
+choisi # variable JS
+colonne # variable JS
+alignement # propriété JS
+ouvert # variable JS
+visible # paramètre JS
+total # variable JS
+estActif # variable JS
+nouveau # variable JS
+taille # variable JS et préfixe dynamique
+dataset # propriété JS

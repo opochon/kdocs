@@ -7,7 +7,9 @@ definies = set(re.findall(r'\.(-?[A-Za-z_][\w-]*)', re.sub(r'url\([^)]*\)|/\*.*?
 # Classes servant de crochets JS ou d'état sans style, déclarées explicitement :
 crochets = set()
 f = racine / 'tools/ui/classes-sans-style.txt'
-if f.exists(): crochets = {l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith('#')}
+if f.exists():
+    # Une ligne = un crochet ou une classe sans style, suivi éventuellement de sa raison après `#`.
+    crochets = {l.split('#', 1)[0].strip() for l in f.read_text().splitlines() if l.split('#', 1)[0].strip()}
 usage = collections.defaultdict(set)
 for p in list((racine / 'templates').rglob('*.twig')) + list((racine / 'public/assets/js').rglob('*.js')) + list((racine / 'src/Ui').rglob('*.php')):
     t = p.read_text(encoding='utf-8', errors='ignore')
