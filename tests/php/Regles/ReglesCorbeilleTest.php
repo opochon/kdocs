@@ -103,23 +103,32 @@ final class ReglesCorbeilleTest extends TestCase
             self::assertStringContainsString($motif, $e->getMessage());
         }
         self::assertStringEqualsFile($this->enCorbeille($id), 'original');
+        self::assertSame($archives, $this->versions('.corbeille/' . $this->depot->fiche($id)['chemin_corbeille']));
         foreach ($archives as $i => $nom) {
             self::assertStringEqualsFile("$dossier/$nom", $contenus[$i]);
         }
         self::assertFileExists($chemin . '.meta.json');
     }
 
-    public function testD4_PurgeMarqueLeDocumentEtConserveLesVersionsIndexees(): void
+    #[TestWith(['original'])]
+    #[TestWith(['contenu remplacé D4'])]
+    public function testD4_PurgeMarqueLeDocumentEtConserveLesVersionsIndexees(string $courant): void
     {
         putenv('DESTRUCTION_ACTIVE=1');
         $id = $this->depot->deposer($this->pieceADeposer('rapport.pdf', 'original'), ['titre' => 'Rapport']);
+        if ($courant !== 'original') {
+            $this->depot->remplacerContenu($id, $this->pieceADeposer('suite.pdf', $courant), 'test');
+        }
         $app = \Ged\Kernel::creer(dirname(__DIR__, 3));
         $factory = new \Slim\Psr7\Factory\ServerRequestFactory();
-        $urls = ["/documents/$id/fichier", "/documents/$id/versions/1/fichier"];
-        foreach ($urls as $url) {
+        $urls = ["/documents/$id/fichier" => $courant, "/documents/$id/versions/1/fichier" => 'original'];
+        if ($courant !== 'original') {
+            $urls["/documents/$id/versions/2/fichier"] = $courant;
+        }
+        foreach ($urls as $url => $attendu) {
             $reponse = $app->handle($factory->createServerRequest('GET', $url));
             self::assertSame(200, $reponse->getStatusCode(), $url);
-            self::assertSame('original', (string) $reponse->getBody());
+            self::assertSame($attendu, (string) $reponse->getBody());
         }
         $this->depot->miseALaCorbeille($id, 'test');
         $chemin = $this->enCorbeille($id);
@@ -131,15 +140,19 @@ final class ReglesCorbeilleTest extends TestCase
         $this->depot->purger($id, 'test');
 
         self::assertFileDoesNotExist($chemin);
-        foreach ($urls as $url) {
+        foreach ($urls as $url => $attendu) {
             $reponse = $app->handle($factory->createServerRequest('GET', $url));
             self::assertSame(404, $reponse->getStatusCode(), $url);
-            self::assertNotSame('original', (string) $reponse->getBody());
+            $corps = (string) $reponse->getBody();
+            self::assertNotSame('original', $corps);
+            foreach (array_unique($urls) as $contenu) {
+                self::assertStringNotContainsString($contenu, $corps, $url);
+            }
         }
         $ligne = $this->depot->fiche($id);
         self::assertNotNull($ligne);
         self::assertNotEmpty($ligne['absent_depuis']);
-        self::assertSame(hash('sha256', 'original'), $ligne['empreinte']);
+        self::assertSame(hash('sha256', $courant), $ligne['empreinte']);
         $versions->execute([$id]);
         self::assertSame($avant, $versions->fetchAll());
     }

@@ -76,7 +76,9 @@ final class ReglesDepotTest extends TestCase
         self::assertDirectoryDoesNotExist(dirname($avant) . '/.versions/Rapport.pdf');
     }
 
-    public function testD2_EchecDuDeuxiemeDocumentAnnuleToutLeLot(): void
+    #[TestWith(['.meta.json'])]
+    #[TestWith(['journal'])]
+    public function testD2_EchecDuDeuxiemeDocumentAnnuleToutLeLot(string $etape): void
     {
         $premier = $this->deposer('premier');
         $second = $this->deposer('second');
@@ -84,15 +86,36 @@ final class ReglesDepotTest extends TestCase
         $cible = $this->racine . '/fonds/Arrivee';
         mkdir($cible);
         $obstacle = $cible . '/' . basename($origines[$second]) . '.meta.json';
-        mkdir($obstacle);
+        if ($etape === 'journal') {
+            // Le second enregistrement échoue uniquement si le premier a déjà été écrit.
+            $this->pdo->exec(<<<'SQL'
+                CREATE TRIGGER refus_second_deplacement BEFORE INSERT ON document_deplacements
+                FOR EACH ROW BEGIN
+                    IF NEW.cause = 'deplacement' AND EXISTS (
+                        SELECT 1 FROM document_deplacements WHERE cause = NEW.cause
+                    ) THEN
+                        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'second déplacement refusé';
+                    END IF;
+                END
+                SQL);
+        } else {
+            mkdir($obstacle);
+        }
 
         try {
             $this->explorateur->deplacer([$premier, $second], 'Arrivee');
             self::fail('Le deuxième déplacement devait échouer');
         } catch (\RuntimeException $e) {
-            self::assertStringContainsString('.meta.json', $e->getMessage());
+            self::assertStringContainsString($etape, $e->getMessage());
+            if ($etape === 'journal') {
+                self::assertStringContainsString($origines[$second], $e->getMessage());
+            }
         }
-        self::assertDirectoryExists($obstacle);
+        if ($etape === 'journal') {
+            self::assertFileDoesNotExist($obstacle);
+        } else {
+            self::assertDirectoryExists($obstacle);
+        }
         foreach ($origines as $id => $origine) {
             self::assertSame($origine, $this->chemin($id));
             $this->verifier($id, $id === $premier ? 'premier' : 'second');
