@@ -63,6 +63,30 @@ final class ReglesDepotTest extends TestCase
         $this->verifier($this->deposer('original'), 'original');
     }
 
+    /** D1 : la métadonnée « dossier » range la pièce dans ce dossier du fonds (un chemin absolu est refusé, R6). */
+    #[TestWith(['Clients', 'Clients/Rapport.pdf'])]
+    #[TestWith(['Clients/Lot/', 'Clients/Lot/Rapport.pdf'])]
+    public function testD1_DossierMetadonneeRangeDansLeFonds(string $dossier, string $attendu): void
+    {
+        $id = $this->depot->deposer($this->pieceADeposer('d.pdf', 'contenu'), ['titre' => 'Rapport', 'dossier' => $dossier]);
+        self::assertSame($attendu, $this->chemin($id));
+        self::assertStringEqualsFile($this->racine . '/fonds/' . $attendu, 'contenu');
+    }
+
+    /** D1 : un « dossier » qui sort du fonds est refusé et ne laisse aucun fichier ni aucune fiche. */
+    #[TestWith(['../dehors'])]
+    #[TestWith(['Clients/../../dehors'])]
+    public function testD1_DossierHorsDuFondsRefuse(string $dossier): void
+    {
+        try {
+            $this->depot->deposer($this->pieceADeposer('d.pdf', 'contenu'), ['titre' => 'Rapport', 'dossier' => $dossier]);
+            self::fail('dépôt hors du fonds accepté');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('hors du fonds', $e->getMessage());
+        }
+        self::assertDirectoryDoesNotExist($this->racine . '/dehors');
+    }
+
     public function testD2_DeplacementCompletEtIndexMisAJour(): void
     {
         $id = $this->deposer('original');
