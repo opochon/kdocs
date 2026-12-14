@@ -194,4 +194,52 @@ final class ReglesDepotTest extends TestCase
         self::assertCount(1, $this->versions($rel));
         $this->verifier($b, 'second');
     }
+
+    public function testD1_DepotVideConserveUneEmpreinteValide(): void
+    {
+        $id = $this->depot->deposer($this->pieceADeposer('vide.txt', ''), ['titre' => 'Vide']);
+        $rel = $this->chemin($id);
+        self::assertStringEqualsFile($this->racine . '/fonds/' . $rel, '');
+        self::assertSame('Vide', $this->meta($rel)['titre']);
+        self::assertSame(hash('sha256', ''), $this->depot->fiche($id)['empreinte']);
+    }
+
+    public function testD2_DeplacementConserveChaqueVersionEtPermetSaLecture(): void
+    {
+        $id = $this->deposer('original');
+        $this->depot->remplacerContenu($id, $this->pieceADeposer('suite.pdf', 'suite'), 'test');
+        $avant = $this->chemin($id);
+        $archives = $this->versions($avant);
+        self::assertCount(2, $archives);
+        mkdir($this->racine . '/fonds/Arrivee');
+        $this->explorateur->deplacer([$id], 'Arrivee');
+
+        $rel = $this->chemin($id);
+        self::assertSame('Arrivee/Rapport.pdf', $rel);
+        self::assertSame('original', $this->meta($rel)['reference']);
+        self::assertSame([], $this->versions($avant));
+        self::assertSame($archives, $this->versions($rel));
+        $fichier = $this->racine . '/fonds/' . $rel;
+        self::assertStringEqualsFile($fichier, 'suite');
+        $this->depot->restaurerVersion($id, 1, 'test');
+        self::assertStringEqualsFile($fichier, 'original');
+        $this->depot->restaurerVersion($id, 2, 'test');
+        self::assertStringEqualsFile($fichier, 'suite');
+    }
+
+    public function testD3_RestaurationPreserveUnFichierNonIndexe(): void
+    {
+        $id = $this->deposer('original');
+        $rel = $this->chemin($id);
+        $this->depot->miseALaCorbeille($id, 'test');
+        $occupe = $this->racine . '/fonds/' . $rel;
+        file_put_contents($occupe, 'hors index');
+        $this->depot->restaurer($id);
+
+        self::assertStringEqualsFile($occupe, 'hors index');
+        self::assertFileDoesNotExist("$occupe.meta.json");
+        self::assertNotSame($rel, $this->chemin($id));
+        self::assertSame(dirname($rel), dirname($this->chemin($id)));
+        $this->verifier($id, 'original');
+    }
 }
