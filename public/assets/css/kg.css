@@ -255,7 +255,7 @@ ins { background: var(--kg-success-soft-2); color: var(--kg-success); text-decor
   align-items: center; gap: var(--kg-esp-2); text-decoration: none;
 }
 /* La barre de la bibliothèque propose déjà Nouveau > Dossier et Importer. */
-.kg-header:has(~ * [data-barre-documents]) .kg-header__folder { display: none; }
+.kg-header:has(~ * [data-barre-documents] [data-action="documents-nouveau"]) .kg-header__folder { display: none; }
 [data-testid="documents-nouveau-fichiers"] { display: none !important; }
 .kg-header__new:hover { background: var(--kg-entete-survol); color: var(--kg-text-on-accent); }
 .kg-header__icon {
@@ -2190,7 +2190,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 /* Documents : une barre permanente et un panneau de commandes à la demande. */
-[data-testid="ecran-documents"] :is(.kg-header__build,.kg-header__new span),
+[data-testid="ecran-documents"] .kg-header__build,
 [data-testid="ecran-documents"] [data-fil][hidden],
 #actions-mobile[hidden] { display: none; }
 [data-testid="ecran-documents"] main > div:first-child {
@@ -2727,7 +2727,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 /* Mes réglages */
 [data-testid="ecran-reglages"] .kg-header__build { display: none; }
 .reglages { margin-inline: auto; }
-.reglages > nav { display: none; }
+.reglages:has(.reglages-sections) > nav[aria-label="Sections des réglages"] { display: none; }
 .reglages-sections { margin-bottom: 24px; }
 .reglages-sections summary > span:first-child { display: none; }
 .reglages-sections a:hover, .reglages-sections a[aria-current] { background: var(--kg-surface-3); }
