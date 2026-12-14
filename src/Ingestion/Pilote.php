@@ -57,6 +57,7 @@ final class Pilote
                 $compte['alertes'][] = (new \ReflectionClass($source))->getShortName() . ' : ' . $e->getMessage();
                 continue;
             }
+            try {
             foreach ($entrees as $entree) {
                 if ($this->travaux->recevoir($entree) !== null) {
                     $compte['recus']++;
@@ -73,6 +74,13 @@ final class Pilote
                     }
                     $compte['doublons']++;
                 }
+            }
+            } catch (\Throwable $e) {
+                // Passage interrompu : les pièces rendues mais non reçues seront rendues de nouveau.
+                if ($source instanceof SourceDossier) {
+                    $source->reprendre();
+                }
+                throw $e;
             }
             if ($source instanceof SourceDossier) {
                 $source->confirmerReleve();

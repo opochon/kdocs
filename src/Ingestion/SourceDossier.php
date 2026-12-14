@@ -58,6 +58,7 @@ final class SourceDossier implements Source
             }
             if (@rename($cle, $cible)) {
                 unset($maintenant[$cle]);
+                $this->rendus[$cible] = true;
                 $entrees[] = new Entree($cible, 'dossier', $f->getFilename());
             }
         }
@@ -69,6 +70,9 @@ final class SourceDossier implements Source
 
         return $entrees;
     }
+
+    /** @var array<string, true> pièces déjà rendues par cette instance (idempotence du relevé) */
+    private array $rendus = [];
 
     private function journal(): string
     {
@@ -94,12 +98,21 @@ final class SourceDossier implements Source
                 continue;
             }
             $chemin = $this->zoneTravail . '/' . $paire[0];
-            if (is_file($chemin) && !is_link($chemin)) {
+            // Reprise après coupure seulement : dans un même passage, une pièce déjà rendue
+            // ne l'est pas une seconde fois (le relevé reste idempotent).
+            if (is_file($chemin) && !is_link($chemin) && !isset($this->rendus[$chemin])) {
+                $this->rendus[$chemin] = true;
                 $entrees[] = new Entree($chemin, 'dossier', $paire[1]);
             }
         }
 
         return $entrees;
+    }
+
+    /** Après un passage interrompu : les pièces en attente redeviennent livrables. */
+    public function reprendre(): void
+    {
+        $this->rendus = [];
     }
 
     public function confirmerReleve(): void
