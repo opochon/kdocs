@@ -45,9 +45,12 @@ final readonly class Champs
         }
         // Une ANNÉE nue (« facture 2026 ») est une contrainte de date, pas un mot du texte : sans
         // cela, elle exigeait que « 2026 » figure DANS la pièce et écartait les factures datées 2026.
-        if ($annee === null && preg_match('/\b((?:19|20)\d{2})\b/u', $texte, $trouvee) === 1) {
+        // L'année doit être un MOT ENTIER : « 2026 » dans la référence « CM-2026-04 » ou la date
+        // « 05.02.2026 » reste du texte cherché (sinon la référence était amputée et introuvable).
+        $isolee = '(?<![\p{L}\p{N}\-\/._])((?:19|20)\d{2})(?![\p{L}\p{N}\-\/._])';
+        if ($annee === null && preg_match('/' . $isolee . '/u', $texte, $trouvee) === 1) {
             $annee = $trouvee[1];
-            $texte = trim((string) preg_replace('/\b' . preg_quote($annee, '/') . '\b/u', ' ', $texte));
+            $texte = trim((string) preg_replace('/' . $isolee . '/u', ' ', $texte, 1));
         }
 
         return new self(

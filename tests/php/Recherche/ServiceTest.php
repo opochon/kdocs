@@ -164,6 +164,15 @@ final class ServiceTest extends TestCase
         self::assertNotSame('', $resultat->erreur->reference);
     }
 
+    /** Une référence qui contient une année (« CM-2026-04 ») se cherche telle quelle, sans filtre de date. */
+    public function testUneReferenceAvecAnneeSeChercheTelleQuelle(): void
+    {
+        $resultat = $this->moteur()->rechercher(new Requete('CM-2026-04'));
+
+        self::assertNotEmpty($resultat->trouvailles, 'la référence du contrat est introuvable');
+        self::assertSame('Contrat de maintenance CM-2026-04', $resultat->trouvailles[0]->titre);
+    }
+
     /** P3 a) : une année demandée fait passer la date avant le comptage du corps. */
     public function testUneAnneeDemandeeClasseLesPiecesLesPlusRecentesEnTete(): void
     {
