@@ -135,6 +135,13 @@ final class CoffreLocalTest extends TestCase
         self::assertStringContainsString('data-testid="coffre-document-1"', $html);
         self::assertStringContainsString('rapport.docx', $html);
         self::assertStringNotContainsString('Extraction non configurée', $html);
+        // Sans Dokany : une seule ligne neutre, pas de bloc « non monté » ni de champ « Monter ».
+        self::assertStringContainsString(
+            'Lecteur virtuel : non installé (facultatif) — l’édition dans Word passe par kdocs:// sans lui',
+            $html,
+        );
+        self::assertStringNotContainsString('data-testid="coffre-monter"', $html);
+        self::assertStringNotContainsString('>non monté<', $html);
     }
 
     /** @return array{int, string} */
