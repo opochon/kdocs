@@ -1933,8 +1933,8 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   body[data-ecran="recherche"] .resultat-media { width: 110px; flex: none; }
   body[data-ecran="recherche"] .resultat-vignette { width: 100%; height: auto; }
   .kg-header {
-    display: flex; height: 56px; gap: var(--kg-esp-2);
-    padding-inline: var(--kg-esp-2) max(var(--kg-esp-3), env(safe-area-inset-right));
+    display: flex; height: 52px; gap: var(--kg-esp-3);
+    padding-inline: max(var(--kg-esp-2), env(safe-area-inset-left)) max(var(--kg-esp-4), env(safe-area-inset-right));
   }
   /* Garder toute la cible tactile autour des initiales. */
   .kg-header .kg-avatar { background-clip: content-box; padding: 5px; }
@@ -1950,7 +1950,7 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
     display: inline-flex; align-items: center; min-height: var(--kg-touch); gap: var(--kg-esp-1);
     min-width: 0;
   }
-  .kg-header__actions { flex: none; gap: var(--kg-esp-2); }
+  .kg-header__actions { flex: none; gap: var(--kg-esp-3); }
 
   /* Le volet replié partage la ligne du titre. Ouvert, il reprend sa place dans le flux. */
   .kg-documents-cote:has(> button[aria-expanded="false"]) {
@@ -2179,8 +2179,8 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 @media (max-width: 360px) {
-  .kg-header, .kg-header__actions { gap: 4px; }
-  .kg-header { padding-left: 0; }
+  .kg-header, .kg-header__actions { gap: var(--kg-esp-2); }
+  .kg-header { padding-left: env(safe-area-inset-left); }
   .kg-atraiter-outils [data-testid="apercu-pages"] { max-width: 5ch; font-size: var(--kg-fs-sm); }
   .kg-atraiter-outils [data-action="plein-ecran"] { width: 7ch; line-height: var(--kg-lh-tight); }
   .kg-atraiter-outils [data-zoom-valeur] { width: auto; }
@@ -2774,3 +2774,19 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   border: var(--kg-trait) solid var(--kg-border); padding: 2px 6px; white-space: nowrap;
 }
 [data-testid="apercu-feuilles"] { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0 0 8px; padding: 0; }
+@media (max-width: 768px) {
+  /* Titre, actions et onglets partagent une ligne au-dessus des filtres. */
+  main > div:first-child:has(> div > h1):has(> [role="tablist"]) {
+    display: flex;
+    align-items: center;
+    gap: var(--kg-esp-3);
+    overflow-x: auto;
+    white-space: nowrap;
+
+    > div:has(> h1) { display: contents; }
+    > div > :is(h1, a, form), > [role="tablist"] { flex: none; }
+    > div > span { order: 1; }
+    > [role="tablist"] { margin-top: 0; gap: var(--kg-esp-3); }
+    > [role="tablist"] > [role="tab"] { min-height: var(--kg-touch); }
+  }
+}
