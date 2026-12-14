@@ -148,4 +148,50 @@ final class ReglesDepotTest extends TestCase
         self::assertStringEqualsFile("$cible/Rapport.pdf.meta.json", '{"titre":"Existant"}');
         $this->verifier($id, 'original');
     }
+
+    public function testD1_EmpreinteDuContenuBinaireSurDisque(): void
+    {
+        $octets = "PDF\0\xff\r\n";
+        $id = $this->depot->deposer($this->pieceADeposer('piece.pdf', $octets), ['titre' => 'Pièce']);
+        $rel = $this->chemin($id);
+        $fichier = $this->racine . '/fonds/' . $rel;
+        self::assertStringEqualsFile($fichier, $octets);
+        self::assertSame('Pièce', $this->meta($rel)['titre']);
+        self::assertSame(hash_file('sha256', $fichier), $this->depot->fiche($id)['empreinte']);
+    }
+
+    public function testD2_JournalIndisponibleAnnuleLeDeplacementEtLIndex(): void
+    {
+        $id = $this->deposer('original');
+        $avant = $this->chemin($id);
+        $cible = $this->racine . '/fonds/Arrivee';
+        mkdir($cible);
+        $this->pdo->exec("ALTER TABLE document_deplacements ADD CHECK (cause <> 'deplacement')");
+        try {
+            $this->explorateur->deplacer([$id], 'Arrivee');
+            self::fail('Le journal devait refuser le déplacement');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('journal', $e->getMessage());
+        }
+        self::assertSame($avant, $this->chemin($id));
+        $this->verifier($id, 'original');
+        self::assertFileDoesNotExist("$cible/Rapport.pdf");
+        self::assertFileDoesNotExist("$cible/Rapport.pdf.meta.json");
+        self::assertDirectoryDoesNotExist("$cible/.versions/Rapport.pdf");
+    }
+
+    public function testD3_DepotNeReutilisePasUnHistoriqueOrphelin(): void
+    {
+        $a = $this->deposer('premier');
+        $rel = $this->chemin($a);
+        $this->depot->miseALaCorbeille($a, 'test');
+        $archives = $this->racine . '/fonds/' . dirname($rel) . '/.versions/' . basename($rel);
+        mkdir($archives, 0775, true);
+        file_put_contents("$archives/ancienne.pdf", 'historique');
+        $b = $this->deposer('second');
+        self::assertNotSame($rel, $this->chemin($b));
+        self::assertStringEqualsFile("$archives/ancienne.pdf", 'historique');
+        self::assertCount(1, $this->versions($rel));
+        $this->verifier($b, 'second');
+    }
 }

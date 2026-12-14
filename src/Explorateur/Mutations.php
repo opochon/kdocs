@@ -80,11 +80,40 @@ final class Mutations
                 ? (\Ged\Socle\MultiFichiers::principal($apres) ?? basename($apres))
                 : basename($apres);
 
-            $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ?')
-                ->execute([$nouveau, $nom, $id]);
-            $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
-                . ' VALUES (?, ?, ?, ?, ?)')
-                ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
+            $etape = 'index';
+            $transaction = false;
+            try {
+                $this->pdo->beginTransaction();
+                $transaction = true;
+                $maj = $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ? AND chemin_relatif = ?');
+                $maj->execute([$nouveau, $nom, $id, $ancien]);
+                if ($maj->rowCount() !== 1) {
+                    throw new \RuntimeException('Document absent ou déjà déplacé');
+                }
+                $etape = 'journal';
+                $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
+                    . ' VALUES (?, ?, ?, ?, ?)')
+                    ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
+                $this->pdo->commit();
+            } catch (\Throwable $erreur) {
+                $message = "déplacement de $ancien : échec du traitement ($etape)";
+                try {
+                    if ($transaction && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                } catch (\Throwable $annulation) {
+                    $message .= ' ; annulation SQL impossible : ' . $annulation->getMessage();
+                }
+                try {
+                    $retour = Fichiers::deplacerAvecAnnexes($apres, $absolu);
+                    if ($retour !== $absolu) {
+                        $message .= " ; emplacement initial occupé, document remis en $retour";
+                    }
+                } catch (\Throwable $retourErreur) {
+                    $message .= ' ; retour impossible : ' . $retourErreur->getMessage();
+                }
+                throw new \RuntimeException($message, 0, $erreur);
+            }
             ++$deplaces;
         }
 
