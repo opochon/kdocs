@@ -69,7 +69,7 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertSame('Facture réelle synthétique', $ligne['titre']);
         self::assertSame('Émetteur Fictif SA', $ligne['emetteur']);
         self::assertSame('30.11.2026', $ligne['date']);
-        self::assertSame('1 284.30', $ligne['montant']);
+        self::assertSame("1'284.30" /* format suisse, avis du 14.12 point 7 */, $ligne['montant']);
         self::assertSame('4471', $ligne['num']);
         self::assertSame($id, $ligne['id']);
         self::assertStringContainsString('kg-row--sel', $ligne['style']);

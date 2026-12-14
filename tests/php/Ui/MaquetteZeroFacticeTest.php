@@ -328,6 +328,7 @@ final class MaquetteZeroFacticeTest extends TestCase
             'Exemple Sàrl',
             'Prestation principale',
             '4 800.00',
+            "4'800.00",
             'CM-2027-04',
         ] as $donneeDeMaquette) {
             self::assertStringNotContainsString($donneeDeMaquette, $visible, 'donnée de maquette affichée');

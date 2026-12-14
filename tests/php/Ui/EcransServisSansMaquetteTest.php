@@ -61,6 +61,7 @@ final class EcransServisSansMaquetteTest extends TestCase
         'CM-2027-04',
         'Prestation principale',
         '4 800.00',
+        "4'800.00", // même donnée de maquette au format suisse (avis du 14.12)
         'Windows Server 2022',
         "Extrait par vous jusqu'à 17:00",
         'dernier passage il y a 40 s',

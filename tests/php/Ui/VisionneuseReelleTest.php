@@ -132,6 +132,7 @@ final class VisionneuseReelleTest extends TestCase
         self::assertAucuneChaineFactice($html);
         self::assertStringNotContainsString('Informatique des Monts', $html);
         self::assertStringNotContainsString('4 800.00', $html);
+        self::assertStringNotContainsString("4'800.00", $html);
     }
 
     private function get(string $chemin): array

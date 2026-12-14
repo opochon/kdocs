@@ -50,7 +50,7 @@ final class MaquetteFournisseurPiecesConflitTest extends TestCase
         self::assertSame('facture', $valeurs['p'][0]['k']);
         self::assertSame('Émetteur Fictif SA', $valeurs['p'][0]['e']);
         self::assertSame('30.11.2026', $valeurs['p'][0]['d']);
-        self::assertSame('1 284.30', $valeurs['p'][0]['m']);
+        self::assertSame("1'284.30" /* format suisse, avis du 14.12 point 7 */, $valeurs['p'][0]['m']);
         self::assertSame('Facture QR suisse', $valeurs['p'][0]['t']);
     }
 
