@@ -51,10 +51,10 @@
 
     {% for a in en_attente %}
       <div class="kg-card kg-card--pad kg-mt-10px" data-testid="appairage-en-attente">
-        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>En attente de ClearMyMails</span><span class="kg-badge">24 h</span></div>
-        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Code de vérification à comparer</span><span class="kg-font-consolas-monospace" data-testid="appairage-verification">{{ a.verification }}</span></div>
-        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Courriel envoyé à</span><span class="kg-font-consolas-monospace">{{ a.adresse }}</span></div>
-        <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Expire le</span><span class="kg-font-consolas-monospace" data-testid="appairage-expire">{{ a.expire_le }}</span></div>
+        <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>En attente de ClearMyMails</span><span class="kg-badge">24 h</span></div>
+        <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Code de vérification à comparer</span><span class="kg-font-consolas-monospace" data-testid="appairage-verification">{{ a.verification }}</span></div>
+        <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Courriel envoyé à</span><span class="kg-font-consolas-monospace">{{ a.adresse }}</span></div>
+        <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Expire le</span><span class="kg-font-consolas-monospace" data-testid="appairage-expire">{{ a.expire_le }}</span></div>
       </div>
     {% endfor %}
   </section>
@@ -67,13 +67,13 @@
     {% else %}
       {% for a in appareils %}
         <div class="kg-card kg-card--pad kg-mt-10px" data-testid="appareil">
-          <div class="kg-d-flex kg-justify-between kg-gap-10px">
+          <div class="kg-d-flex kg-justify-space-between kg-gap-10px">
             <span><strong>{{ a.application == 'cmm' ? 'ClearMyMails' : a.application }}</strong> · <span class="kg-font-consolas-monospace">{{ a.appareil }}</span></span>
             <span>{% if a.actif %}<span class="kg-badge kg-badge--ok">actif</span>{% else %}<span class="kg-badge">révoqué</span>{% endif %}</span>
           </div>
-          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Compte</span><span class="kg-font-consolas-monospace">{{ a.compte_identifiant }}</span></div>
-          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Relié le</span><span class="kg-font-consolas-monospace">{{ a.cree_le }}</span></div>
-          <div class="kg-d-flex kg-justify-between kg-gap-10px"><span>Dernier usage</span><span class="kg-font-consolas-monospace">{{ a.derniere_utilisation ?: 'jamais' }}</span></div>
+          <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Compte</span><span class="kg-font-consolas-monospace">{{ a.compte_identifiant }}</span></div>
+          <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Relié le</span><span class="kg-font-consolas-monospace">{{ a.cree_le }}</span></div>
+          <div class="kg-d-flex kg-justify-space-between kg-gap-10px"><span>Dernier usage</span><span class="kg-font-consolas-monospace">{{ a.derniere_utilisation ?: 'jamais' }}</span></div>
           {% if a.actif %}
             <form method="post" action="/application/appareils/{{ a.id }}/revoquer" class="kg-mt-6px">
               <input type="hidden" name="csrf" value="{{ csrf }}">

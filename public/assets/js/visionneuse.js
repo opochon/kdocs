@@ -1,50 +1,6 @@
 // GEDv2 — visionneuse du secteur Recherche & aperçu.
 // JS natif, aucun framework. pdf.js est servi LOCALEMENT (`/assets/vendor/pdfjs/`), jamais depuis un CDN.
-// Aucune couleur en dur : uniquement les jetons du système visuel (`ged.css`).
-
-const CSS = `
-.visionneuse.doc { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-height: 0; overflow: hidden; background: var(--surface-2); }
-.visionneuse-barre { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
-.visionneuse-zoom, .visionneuse-page { min-width: 56px; text-align: center; color: var(--text-2); }
-.visionneuse-page { margin-left: auto; }
-.visionneuse-menu, .visionneuse-aide { position: relative; flex: none; }
-.visionneuse-menu > summary, .visionneuse-aide > summary { list-style: none; cursor: pointer; }
-.visionneuse-menu > summary::-webkit-details-marker, .visionneuse-aide > summary::-webkit-details-marker { display: none; }
-.visionneuse-menu-panneau, .visionneuse-aide-panneau { position: absolute; top: calc(100% + 4px); right: 0; z-index: 8; min-width: 240px; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); }
-.visionneuse-aide-panneau { max-width: 300px; font-size: var(--fs-sm); color: var(--text-2); }
-.visionneuse-clavier { margin-left: auto; font-size: var(--fs-sm); }
-.visionneuse-pages { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: var(--surface-2); outline: none; }
-.visionneuse-pages:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.visionneuse-feuille { flex: none; position: relative; background: var(--paper); box-shadow: var(--shadow); border-radius: 2px; line-height: 0; }
-.visionneuse-feuille-cible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.visionneuse-zone { position: absolute; pointer-events: none; background: var(--warn-soft); border: 2px solid var(--warn); border-radius: 2px; box-shadow: 0 0 0 2px var(--paper); z-index: 2; }
-.visionneuse-feuille canvas { display: block; max-width: 100%; height: auto; }
-.visionneuse-image { display: block; max-width: 100%; box-shadow: var(--shadow); background: var(--paper); transform-origin: center top; }
-.visionneuse-message { margin: auto; padding: 18px 20px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); font-weight: 500; }
-.visionneuse-erreur { margin: auto; color: var(--danger); }
-.visionneuse-courriel, .courriel { max-width: 860px; width: 100%; background: var(--paper); color: var(--text); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px; line-height: 1.5; }
-.courriel-entetes { margin: 0 0 14px; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
-.courriel-entetes dt { color: var(--text-2); font-weight: 600; }
-.courriel-entetes dd { margin: 0; }
-.courriel-corps { overflow-wrap: anywhere; }
-.courriel-pieces { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
-.courriel-pieces h3 { font-size: var(--fs-sm); color: var(--text-2); margin-bottom: 6px; }
-.visionneuse-chargement { margin: auto; display: flex; align-items: center; gap: 8px; }
-.visionneuse-ecran { height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
-.visionneuse-tete { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.visionneuse-tete h1 { font-size: var(--fs-lg); }
-.visionneuse-tete [data-action="theme"] { margin-left: auto; }
-.visionneuse-ecran .visionneuse.doc { flex: 1; min-height: 0; }
-`;
-
-function injecterStyles() {
-  if (document.getElementById('visionneuse-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'visionneuse-styles';
-  style.textContent = CSS;
-  document.head.appendChild(style);
-}
-injecterStyles();
+// Les styles de la visionneuse vivent dans l'unique feuille `public/assets/css/kg.css` (jetons `--kg-*`).
 
 const PDF_JS = '/assets/vendor/pdfjs/pdf.min.js';
 const PDF_WORKER = '/assets/vendor/pdfjs/pdf.worker.min.js';
