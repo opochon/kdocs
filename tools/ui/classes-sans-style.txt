@@ -40,3 +40,10 @@ estActif # variable JS
 nouveau # variable JS
 taille # variable JS et préfixe dynamique
 dataset # propriété JS
+peut_gerer # variable Twig (éditeur de workflows)
+circuit # variable Twig circuit.actif
+estProposee # variable Twig
+cheminEssai # variable Twig
+essai # variable Twig essai.chemin
+chemin # propriété Twig essai.chemin
+proposee # propriété Twig r.proposee
