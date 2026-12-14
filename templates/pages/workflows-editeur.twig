@@ -1,0 +1,168 @@
+{# Éditeur visuel des règles et des workflows — schéma gauche → droite (cadre unique, kg.css). #}
+<div class="{{ peut_gerer|default(false) ? '' : 'kg-editeur--lecture-seule' }}" data-testid="workflows-editeur" data-peut-gerer="{{ peut_gerer|default(false) ? '1' : '0' }}" data-peut-administrer="{{ peut_administrer|default(false) ? '1' : '0' }}">
+  <input type="hidden" id="editeur-csrf" value="{{ csrf|default('') }}">
+  <script id="editeur-donnees" type="application/json">{{ donnees_json|raw }}</script>
+
+  <header class="kg-editeur-entete">
+    <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+      <h1 class="kg-m-0 kg-fs-20px kg-fw-600" data-testid="editeur-titre">{{ circuit.nom }}</h1>
+      {% if circuit.id > 0 %}
+        <span class="kg-badge {{ circuit.actif ? 'kg-badge--ok' : 'kg-badge--warn' }}" data-testid="editeur-etat-circuit">{{ circuit.actif ? 'actif' : 'en veille' }}</span>
+      {% endif %}
+      {% if not peut_gerer|default(false) %}
+        <span class="kg-badge kg-badge--warn" data-testid="editeur-lecture-seule">Lecture seule (droit workflow.gerer requis)</span>
+      {% endif %}
+    </div>
+    <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap kg-ml-auto">
+      <a class="kg-btn kg-btn--sm" href="/workflows" data-testid="workflows-retour">Workflows</a>
+      <a class="kg-btn kg-btn--sm" href="/workflows/admin" data-testid="editeur-lien-admin">Administration</a>
+      <a class="kg-btn kg-btn--sm" href="/metadonnees?onglet=regles-classement" data-testid="editeur-lien-classement">Règles de rangement</a>
+    </div>
+  </header>
+
+  <div class="kg-editeur-barre">
+    {% if circuits_liste|default([])|length > 0 %}
+      <label class="kg-d-flex kg-items-center kg-gap-8px">
+        <span class="kg-muted">Circuit :</span>
+        <select class="kg-editeur-saisie" id="editeur-selecteur-circuit" data-testid="editeur-selecteur-circuit" aria-label="Choisir un circuit">
+          <option value="0"{% if circuit.id == 0 %} selected{% endif %}>Règles de rangement</option>
+          {% for c in circuits_liste %}
+            <option value="{{ c.id }}"{% if c.id == circuit.id %} selected{% endif %}>{{ c.nom }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    {% endif %}
+    {% if circuit.id > 0 and peut_gerer|default(false) %}
+      <button type="button" class="kg-btn kg-btn--sm" id="editeur-ajouter-regle" data-testid="editeur-ajouter-regle">+ Ajouter une règle</button>
+      <button type="button" class="kg-btn kg-btn--sm" id="editeur-ajouter-etat" data-testid="editeur-ajouter-etat">+ Ajouter un état</button>
+      <button type="button" class="kg-btn kg-btn--pri kg-btn--sm" id="editeur-enregistrer" data-testid="editeur-enregistrer">Enregistrer</button>
+    {% endif %}
+    <span class="kg-editeur-statut" id="editeur-statut" data-testid="editeur-statut" role="status"></span>
+  </div>
+
+  <div class="kg-editeur-corps">
+    {% if circuit.id > 0 %}
+    <section class="kg-editeur-section" data-testid="editeur-section-regles">
+      <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Règles du circuit (déclencheur → conditions → actions → destination)</h2>
+      <div class="kg-editeur-canevas" id="editeur-canevas" data-testid="editeur-canevas">
+        {# Rendu serveur initial pour accessibilité et inspection immédiate ; editeur-workflows.js prend le relais pour l'édition. #}
+        {% set cheminEssai = essai.chemin|default([]) %}
+        {% set courantDeclencheurs = graphe.noeuds|filter(n => n.genre == 'declencheur') %}
+        {% if courantDeclencheurs|length == 0 %}
+          <p class="kg-muted kg-m-0" data-testid="editeur-aucune-regle">Aucune règle définie sur ce circuit. Ajoutez une règle pour commencer.</p>
+        {% endif %}
+        {% for d in courantDeclencheurs %}
+          {% set estProposee = (d.config.statut|default('')) == 'proposee' %}
+          {% set estVeille = d.config.actif is defined and not d.config.actif %}
+          <div class="kg-editeur-chaine{{ estProposee ? ' kg-editeur-chaine--proposee' : '' }}{{ estVeille ? ' kg-editeur-chaine--veille' : '' }}" data-testid="editeur-chaine-{{ loop.index0 }}" data-noeud-declencheur="{{ d.id }}">
+            <article class="kg-editeur-noeud kg-editeur-noeud--declencheur{{ d.id in cheminEssai ? ' kg-editeur-noeud--actif' : '' }}" data-testid="editeur-noeud-{{ d.id }}">
+              <div class="kg-editeur-noeud-tete">
+                <span>Déclencheur</span>
+                {% if estProposee %}<span class="kg-badge kg-badge--warn">Proposée</span>{% endif %}
+              </div>
+              <div class="kg-editeur-noeud-titre">{{ d.nom }}</div>
+              <div class="kg-muted">{{ declencheurs[d.config.evenement|default('document_depose')]|default(d.config.evenement|default('document_depose')) }}</div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="kg-editeur-section" data-testid="editeur-section-etats">
+      <h2 class="kg-m-0 kg-fs-16px kg-fw-600">États et transitions du circuit de validation</h2>
+      <div class="kg-editeur-etats" id="editeur-etats" data-testid="editeur-etats">
+        {% for e in graphe.noeuds|filter(n => n.genre == 'etat') %}
+          {% if not loop.first %}
+            <svg class="kg-editeur-fleche" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 8h18M15 3l5 5-5 5"/></svg>
+          {% endif %}
+          <article class="kg-editeur-noeud kg-editeur-noeud--etat{{ e.id in essai.chemin|default([]) ? ' kg-editeur-noeud--actif' : '' }}" data-testid="editeur-etat-{{ e.config.nom|default(e.id) }}">
+            <div class="kg-editeur-noeud-tete">
+              <span>État</span>
+              {% if e.config.initial|default(false) %}<span class="kg-badge">initial</span>{% endif %}
+              {% if e.config.final|default(false) %}<span class="kg-badge kg-badge--ok">final</span>{% endif %}
+            </div>
+            <div class="kg-editeur-noeud-titre">{{ e.config.libelle|default(e.nom) }}</div>
+            <div class="kg-muted">{{ e.config.nom|default('') }}</div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="kg-editeur-transitions" id="editeur-transitions" data-testid="editeur-transitions"></div>
+    </section>
+    {% endif %}
+
+    <section class="kg-editeur-section" data-testid="editeur-section-classement">
+      <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Règles de rangement et correspondances</h2>
+      <div class="kg-editeur-canevas" id="editeur-classement" data-testid="editeur-classement">
+        {% if regles_classement|default([])|length == 0 %}
+          <p class="kg-muted kg-m-0" data-testid="editeur-classement-vide">Aucune règle de rangement enregistrée.</p>
+        {% else %}
+          {% for r in regles_classement %}
+            <div class="kg-editeur-chaine{{ r.proposee|default(false) ? ' kg-editeur-chaine--proposee' : '' }}{{ not r.actif|default(true) and not r.proposee|default(false) ? ' kg-editeur-chaine--veille' : '' }}" data-testid="editeur-classement-{{ r.id }}">
+              <article class="kg-editeur-noeud kg-editeur-noeud--declencheur">
+                <div class="kg-editeur-noeud-tete">
+                  <span>Déclencheur</span>
+                  {% if r.proposee|default(false) %}<span class="kg-badge kg-badge--warn" data-testid="editeur-badge-proposee-{{ r.id }}">Proposée</span>{% endif %}
+                </div>
+                <div class="kg-editeur-noeud-titre">Pièce arrivée / classée</div>
+                <div class="kg-muted">{{ r.auteur|default('système') }}</div>
+              </article>
+              <svg class="kg-editeur-fleche" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 8h18M15 3l5 5-5 5"/></svg>
+              <article class="kg-editeur-noeud kg-editeur-noeud--condition">
+                <div class="kg-editeur-noeud-tete"><span>Conditions</span></div>
+                <div class="kg-editeur-noeud-titre">{{ r.condition|default('toute pièce') }}</div>
+                <div class="kg-muted">{{ r.algorithme|default('') }}</div>
+              </article>
+              <svg class="kg-editeur-fleche" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 8h18M15 3l5 5-5 5"/></svg>
+              <article class="kg-editeur-noeud kg-editeur-noeud--action">
+                <div class="kg-editeur-noeud-tete"><span>Action</span></div>
+                <div class="kg-editeur-noeud-titre">{{ r.champ|default('') }}</div>
+                <div class="kg-muted">{{ r.action|default('ajouter') }}</div>
+              </article>
+              <svg class="kg-editeur-fleche" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 8h18M15 3l5 5-5 5"/></svg>
+              <article class="kg-editeur-noeud kg-editeur-noeud--destination">
+                <div class="kg-editeur-noeud-tete"><span>Destination finale</span></div>
+                <div class="kg-editeur-noeud-titre" data-testid="editeur-classement-destination-{{ r.id }}">{{ r.valeur|default('') }}</div>
+              </article>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+    </section>
+
+    {% if circuit.id > 0 %}
+    <section class="kg-editeur-section" data-testid="editeur-essai">
+      <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Essai à blanc (lecture seule, zéro écriture)</h2>
+      <form method="post" action="/workflows/essai" class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap" data-testid="formulaire-essai">
+        <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+        <input type="hidden" name="circuit" value="{{ circuit.id }}">
+        <label class="kg-d-flex kg-items-center kg-gap-8px">
+          <span>Document :</span>
+          <select class="kg-editeur-saisie" name="document_id" data-testid="essai-document">
+            {% for doc in documents|default([]) %}
+              <option value="{{ doc.id }}"{% if essai and essai.document.id == doc.id %} selected{% endif %}>#{{ doc.id }} — {{ doc.titre }}</option>
+            {% else %}
+              <option value="0">Aucun document dans le fonds</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="kg-d-flex kg-items-center kg-gap-8px">
+          <span>Déclencheur :</span>
+          <select class="kg-editeur-saisie" name="declencheur" data-testid="essai-declencheur">
+            {% for cle, libelle in declencheurs|default([]) %}
+              <option value="{{ cle }}"{% if essai and essai.declencheur == cle %} selected{% endif %}>{{ libelle }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if peut_gerer|default(false) %}
+          <button type="submit" class="kg-btn kg-btn--sm" data-testid="action-essai">Tester à blanc</button>
+        {% endif %}
+      </form>
+      {% if essai %}
+        <div class="kg-editeur-statut kg-editeur-statut--ok" data-testid="essai-resultat">
+          Essai sur « {{ essai.document.titre }} » ({{ essai.declencheur }}) : {{ essai.etapes|length }} étape(s) planifiée(s), zéro écriture.
+        </div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>

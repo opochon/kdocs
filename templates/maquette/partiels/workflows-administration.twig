@@ -36,6 +36,7 @@
 {% for r in _meta.regles %}<div class="kg-d-flex kg-gap-10px kg-items-center kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="regle-{{ r.id }}">
 <span class="kg-flex-1"><span class="kg-fw-600">{{ r.nom|default('règle ' ~ r.id) }}</span> {% if r.circuit_nom is defined %}<span class="kg-c-var-kg-text-2">· {{ r.circuit_nom }}</span>{% endif %}</span>
 <span class="kg-badge {{ r.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ r.actif|default(false) ? 'active' : 'en veille' }}</span>
+<a class="k-btn kg-h-26px kg-deco-none" href="/workflows/circuits/{{ r.circuit_id|default(0) }}/editeur{% if not r.circuit_id %}?regle={{ r.id }}{% endif %}" data-testid="editer-regle-{{ r.id }}">Éditer</a>
 <form method="post" action="/workflows/regles/{{ r.id }}/basculer" class="kg-m-0">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="actif" value="{{ r.actif|default(false) ? '0' : '1' }}">
 <button class="k-btn kg-h-26px" type="submit" data-testid="regle-{{ r.id }}-basculer">{{ r.actif|default(false) ? 'Mettre en veille' : 'Activer' }}</button>

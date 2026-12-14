@@ -58,7 +58,7 @@
           <span class="kg-badge">ordre {{ w.ordre }}</span>
           {% if w.actif %}<span class="kg-badge kg-badge--ok" data-testid="workflow-etat-{{ w.id }}">actif</span>
           {% else %}<span class="kg-badge kg-badge--warn" data-testid="workflow-etat-{{ w.id }}">en veille</span>{% endif %}
-          <a class="kg-btn kg-btn--sm kg-ml-auto" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}">Ouvrir</a>
+          <a class="kg-btn kg-btn--sm kg-ml-auto" href="/workflows/admin/{{ w.id }}" data-testid="editer-workflow-{{ w.id }}">Ouvrir l’éditeur</a>
         </div>
         <p class="kg-m-0 kg-mt-6px" data-testid="workflow-declencheurs-{{ w.id }}">Déclencheurs :
           {% for d in w.declencheurs %}{{ d|libelle_phrase }}{% if not loop.last %} ; {% endif %}{% else %}aucun{% endfor %}</p>
