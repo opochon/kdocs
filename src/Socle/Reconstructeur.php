@@ -44,6 +44,9 @@ final class Reconstructeur
         // Réserver les numéros du fonds ET de la corbeille avant toute attribution automatique.
         $numerotes = $autres = [];
         foreach (['documents' => $this->racine, 'corbeille' => $this->racine . '/.corbeille'] as $zone => $racine) {
+            if (is_dir($racine)) {
+                $this->reprendreTemporaires($racine);
+            }
             foreach ($this->lireFonds($racine) as $relatif => $absolu) {
                 $numero = is_file($absolu) ? (Fichiers::lireMeta($absolu)['_ged_id'] ?? null) : null;
                 if (is_int($numero) && $numero > 0) {
@@ -113,6 +116,40 @@ final class Reconstructeur
         }
 
         return [$id, $posees];
+    }
+
+    /** Une copie interrompue peut être partielle. La conserver hors index sans deviner son document. */
+    private function reprendreTemporaires(string $dossier): void
+    {
+        foreach (scandir($dossier) ?: [] as $nom) {
+            $chemin = "$dossier/$nom";
+            if (is_link($chemin)) {
+                continue;
+            }
+            if (!Fichiers::estInterne($nom) && is_dir($chemin)) {
+                $this->reprendreTemporaires($chemin);
+                continue;
+            }
+            if (!preg_match('/^\.v-[a-f0-9]{24}\.tmp(?:\.ancien\.tmp)?$/D', $nom) || !is_file($chemin)) {
+                continue;
+            }
+            $verrou = @fopen("$dossier/.verrou-versions", 'c');
+            if (!$verrou || !flock($verrou, LOCK_EX | LOCK_NB)) {
+                throw new \RuntimeException("reconstruction : verrou de version indisponible dans $dossier");
+            }
+            try {
+                $abri = $chemin . '.recupere';
+                if (file_exists($abri) || is_link($abri)) {
+                    $abri .= '.' . bin2hex(random_bytes(12));
+                }
+                if (!@rename($chemin, $abri)) {
+                    throw new \RuntimeException("reconstruction : reprise impossible de $chemin");
+                }
+                error_log("reconstruction : temporaire orphelin conservé dans $abri");
+            } finally {
+                fclose($verrou);
+            }
+        }
     }
 
     /**

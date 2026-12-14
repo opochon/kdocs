@@ -99,6 +99,7 @@ final class Mutations
                         . ' VALUES (?, ?, ?, ?, ?)')
                         ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
                 } catch (\Throwable $erreur) {
+                    error_log("déplacement de $ancien : échec ($etape) : " . $erreur->getMessage());
                     throw new \RuntimeException("déplacement de $ancien : échec du traitement ($etape)", 0, $erreur);
                 }
             }

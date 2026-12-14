@@ -85,7 +85,15 @@ final class DepotFichiers implements Depot
         $cible = Fichiers::copierAvecMeta($cheminFichier, $this->cheminAbsolu($relatif), Fichiers::json($meta, true));
         $relatif = substr($cible, strlen($this->racine) + 1);
 
-        $id = $this->enregistrer($relatif, $meta);
+        try {
+            $id = $this->enregistrer($relatif, $meta);
+        } catch (\Throwable $e) {
+            // Hors du parcours de l'indexeur, dans le même dossier et avec son descriptif.
+            $abri = dirname($cible) . '/.depot-' . bin2hex(random_bytes(12)) . '.recupere';
+            error_log("dépôt : indexation impossible de $relatif, mise à l’abri vers $abri : " . explode("\n", $e->getMessage(), 2)[0]);
+            Fichiers::deplacerAvecAnnexes($cible, $abri);
+            throw $e;
+        }
         $meta = Fichiers::modifierMeta($cible, static function (array $meta) use ($id): array {
             $meta['_ged_id'] = $id;
             return $meta;
@@ -151,10 +159,16 @@ final class DepotFichiers implements Depot
             $meta = MultiFichiers::metaIndex($meta, $absolu);
         }
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
+        $parametres = [
+            ':id' => $idReconstruit, ':chemin' => $cheminRelatif, ':nom' => $nom,
+            ':empreinte' => Fichiers::empreinte($source), ':taille' => (int) filesize($source),
+            ':mime' => Fichiers::mime($source), ':meta' => Fichiers::json($meta),
+        ];
+        foreach ($valeurs as $i => $valeur) {
+            $parametres[':champ' . $i] = $valeur;
+        }
         $this->db->createCommand('INSERT INTO documents (id, chemin_relatif, nom, empreinte, taille, mime, meta, '
-            . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
-            [1 => $idReconstruit, $cheminRelatif, $nom, Fichiers::empreinte($source), (int) filesize($source),
-                Fichiers::mime($source), Fichiers::json($meta), ...$valeurs])->execute();
+            . implode(', ', $entetes) . ') VALUES (' . implode(', ', array_keys($parametres)) . ')', $parametres)->execute();
 
         $id = $idReconstruit ?? (int) $this->db->getLastInsertId();
         // Rattachement au dossier de droits (secteur Droits/Sécurité, lot R1) : sans lui, la garde
@@ -373,6 +387,7 @@ final class DepotFichiers implements Depot
             $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = :auteur, chemin_corbeille = :chemin WHERE id = :id',
                 [':auteur' => $auteur, ':chemin' => substr($destination, strlen($this->cheminCorbeille(''))), ':id' => $idDocument])->execute();
         } catch (\Throwable $e) {
+            error_log("corbeille : échec de l’indexation de $relatif : " . explode("\n", $e->getMessage(), 2)[0]);
             $origine = $this->cheminAbsolu($relatif);
             $retour = Fichiers::deplacerAvecAnnexes($destination, $origine);
             if ($retour !== $origine) {
@@ -569,6 +584,11 @@ final class DepotFichiers implements Depot
         // Les deux copies restent sur le même volume pour une publication et un retour atomiques.
         $temporaire = dirname($absolu) . '/.v-' . bin2hex(random_bytes(12)) . '.tmp';
         $sauvegarde = $temporaire . '.ancien.tmp';
+        // La reconstruction ne doit pas reprendre une copie encore en cours.
+        $verrou = @fopen(dirname($absolu) . '/.verrou-versions', 'c');
+        if (!$verrou || !flock($verrou, LOCK_SH)) {
+            throw new \RuntimeException("nouvelle version : verrou indisponible pour $absolu");
+        }
         $remplace = false;
         $this->pdo->beginTransaction();
         try {
@@ -593,11 +613,12 @@ final class DepotFichiers implements Depot
             $remplace = true;
             $empreinte = Fichiers::empreinte($absolu);
             $taille = (int) filesize($absolu);
-            $this->db->createCommand('UPDATE documents SET empreinte = ?, taille = ?, mime = ? WHERE id = ?',
-                [1 => $empreinte, $taille, Fichiers::mime($absolu), $idDocument])->execute();
+            $this->db->createCommand('UPDATE documents SET empreinte = :sha, taille = :taille, mime = :mime WHERE id = :id',
+                [':sha' => $empreinte, ':taille' => $taille, ':mime' => Fichiers::mime($absolu), ':id' => $idDocument])->execute();
             $numero = $this->archiverVersion($idDocument, $absolu, $empreinte, $taille, $auteur);
             $this->pdo->commit();
         } catch (\Throwable $erreur) {
+            error_log("nouvelle version : échec pour le document $idDocument : " . explode("\n", $erreur->getMessage(), 2)[0]);
             try {
                 if ($remplace && !@rename($sauvegarde, $absolu)) {
                     throw new \RuntimeException("nouvelle version : restauration impossible, copie conservée dans $sauvegarde", 0, $erreur);
@@ -614,6 +635,7 @@ final class DepotFichiers implements Depot
             throw $erreur;
         }
         @unlink($sauvegarde);
+        fclose($verrou);
         $this->demanderApercu($idDocument);
 
         return $numero;

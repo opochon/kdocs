@@ -71,6 +71,93 @@ final class ReglesCasseTest extends TestCase
         }
     }
 
+    #[TestWith(['dépôt'])]
+    #[TestWith(['déplacement'])]
+    #[TestWith(['version'])]
+    #[TestWith(['corbeille'])]
+    public function testD10_CoupureAvantIndexation(string $operation): void
+    {
+        $depot = new DepotFichiers($this->config);
+        $meta = ['titre' => 'Rapport', 'dossier' => 'Depot'];
+        $source = $this->pieceADeposer('rapport.txt', 'contenu initial');
+        $suite = $this->pieceADeposer('suite.txt', 'contenu suivant');
+        $id = $operation === 'dépôt' ? null : $depot->deposer($source, $meta);
+        $avant = \Ged\Socle\Export::generer($this->pdo);
+        $this->pdo->exec($id === null
+            ? "CREATE TRIGGER coupure BEFORE INSERT ON documents FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'coupure D10'"
+            : "CREATE TRIGGER coupure BEFORE UPDATE ON documents FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'coupure D10'");
+        $journal = "$this->racine/erreurs.log";
+        $ancien = ini_set('error_log', $journal);
+        try {
+            match ($operation) {
+                'dépôt' => $depot->deposer($source, $meta),
+                'déplacement' => (new \Ged\Explorateur\Mutations($this->config, null, true))->deplacer([$id], ''),
+                'version' => $depot->remplacerContenu($id, $suite, 'test'),
+                'corbeille' => $depot->miseALaCorbeille($id, 'test'),
+            };
+            self::fail('Coupure attendue');
+        } catch (\Exception $e) {
+            self::assertStringContainsString('coupure D10', (string) $e);
+        } finally {
+            ini_set('error_log', (string) $ancien);
+            $this->pdo->exec('DROP TRIGGER coupure');
+        }
+
+        self::assertStringEqualsFile($source, 'contenu initial');
+        self::assertStringEqualsFile($suite, 'contenu suivant');
+        for ($passage = 0; $passage < 2; $passage++) {
+            if ($passage === 1) {
+                (new \Ged\Socle\Reconstructeur($this->config))->reconstruire();
+            }
+            self::assertSame($avant, \Ged\Socle\Export::generer($this->pdo));
+            if ($id === null) {
+                $this->verifier();
+                self::assertFileDoesNotExist("$this->racine/fonds/Depot/Rapport.txt");
+                self::assertFileDoesNotExist("$this->racine/fonds/Depot/Rapport.txt.meta.json");
+            } else {
+                $this->verifier('contenu initial');
+                $versions = $this->versions('Depot/Rapport.txt');
+                self::assertCount(1, $versions);
+                self::assertStringEqualsFile("$this->racine/fonds/Depot/.versions/Rapport.txt/$versions[0]", 'contenu initial');
+            }
+        }
+        if ($id === null) {
+            $copies = glob("$this->racine/fonds/Depot/.depot-*.recupere") ?: [];
+            self::assertCount(1, $copies);
+            self::assertStringEqualsFile($copies[0], 'contenu initial');
+            self::assertSame('Rapport', $this->meta('Depot/' . basename($copies[0]))['titre']);
+        }
+        self::assertFileExists($journal);
+        self::assertStringNotContainsString('INSERT INTO documents', (string) file_get_contents($journal));
+        self::assertStringContainsString($operation, (string) file_get_contents($journal));
+        self::assertStringContainsString('coupure D10', (string) file_get_contents($journal));
+    }
+
+    public function testD10_ReconstructionConserveLeTemporaireOrphelinSansLePublier(): void
+    {
+        $tmp = "$this->racine/fonds/Depot/.v-0123456789abcdef01234567.tmp";
+        file_put_contents($tmp, 'contenu en attente');
+        file_put_contents("$tmp.ancien.tmp", 'ancienne version');
+        file_put_contents("$tmp.ancien.tmp.recupere", 'déjà récupéré');
+        $journal = "$this->racine/erreurs.log";
+        $ancien = ini_set('error_log', $journal);
+        try {
+            $reprise = new \Ged\Socle\Reconstructeur($this->config);
+            $reprise->reconstruire();
+            $reprise->reconstruire();
+        } finally {
+            ini_set('error_log', (string) $ancien);
+        }
+        $this->verifier();
+        self::assertStringEqualsFile("$tmp.recupere", 'contenu en attente');
+        self::assertFileExists($journal);
+        self::assertStringEqualsFile("$tmp.ancien.tmp.recupere", 'déjà récupéré');
+        $copies = glob("$tmp.ancien.tmp.recupere.*") ?: [];
+        self::assertCount(1, $copies);
+        self::assertStringEqualsFile($copies[0], 'ancienne version');
+        self::assertSame(1, substr_count((string) file_get_contents($journal), "$tmp.recupere"));
+    }
+
     public function testD9_Web(): void
     {
         $web = new Depot($this->config);
