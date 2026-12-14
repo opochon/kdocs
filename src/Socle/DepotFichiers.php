@@ -86,6 +86,11 @@ final class DepotFichiers implements Depot
         $relatif = substr($cible, strlen($this->racine) + 1);
 
         $id = $this->enregistrer($relatif, $meta);
+        $meta = Fichiers::modifierMeta($cible, static function (array $meta) use ($id): array {
+            $meta['_ged_id'] = $id;
+            return $meta;
+        });
+        $this->rapporterMeta($relatif, $meta);
         $auteur = self::auteurMeta($meta);
 
         // La version 1 est posée dès le dépôt : toute modification future aura une base de comparaison.
@@ -129,7 +134,7 @@ final class DepotFichiers implements Depot
      *
      * @param array<string, mixed> $meta
      */
-    public function enregistrer(string $cheminRelatif, array $meta, ?string $absolu = null): int
+    public function enregistrer(string $cheminRelatif, array $meta, ?string $absolu = null, ?int $idReconstruit = null): int
     {
         $absolu ??= $this->cheminAbsolu($cheminRelatif);
         // Objet MULTI-FICHIERS : l'index décrit le DOSSIER, mais l'empreinte, la taille et le type
@@ -146,12 +151,12 @@ final class DepotFichiers implements Depot
             $meta = MultiFichiers::metaIndex($meta, $absolu);
         }
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
-        $this->db->createCommand('INSERT INTO documents (chemin_relatif, nom, empreinte, taille, mime, meta, '
-            . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
-            [1 => $cheminRelatif, $nom, Fichiers::empreinte($source), (int) filesize($source),
+        $this->db->createCommand('INSERT INTO documents (id, chemin_relatif, nom, empreinte, taille, mime, meta, '
+            . implode(', ', $entetes) . ') VALUES (?, ?, ?, ?, ?, ?, ?, ' . rtrim(str_repeat('?, ', count($valeurs)), ', ') . ')',
+            [1 => $idReconstruit, $cheminRelatif, $nom, Fichiers::empreinte($source), (int) filesize($source),
                 Fichiers::mime($source), Fichiers::json($meta), ...$valeurs])->execute();
 
-        $id = (int) $this->db->getLastInsertId();
+        $id = $idReconstruit ?? (int) $this->db->getLastInsertId();
         // Rattachement au dossier de droits (secteur Droits/Sécurité, lot R1) : sans lui, la garde
         // refuse l'aperçu de TOUT document rangé. Le dossier est créé à la volée depuis le chemin.
         $this->rattacherDossierDeDroits($cheminRelatif);
@@ -364,8 +369,17 @@ final class DepotFichiers implements Depot
         $relatif = (string) $ligne['chemin_relatif'];
         $destination = Fichiers::deplacerAvecAnnexes($this->cheminAbsolu($relatif), $this->cheminCorbeille($relatif));
         Fichiers::cacher($this->racine . '/.corbeille');
-        $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = ?, chemin_corbeille = ? WHERE id = ?',
-            [1 => $auteur, substr($destination, strlen($this->cheminCorbeille(''))), $idDocument])->execute();
+        try {
+            $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = :auteur, chemin_corbeille = :chemin WHERE id = :id',
+                [':auteur' => $auteur, ':chemin' => substr($destination, strlen($this->cheminCorbeille(''))), ':id' => $idDocument])->execute();
+        } catch (\Throwable $e) {
+            $origine = $this->cheminAbsolu($relatif);
+            $retour = Fichiers::deplacerAvecAnnexes($destination, $origine);
+            if ($retour !== $origine) {
+                throw new \RuntimeException("corbeille : retour de $relatif sous le nom $retour", 0, $e);
+            }
+            throw $e;
+        }
     }
 
     /** Sort le document de la corbeille : retour à sa place dans le fonds, drapeau levé, contenu intact. */
@@ -804,6 +818,8 @@ final class DepotFichiers implements Depot
      */
     private function fusionner(array $actuel, array $nouvelles): array
     {
+        // Le numéro est attribué par la GED, jamais par une saisie ou un import.
+        unset($nouvelles['_ged_id']);
         $meta = $actuel;
         foreach (self::CLES_CONNUES as $cle) {
             if (array_key_exists($cle, $nouvelles)) {

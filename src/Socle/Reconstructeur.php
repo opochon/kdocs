@@ -41,22 +41,35 @@ final class Reconstructeur
                 . ' (ex. ' . $absents[0] . ') ; les retrouver ou forcer la reconstruction au prix de leurs lignes');
         }
 
+        // Réserver les numéros du fonds ET de la corbeille avant toute attribution automatique.
+        $numerotes = $autres = [];
+        foreach (['documents' => $this->racine, 'corbeille' => $this->racine . '/.corbeille'] as $zone => $racine) {
+            foreach ($this->lireFonds($racine) as $relatif => $absolu) {
+                $numero = is_file($absolu) ? (Fichiers::lireMeta($absolu)['_ged_id'] ?? null) : null;
+                if (is_int($numero) && $numero > 0) {
+                    if (isset($numerotes[$numero])) {
+                        throw new \RuntimeException("reconstruction : identifiant $numero en double pour $absolu");
+                    }
+                    $numerotes[$numero] = [$zone, $relatif, $absolu, $numero];
+                } else {
+                    $autres[] = [$zone, $relatif, $absolu, null];
+                }
+            }
+        }
+
         foreach (Schema::TABLES_INDEX as $table) {
             // $table vient de la constante Schema::TABLES_INDEX, jamais d'une saisie : identifiant, pas valeur.
             $this->db->createCommand("TRUNCATE TABLE $table")->execute();   // index uniquement : jamais comptes ni installation
         }
 
         $stats = ['documents' => 0, 'corbeille' => 0, 'versions' => 0];
-        foreach ($this->lireFonds($this->racine) as $relatif => $absolu) {
-            $stats['documents']++;
-            [$id, $versions] = $this->indexer($relatif, $absolu);
+        foreach (array_merge($numerotes, $autres) as [$zone, $relatif, $absolu, $numero]) {
+            $stats[$zone]++;
+            [$id, $versions] = $this->indexer($relatif, $absolu, $numero);
             $stats['versions'] += $versions;
-        }
-        foreach ($this->lireFonds($this->racine . '/.corbeille') as $relatif => $absolu) {
-            $stats['corbeille']++;
-            [$id, $versions] = $this->indexer($relatif, $absolu);
-            $stats['versions'] += $versions;
-            $this->db->createCommand('UPDATE documents SET supprime_le = NOW() WHERE id = ?', [1 => $id])->execute();
+            if ($zone === 'corbeille') {
+                $this->db->createCommand('UPDATE documents SET supprime_le = NOW() WHERE id = ?', [1 => $id])->execute();
+            }
         }
 
         return $stats;
@@ -68,7 +81,7 @@ final class Reconstructeur
      *
      * @return array{0:int, 1:int}
      */
-    private function indexer(string $relatif, string $absolu): array
+    private function indexer(string $relatif, string $absolu, ?int $numero): array
     {
         // Objet MULTI-FICHIERS : le document est le dossier, l'index porte la pièce principale, la
         // liste des pièces et la signature du dossier. Les versions vivent PAR PIÈCE dans
@@ -85,7 +98,7 @@ final class Reconstructeur
 
         $meta = is_file("$absolu.meta.json") ? (json_decode((string) file_get_contents("$absolu.meta.json"), true) ?: [])
             : Fichiers::metaMinimale(basename($relatif));
-        $id = $this->depot->enregistrer($relatif, $meta, $absolu);
+        $id = $this->depot->enregistrer($relatif, $meta, $absolu, $numero);
 
         $dossierVersions = dirname($absolu) . '/.versions/' . basename($relatif);
         $archives = glob($dossierVersions . '/v*_*') ?: [];

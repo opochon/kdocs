@@ -87,7 +87,10 @@ final class ReglesVersionsTest extends TestCase
             $this->explorateur->deplacer([$id], $dossier);
             $documents[$contenu] = $id;
         }
+        $externe = $fonds . 'Lot_A/Suite/hors-index.txt';
+        self::assertSame(6, file_put_contents($externe, 'manuel'));
         self::assertSame(2, $this->explorateur->supprimerDossier('Lot_A', 'test'));
+        self::assertStringEqualsFile($externe, 'manuel');
         foreach ($documents as $contenu => $id) {
             $ligne = $this->depot->fiche($id);
             self::assertNotNull($ligne);
@@ -142,5 +145,47 @@ final class ReglesVersionsTest extends TestCase
         self::assertStringEqualsFile($fichier, 'original');
         $this->depot->restaurerVersion($id, 2, 'test');
         self::assertStringEqualsFile($fichier, 'rapport revise');
+    }
+
+    public function testD6_RefusDuDeuxiemeDocumentConserveLeSousArbreEtLesFichiersHorsIndex(): void
+    {
+        $fonds = $this->racine . '/fonds/';
+        self::assertTrue(mkdir($fonds . 'Lot/Suite', 0775, true));
+        $externe = $fonds . 'Lot/Suite/manuel.txt';
+        self::assertSame(6, file_put_contents($externe, 'manuel'));
+        $ids = [];
+        foreach (['premier', 'milieu', 'dernier'] as $contenu) {
+            $id = $this->deposer($contenu);
+            $this->explorateur->deplacer([$id], $contenu === 'premier' ? 'Lot' : 'Lot/Suite');
+            $ids[$contenu] = $id;
+        }
+        $this->pdo->exec(<<<'SQL'
+            CREATE TRIGGER refus_corbeille BEFORE UPDATE ON documents FOR EACH ROW
+            BEGIN
+                IF NEW.supprime_le IS NOT NULL AND JSON_VALUE(OLD.meta, '$.reference') = 'milieu' THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refus au milieu';
+                END IF;
+            END
+            SQL);
+        try {
+            $this->explorateur->supprimerDossier('Lot', 'test');
+            self::fail('Le refus de la mise en corbeille doit être signalé');
+        } catch (\Exception $e) {
+            self::assertStringContainsString('refus au milieu', $e->getMessage());
+        }
+        self::assertStringEqualsFile($externe, 'manuel');
+        foreach ($ids as $contenu => $id) {
+            $ligne = $this->depot->fiche($id);
+            self::assertNotNull($ligne);
+            if ($contenu !== 'premier') {
+                self::assertNull($ligne['supprime_le']);
+            }
+            $chemin = $ligne['supprime_le'] === null ? $ligne['chemin_relatif'] : '.corbeille/' . $ligne['chemin_corbeille'];
+            self::assertStringEqualsFile($fonds . $chemin, $contenu);
+            self::assertSame($contenu, $this->meta($chemin)['reference']);
+            $archives = $this->versions($chemin);
+            self::assertCount(1, $archives);
+            self::assertStringEqualsFile(\Ged\Socle\Fichiers::dossierVersions($fonds . $chemin) . '/' . $archives[0], $contenu);
+        }
     }
 }
