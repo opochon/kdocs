@@ -3324,3 +3324,90 @@ main h1.kg-fs-24px { white-space: nowrap; }
   .kg-menu-contextuel__entree { min-height: var(--kg-touch); }
   .kg-arbre-selection__choix { min-height: var(--kg-touch); }
 }
+/* Éditeur visuel des règles et des workflows (schéma gauche → droite sur PC, vertical sur téléphone) */
+.kg-editeur-entete {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--kg-esp-3);
+  padding: var(--kg-esp-4) var(--kg-esp-5);
+  border-bottom: 1px solid var(--kg-border); background: var(--kg-surface);
+}
+.kg-editeur-barre {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--kg-esp-2);
+  padding: var(--kg-esp-3) var(--kg-esp-5);
+  background: var(--kg-surface-2); border-bottom: 1px solid var(--kg-border);
+}
+.kg-editeur-corps {
+  display: flex; flex-direction: column; gap: var(--kg-esp-4);
+  padding: var(--kg-esp-4) var(--kg-esp-5);
+}
+.kg-editeur-section {
+  display: flex; flex-direction: column; gap: var(--kg-esp-3);
+  background: var(--kg-surface); border: 1px solid var(--kg-border);
+  border-radius: var(--kg-r-md); padding: var(--kg-esp-4);
+}
+.kg-editeur-canevas { display: flex; flex-direction: column; gap: var(--kg-esp-3); }
+.kg-editeur-chaine {
+  display: flex; flex-direction: row; align-items: stretch; gap: var(--kg-esp-2);
+  overflow-x: auto; padding: var(--kg-esp-3);
+  border: 1px solid var(--kg-border); border-radius: var(--kg-r-md);
+  background: var(--kg-surface-2);
+}
+.kg-editeur-chaine--proposee {
+  border: 2px dashed var(--kg-warn); background: var(--kg-warn-soft-2);
+}
+.kg-editeur-chaine--veille { opacity: 0.72; }
+.kg-editeur-noeud {
+  flex: 0 0 auto; min-width: 210px; max-width: 270px;
+  display: flex; flex-direction: column; gap: var(--kg-esp-2);
+  padding: var(--kg-esp-3); background: var(--kg-surface);
+  border: 1px solid var(--kg-border-strong); border-top: 3px solid var(--kg-accent);
+  border-radius: var(--kg-r-sm);
+}
+.kg-editeur-noeud--declencheur { border-top-color: var(--kg-accent); }
+.kg-editeur-noeud--condition { border-top-color: var(--kg-purple); }
+.kg-editeur-noeud--action { border-top-color: var(--kg-success); }
+.kg-editeur-noeud--destination { border-top-color: var(--kg-teal); background: var(--kg-surface-3); }
+.kg-editeur-noeud--etat { border-top-color: var(--kg-orange); }
+.kg-editeur-noeud--actif { outline: 2px solid var(--kg-success); background: var(--kg-success-soft); }
+.kg-editeur-noeud-tete {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--kg-esp-2);
+  font-size: var(--kg-fs-sm); font-weight: 600; color: var(--kg-text-2);
+}
+.kg-editeur-noeud-titre { font-weight: 600; font-size: var(--kg-fs); color: var(--kg-text-strong); }
+.kg-editeur-noeud-actions {
+  display: flex; flex-wrap: wrap; gap: var(--kg-esp-1);
+  margin-top: auto; padding-top: var(--kg-esp-1);
+}
+.kg-editeur-champ {
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: var(--kg-fs-sm); color: var(--kg-text-2);
+}
+.kg-editeur-saisie {
+  width: 100%; box-sizing: border-box; padding: 4px 8px;
+  border: 1px solid var(--kg-border-strong); border-radius: var(--kg-r-sm);
+  background: var(--kg-surface); color: var(--kg-text);
+  font: inherit; font-size: var(--kg-fs-md);
+}
+.kg-editeur-fleche {
+  flex: 0 0 auto; align-self: center; width: 24px; height: 16px; color: var(--kg-text-3);
+}
+.kg-editeur-etats {
+  display: flex; flex-direction: row; align-items: stretch; gap: var(--kg-esp-2);
+  overflow-x: auto; padding: var(--kg-esp-2) 0;
+}
+.kg-editeur-transitions { display: flex; flex-direction: column; gap: var(--kg-esp-2); }
+.kg-editeur-transition {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--kg-esp-2);
+  padding: var(--kg-esp-2) var(--kg-esp-3);
+  border: 1px solid var(--kg-border); border-radius: var(--kg-r-sm);
+  background: var(--kg-surface-2);
+}
+.kg-editeur-statut { font-size: var(--kg-fs-md); color: var(--kg-text-2); }
+.kg-editeur-statut--ok { color: var(--kg-success); font-weight: 600; }
+.kg-editeur-statut--err { color: var(--kg-danger); font-weight: 600; }
+.kg-editeur--lecture-seule .kg-editeur-saisie { background: var(--kg-surface-3); color: var(--kg-text-2); }
+@media (max-width: 760px) {
+  .kg-editeur-entete, .kg-editeur-barre, .kg-editeur-corps { padding: var(--kg-esp-3); }
+  .kg-editeur-chaine, .kg-editeur-etats { flex-direction: column; overflow-x: visible; }
+  .kg-editeur-noeud { min-width: 0; max-width: none; width: 100%; box-sizing: border-box; }
+  .kg-editeur-fleche { transform: rotate(90deg); }
+}
