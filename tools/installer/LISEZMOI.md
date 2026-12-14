@@ -1,0 +1,183 @@
+# Installateur de production K-GED — Ubuntu Server 24.04 LTS
+
+`tools/installer/installer-ubuntu.sh` installe K-GED sur une VM Ubuntu Server 24.04 LTS pour une PME.
+Le script est **idempotent** et **relançable** : une seconde exécution ne recrée ni la base, ni le
+compte administrateur, ni les tâches planifiées, et ne réécrit pas un fichier dont le contenu n'a pas
+changé. Il s'arrête au **premier échec** avec un message nommé et journalise tout dans
+`/var/log/kged-install.log` (mode `0600`, **sans aucun mot de passe**).
+
+Le dossier fait foi : le fonds documentaire reste dans `/srv/kged/fonds`, lisible sans l'application,
+et la base MariaDB n'est qu'un index reconstructible.
+
+## 1. Prérequis
+
+- Ubuntu Server **24.04 LTS** (le script refuse toute autre version) ;
+- accès `root` (`sudo`) ;
+- accès réseau pendant l'installation : dépôts Ubuntu, PPA `ppa:ondrej/php` (PHP 8.4), Composer et
+  PyMuPDF ; MariaDB 10.11 et Apache 2.4 viennent des dépôts Ubuntu ;
+- un nom DNS ou une entrée `/etc/hosts` pour le domaine choisi (défaut : `kged.localhost`) ;
+- pour le SMB : un partage `//serveur/partage` joignable et un compte de service ;
+- pour l'annuaire : un serveur LDAP/AD joignable et un compte de service (facultatif).
+
+## 2. Commande et paramètres
+
+```bash
+sudo tools/installer/installer-ubuntu.sh [options]
+```
+
+| Paramètre | Défaut | Rôle |
+|---|---|---|
+| `--version=<version>` | `version` de `produit.json` | Nom du dossier déployé sous `/opt/kged/<version>`. |
+| `--source=<dossier>` | racine du dépôt du script | Code source à déployer (doit contenir `composer.json`, `public/`, `src/`…). |
+| `--domaine=<fqdn>` | `kged.localhost` | Nom public du serveur (vhost Apache, `APP_URL`, certificat local). |
+| `--base=<kged_xxxx>` | `kged_prod` | Base MariaDB, forme obligatoire `kged_<nom>` en minuscules/chiffres/`_`. |
+| `--admin=<courriel>` | `admin@<domaine>` | Compte administrateur initial (adresse de courriel obligatoire). |
+| `--motdepasse=<secret>` | aléatoire, affiché une fois | Mot de passe initial (ou variable `KGED_ADMIN_PASSWORD`). |
+| `--certificat=<fichier.pem>` | autorité locale générée | Certificat TLS fourni (chaîne PEM, peut contenir la clé). |
+| `--cle=<fichier.key>` | — | Clé privée TLS si elle n'est pas dans le fichier du certificat. |
+| `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé. |
+| `--smb-compte=<compte>` | — | Compte de service SMB. |
+| `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
+| `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER`). |
+| `--ad` | désactivé | Active l'annuaire Active Directory / LDAP. |
+| `--ad-serveur=ldaps://hote:636` | — | Serveur LDAP/LDAPS. |
+| `--ad-base-dn=DC=exemple,DC=lan` | — | Base DN de l'annuaire. |
+| `--ad-compte=svc-ged@exemple.lan` | — | Compte de service de l'annuaire. |
+| `--ad-secret=<secret>` | — | Secret du compte (ou variable `KGED_AD_SECRET`, préférable). |
+| `--ad-tls=ldaps\|starttls` | `ldaps` | Mode TLS de la connexion. |
+| `--ad-certificat=0\|1` | `1` | Vérification du certificat du serveur LDAP. |
+| `--ad-droits-max=0\|1` | `0` | Exige les droits maximaux du compte de service (contrôle `DroitsPartages`). |
+| `--ad-correspondance=AD=GED` | — | Correspondance groupe AD → groupe K-GED (répétable). |
+| `--help` | — | Affiche l'aide. |
+
+Exemple minimal (autorité TLS locale, base `kged_prod`, compte `admin@kged.localhost`) :
+
+```bash
+sudo tools/installer/installer-ubuntu.sh --domaine=kged.localhost --admin=admin@kged.localhost
+```
+
+Exemple avec certificat fourni, SMB et Active Directory :
+
+```bash
+sudo KGED_SMB_SECRET='…' KGED_AD_SECRET='…' tools/installer/installer-ubuntu.sh \
+  --domaine=ged.exemple.lan --admin=admin@exemple.lan \
+  --certificat=/etc/ssl/certs/ged-fullchain.pem --cle=/etc/ssl/private/ged.key \
+  --smb-partage=//nas01/ged-depot --smb-compte=svc-ged \
+  --ad --ad-serveur=ldaps://dc01.exemple.lan:636 --ad-base-dn=DC=exemple,DC=lan \
+  --ad-compte=svc-ged@exemple.lan --ad-correspondance=GG-GED-Comptabilite=Comptabilité
+```
+
+## 3. Ce que l'installateur fait
+
+1. **Paquets** : Apache 2, PHP 8.4 FPM et les extensions requises par `composer.json` et les secteurs
+   (`pdo_mysql`, `mbstring`, `xml`, `gd`, `intl`, `zip`, `curl`, `ldap`, `sodium`, `opcache`, `fileinfo`),
+   MariaDB 10.11, `poppler-utils`, `tesseract-ocr` + `fra`/`deu`, LibreOffice sans interface
+   (`libreoffice-core-nogui`, `writer-nogui`, `calc-nogui`, `impress-nogui`) pour l'aperçu Office,
+   `cifs-utils`, `wireguard-tools`, `cron`, Python 3 et les outils de construction.
+   PHP 8.4 est installé depuis `ppa:ondrej/php` (absent des dépôts Ubuntu 24.04).
+2. **Moteur PDF** : environnement Python `/opt/kged/venv` avec PyMuPDF, référencé par `CMD4_PYTHON`.
+3. **Composer** : `/opt/kged/composer.phar` (installateur officiel vérifié SHA-384), puis
+   `composer install --no-dev --optimize-autoloader` dans le dossier de version.
+4. **Base MariaDB** : base `kged_<nom>` (`utf8mb4_unicode_ci`) et utilisateur `kged` (connexions
+   `127.0.0.1` et `localhost`) avec un mot de passe aléatoire. Le mot de passe n'est jamais affiché ni
+   journalisé ; en cas de réexécution, le mot de passe existant est conservé.
+5. **Configuration d'instance** : `/etc/kged/instance.env`, mode **0600**, propriétaire `www-data`,
+   **hors du dossier public**. Il porte `DB_*`, les chemins `/srv/kged/…`, `SAUVEGARDE_*`, `CMD4_PYTHON`,
+   `TESSERACT_*`, `LIBREOFFICE_CHEMIN`, `ANNUAIRE_CLE`… Le code déployé y accède par `GED_ENV` (pool
+   PHP-FPM et tâches) et par un lien `.env` dans `/opt/kged/<version>/`, jamais dans `public/`.
+6. **Code versionné** : copie du code (sans `vendor`, `var`, `.env`, `.git`) dans `/opt/kged/<version>`,
+   puis lien atomique `/opt/kged/courant`. Les données ne sont jamais dans `/opt/kged`.
+7. **HTTPS** : vhost Apache `kged` (port 443, PHP-FPM pool `kged`) et redirection 301 http → https.
+   Si `--certificat` est fourni, il est installé sous `/etc/ssl/kged/serveur.crt` (clé en `0600`).
+   Sinon une **autorité locale** est générée sous `/etc/ssl/kged/autorite-locale.crt` (à installer sur
+   les postes pour supprimer l'avertissement de navigateur).
+8. **Données** : `/srv/kged/fonds` (fonds documentaire), `/srv/kged/sauvegardes` (archives), plus
+   `/srv/kged/{securite,instantanes,depot-separe,export-depot-fileserver,secours,travail,cache,mails}`.
+   Tous appartiennent à `www-data` (mode `0750`).
+9. **Sauvegarde nocturne** : `tools/sauvegarde.php --poser` est exécuté en tant que `www-data`, ce qui
+   pose la tâche cron vérifiée (réveil horaire, sauvegarde à 02:00 heure Europe/Zurich) dans le crontab
+   de `www-data`. La veille du dépôt fichier et les instantanés sont posés par l'installation/mise à
+   niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`).
+10. **SMB (facultatif)** : identifiants dans `/etc/kged/smb-credentials` (**0600**, `root:root`),
+    entrée idempotente dans `/etc/fstab` (sauvegarde initiale dans `/etc/fstab.kged-avant`), montage
+    immédiat et `INGESTION_DOSSIER=<point de montage>`. Le montage utilise `nofail,_netdev` et
+    `uid=www-data,gid=www-data`.
+11. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
+    (`Annuaire`, `Configuration`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
+    `tools/installer/configurer-ad.php`. Test de connexion réel avant enregistrement ; le secret n'est
+    jamais journalisé. Sans paramètres AD, aucun annuaire n'est activé.
+12. **Compte administrateur initial** : créé par `tools/installer.php` sur base neuve. Le mot de passe
+    est aléatoire (20 caractères hexadécimaux) s'il n'est pas fourni ; il est affiché **une seule fois**
+    sur la console et n'est jamais écrit dans le journal. Si une exécution précédente a posé le schéma
+    sans créer le compte, la relance le crée via `tools/installer/creer-admin.php` sans écraser de compte.
+13. **Contrôle final** :
+    - `GET https://<domaine>/sante` → HTTP 200, JSON `app=gedv2`, aucun niveau `indisponible` ;
+    - redirection `http://` → `https://` en 301/302/308 ;
+    - `/etc/kged/instance.env` en `0600` et absence de `.env` dans `public/` ;
+    - dépôt d'une pièce de test dans le fonds, relecture depuis le disque, puis mise à la **corbeille**
+      (aucune suppression : la pièce reste sous `.corbeille/`) via `tools/installer/controler.php piece` ;
+    - sauvegarde réelle (`tools/sauvegarde.php`), puis extraction et vérification SHA-256 du manifeste
+      par `tools/installer/controler.php sauvegarde <archive>` ;
+    - planification de sauvegarde posée, binaires `mariadb-dump`/`mariadb` présents, lignes cron
+      veille/sauvegarde/ingestion présentes ;
+    - récapitulatif final (URL, compte admin, chemins, base, TLS, annuaire, SMB).
+
+## 4. Mise à jour et retour arrière
+
+Une mise à jour se fait en lançant l'installateur du **nouveau code** (version différente lue dans
+`produit.json`, ou `--version=<nouvelle version>`) avec les mêmes paramètres principaux :
+
+```bash
+sudo tools/installer/installer-ubuntu.sh --domaine=… --base=… --admin=…
+```
+
+Déroulé :
+
+1. nouvelle copie dans `/opt/kged/<nouvelle-version>` + `composer install` ;
+2. bascule atomique de `/opt/kged/courant` vers la nouvelle version ;
+3. rechargement de PHP-FPM et d'Apache, puis contrôle `/sante` ;
+4. si `/sante` échoue : **retour immédiat** du lien `/opt/kged/courant` vers la version précédente,
+   rechargement et vérification que `/sante` répond à nouveau ; code de sortie non nul et cause nommée ;
+5. si `/sante` réussit : `tools/mettre-a-niveau.php` (migrations + droits RBAC, idempotent), puis
+   nouveau contrôle `/sante` (retour arrière du code si échec) ;
+6. les tâches planifiées sont reposées pour pointer sur le nouveau code.
+
+**Le retour arrière ne touche que le CODE** : la base, le fonds, les sauvegardes, les versions et le
+journal ne sont jamais restaurés ni supprimés par l'installateur. La version précédente reste sous
+`/opt/kged/<version>` (aucune suppression) et peut être remise en service.
+
+## 5. Désinstallation
+
+```bash
+sudo tools/installer/desinstaller.sh --confirmer
+```
+
+Retire les tâches cron K-GED de `www-data`, le site Apache `kged`, le pool PHP-FPM `kged`, arrête Apache
+et PHP-FPM, et supprime le code `/opt/kged`. **Ne touche jamais** à `/srv/kged` (fonds, sauvegardes,
+versions, instantanés, sécurité), **ni à la base MariaDB** (aucune table ni ligne supprimée), ni à
+`/etc/kged/instance.env` et `/etc/ssl/kged`, conservés pour permettre une réinstallation. Le script le
+dit explicitement dans sa sortie et dans `/var/log/kged-desinstallation.log`.
+
+## 6. Journal et diagnostic
+
+- `/var/log/kged-install.log` : journal horodaté de l'installateur (mode `0600`, lignes de mot de passe
+  masquées) ;
+- `/var/log/apache2/kged-error.log` et `kged-access.log` : journaux du vhost ;
+- `/var/log/kged-desinstallation.log` : journal de la désinstallation ;
+- `GED_ENV=/etc/kged/instance.env php /opt/kged/courant/tools/sauvegarde.php --etat` : état de la
+  planification et des binaires de sauvegarde ;
+- `GED_ENV=/etc/kged/instance.env php /opt/kged/courant/tools/tache.php veille --etat` : état de la veille.
+
+## 7. Test reproductible en conteneur
+
+`tools/installer/tester-ubuntu.sh` rejoue l'installation réelle dans un conteneur Podman
+`ubuntu:24.04` (sans systemd : les services sont démarrés par l'installateur via les scripts d'init) :
+
+```bash
+tools/installer/tester-ubuntu.sh
+```
+
+Le scénario vérifie : installation complète, seconde exécution (idempotence), mise à jour simulée avec
+`/sante` en échec puis retour arrière du lien vérifié et `/sante` rétabli, et désinstallation
+(`/srv/kged` et la base intacts). Le conteneur et les fichiers temporaires sont retirés à la fin
+(sauf `KGED_TEST_GARDER=1`).
