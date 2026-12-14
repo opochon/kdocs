@@ -197,8 +197,13 @@ test('Documents sur téléphone : dossiers, actions et filtres repliables', asyn
   await page.goto('/documents');
   for (const [bouton, cible] of [['arbre-mobile', 'volet-arbre'], ['actions-mobile', 'commandes-bibliotheque'], ['documents-filtrer', 'documents-filtres']]) {
     await expect(page.getByTestId(cible)).toBeHidden();
+    const position = await page.locator('main').boundingBox();
     await page.getByTestId(bouton).click();
     await expect(page.getByTestId(cible)).toBeVisible();
+    if (bouton === 'arbre-mobile') {
+      await expect(page.getByTestId(cible)).toHaveCSS('position', 'fixed');
+      expect(await page.locator('main').boundingBox()).toEqual(position);
+    }
     await page.getByTestId(bouton).click();
     await expect(page.getByTestId(cible)).toBeHidden();
   }

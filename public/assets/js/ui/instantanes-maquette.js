@@ -15,7 +15,7 @@
   document.documentElement.dataset.maquetteInstantanes = 'reel';
 
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
-  document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
+  document.querySelectorAll('nav.rail a > span:last-child').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
   // Onglets réels : chaque bouton porte SON URL (calculée par le service, filtres conservés).
   const onglets = $$('[role="tablist"] button');

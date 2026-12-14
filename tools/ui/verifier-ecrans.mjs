@@ -213,11 +213,7 @@ export function signatureCadre() {
     const original = document.querySelector(selecteur);
     if (!original) return null;
     const copie = original.cloneNode(true);
-    // Le menu COMMUN est le même partout ; une rubrique qu'UN écran ajoute sous le menu (la
-    // « Bibliothèque » de Documents, lot v4-documents-fluent) n'appartient pas au cadre commun et
-    // n'est donc pas comparée. On la retire de la copie mesurée, jamais du DOM affiché.
     if (selecteur.includes('nav.rail')) {
-      copie.querySelectorAll('[data-rail-biblio], [data-poignee], .rail-biblio').forEach((n) => n.remove());
       // Le groupe Administration est ouvert sur les écrans d'administration et replié ailleurs :
       // cet état de navigation ne change pas le cadre, on le normalise dans la copie mesurée.
       copie.querySelectorAll('details.kg-rail__admin').forEach((n) => n.removeAttribute('open'));
@@ -231,10 +227,7 @@ export function signatureCadre() {
     // Les styles du menu actif diffèrent légitimement ; la géométrie/typo des éléments reste commune.
     // L'en-tête, lui, ne connaît aucune variante par écran, couleurs comprises.
     if (selecteur === 'header.top') proprietes.push('color', 'backgroundColor', 'borderColor');
-    // Même périmètre pour la géométrie : la rubrique propre à un écran n'est pas mesurée, sinon
-    // Documents (seul écran qui pose sa « Bibliothèque » sous le menu) ferait échouer R10.
-    const mesures = [...original.querySelectorAll('*')]
-      .filter((n) => !(selecteur.includes('nav.rail') && n.closest('[data-rail-biblio], .rail-biblio, [data-poignee]')));
+    const mesures = original.querySelectorAll('*');
     // Pour la même raison, les styles calculés se lisent avec le groupe Administration ouvert
     // partout, puis l'état réel de la page est restauré (aucun rendu ne survient entre-temps).
     const detailsAdmin = selecteur.includes('nav.rail') ? original.querySelector('details.kg-rail__admin') : null;

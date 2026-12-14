@@ -174,55 +174,6 @@
     }
   });
 
-  // ---------------------------------------------------------------- menu de gauche
-  // Lot v5-socle-bascule : le rail commun (composants/Rail.twig) porte déjà son
-  // data-testid, son aria-current et l'arbre ; il ne faut ni le réordonner ni
-  // retirer son premier <div> (ce serait l'arbre). L'ancien traitement ne
-  // s'applique donc qu'à un rail de page qui n'est pas encore le composant.
-  const nav = racine.querySelector('nav[aria-label="Menu principal"]');
-  if (nav && !nav.classList.contains('rail')) {
-    nav.classList.add('rail');
-    nav.setAttribute('data-testid', 'menu');
-    const groupe = nav.querySelector(':scope > div');
-    const liens = [...nav.querySelectorAll('a')];
-    const testids = {
-      '/tableau-de-bord': 'menu-tableau-de-bord', '/a-traiter': 'menu-a-traiter',
-      '/documents': 'menu-explorateur', '/recherche': 'menu-recherche',
-      '/partages-avec-moi': 'menu-partages', '/favoris': 'menu-favoris',
-      '/workflows': 'menu-workflows', '/corbeille': 'menu-corbeille',
-      '/metadonnees': 'menu-metadonnees',
-    };
-    for (const lien of liens) {
-      const href = lien.getAttribute('href') || '';
-      const testid = testids[href] || (href.includes('metadonnees') ? 'menu-administration' : '');
-      if (testid) lien.setAttribute('data-testid', testid);
-      if (href === '/documents') lien.setAttribute('aria-current', 'page');
-      else lien.removeAttribute('aria-current');
-    }
-    if (groupe) {
-      // Le parcours du cadre lit les entrées comme enfants directs du rail ; elles restent
-      // EN TÊTE du rail (la bibliothèque vient dessous), dans l'ordre de la maquette.
-      const enteteMenu = document.createDocumentFragment();
-      for (const lien of liens) enteteMenu.appendChild(lien);
-      groupe.remove();
-      nav.prepend(enteteMenu);
-    }
-    const administration = liens.find((lien) => (lien.textContent || '').includes('Administration'));
-    if (administration) administration.setAttribute('data-testid', 'menu-administration');
-    const plus = nav.querySelector('button[aria-label="Nouveau dossier"]');
-    if (plus) {
-      plus.setAttribute('data-testid', 'arbre-nouveau-dossier');
-      plus.setAttribute('data-action', 'arbre-nouveau-dossier');
-    }
-  }
-
-  const plusDossier = nav ? nav.querySelector('button[aria-label="Nouveau dossier"]') : null;
-  if (plusDossier) {
-    plusDossier.setAttribute('data-testid', 'arbre-nouveau-dossier');
-    plusDossier.setAttribute('data-action', 'arbre-nouveau-dossier');
-    // Le geste est porté par la délégation unique posée plus haut (dialogue réel).
-  }
-
   // ---------------------------------------------------------------- menu contextuel GED
   // Un clic droit sur un dossier ou un document ouvre le menu de la GED, jamais celui du
   // navigateur. Les entrées visent les routes réelles ; aucune action n'est un bouton mort.
@@ -1339,6 +1290,25 @@
   const voletDossiers = racine.querySelector('[data-rail-biblio]');
   const priseDossiers = poignees[0];
   if (voletDossiers && priseDossiers) {
+    const bascule = racine.querySelector('.kg-bascule-arbre');
+    const mobile = window.matchMedia('(max-width: 900px)');
+    const afficher = (ouvert) => {
+      bascule.setAttribute('aria-expanded', String(ouvert));
+      bascule.textContent = ouvert && !mobile.matches ? '«' : 'Dossiers';
+      bascule.title = ouvert ? 'Replier la bibliothèque' : 'Afficher la bibliothèque';
+      bascule.setAttribute('aria-label', mobile.matches ? 'Dossiers' : bascule.title);
+    };
+    const adapter = () => afficher(!mobile.matches);
+    adapter();
+    mobile.addEventListener('change', adapter);
+    bascule.addEventListener('click', () => afficher(bascule.getAttribute('aria-expanded') !== 'true'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobile.matches && bascule.getAttribute('aria-expanded') === 'true'
+          && !document.querySelector('dialog[open]')) {
+        afficher(false);
+        bascule.focus();
+      }
+    });
     priseDossiers.setAttribute('data-testid', 'poignee-arbre');
     priseDossiers.setAttribute('role', 'separator');
     priseDossiers.setAttribute('aria-orientation', 'vertical');

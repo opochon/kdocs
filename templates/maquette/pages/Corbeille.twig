@@ -3,9 +3,7 @@
 <div class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px" data-liste-volet data-volet-au-clic data-testid="ecran-corbeille">
 {% include 'composants/Entete.twig' with _inc[0] only %}
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
-{% include 'composants/Rail.twig' with _inc[1]|merge({
-  haut: _inc[1].haut|map(entree => entree.badge is defined and entree.badge == '0' ? entree|merge({badge: ''}) : entree)
-}) only %}
+{% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-16px-20px-10px kg-border-b-1px-solid-var-kg-border"><h1 class="kg-m-0 kg-fs-24px kg-fw-600">Corbeille</h1><div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-4px">
 {% set proteges = items|default([])|filter(piece => piece.gel)|length %}

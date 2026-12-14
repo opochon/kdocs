@@ -9,7 +9,7 @@
   document.documentElement.dataset.maquetteSources = 'reel';
 
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
-  document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
+  document.querySelectorAll('nav.rail a > span:last-child').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
   const panneau = (id) => document.getElementById(id);
   $$('[data-toggle-panneau]').forEach((bouton) => {

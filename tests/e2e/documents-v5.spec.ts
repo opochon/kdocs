@@ -170,7 +170,10 @@ test('Documents — le volet Bibliothèque est propre à l’écran, visible à 
   const volet = page.getByTestId('volet-arbre');
   await expect(volet).toBeVisible();
   const boite = (await volet.boundingBox())!;
-  // Dans la colonne latérale, sous le rail (référence validée), et non repoussé en bas de page.
+  const menu = (await rail.boundingBox())!;
+  expect(boite.x).toBeGreaterThanOrEqual(menu.x + menu.width);
+  expect(boite.y).toBeCloseTo(menu.y, 0);
+  expect(boite.x + boite.width).toBeLessThanOrEqual((await page.locator('main').boundingBox())!.x);
   expect(boite.y, 'le volet est visible dans la moitié haute').toBeLessThan(480);
   expect(boite.height, 'le volet occupe la hauteur de la zone de contenu').toBeGreaterThan(300);
 
@@ -201,6 +204,12 @@ test('Documents — le volet Bibliothèque est propre à l’écran, visible à 
   await prise.focus();
   await page.keyboard.press('ArrowRight');
   const apres = (await page.getByTestId('volet-arbre').boundingBox())!.width;
+  const bascule = page.getByTestId('arbre-mobile');
+  await bascule.click();
+  await expect(volet).toBeHidden();
+  await expect(prise).toBeHidden();
+  await bascule.click();
+  expect((await volet.boundingBox())!.width).toBe(apres);
   expect(apres, 'la flèche droite élargit le volet').toBeGreaterThan(avant + 10);
   expect((await rail.boundingBox())!.width, 'le rail commun ne bouge pas').toBeCloseTo(largeurRail, 0);
 });

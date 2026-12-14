@@ -15,7 +15,7 @@
   document.documentElement.dataset.maquetteReglages = 'reel';
 
   // Cadre commun : les compteurs du rail sont neutralisés par le vérificateur R10.
-  document.querySelectorAll('nav.rail a span').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
+  document.querySelectorAll('nav.rail a > span:last-child').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
   // Lot v5-e2e-admin : la maquette montre les réglages principaux ; les fonctions
   // complètes (affichage, profil, notifications, sécurité, absence, permissions,
