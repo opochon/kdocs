@@ -32,15 +32,42 @@ final class Reception
         }
 
         $resultats = [];
-        foreach ($fichiers as $fichier) {
-            $resultats[] = $this->deposerUn($fichier, $racine);
+        // Sérialiser le contrôle et le choix du nom entre deux envois web.
+        $verrou = @fopen($racine . '/.reception.lock', 'c');
+        if ($verrou === false) {
+            throw new \RuntimeException('dépôt surveillé : verrou de réception inaccessible');
+        }
+        try {
+            if (!flock($verrou, LOCK_EX)) {
+                throw new \RuntimeException('dépôt surveillé : verrouillage de la réception impossible');
+            }
+            $parTaille = [];
+            foreach (Arborescence::parcourir($racine) as $info) {
+                if (!is_link($info['absolu'])) {
+                    $parTaille[$info['taille']][] = $info['absolu'];
+                }
+            }
+            foreach ($fichiers as $fichier) {
+                $resultat = $this->deposerUn($fichier, $racine, $parTaille);
+                if ($resultat['ok']) {
+                    $parTaille[$resultat['taille']][] = $racine . '/' . $resultat['nom'];
+                } else {
+                    error_log('[dépôt surveillé] refus : ' . $resultat['cause']);
+                }
+                $resultats[] = $resultat;
+            }
+        } finally {
+            fclose($verrou);
         }
 
         return $resultats;
     }
 
-    /** @return array{nom:string, taille:int, ok:bool, cause:?string} */
-    private function deposerUn(UploadedFileInterface $fichier, string $racine): array
+    /**
+     * @param array<int, list<string>> $parTaille
+     * @return array{nom:string, taille:int, ok:bool, cause:?string}
+     */
+    private function deposerUn(UploadedFileInterface $fichier, string $racine, array $parTaille): array
     {
         $nom = self::nomSur((string) $fichier->getClientFilename());
         $taille = (int) ($fichier->getSize() ?? 0);
@@ -62,6 +89,32 @@ final class Reception
             return ['nom' => $nom, 'taille' => $taille, 'ok' => false, 'cause' => 'destination impossible'];
         }
         try {
+            $flux = $fichier->getStream();
+            $flux->rewind();
+            $hash = hash_init('sha256');
+            $taille = 0;
+            while (true) {
+                $bloc = $flux->read(65536);
+                if ($bloc === '') {
+                    if (!$flux->eof()) {
+                        throw new \RuntimeException('lecture interrompue');
+                    }
+                    break;
+                }
+                $taille += strlen($bloc);
+                if ($taille > self::TAILLE_MAX) {
+                    throw new \RuntimeException('taille excessive');
+                }
+                hash_update($hash, $bloc);
+            }
+            $flux->rewind();
+            $empreinte = hash_final($hash);
+            foreach ($parTaille[$taille] ?? [] as $existant) {
+                if (Arborescence::empreinte($existant) === $empreinte) {
+                    return ['nom' => $nom, 'taille' => $taille, 'ok' => false,
+                        'cause' => 'doublon : contenu déjà présent dans le dépôt'];
+                }
+            }
             $fichier->moveTo($destination);
         } catch (\Throwable $e) {
             return ['nom' => $nom, 'taille' => $taille, 'ok' => false, 'cause' => 'écriture impossible : ' . $e->getMessage()];
@@ -93,7 +146,7 @@ final class Reception
         $extension = isset($info['extension']) && $info['extension'] !== '' ? '.' . $info['extension'] : '';
         for ($i = 1; $i <= 999; ++$i) {
             $candidat = $racine . '/' . ($i === 1 ? $base . $extension : $base . ' (' . $i . ')' . $extension);
-            if (!file_exists($candidat)) {
+            if (!file_exists($candidat) && !is_link($candidat)) {
                 return $candidat;
             }
         }

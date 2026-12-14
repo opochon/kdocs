@@ -10,7 +10,9 @@ use Ged\Config;
 use Ged\Contrats\Classeur;
 use Ged\Contrats\Depot;
 use Ged\Ingestion\Ocr\Chaine;
+use Ged\Socle\DepotFichiers;
 use Ged\Socle\Emetteurs;
+use Ged\Socle\Fichiers;
 
 /**
  * Un « tic » d'ingestion : relever les sources, découper les lots reçus, classer et ranger les pièces prêtes.
@@ -53,7 +55,12 @@ final class Pilote
                     $compte['recus']++;
                 } else {
                     // Déjà reçu : on garde le fichier de côté (jamais supprimé), on ne le traite pas deux fois.
-                    $this->mettreDeCote($entree->chemin, 'doublons');
+                    if (!$this->mettreDeCote($entree->chemin, 'doublons')) {
+                        $message = 'Ingestion : doublon non mis de côté, fichier conservé dans ' . $entree->chemin;
+                        error_log($message);
+                        $compte['alertes'][] = $message;
+                        $compte['erreurs']++;
+                    }
                     $compte['doublons']++;
                 }
             }
@@ -428,6 +435,21 @@ final class Pilote
     /** @param array<string, mixed> $piece */
     private function ranger(array $piece): void
     {
+        // Un dépôt direct ne passe pas par ingestion_travaux. Vérifier aussi le fonds
+        // avant le rangement, y compris lors d'une reprise après écriture de la fiche.
+        if ($this->depot instanceof DepotFichiers) {
+            $empreinte = Fichiers::empreinte((string) $piece['chemin']);
+            $document = $this->travaux->documentActif($empreinte);
+            if ($document !== null) {
+                $original = $this->depot->cheminAbsolu($document['chemin_relatif']);
+                if (is_file($original) && Fichiers::empreinte($original) === $empreinte) {
+                    $this->travaux->passer((int) $piece['id'], 'range', (int) $document['id']);
+                    $this->travaux->clore((int) $piece['parent_id']);
+                    return;
+                }
+            }
+        }
+
         $analyse = json_decode((string) $piece['analyse'], true) ?: [];
         $texte = (string) ($analyse['texte'] ?? '');
         unset($analyse['texte']);
@@ -586,13 +608,15 @@ final class Pilote
         }
     }
 
-    private function mettreDeCote(string $chemin, string $sousDossier): void
+    private function mettreDeCote(string $chemin, string $sousDossier): bool
     {
         $cible = $this->zoneTravail . '/' . $sousDossier;
-        if (!is_dir($cible)) {
-            mkdir($cible, 0775, true);
+        if (!is_dir($cible) && !@mkdir($cible, 0775, true) && !is_dir($cible)) {
+            return false;
         }
-        @rename($chemin, $cible . '/' . basename($chemin));
+        $destination = $cible . '/' . basename($chemin);
+
+        return !file_exists($destination) && !is_link($destination) && @rename($chemin, $destination);
     }
 
     /**

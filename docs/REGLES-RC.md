@@ -16,6 +16,7 @@ Emplacement des tests : `tests/php/Regles/` (PHPUnit, base gedv2_test) et `tests
 - **D6 Dossier supprimé** : supprimer un dossier envoie ses documents en corbeille, aucun fichier n'est effacé.
 - **D7 Le dossier fait foi** : vider l'index puis le reconstruire depuis le disque retrouve tous les documents et leurs métadonnées.
 - **D8 Sauvegarde** : une sauvegarde complète restaurée sur une installation neuve rend les mêmes documents (empreintes identiques) et les mêmes droits.
+- **D9 Réimport** : sur le web, dans le dépôt surveillé et par API, une même empreinte donne un refus nommé ou un rattachement explicite. Un homonyme de contenu différent garde l’original intact (nom distinct ou version).
 
 ## R — Personne ne voit ce qu'il n'a pas le droit de voir
 - **R1 Étanchéité** : un compte sans droit sur un document ne le voit nulle part : liste, arbre, fiche, aperçu, miniature, téléchargement, recherche (titre ET extrait), « Partagés avec moi », accueil, journaux.

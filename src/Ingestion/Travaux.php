@@ -63,6 +63,17 @@ final class Travaux
         return null;
     }
 
+    /** @return array{id:int, chemin_relatif:string}|null */
+    public function documentActif(string $empreinte): ?array
+    {
+        $requete = $this->pdo->prepare('SELECT id, chemin_relatif FROM documents
+            WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+        $requete->execute([$empreinte]);
+        $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+
+        return $ligne === false ? null : $ligne;
+    }
+
     public function passer(int $id, string $etat, ?int $documentId = null): void
     {
         $this->db->createCommand('UPDATE ingestion_travaux SET etat = ?, document_id = COALESCE(?, document_id), reserve_jusqua = NULL, erreur = NULL WHERE id = ?',
