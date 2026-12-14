@@ -3,6 +3,7 @@
  * cdn.sheetjs.com, Apache-2.0), vendue localement. Un onglet par feuille ; le HTML produit par
  * `sheet_to_html` est ASSAINI avant insertion (aucun script, aucun gestionnaire d'événement).
  */
+import { paginationVolet } from './pagination.js';
 import { briqueGlobale } from './chargeur.js';
 import { el, vider } from '../explorateur/utils.js';
 
@@ -48,11 +49,12 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
       type: 'button', class: 'nav-link btn btn-sm btn-outline-secondary',
       'data-testid': `apercu-feuille-${index}`, text: nom,
     });
-    bouton.addEventListener('click', () => montrer(nom));
+    bouton.addEventListener('click', () => aller ? aller(index) : montrer(nom));
     boutons.push(bouton);
     onglets.append(el('li', { class: 'nav-item' }, bouton));
   });
-  montrer(feuilles[0]);
+  const aller = paginationVolet(conteneur, feuilles.length, (index) => montrer(feuilles[index]), signal);
+  if (!aller) montrer(feuilles[0]);
 
   return () => {
     onglets.remove();

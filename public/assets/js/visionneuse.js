@@ -140,14 +140,15 @@ class Visionneuse {
 
   ecouterOutils() {
     const trouver = (sel) => this.racine.querySelector(sel) || this.portee.querySelector(sel);
-    this.paginationFiche = this.portee.querySelector('[data-pagination-fiche]');
-    if (this.paginationFiche && this.categorie === 'pdf') {
-      this.precedente = this.paginationFiche.querySelector('[data-action="page-precedente"]');
-      this.suivante = this.paginationFiche.querySelector('[data-action="page-suivante"]');
+    this.paginationVolet = this.racine.closest('[data-details-panneau]')?.querySelector('[data-pagination-volet]');
+    this.pagination = this.paginationVolet || this.portee.querySelector('[data-pagination-fiche]');
+    if (this.pagination && this.categorie === 'pdf') {
+      this.precedente = this.pagination.querySelector('[data-action="page-precedente"]');
+      this.suivante = this.pagination.querySelector('[data-action="page-suivante"]');
       this.precedente.addEventListener('click', () => this.allerPage(this.pageCourante - 1));
       this.suivante.addEventListener('click', () => this.allerPage(this.pageCourante + 1));
     }
-    if (this.categorie === 'pdf' && (this.paginationFiche || this.racine.closest('.kg-recherche-apercu'))) {
+    if (this.categorie === 'pdf' && (this.pagination || this.racine.closest('.kg-recherche-apercu'))) {
       // Onglet masqué au premier rendu ou volet de recherche redimensionné.
       let largeur = this.zone.clientWidth;
       new ResizeObserver(() => {
@@ -248,6 +249,7 @@ class Visionneuse {
         this.tourner();
       }
     });
+    if (this.paginationVolet) return;
     // Le défilement à la souris tient l'indicateur de page à jour.
     this.zone.addEventListener('scroll', () => {
       const feuilles = [...this.zone.querySelectorAll('[data-page]')];
@@ -271,6 +273,8 @@ class Visionneuse {
   async chargerPdf() {
     const pdfjs = await chargerPdfJs();
     this.documentPdf = await pdfjs.getDocument({ url: this.src }).promise;
+    // L’aiguilleur peut avoir remplacé cette visionneuse par un rendu bureautique.
+    if (this.paginationVolet && !this.racine.isConnected) return;
     this.pages = this.documentPdf.numPages;
     this.majIndicateurPage();
     this.chaineRendu = this.chaineRendu.then(() => this.dessinerPdf());
@@ -278,9 +282,29 @@ class Visionneuse {
 
   async dessinerPdf() {
     this.zone.replaceChildren();
+    if (this.paginationVolet) {
+      this.zone.scrollTop = 0;
+      await this.ajouterPage(this.pageCourante);
+      return;
+    }
     this.pagesRendues = 0;
     await this.rendreTranche();
     if (this.pagesRendues === 0) this.majIndicateurPage();
+  }
+
+  async ajouterPage(numero) {
+    const feuille = document.createElement('section');
+    feuille.className = 'visionneuse-feuille';
+    feuille.dataset.page = String(numero);
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('data-testid', `visionneuse-canvas-${numero}`);
+    canvas.setAttribute('aria-label', `Page ${numero} sur ${this.pages}`);
+    feuille.appendChild(canvas);
+    this.zone.appendChild(feuille);
+    await this.dessinerPage(numero, canvas);
+    canvas.dataset.rendu = '1';
+    if (numero === 1) this.majIndicateurPage();
+    if (numero === 1) this.marquerPremierRendu();
   }
 
   /**
@@ -293,18 +317,7 @@ class Visionneuse {
     try {
       const fin = Math.min(this.pages, this.pagesRendues + this.tranche);
       for (let numero = this.pagesRendues + 1; numero <= fin; numero++) {
-        const feuille = document.createElement('section');
-        feuille.className = 'visionneuse-feuille';
-        feuille.dataset.page = String(numero);
-        const canvas = document.createElement('canvas');
-        canvas.setAttribute('data-testid', `visionneuse-canvas-${numero}`);
-        canvas.setAttribute('aria-label', `Page ${numero} sur ${this.pages}`);
-        feuille.appendChild(canvas);
-        this.zone.appendChild(feuille);
-        await this.dessinerPage(numero, canvas);
-        canvas.dataset.rendu = '1';
-        if (numero === 1) this.majIndicateurPage();
-        if (numero === 1) this.marquerPremierRendu();
+        await this.ajouterPage(numero);
       }
       this.pagesRendues = fin;
     } finally {
@@ -385,6 +398,14 @@ class Visionneuse {
 
   async allerPage(numero) {
     const cible = Math.min(this.pages, Math.max(1, numero));
+    if (this.paginationVolet) {
+      if (!this.racine.isConnected || !this.documentPdf || cible === this.pageCourante) return;
+      this.pageCourante = cible;
+      this.majIndicateurPage();
+      this.chaineRendu = this.chaineRendu.then(() => this.dessinerPdf())
+        .catch(() => this.afficherErreur('Lecture de la page impossible'));
+      return this.chaineRendu;
+    }
     await this.rendreJusqua(cible);
     this.pageCourante = cible;
     this.majIndicateurPage();
@@ -459,9 +480,10 @@ class Visionneuse {
   }
 
   majIndicateurPage() {
-    if (this.paginationFiche && this.documentPdf) {
-      this.paginationFiche.hidden = false;
-      this.paginationFiche.querySelector('[data-pages]').textContent = `${this.pageCourante} / ${this.pages}`;
+    if (this.pagination && this.documentPdf) {
+      this.pagination.hidden = false;
+      const compteur = `${this.pageCourante} / ${this.pages}`;
+      this.pagination.querySelector('[data-pages]').textContent = this.paginationVolet ? 'Page ' + compteur : compteur;
       this.precedente.disabled = this.pageCourante <= 1;
       this.suivante.disabled = this.pageCourante >= this.pages;
     }

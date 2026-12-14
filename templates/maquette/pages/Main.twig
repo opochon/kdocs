@@ -98,10 +98,15 @@
 </div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-14px-16px kg-d-flex kg-dir-column kg-gap-14px" data-details-panneau data-testid="panneau-{{ tabApercu ? 'apercu' : (tabProps ? 'proprietes' : (tabAcces ? 'acces' : 'versions')) }}">
 {% if tabApercu %}
-<div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-bg-var-kg-surface-2 kg-p-16px kg-d-flex kg-justify-center" data-details-apercu>
+<div class="kg-pagination-apercu" data-pagination-volet hidden>
+  <button type="button" class="k-btn" data-action="page-precedente" aria-label="Page précédente" disabled>‹</button>
+  <span data-pages data-testid="apercu-pdf-page" aria-live="polite">Page 1 / 1</span>
+  <button type="button" class="k-btn" data-action="page-suivante" aria-label="Page suivante" disabled>›</button>
+  <button type="button" class="k-btn" data-testid="apercu-plein-ecran" title="Ouvrir en plein écran">Ouvrir</button>
+</div>
+<div class="kg-d-flex kg-justify-center" data-details-apercu data-rendu-fin>
 {{ composant('Piece', _inc[3]|merge({'kind': cur.kind, 'emetteur': cur.emetteur, 'num': cur.num, 'date': cur.date, 'montant': cur.montant, 'coul': cur.coul, 'echelle': detEch,
-  'testid': 'apercu-pdf', 'page_testid': 'apercu-pdf-page', 'focusable': true})) }}</div>
-<div class="kg-d-flex kg-gap-8px"><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.ouvrir-en-plein-ecran'].testid|default('ouvrir-en-plein-ecran') }}">Ouvrir en plein écran</button><button class="k-btn kg-border-c-var-kg-border-strong"  data-testid="{{ gestes['main.page-1-2'].testid|default('page-1-2') }}">Page 1 / 2</button></div>
+  'testid': 'apercu-pdf', 'apercu_barre': false, 'focusable': true})) }}</div>
 {% endif %}
 {% if tabProps %}
 {% for p in props %}

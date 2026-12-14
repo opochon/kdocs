@@ -372,6 +372,26 @@ test('documents : la recherche filtre la liste côté serveur', async ({ page })
   await expect(page.getByTestId('explorateur-vide')).toHaveText('Aucun document ne correspond à cette recherche.');
 });
 
+test('Documents affiche une seule page du PDF dans le volet et la remplace à la navigation', async ({ page }) => {
+  await ouvrirListe(page);
+  await page.getByTestId('explorateur-document-204').click();
+  const volet = page.getByTestId('panneau-apercu');
+  await expect(volet.getByTestId('visionneuse-canvas-1')).toHaveAttribute('data-rendu', '1');
+  await expect(volet.locator('canvas')).toHaveCount(1);
+  await expect(volet.getByRole('button', { name: 'Page précédente' })).toBeDisabled();
+  await volet.getByRole('button', { name: 'Page suivante' }).click();
+  await expect(volet.getByTestId('apercu-pdf-page')).toHaveText('Page 2 / 3');
+  await expect(volet.getByTestId('visionneuse-canvas-2')).toHaveAttribute('data-rendu', '1');
+  await expect(volet.locator('canvas')).toHaveCount(1);
+  await volet.getByRole('button', { name: 'Page précédente' }).click();
+  await expect(volet.getByTestId('visionneuse-canvas-1')).toHaveAttribute('data-rendu', '1');
+  const [visionneuse] = await Promise.all([
+    page.waitForEvent('popup'),
+    volet.getByRole('button', { name: 'Ouvrir', exact: true }).click(),
+  ]);
+  await expect(visionneuse).toHaveURL(/\/documents\/204\/apercu$/);
+});
+
 test('documents : la navigation clavier ouvre l’aperçu PDF', async ({ page }) => {
   await ouvrirListe(page);
   // Recherche distinctive du contrat 204 : la navigation clavier « Home » doit rester sur CE document
@@ -431,6 +451,7 @@ test('documents : chaque type du corpus a un rendu (ou un message nommé)', asyn
   await expect(page.getByTestId('icone-209')).toHaveAttribute('data-type', 'DOC');
   await page.getByTestId('explorateur-document-209').click();
   await expect(page.getByTestId('apercu-docx')).toBeVisible();
+  await expect(page.locator('[data-details-apercu] section.docx:visible')).toHaveCount(1);
 
   // Excel .xlsx : onglet et tableau
   await rechercher(page, 'tableau');

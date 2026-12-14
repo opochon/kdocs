@@ -2923,3 +2923,17 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-application-plus > summary::-webkit-details-marker { display: none; }
 /* Titres d'écran : jamais coupés en deux lignes par la barre de commandes voisine. */
 main h1.kg-fs-24px { white-space: nowrap; }
+
+/* Documents : la barre reste accessible pendant le défilement de la page. */
+.kg-pagination-apercu:not([hidden]) {
+  display: flex; align-items: center; gap: var(--kg-esp-2); flex: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.kg-pagination-apercu button:last-child { margin-left: auto; }
+.kg-pagination-apercu [data-action] { font-size: 20px; min-width: 32px; justify-content: center; }
+.kg-pagination-apercu + [data-details-apercu] { flex: 1; min-height: 0; overflow: auto; }
+[data-details-apercu] .visionneuse-pages { padding: 0; align-items: safe center; }
+[data-details-apercu] .visionneuse-feuille, [data-details-apercu] [data-testid="apercu-image"] { width: 100%; height: auto; }
+[data-details-apercu] .visionneuse-feuille canvas { max-width: none; }
+[data-details-apercu] .docx-wrapper > section.docx[hidden] { display: none !important; }
+.kg-volet--details > [data-details-panneau]:has([data-pagination-volet]) { flex: 1; min-height: 0; }

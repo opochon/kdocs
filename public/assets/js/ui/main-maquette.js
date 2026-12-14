@@ -1593,17 +1593,12 @@
           + '(le serveur nomme la cause si le fichier ne peut pas être rendu).';
         apercu.replaceChildren(message);
       }
-      const ouvrir = parTexte('Ouvrir en plein écran');
-      if (visionneuse) {
-        // La barre de la visionneuse porte déjà zoom, rotation, page et plein écran :
-        // les deux boutons de la maquette feraient doublon.
-        if (ouvrir) ouvrir.style.display = 'none';
-      } else {
-        affecter(ouvrir, 'apercu-plein-ecran', () => window.open('/documents/' + docId + '/apercu', '_blank'));
+      const barre = volet.querySelector('[data-pagination-volet]');
+      if (barre) {
+        barre.hidden = false;
+        affecter(barre.querySelector('[data-testid="apercu-plein-ecran"]'), 'apercu-plein-ecran',
+          () => window.open('/documents/' + docId + '/apercu', '_blank'));
       }
-      const page = [...volet.querySelectorAll('button')].find((b) => /^Page \d/.test((b.textContent || '').trim()));
-      if (page && visionneuse) page.style.display = 'none';
-      else if (page) page.setAttribute('data-testid', 'apercu-page');
       const fiche = document.createElement('a');
       fiche.href = '/documents/' + docId;
       fiche.setAttribute('data-testid', 'ouvrir-fiche');
@@ -1615,8 +1610,7 @@
       ancienFiche.setAttribute('data-testid', 'details-ouvrir-fiche');
       ancienFiche.hidden = true;
       fiche.appendChild(ancienFiche);
-      if (ouvrir && ouvrir.parentElement) ouvrir.parentElement.appendChild(fiche);
-      else volet.appendChild(fiche);
+      volet.appendChild(fiche);
     }
 
     const props = [...volet.querySelectorAll('label')];

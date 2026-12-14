@@ -3,6 +3,7 @@
  * docx-preview 0.4.1 attend le global `JSZip` : JSZip est donc chargé AVANT la brique, à la première
  * pièce Word. `useBase64URL` évite les URL blob non couvertes par la CSP de la coque.
  */
+import { paginationVolet } from './pagination.js';
 import { briqueGlobale } from './chargeur.js';
 import { el } from '../explorateur/utils.js';
 
@@ -40,16 +41,22 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
 
   // La page Word a sa largeur papier (A4 ≈ 794 px) : dans un volet étroit elle débordait des deux
   // côtés et le début des lignes disparaissait. On la réduit à la largeur disponible, jamais au-delà de 1.
+  const pages = [...corps.querySelectorAll('section.docx')];
+  let page = pages[0];
   const ajuster = () => {
     const enveloppe = corps.querySelector('.docx-wrapper');
-    const page = corps.querySelector('section.docx');
     if (!enveloppe || !page) return;
     enveloppe.style.zoom = '';
     const disponible = corps.clientWidth;
     const largeur = page.offsetWidth + 16;
     enveloppe.style.zoom = disponible > 0 && largeur > disponible ? String(disponible / largeur) : '';
   };
-  ajuster();
+  const aller = paginationVolet(conteneur, pages.length, (index) => {
+    page = pages[index];
+    pages.forEach((section) => { section.hidden = section !== page; });
+    ajuster();
+  }, signal);
+  if (!aller) ajuster();
   const observateur = typeof ResizeObserver === 'function' ? new ResizeObserver(ajuster) : null;
   observateur?.observe(corps);
 
