@@ -107,4 +107,40 @@ final class ReglesVersionsTest extends TestCase
             self::assertStringEqualsFile(\Ged\Socle\Fichiers::dossierVersions($origine) . '/' . $archives[0], $contenu);
         }
     }
+
+    public function testD5_RemplacerConserveLaModificationSurDisqueEncoreAbsenteDeLIndex(): void
+    {
+        $id = $this->deposer('original');
+        $fichier = $this->racine . '/fonds/' . $this->depot->fiche($id)['chemin_relatif'];
+        $externe = 'modification hors GED';
+        self::assertSame(strlen($externe), file_put_contents($fichier, $externe));
+
+        $suite = $this->pieceADeposer('suite.pdf', 'nouveau contenu');
+        self::assertSame(3, $this->depot->remplacerContenu($id, $suite, 'test'));
+        self::assertStringEqualsFile($fichier, 'nouveau contenu');
+        $this->depot->restaurerVersion($id, 2, 'test');
+        self::assertStringEqualsFile($fichier, $externe);
+        self::assertSame(hash('sha256', $externe), $this->depot->fiche($id)['empreinte']);
+    }
+
+    public function testD6_RestaurerApresSuppressionDuDossierRendLesAnciennesVersionsAccessibles(): void
+    {
+        $id = $this->deposer('original');
+        $fonds = $this->racine . '/fonds/';
+        self::assertTrue(mkdir($fonds . 'Rapports'));
+        $this->explorateur->deplacer([$id], 'Rapports');
+        $fichier = $fonds . $this->depot->fiche($id)['chemin_relatif'];
+        $suite = $this->pieceADeposer('suite.pdf', 'rapport revise');
+        $this->depot->remplacerContenu($id, $suite, 'test');
+
+        self::assertSame(1, $this->explorateur->supprimerDossier('Rapports', 'test'));
+        self::assertSame(0, $this->explorateur->supprimerDossier('Rapports', 'test'));
+        self::assertNotNull($this->depot->fiche($id)['supprime_le']);
+        $this->depot->restaurer($id);
+        self::assertStringEqualsFile($fichier, 'rapport revise');
+        $this->depot->restaurerVersion($id, 1, 'test');
+        self::assertStringEqualsFile($fichier, 'original');
+        $this->depot->restaurerVersion($id, 2, 'test');
+        self::assertStringEqualsFile($fichier, 'rapport revise');
+    }
 }
