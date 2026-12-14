@@ -119,15 +119,11 @@ final class RegistreSauvegardes
             throw new ErreurSauvegarde('registre des sauvegardes : encodage impossible');
         }
         $temoin = $this->fichier() . '.tmp';
-        if (file_put_contents($temoin, $json . "\n") === false) {
+        if (file_put_contents($temoin, $json . "\n") !== strlen($json) + 1) {
             throw new ErreurSauvegarde('registre des sauvegardes : écriture impossible — ' . $temoin);
         }
         if (!@rename($temoin, $this->fichier())) {
-            @unlink($this->fichier());
-            if (!@rename($temoin, $this->fichier())) {
-                @unlink($temoin);
-                throw new ErreurSauvegarde('registre des sauvegardes : remplacement impossible — ' . $this->fichier());
-            }
+            throw new ErreurSauvegarde('registre des sauvegardes : remplacement impossible — ' . $this->fichier());
         }
     }
 }

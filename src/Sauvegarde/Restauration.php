@@ -45,6 +45,9 @@ final class Restauration
         }
         $travail = sys_get_temp_dir() . '/kged-restauration-' . bin2hex(random_bytes(6));
         try {
+            if (!@mkdir($travail, 0700)) {
+                throw new ErreurSauvegarde('restauration : extraction privée impossible');
+            }
             Archive::extraire($archive, $travail);
             $verification = Manifeste::verifier($travail);
             if (!$verification['ok']) {
@@ -52,10 +55,10 @@ final class Restauration
                     . implode(' ; ', array_slice($verification['ecarts'], 0, 8)));
             }
             $this->exigerInstanceVide();
+            $env = $this->restaurerConfiguration($travail . '/configuration/.env');
             $sql = $travail . '/base.sql';
             ($this->base ?? new RestaurateurMariaDb($this->config))->rejouer($sql, $this->config);
             $this->copierContenu($travail . '/documents', $this->config->chemin('STORAGE_ROOT', 'storage/documents'));
-            $env = $this->restaurerConfiguration($travail . '/configuration/.env');
             $this->restaurerJournal($travail . '/journal/audit.ndjson');
             $manifeste = $verification['manifeste'];
             $this->journaliser('restauration_complete', $auteur, [
@@ -89,6 +92,9 @@ final class Restauration
         }
         $travail = sys_get_temp_dir() . '/kged-restauration-doc-' . bin2hex(random_bytes(6));
         try {
+            if (!@mkdir($travail, 0700)) {
+                throw new ErreurSauvegarde('restauration : extraction privée impossible');
+            }
             Archive::extraire($archive, $travail);
             $verification = Manifeste::verifier($travail);
             if (!$verification['ok']) {
@@ -194,22 +200,36 @@ final class Restauration
         return $nombre;
     }
 
-    /** Restaure `.env` sans jamais écraser celui de l'instance : s'il existe, il devient `.env.restaure-<ts>`. */
+    /** Remet la configuration à l’administrateur sans jamais l’activer. */
     private function restaurerConfiguration(string $source): string
     {
         if (!is_file($source)) {
             return 'aucune';
         }
-        $cible = $this->config->racine() . '/.env';
-        if (is_file($cible)) {
-            $cible = $this->config->racine() . '/.env.restaure-' . (new DateTimeImmutable('now'))
-                ->format('Ymd-His');
+        $code = realpath($this->config->racine());
+        if ($code === false || dirname($code) === $code) {
+            throw new ErreurSauvegarde('configuration restaurée : racine du code indéterminée');
         }
-        if (!copy($source, $cible)) {
-            throw new ErreurSauvegarde('configuration restaurée : copie impossible — ' . $cible);
+        $dossier = dirname($code) . '/.kged-restauration-' . bin2hex(random_bytes(12));
+        if (!@mkdir($dossier, 0700)) {
+            throw new ErreurSauvegarde('configuration restaurée : dossier privé inaccessible hors du code');
+        }
+        $cible = $dossier . '/.env.restaure-' . (new DateTimeImmutable('now'))->format('Ymd-His');
+        $flux = @fopen($cible, 'xb');
+        if ($flux === false) {
+            throw new ErreurSauvegarde('configuration restaurée : création impossible — ' . $cible);
+        }
+        try {
+            $contenu = file_get_contents($source);
+            if (!chmod($cible, 0600) || $contenu === false || fwrite($flux, $contenu) !== strlen($contenu)
+                || !fflush($flux)) {
+                throw new ErreurSauvegarde('configuration restaurée : écriture privée impossible — ' . $cible);
+            }
+        } finally {
+            fclose($flux);
         }
 
-        return basename($cible);
+        return $cible;
     }
 
     /** Le journal d'audit de l'archive est déposé à part : le journal vivant n'est jamais réécrit. */

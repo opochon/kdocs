@@ -84,7 +84,7 @@ final class Archive
                 // PharData exige une extension reconnue (PHP 8.5 refuse un tempnam sans suffixe) :
                 // le fichier temporaire porte donc `.tar`. Il est supprimé dans le finally.
                 $temporaire = sys_get_temp_dir() . '/kged-tar-' . bin2hex(random_bytes(8)) . '.tar';
-                if (!@touch($temporaire)) {
+                if (!@touch($temporaire) || !@chmod($temporaire, 0600)) {
                     throw new ErreurSauvegarde('archive : fichier temporaire impossible');
                 }
                 self::decompresser($fichierTarGz, $temporaire);

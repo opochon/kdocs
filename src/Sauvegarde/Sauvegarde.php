@@ -39,6 +39,7 @@ final class Sauvegarde
         ?Dumper $dumper = null,
         ?Horloge $horloge = null,
         ?RegistreSauvegardes $registre = null,
+        private readonly ?\Closure $apresCompression = null,
     ) {
         $this->dumper = $dumper ?? new DumperMariaDb($config);
         $this->horloge = $horloge ?? new HorlogeSysteme();
@@ -56,6 +57,17 @@ final class Sauvegarde
     /** @return array<string, mixed> */
     public function registre(): array
     {
+        if (is_dir($this->destination)) {
+            $verrou = $this->verrouiller();
+            if ($verrou !== false) {
+                try {
+                    $this->reprendre();
+                } finally {
+                    fclose($verrou);
+                }
+            }
+        }
+
         return $this->registre->lire();
     }
 
@@ -67,20 +79,28 @@ final class Sauvegarde
         $travail = rtrim($this->destination, '/\\') . '/.travail-' . bin2hex(random_bytes(6));
         try {
             $this->assurerDossier($this->destination);
-            $this->nettoyerTravauxAnciens();
+            $verrou = $this->verrouiller();
+            if ($verrou === false) {
+                throw new ErreurSauvegarde('sauvegarde déjà en cours');
+            }
+            $this->reprendre();
             $reglages = (new Reglages($this->config))->lire();
             $garde = new GardeDisque((float) $reglages['seuil_disque']);
             $garde->verifier($this->destination, $this->tailleFonds() + 10 * 1024 * 1024);
-            $this->assurerDossier($travail);
+            if (!mkdir($travail, 0700)) {
+                throw new ErreurSauvegarde('sauvegarde : dossier de travail inaccessible');
+            }
 
-            $this->dumper->produire($this->config, $travail . '/base.sql');
-            $this->copierDossier($this->config->chemin('STORAGE_ROOT', 'storage/documents'), $travail . '/documents');
+            $contenu = $travail . '/contenu';
+            $this->assurerDossier($contenu);
+            $this->dumper->produire($this->config, $contenu . '/base.sql');
+            $this->copierDossier($this->config->chemin('STORAGE_ROOT', 'storage/documents'), $contenu . '/documents');
 
-            $modeSecrets = $this->ecrireConfiguration($travail . '/configuration');
-            $this->copierJournalAudit($travail . '/journal');
-            $documents = $this->compterDocuments($travail . '/documents');
+            $modeSecrets = $this->ecrireConfiguration($contenu . '/configuration');
+            $this->copierJournalAudit($contenu . '/journal');
+            $documents = $this->compterDocuments($contenu . '/documents');
 
-            $manifeste = Manifeste::construire($travail, [
+            $manifeste = Manifeste::construire($contenu, [
                 'base' => (string) $this->config->get('DB_NAME', 'gedv2'),
                 'version' => Produit::depuisRacine($this->config->racine())->version,
                 'build' => Build::depuisRacine($this->config->racine())->libelle(),
@@ -94,12 +114,31 @@ final class Sauvegarde
                 ],
                 'destination' => $this->destination,
             ]);
-            Manifeste::ecrire($travail, $manifeste);
+            Manifeste::ecrire($contenu, $manifeste);
 
             $fichier = $this->nomArchive();
             $archive = rtrim($this->destination, '/\\') . '/' . $fichier;
-            Archive::creer($travail, $archive);
-            $this->supprimer($travail);
+            // Le candidat reste privé jusqu’à la relecture du contenu réellement compressé.
+            $candidat = $travail . '/archive.tar.gz';
+            Archive::creer($contenu, $candidat);
+            if ($this->apresCompression !== null) {
+                ($this->apresCompression)($candidat);
+            }
+            $lecture = $travail . '/relecture';
+            Archive::extraire($candidat, $lecture);
+            if (Manifeste::lire($lecture) !== $manifeste) {
+                throw new ErreurSauvegarde('sauvegarde : manifeste modifié après compression');
+            }
+            $verification = Manifeste::verifier($lecture);
+            if (!$verification['ok']) {
+                throw new ErreurSauvegarde('sauvegarde : ' . implode(' ; ', array_slice($verification['ecarts'], 0, 8)));
+            }
+            $empreinte = hash_file('sha256', $candidat);
+            if ($empreinte === false || file_exists($archive)
+                || file_put_contents($travail . '/publication', $fichier) !== strlen($fichier)
+                || !@rename($candidat, $archive)) {
+                throw new ErreurSauvegarde('sauvegarde : publication impossible — ' . $fichier);
+            }
 
             $entree = [
                 'fichier' => $fichier,
@@ -110,10 +149,16 @@ final class Sauvegarde
                 'version' => (string) $manifeste['version'],
                 'build' => (string) $manifeste['build'],
                 'secrets' => $modeSecrets,
-                'archive_sha256' => hash_file('sha256', $archive),
+                'archive_sha256' => $empreinte,
                 'etat' => 'reussie',
             ];
-            $this->registre->enregistrerReussite($entree);
+            try {
+                $this->registre->enregistrerReussite($entree);
+            } catch (Throwable $e) {
+                $this->isoler($travail);
+                throw $e;
+            }
+            $this->supprimer($travail);
             $this->appliquerRetention($reglages, $auteur);
             $this->journaliser('sauvegarde_reussie', $auteur, [
                 'archive' => $fichier,
@@ -124,6 +169,10 @@ final class Sauvegarde
 
             return $entree;
         } catch (Throwable $e) {
+            if (isset($verrou) && $verrou === false) {
+                $this->journaliser('sauvegarde_echec', $auteur, ['cause' => $e->getMessage()]);
+                throw $e;
+            }
             $message = $e->getMessage();
             try {
                 $this->registre->enregistrerEchec($message, ['auteur' => $auteur]);
@@ -137,6 +186,10 @@ final class Sauvegarde
                 $this->supprimer($travail);
             }
             throw $e instanceof ErreurSauvegarde ? $e : new ErreurSauvegarde('Sauvegarde : ' . $message, 0, $e);
+        } finally {
+            if (isset($verrou) && is_resource($verrou)) {
+                fclose($verrou);
+            }
         }
     }
 
@@ -330,14 +383,58 @@ final class Sauvegarde
         return $total;
     }
 
-    /** Un dossier de travail abandonné (coupure) n'est jamais une archive : on le retire au passage. */
-    private function nettoyerTravauxAnciens(): void
+    /** @return resource|false */
+    private function verrouiller()
     {
-        foreach (glob(rtrim($this->destination, '/\\') . '/.travail-*') ?: [] as $dossier) {
-            if (is_dir($dossier) && (time() - (int) filemtime($dossier)) > 86_400) {
-                $this->supprimer($dossier);
+        $flux = @fopen($this->destination . '/.sauvegarde.lock', 'c');
+        if ($flux === false) {
+            throw new ErreurSauvegarde('sauvegarde : verrou inaccessible');
+        }
+        if (!flock($flux, LOCK_EX | LOCK_NB)) {
+            fclose($flux);
+            return false;
+        }
+
+        return $flux;
+    }
+
+    /** Sous verrou, aucun travail encore présent ne peut appartenir à un processus actif. */
+    private function reprendre(): void
+    {
+        foreach (glob($this->destination . '/.travail-*') ?: [] as $dossier) {
+            if (!is_dir($dossier) || is_link($dossier)) {
+                continue;
+            }
+            if ($this->isoler($dossier)) {
+                continue;
+            }
+            $message = 'sauvegarde interrompue : ' . basename($dossier);
+            $this->registre->enregistrerEchec($message);
+            $this->journaliser('sauvegarde_echec', 'systeme', ['cause' => $message]);
+        }
+    }
+
+    /** Une coupure après publication peut précéder ou suivre la validation dans le registre. */
+    private function isoler(string $dossier): bool
+    {
+        $marque = $dossier . '/publication';
+        $validee = false;
+        if (is_file($marque) && !is_file($dossier . '/archive.tar.gz')) {
+            $nom = (string) file_get_contents($marque);
+            if (preg_match('/^kged-[a-zA-Z0-9_.-]+[.]tar[.]gz$/D', $nom) === 1) {
+                $validee = in_array($nom, array_column($this->registre->lire()['archives'], 'fichier'), true);
+                $archive = $this->destination . '/' . $nom;
+                if (!$validee && is_file($archive) && !@rename($archive, $dossier . '/archive.tar.gz')) {
+                    throw new ErreurSauvegarde('sauvegarde interrompue : archive non isolée — ' . $nom);
+                }
             }
         }
+        $prefixe = $validee ? '/.terminee-' : '/.interrompue-';
+        if (!@rename($dossier, $this->destination . $prefixe . bin2hex(random_bytes(8)))) {
+            throw new ErreurSauvegarde('sauvegarde interrompue : mise à l’abri impossible');
+        }
+
+        return $validee;
     }
 
     private function assurerDossier(string $dossier): void

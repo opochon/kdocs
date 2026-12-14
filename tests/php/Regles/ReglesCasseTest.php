@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Regles;
 
+use Ged\Config;
+use Ged\Sauvegarde\Dumper;
+use Ged\Sauvegarde\ErreurSauvegarde;
+use Ged\Sauvegarde\Sauvegarde;
 use Ged\DepotFileserver\Reception;
 use Ged\DepotFileserver\Scanner;
 use Ged\Ingestion\DecoupeurInterne;
@@ -69,6 +73,110 @@ final class ReglesCasseTest extends TestCase
             self::assertStringEqualsFile("$this->racine/fonds/$rel", $texte);
             self::assertSame((int) $ligne['id'], $this->meta($rel)['_ged_id']);
         }
+    }
+
+    private function sauvegardeD12(?\Closure $apresCompression = null): Sauvegarde
+    {
+        return new Sauvegarde(new Config($this->racine), new class implements Dumper {
+            public function produire(Config $config, string $fichier): void
+            {
+                file_put_contents($fichier, '-- test');
+            }
+        }, apresCompression: $apresCompression);
+    }
+
+    public function testD12_ArchiveLisibleMaisEmpreinteFausse(): void
+    {
+        file_put_contents("$this->racine/fonds/rapport.txt", 'original');
+        $sauvegarde = $this->sauvegardeD12(static function (string $archive): void {
+            $tar = gzdecode(file_get_contents($archive));
+            $tar = str_replace('original', 'falsifie', $tar, $nombre);
+            self::assertSame(1, $nombre);
+            file_put_contents($archive, gzencode($tar));
+        });
+        try {
+            $sauvegarde->lancer();
+            self::fail('Archive altérée acceptée');
+        } catch (ErreurSauvegarde $e) {
+            self::assertStringContainsString('empreinte modifiée : documents/rapport.txt', $e->getMessage());
+            self::assertSame($e->getMessage(), $sauvegarde->registre()['dernier_echec']['message']);
+        }
+        self::assertNull($sauvegarde->registre()['derniere_reussite']);
+        self::assertSame([], glob($sauvegarde->destination() . '/*.tar.gz'));
+        self::assertStringEqualsFile("$this->racine/fonds/rapport.txt", 'original');
+    }
+
+    public function testD12_ProcessusTueAvantVerification(): void
+    {
+        $sauvegarde = $this->sauvegardeD12();
+        $bonne = $sauvegarde->lancer();
+        $archive = $sauvegarde->destination() . '/' . $bonne['fichier'];
+        $code = <<<'FILS'
+            require $argv[1];
+            $dump = new class implements Ged\Sauvegarde\Dumper {
+                public function produire(Ged\Config $config, string $fichier): void
+                {
+                    file_put_contents($fichier, '-- deuxième tentative');
+                }
+            };
+            (new Ged\Sauvegarde\Sauvegarde(new Ged\Config($argv[2]), $dump,
+                apresCompression: static function (string $archive): void {
+                    echo filesize($archive) . PHP_EOL;
+                    fgets(STDIN);
+                }))->lancer();
+            FILS;
+        $fils = proc_open([PHP_BINARY, '-r', $code, dirname(__DIR__, 3) . '/vendor/autoload.php', $this->racine],
+            [['pipe', 'r'], ['pipe', 'w']], $flux);
+        self::assertIsResource($fils);
+        try {
+            stream_set_timeout($flux[1], 15);
+            self::assertGreaterThan(0, (int) fgets($flux[1]));
+            self::assertTrue(proc_terminate($fils, 9));
+        } finally {
+            proc_close($fils);
+        }
+        $etat = $sauvegarde->registre();
+        self::assertSame([$archive], glob($sauvegarde->destination() . '/*.tar.gz'));
+        self::assertSame($bonne['archive_sha256'], hash_file('sha256', $archive));
+        self::assertSame([$bonne['fichier']], array_values(array_column(
+            array_filter($etat['archives'], fn ($a) => $a['etat'] === 'reussie'), 'fichier')));
+        self::assertStringContainsString('interrompue', $etat['dernier_echec']['message']);
+        self::assertStringContainsString('interrompue', file_get_contents("$this->racine/var/securite/audit.ndjson"));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testD12_ConfigurationPriveeHorsDuCode(bool $existe): void
+    {
+        file_put_contents("$this->racine/.env", "APP_ENV=test\n");
+        $sauvegarde = $this->sauvegardeD12();
+        $archive = $sauvegarde->destination() . '/' . $sauvegarde->lancer()['fichier'];
+        $code = "$this->racine/code";
+        mkdir($code);
+        if ($existe) {
+            file_put_contents("$code/.env", "APP_ENV=local\n");
+        }
+        $base = new class implements \Ged\Sauvegarde\RestaurateurBase {
+            public function rejouer(string $fichierSql, Config $config): void {}
+        };
+        $port = getenv('DB_PORT');
+        putenv('DB_PORT=' . $this->config->get('DB_PORT', '3307'));
+        try {
+            $bilan = (new \Ged\Sauvegarde\Restauration(new Config($code), $base))->restaurerComplete($archive, true);
+        } finally {
+            putenv($port === false ? 'DB_PORT' : 'DB_PORT=' . $port);
+        }
+        self::assertSame([], glob("$code/.env.restaure-*"));
+        self::assertSame($existe, is_file("$code/.env"));
+        if ($existe) {
+            self::assertStringEqualsFile("$code/.env", "APP_ENV=local\n");
+        }
+        $env = $bilan['env'];
+        self::assertFileExists($env);
+        self::assertStringStartsWith('.env.restaure-', basename($env));
+        self::assertStringStartsNotWith(realpath($code) . '/', realpath($env));
+        self::assertSame(0600, fileperms($env) & 0777);
+        self::assertStringContainsString('APP_ENV=test', file_get_contents($env));
     }
 
     #[TestWith(['contenu'])]
