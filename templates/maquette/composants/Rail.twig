@@ -11,8 +11,8 @@
     <span class="kg-rail__badge">{{ m.badge }}</span>
   </a>
   {% endfor %}
-  <details class="kg-rail__admin">
-    <summary data-testid="menu-administration"{% if adminActif %} aria-current="page"{% endif %}>Administration</summary>
+  <details class="kg-rail__admin"{% if adminActif %} open{% endif %}>
+    <summary data-testid="menu-administration">Administration</summary>
     {% for m in admin %}
     <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>

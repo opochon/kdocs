@@ -66,6 +66,30 @@ test('menu : chaque entrée mène à son écran', async ({ page }) => {
   }
 });
 
+test('menu : l’écran d’administration ouvre le groupe et souligne son entrée sans clic', async ({ page }) => {
+  const ecransAdmin = [
+    ['/metadonnees', 'menu-metadonnees'],
+    ['/administration/comptes', 'menu-comptes'],
+    ['/depot-fileserver', 'menu-depot-fileserver'],
+    ['/journaux', 'menu-journaux'],
+    ['/instantanes', 'menu-instantanes'],
+    ['/coffre', 'menu-coffre'],
+    ['/application', 'menu-application'],
+  ];
+  for (const [url, entree] of ecransAdmin) {
+    const rep = await page.goto(url);
+    expect(rep?.status()).toBe(200);
+    const details = page.locator('nav.rail details.kg-rail__admin');
+    await expect(details).toHaveAttribute('open', '');
+    await expect(details.locator('summary')).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('nav.rail').getByTestId(entree)).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('nav.rail').getByTestId(entree)).toBeVisible();
+    await expect(page.locator('nav.rail [aria-current="page"]:visible')).toHaveCount(1);
+  }
+  await page.goto('/documents');
+  await expect(page.locator('nav.rail details.kg-rail__admin')).not.toHaveAttribute('open', '');
+});
+
 test('à traiter : le bilan est visible, le dossier d’ingestion jamais', async ({ page }) => {
   await page.goto('/a-traiter');
   await expect(page.getByTestId('bilan-auto')).toContainText('Classés automatiquement');

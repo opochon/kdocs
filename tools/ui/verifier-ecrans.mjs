@@ -206,7 +206,8 @@ export function mesurer() {
   return ecarts;
 }
 
-// Les compteurs et la page active varient ; la structure, les destinations et les commandes restent identiques.
+// Les compteurs, la page active et l'ouverture du groupe Administration varient ; la structure,
+// les destinations et les commandes restent identiques.
 export function signatureCadre() {
   const signature = (selecteur) => {
     const original = document.querySelector(selecteur);
@@ -217,6 +218,9 @@ export function signatureCadre() {
     // n'est donc pas comparée. On la retire de la copie mesurée, jamais du DOM affiché.
     if (selecteur.includes('nav.rail')) {
       copie.querySelectorAll('[data-rail-biblio], [data-poignee], .rail-biblio').forEach((n) => n.remove());
+      // Le groupe Administration est ouvert sur les écrans d'administration et replié ailleurs :
+      // cet état de navigation ne change pas le cadre, on le normalise dans la copie mesurée.
+      copie.querySelectorAll('details.kg-rail__admin').forEach((n) => n.removeAttribute('open'));
     }
     for (const n of [copie, ...copie.querySelectorAll('*')]) {
       n.removeAttribute('aria-current');
@@ -231,10 +235,16 @@ export function signatureCadre() {
     // Documents (seul écran qui pose sa « Bibliothèque » sous le menu) ferait échouer R10.
     const mesures = [...original.querySelectorAll('*')]
       .filter((n) => !(selecteur.includes('nav.rail') && n.closest('[data-rail-biblio], .rail-biblio, [data-poignee]')));
+    // Pour la même raison, les styles calculés se lisent avec le groupe Administration ouvert
+    // partout, puis l'état réel de la page est restauré (aucun rendu ne survient entre-temps).
+    const detailsAdmin = selecteur.includes('nav.rail') ? original.querySelector('details.kg-rail__admin') : null;
+    const adminOuvert = detailsAdmin ? detailsAdmin.open : null;
+    if (detailsAdmin) detailsAdmin.open = true;
     const styles = [original, ...mesures].map((n) => {
       const style = getComputedStyle(n);
       return Object.fromEntries(proprietes.map((p) => [p, style[p]]));
     });
+    if (detailsAdmin) detailsAdmin.open = adminOuvert;
     return JSON.stringify({ html: copie.outerHTML.replace(/>\s+</g, '><').trim(), styles });
   };
   return { entete: signature('header.top'), menu: signature('nav.rail[data-testid="menu"]') };

@@ -32,6 +32,26 @@
       .replaceAll('box-shadow:inset 3px 0 #0f6cbd;', ''));
   }
 
+  // Groupe Administration : ouvert dès que l'écran courant en fait partie, sans clic. Le lien
+  // courant porte le repère (aria-current) et reste la seule entrée active visible ; le résumé
+  // ne le duplique pas. L'adresse sert de repli si le serveur n'a pas marqué l'entrée.
+  const groupeAdministration = rail ? rail.querySelector('details.kg-rail__admin') : null;
+  if (groupeAdministration) {
+    const liensAdmin = [...groupeAdministration.querySelectorAll('a')];
+    const chemin = window.location.pathname.replace(/\/+$/, '') || '/';
+    const actifAdmin = liensAdmin.find((lien) => lien.getAttribute('aria-current') === 'page')
+      || liensAdmin.find((lien) => {
+        const href = (lien.getAttribute('href') || '').replace(/\/+$/, '');
+        return href !== '' && (chemin === href || chemin.startsWith(href + '/'));
+      });
+    if (actifAdmin) {
+      groupeAdministration.open = true;
+      actifAdmin.setAttribute('aria-current', 'page');
+      const resume = groupeAdministration.querySelector('summary');
+      if (resume) resume.removeAttribute('aria-current');
+    }
+  }
+
   // Compteur du rail : la maquette rend le badge sans classe ; les parcours et les budgets le
   // lisent par `.compte`, comme le rail historique. Même valeur, même place, aucun doublon.
   for (const badge of rail ? rail.querySelectorAll('a > span:last-child') : []) {

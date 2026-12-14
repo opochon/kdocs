@@ -39,7 +39,7 @@ test('Sources distantes : le menu ouvre l’écran, jamais Application', async (
   try {
     await connecterMesure(page);
     await page.goto(`${base}/application`);
-    const details = page.locator('nav.rail details.rail-admin').first();
+    const details = page.locator('nav.rail details.kg-rail__admin').first();
     const ouvert = await details.evaluate((n) => (n as HTMLDetailsElement).open).catch(() => false);
     if (!ouvert) await page.getByTestId('menu-administration').click();
 
