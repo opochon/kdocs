@@ -39,7 +39,7 @@ final class ReglesClassement
     {
         $lignes = [];
         foreach (array_reverse($this->correspondances->regles()) as $regle) {
-            $statut = (string) ($regle['statut'] ?? '');
+            $statut = (string) $regle['statut'];
             $lignes[] = [
                 'id' => (string) $regle['id'],
                 'condition' => self::condition($regle),
