@@ -51,9 +51,9 @@ final class Journaux
             return [];
         }
         [$condition, $valeurs] = DroitsDossiers::predicatLecture('d', $this->compte);
-        $requete = Base::pdo($this->config)->prepare(
-            'SELECT d.id FROM documents d WHERE d.supprime_le IS NULL AND d.absent_depuis IS NULL AND ' . $condition
-        );
+        $sql = 'SELECT d.id FROM documents d WHERE d.supprime_le IS NULL AND d.absent_depuis IS NULL';
+        $sql .= ' AND ' . $condition;
+        $requete = Base::pdo($this->config)->prepare($sql);
         $requete->execute($valeurs);
 
         return array_fill_keys($requete->fetchAll(\PDO::FETCH_COLUMN), true);

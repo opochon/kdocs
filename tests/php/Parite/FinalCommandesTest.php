@@ -69,9 +69,10 @@ final class FinalCommandesTest extends TestCase
         file_put_contents($journal, implode(PHP_EOL, $lignes) . PHP_EOL);
 
         $bilan = (new PurgeAudit())->purger($journal, 30, $maintenant);
-        self::assertSame(['avant' => 3, 'apres' => 2, 'supprimes' => 1], $bilan);
+        // Règle K-GED R8 (journal en ajout seul) : la « purge » n'efface plus rien, l'ancienne entrée reste.
+        self::assertSame(['avant' => 3, 'apres' => 3, 'supprimes' => 0], $bilan);
         $restant = (string) file_get_contents($journal);
-        self::assertStringNotContainsString('vieux', $restant);
+        self::assertStringContainsString('vieux', $restant, 'aucune entrée du journal n’est effacée');
         self::assertStringContainsString('recent', $restant);
         self::assertStringContainsString('ligne-illisible-sans-json', $restant, 'une ligne illisible est conservée');
     }
