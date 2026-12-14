@@ -176,21 +176,6 @@ final class Acces
         }
         $autorise = !isset($corps['autorise']) || (string) $corps['autorise'] !== '0';
         $droits->poserRegle($dossierId, $groupe, $niveau, $autorise);
-        if ($etat['heritage_arrete']) {
-            // La règle conserve sa clé SQL mais devient un choix explicite du dossier.
-            (new Registre($this->config))->modifier('acces', static function (array $registre) use ($dossierId, $groupe, $niveau): array {
-                $copies = $registre['heritage_arrete'][$dossierId]['copies'] ?? [];
-                foreach ($copies as $index => $copie) {
-                    if (($copie['groupe'] ?? null) === $groupe && ($copie['action'] ?? null) === $niveau) {
-                        unset($copies[$index]);
-                        $registre['heritage_arrete'][$dossierId]['copies'] = array_values($copies);
-                        break;
-                    }
-                }
-
-                return $registre;
-            });
-        }
         $audit->changementDroit($auteur, 'dossier:' . $dossierId, $niveau, $autorise);
         Arbre::viderCache($this->config);
         $etat['regles'] = $this->regles($dossierId);

@@ -62,6 +62,26 @@ final class DroitsDossiers
         $this->db->createCommand('INSERT INTO securite_dossiers_droits (dossier_id, groupe_id, action_code, autorise) VALUES (?, ?, ?, ?) '
             . 'ON DUPLICATE KEY UPDATE autorise = VALUES(autorise)',
             [1 => $dossier, $groupe, $action, (int) $autorise])->execute();
+        if (isset(self::arretsHeritage()[$dossier])) {
+            // La règle conserve sa clé SQL mais devient un choix explicite du dossier.
+            self::registre()->modifier('acces', static function (array $registre) use ($dossier, $groupe, $action): array {
+                $copies = $registre['heritage_arrete'][$dossier]['copies'] ?? [];
+                foreach ($copies as $index => $copie) {
+                    if (($copie['groupe'] ?? null) === $groupe && ($copie['action'] ?? null) === $action) {
+                        unset($copies[$index]);
+                        $registre['heritage_arrete'][$dossier]['copies'] = array_values($copies);
+                        break;
+                    }
+                }
+
+                return $registre;
+            });
+        }
+    }
+
+    private static function registre(): Registre
+    {
+        return new Registre(new Config(dirname(__DIR__, 2)));
     }
 
     /** @return list<string> */
@@ -103,7 +123,7 @@ final class DroitsDossiers
     /** @return array<int, true> Identifiants des dossiers où la remontée s'arrête après les règles locales. */
     private static function arretsHeritage(): array
     {
-        $etat = (new Registre(new Config(dirname(__DIR__, 2))))->lire('acces');
+        $etat = self::registre()->lire('acces');
         $arrets = [];
         foreach (array_keys($etat['heritage_arrete'] ?? []) as $id) {
             $arrets[(int) $id] = true;

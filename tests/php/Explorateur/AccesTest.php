@@ -168,6 +168,23 @@ final class AccesTest extends TestCase
             'le refus manuel reste et seule la copie intacte est retirée');
     }
 
+    public function testRetablirConserveLeRefusPoseDepuisAdministration(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026';
+        $droits = new DroitsDossiers($this->pdo());
+        $dossier = (int) $droits->dossierPourChemin($chemin);
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+
+        $acces->changer(['action' => 'arreter', 'dossier' => $chemin]);
+        self::assertTrue($droits->autorise($compte['compte'], $dossier, 'lire'));
+        $droits->poserRegle($dossier, $compte['groupe'], 'lire', false);
+        $acces->changer(['action' => 'retablir', 'dossier' => $chemin]);
+
+        self::assertFalse($droits->autorise($compte['compte'], $dossier, 'lire'));
+    }
+
     public function testAccorderUnNiveauEtVerifierLAccesDUnePersonne(): void
     {
         $this->semerCorpusDeBase();
