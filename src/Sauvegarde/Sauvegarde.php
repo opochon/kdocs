@@ -302,8 +302,9 @@ final class Sauvegarde
                 continue;
             }
             $this->assurerDossier(dirname($cible));
-            if (!copy($absolu, $cible)) {
-                throw new ErreurSauvegarde('copie du fonds impossible : ' . $relatif);
+            if (!@copy($absolu, $cible) || filesize($cible) !== filesize($absolu)) {
+                throw new ErreurSauvegarde('copie du fonds impossible : ' . $relatif
+                    . ' — vérifier l’espace disque, le quota et les droits');
             }
         }
     }

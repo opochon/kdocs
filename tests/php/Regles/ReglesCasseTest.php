@@ -71,6 +71,85 @@ final class ReglesCasseTest extends TestCase
         }
     }
 
+    #[TestWith(['contenu'])]
+    #[TestWith(['métadonnées'])]
+    #[TestWith(['sauvegarde'])]
+    public function testD11_QuotaEnCoursDeCopie(string $etape): void
+    {
+        if (!function_exists('posix_setrlimit') || !function_exists('pcntl_signal')) {
+            self::markTestSkipped('Simulation par limite de taille POSIX');
+        }
+        $depot = new DepotFichiers($this->config);
+        $grand = str_repeat('x', 65536);
+        $initial = $etape === 'sauvegarde' ? $grand : 'original';
+        $depot->deposer($this->pieceADeposer('original.txt', $initial), ['dossier' => 'Depot']);
+        $texte = $etape === 'métadonnées' ? 'court' : $grand;
+        $source = $this->pieceADeposer('nouveau.txt', $texte);
+        $meta = ['dossier' => 'Depot', 'note' => $grand];
+        $sauvegarde = new \Ged\Sauvegarde\Sauvegarde(new \Ged\Config($this->racine), new class implements \Ged\Sauvegarde\Dumper {
+            public function produire(\Ged\Config $config, string $fichier): void
+            {
+                file_put_contents($fichier, '-- test');
+            }
+        });
+        self::assertStringStartsWith($this->racine . '/', $sauvegarde->destination());
+        $journal = "$this->racine/erreurs.log";
+        $ancien = ini_set('error_log', $journal);
+        $limites = posix_getrlimit();
+        $dur = $limites['hard filesize'] === 'unlimited' ? POSIX_RLIMIT_INFINITY : $limites['hard filesize'];
+        $signal = pcntl_signal_get_handler(SIGXFSZ);
+        try {
+            pcntl_signal(SIGXFSZ, SIG_IGN);
+            self::assertTrue(posix_setrlimit(POSIX_RLIMIT_FSIZE, 8192, $dur));
+            if ($etape === 'sauvegarde') {
+                $sauvegarde->lancer();
+            } else {
+                $depot->deposer($source, $meta);
+            }
+            self::fail('Quota ignoré');
+        } catch (\RuntimeException $e) {
+            $message = $e->getMessage();
+        } finally {
+            $souple = $limites['soft filesize'] === 'unlimited' ? POSIX_RLIMIT_INFINITY : $limites['soft filesize'];
+            posix_setrlimit(POSIX_RLIMIT_FSIZE, $souple, $dur);
+            pcntl_signal(SIGXFSZ, $signal);
+            ini_set('error_log', (string) $ancien);
+        }
+        self::assertStringEqualsFile($source, $texte);
+        self::assertSame([], glob("$this->racine/fonds/Depot/nouveau*"));
+        $this->verifier($initial);
+        (new \Ged\Socle\Reconstructeur($this->config))->reconstruire();
+        $this->verifier($initial);
+        if ($etape === 'sauvegarde') {
+            self::assertSame([], glob($sauvegarde->destination() . '/*.tar.gz'));
+            self::assertSame($message, $sauvegarde->registre()['dernier_echec']['message']);
+            self::assertStringContainsString('fonds', $message);
+        } else {
+            self::assertStringContainsString('dépôt', $message);
+            self::assertStringContainsString($message, (string) file_get_contents($journal));
+        }
+        self::assertStringContainsString('disque', $message);
+    }
+
+    public function testD11_FichierVideEtNomsLimites(): void
+    {
+        $depot = new DepotFichiers($this->config);
+        $pieces = [str_repeat('a', 251) . '.txt' => '', 'a:*?<>|".txt' => 'interdits', 'long.txt' => 'unicode'];
+        foreach ($pieces as $nom => $texte) {
+            $source = $this->pieceADeposer($nom, $texte);
+            $titre = $nom === 'long.txt' ? str_repeat('界', 251) : pathinfo($nom, PATHINFO_FILENAME);
+            $id = $depot->deposer($source, ['titre' => $titre, 'dossier' => 'Depot']);
+            $rel = $depot->fiche($id)['chemin_relatif'];
+            self::assertDoesNotMatchRegularExpression('/[<>:"|?*]/', basename($rel));
+            self::assertSame($titre, $this->meta($rel)['titre']);
+            self::assertStringEqualsFile($source, $texte);
+            self::assertCount(1, $this->versions($rel));
+        }
+        $this->verifier('', 'interdits', 'unicode');
+        (new \Ged\Socle\Reconstructeur($this->config))->reconstruire();
+        $this->verifier('', 'interdits', 'unicode');
+    }
+
     #[TestWith(['dépôt'])]
     #[TestWith(['déplacement'])]
     #[TestWith(['version'])]

@@ -67,6 +67,12 @@ final class Fichiers
         $nom = self::assainirSegment($titre);
         $extension = strtolower(trim($extension, '.'));
 
+        // Garder de la place pour le suffixe des homonymes et .meta.json.<aléa>.tmp.
+        if ($extension !== '') {
+            $extension = mb_strcut(self::assainirSegment($extension), 0, 100, 'UTF-8');
+        }
+        $nom = mb_strcut($nom, 0, 220 - strlen($extension), 'UTF-8');
+
         return $extension !== '' ? "$nom.$extension" : $nom;
     }
 
@@ -395,7 +401,7 @@ final class Fichiers
         if ($flux === false) {
             throw new \RuntimeException("$contexte : écriture impossible ($cible)");
         }
-        $ecrit = fwrite($flux, $contenu);
+        $ecrit = @fwrite($flux, $contenu);
         $vide = fflush($flux) && fsync($flux);
         fclose($flux);
         if ($ecrit !== strlen($contenu) || !$vide) {
@@ -740,15 +746,25 @@ final class Fichiers
     public static function copierAvecMeta(string $source, string $cible, string $contenuMeta): string
     {
         $dossier = dirname($cible);
-        if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
-            throw new \RuntimeException("dépôt : impossible de créer $dossier");
-        }
-        $cible = $dossier . '/' . self::nomDisponible($dossier, basename($cible));
-        if (!copy($source, $cible)) {
-            throw new \RuntimeException("dépôt : copie impossible de $source");
-        }
-        self::ecrireMeta($cible, $contenuMeta);
+        // Une écriture courte doit rester invisible, même si le disque ne permet plus de renommage.
+        $attente = $dossier . '/.depot-' . bin2hex(random_bytes(12)) . '.part';
+        try {
+            if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+                throw new \RuntimeException("impossible de créer $dossier");
+            }
+            if (!@copy($source, $attente) || self::empreinte($attente) !== self::empreinte($source)) {
+                throw new \RuntimeException("copie impossible ou incomplète de $source");
+            }
+            self::ecrireMeta($attente, $contenuMeta);
 
-        return $cible;
+            return self::sousVerrouMeta($attente, static function () use ($attente, $cible, $dossier): string {
+                $nom = self::nomDisponible($dossier, basename($cible));
+                return self::deplacerAvecAnnexes($attente, "$dossier/$nom");
+            });
+        } catch (\RuntimeException $e) {
+            $message = 'dépôt : ' . $e->getMessage() . ' — vérifier l’espace disque, le quota et les droits';
+            error_log($message . " (temporaire : $attente)");
+            throw new \RuntimeException($message, 0, $e);
+        }
     }
 }
