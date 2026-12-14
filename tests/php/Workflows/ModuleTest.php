@@ -222,6 +222,32 @@ final class ModuleTest extends TestCase
         self::assertStringContainsString('graphe est vide', $html);
     }
 
+    public function testEnregistrerLeDessinParRouteAccepteUnCorpsJsonBrut(): void
+    {
+        $id = (new Editeur($this->pdo))->creerCircuit('Circuit JSON brut');
+        $graphe = (new Editeur($this->pdo))->graphe($id);
+        self::assertNotNull($graphe);
+        $graphe['noeuds'][] = ['id' => 'e1', 'genre' => 'etat', 'type' => 'etat', 'nom' => 'Reçu',
+            'x' => 40, 'y' => 40, 'config' => ['nom' => 'recu', 'libelle' => 'Reçu', 'initial' => true, 'final' => false]];
+
+        // Le navigateur envoie un vrai corps JSON : la route doit le décoder elle-même (Slim ne le fait pas).
+        $requete = (new ServerRequestFactory())->createServerRequest('POST', '/workflows/circuits/' . $id)
+            ->withHeader('Content-Type', 'application/json')
+            ->withHeader('Accept', 'application/json');
+        $requete->getBody()->write((string) json_encode(['graphe' => $graphe], JSON_UNESCAPED_UNICODE));
+        $reponse = Kernel::creer(dirname(__DIR__, 3))->handle($requete);
+        $html = (string) $reponse->getBody();
+
+        self::assertSame(200, $reponse->getStatusCode(), $html);
+        self::assertStringContainsString('"ok":true', $html);
+        $relu = (new Editeur($this->pdo))->graphe($id);
+        self::assertNotNull($relu);
+        self::assertContains('Reçu', array_column(array_map(
+            static fn (array $n): array => (array) $n['config'],
+            array_filter($relu['noeuds'], static fn (array $n): bool => $n['genre'] === 'etat')
+        ), 'libelle'));
+    }
+
     public function testEvenementDeDepotParRouteJournaliseLAction(): void
     {
         (new Regles($this->pdo))->creer([

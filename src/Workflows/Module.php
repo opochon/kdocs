@@ -320,7 +320,8 @@ final class Module
 
         // Enregistrer le dessin : le graphe se projette sur le circuit (états/transitions) et ses règles.
         $app->post('/workflows/circuits/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $audit): Reponse {
-            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            // Le client envoie un corps JSON : Slim ne l'analyse pas de lui-même, il faut le décoder ici.
+            $corps = self::corpsJson($req);
             $graphe = $corps['graphe'] ?? null;
             if (is_string($graphe)) {
                 $graphe = json_decode($graphe, true);
@@ -456,6 +457,29 @@ final class Module
                 : ['type' => 'appeler_jonction', 'cible' => (string) $corps['action_cible'], 'charge' => []],
             default => null,
         };
+    }
+
+    /**
+     * Corps de la requête : le JSON est décodé explicitement (Slim n'ajoute pas de middleware JSON),
+     * sinon on garde les champs de formulaire déjà analysés.
+     *
+     * @return array<string, mixed>
+     */
+    private static function corpsJson(Requete $req): array
+    {
+        $type = strtolower(trim(explode(';', $req->getHeaderLine('Content-Type'))[0]));
+        if ($type === 'application/json') {
+            $brut = (string) $req->getBody();
+            if ($brut !== '') {
+                $decode = json_decode($brut, true);
+                if (json_last_error() === JSON_ERROR_NONE && is_array($decode)) {
+                    return $decode;
+                }
+            }
+        }
+        $corps = $req->getParsedBody();
+
+        return is_array($corps) ? $corps : [];
     }
 
     private static function redirection(Reponse $rep, string $chemin): Reponse

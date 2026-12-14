@@ -43,6 +43,7 @@ test('éditeur visuel : ouvre le schéma, voit les nœuds, change une destinatio
   await page.reload();
   await expect(page.getByTestId('workflows-editeur')).toBeVisible();
   await expect(page.locator('[data-testid^="action-assigne-"]').first()).toHaveValue(nouveauRole);
+  await expect(page.getByTestId('editeur-destination-0')).toContainText(nouveauRole);
 
   expect(erreurs, 'aucune erreur console').toEqual([]);
 });
