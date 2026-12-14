@@ -254,6 +254,9 @@ ins { background: var(--kg-success-soft-2); color: var(--kg-success); text-decor
   color: var(--kg-text-on-accent); font: inherit; padding: 0 var(--kg-esp-2); display: inline-flex;
   align-items: center; gap: var(--kg-esp-2); text-decoration: none;
 }
+/* La barre de la bibliothèque propose déjà Nouveau > Dossier et Importer. */
+.kg-header:has(~ * [data-barre-documents]) .kg-header__folder { display: none; }
+[data-testid="documents-nouveau-fichiers"] { display: none !important; }
 .kg-header__new:hover { background: var(--kg-entete-survol); color: var(--kg-text-on-accent); }
 .kg-header__icon {
   width: var(--kg-commande); height: var(--kg-commande); border: 0; background: var(--kg-transparent); display: grid; place-items: center;
@@ -2724,8 +2727,9 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 /* Mes réglages */
 [data-testid="ecran-reglages"] .kg-header__build { display: none; }
 .reglages { margin-inline: auto; }
-.reglages > nav { margin-bottom: 24px; }
-.reglages-sections summary > span:nth-child(2) { display: none; }
+.reglages > nav { display: none; }
+.reglages-sections { margin-bottom: 24px; }
+.reglages-sections summary > span:first-child { display: none; }
 .reglages-sections a:hover, .reglages-sections a[aria-current] { background: var(--kg-surface-3); }
 .reglages > [role] { margin-bottom: 12px; }
 .reglages-affichage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -2744,8 +2748,6 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 @media (max-width: 900px) {
   [data-testid="ecran-reglages"] main { padding: 12px 16px calc(80px + env(safe-area-inset-bottom)); }
-  .reglages > nav, .reglages-sections summary > span:first-child { display: none; }
-  .reglages-sections summary > span:nth-child(2) { display: inline; }
   .reglages-sections { flex-basis: 100%; margin-bottom: 16px; }
   .reglages-sections summary { width: 100%; justify-content: space-between; font-weight: 600; }
   .reglages-sections > div { width: 100%; min-width: 0; max-height: 55dvh; overflow: auto; }
