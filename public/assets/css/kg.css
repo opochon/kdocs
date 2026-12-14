@@ -1932,7 +1932,12 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   body[data-ecran="recherche"] .kg-ml-auto { margin-left: 0; flex-wrap: wrap; width: 100%; }
   body[data-ecran="recherche"] .resultat-media { width: 110px; flex: none; }
   body[data-ecran="recherche"] .resultat-vignette { width: 100%; height: auto; }
-  .kg-header { display: flex; padding: 0 var(--kg-esp-2); gap: var(--kg-esp-1); padding-inline: var(--kg-esp-1); }
+  .kg-header {
+    display: flex; height: 56px; gap: var(--kg-esp-2);
+    padding-inline: var(--kg-esp-2) max(var(--kg-esp-3), env(safe-area-inset-right));
+  }
+  /* Garder toute la cible tactile autour des initiales. */
+  .kg-header .kg-avatar { background-clip: content-box; padding: 5px; }
   .kg-header__left { gap: var(--kg-esp-2); flex: none; }
   .kg-header__search { margin: 0; flex: 1; overflow: visible; }
   .kg-table th, .kg-table td, .kg-cols-documents.k-row > :nth-child(4) span { white-space: normal; overflow-wrap: anywhere; }
@@ -1945,7 +1950,31 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
     display: inline-flex; align-items: center; min-height: var(--kg-touch); gap: var(--kg-esp-1);
     min-width: 0;
   }
-  .kg-header__actions { flex: none; gap: var(--kg-esp-1); }
+  .kg-header__actions { flex: none; gap: var(--kg-esp-2); }
+
+  /* Le volet replié partage la ligne du titre. Ouvert, il reprend sa place dans le flux. */
+  .kg-documents-cote:has(> button[aria-expanded="false"]) {
+    height: 0; overflow: visible; border: 0;
+  }
+  .kg-documents-cote > button[data-action="deplier-mobile"][aria-expanded="false"] {
+    position: relative; align-self: flex-end; flex: none; width: auto; gap: 6px;
+    margin-inline-end: 8px; padding-inline: 8px;
+  }
+  .kg-documents-cote:has(> button[aria-expanded="false"]) + main > div:first-child {
+    padding-inline-end: 122px; min-height: var(--kg-touch);
+  }
+
+  /* Regrouper les commandes secondaires sous le titre. */
+  main > div:first-child:has(> [data-testid="formulaire-page-defaut"]) {
+    gap: 6px;
+  }
+  main > div:first-child:has(> [data-testid="formulaire-page-defaut"]) > div:has(h1) {
+    flex-basis: 100%;
+  }
+  main > div:first-child:has(> [data-testid="formulaire-page-defaut"]) .k-btn {
+    padding-inline: 6px; font-size: 12px; gap: 4px;
+  }
+  .recherche-resultats:has(.kg-resultat) [data-testid="recherche-aide"] { display: none; }
   [data-testid="ecran-accueil"] .kg-flex-999-1-560px {
     flex: 1 1 auto; width: 100%;
     padding: var(--kg-esp-4) var(--kg-esp-4) calc(var(--kg-barre-mobile) + var(--kg-esp-6));
@@ -2150,6 +2179,8 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 }
 
 @media (max-width: 360px) {
+  .kg-header, .kg-header__actions { gap: 4px; }
+  .kg-header { padding-left: 0; }
   .kg-atraiter-outils [data-testid="apercu-pages"] { max-width: 5ch; font-size: var(--kg-fs-sm); }
   .kg-atraiter-outils [data-action="plein-ecran"] { width: 7ch; line-height: var(--kg-lh-tight); }
   .kg-atraiter-outils [data-zoom-valeur] { width: auto; }
@@ -2367,7 +2398,6 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   [data-testid="recherche-apercu"] .visionneuse-feuille canvas { max-width: none; }
 }
 @media (max-width: 900px) {
-  [data-testid="ecran-recherche"] .kg-header { min-height: 56px; }
   .recherche-lancer { width: 44px; }
   .recherche-commandes { padding: 8px 12px; gap: 8px; justify-content: space-between; }
   .recherche-commandes strong { font-size: 14px; margin: 0; }
@@ -2519,8 +2549,6 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
     transform: rotate(-45deg); flex: none;
   }
   .kg-corbeille-regles[open] summary::before { transform: rotate(45deg); }
-  [data-testid="ecran-corbeille"] .kg-header { min-height: 68px; gap: 8px; padding-inline: 8px; }
-  [data-testid="ecran-corbeille"] .kg-header__actions { gap: 8px; }
   [data-testid="ecran-corbeille"] .kg-rail > a .kg-rail__badge { top: 4px; left: calc(50% + 6px); right: auto; padding-inline: 4px; }
 }
 
@@ -2668,15 +2696,16 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .journal dialog:not(:modal) { position: sticky; top: 0; margin: 0; border-width: 0 0 0 1px; border-radius: 0; max-height: 100dvh; }
 }
 @media (max-width: 900px) {
-  .journal > div:first-child { padding: 12px 12px 0; }
+  .journal > div:first-child { padding: 4px 12px 0; }
   .journal-titre { gap: 6px; }
-  .journal-titre h1 { flex: 1; font-size: 20px; }
+  .journal-titre h1 { font-size: 20px; }
   .journal-titre .k-btn span { display: none; }
-  .journal-titre .k-btn { font-size: 13px; padding-inline: 10px; }
-  .journal-titre [data-testid="journaux-total"] { order: 1; width: 100%; }
+  .journal-titre .k-btn[aria-label] { font-size: 0; padding: 0; justify-content: center; }
+  .journal-titre .k-btn svg { margin: 0; }
+  .journal-titre [data-testid="journaux-total"] { flex: 1; font-size: 12px; }
   .journal [role="tablist"] { gap: 8px; margin-top: 0; justify-content: space-between; }
   .journal [role="tab"] { font-size: 12px; padding-inline: 0; }
-  .journal [data-testid="journaux-filtre"] { display: grid; grid-template-columns: 1fr auto auto; padding: 10px 12px; }
+  .journal [data-testid="journaux-filtre"] { display: grid; grid-template-columns: 1fr auto auto; padding: 4px 12px; }
   .journal input[type="search"] { width: 100%; height: 44px; }
   .journal #journal-filtres { display: inline-flex; }
   #journal-filtres[aria-expanded="false"] + #journal-options { display: none; }
