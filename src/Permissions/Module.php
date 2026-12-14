@@ -6,6 +6,7 @@ namespace Ged\Permissions;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Securite\JournalAudit;
 use Ged\Ui\Ecrans;
 use Ged\Ui\Page;
 use Ged\Ui\Vue;
@@ -24,6 +25,7 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
+        $audit = new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
         $ecran = new Ecran($config, Base::pdo($config));
 
         $app->get('/permissions', function (Requete $requete, Reponse $reponse) use ($ecran, $vue): Reponse {
@@ -43,23 +45,28 @@ final class Module
                 $donnees, 'administration', 'ecran-permissions');
         });
 
-        $app->post('/permissions/regles', function (Requete $requete, Reponse $reponse) use ($ecran, $vue): Reponse {
+        $app->post('/permissions/regles', function (Requete $requete, Reponse $reponse) use ($ecran, $vue, $audit): Reponse {
             try {
-                $ecran->creer((array) ($requete->getParsedBody() ?: []), self::auteur($requete));
+                $id = $ecran->creer((array) ($requete->getParsedBody() ?: []), self::auteur($requete));
             } catch (\RuntimeException $e) {
                 return self::refus($vue, $reponse, 'POST /permissions/regles', $e->getMessage());
             }
 
+            $audit->changementDroit(self::auteur($requete), 'regle:' . $id, 'permissions', true);
+
             return $reponse->withHeader('Location', '/permissions')->withStatus(303);
         });
 
-        $app->post('/permissions/regles/{id:[0-9]+}/basculer', function (Requete $requete, Reponse $reponse, array $args) use ($ecran, $vue): Reponse {
+        $app->post('/permissions/regles/{id:[0-9]+}/basculer', function (Requete $requete, Reponse $reponse, array $args) use ($ecran, $vue, $audit): Reponse {
             $corps = (array) ($requete->getParsedBody() ?: []);
             try {
-                $ecran->basculer((int) $args['id'], (string) ($corps['actif'] ?? '') === '1');
+                $actif = (string) ($corps['actif'] ?? '') === '1';
+                $ecran->basculer((int) $args['id'], $actif);
             } catch (\RuntimeException $e) {
                 return self::refus($vue, $reponse, 'POST /permissions/regles/' . (int) $args['id'] . '/basculer', $e->getMessage());
             }
+
+            $audit->changementDroit(self::auteur($requete), 'regle:' . (int) $args['id'], 'permissions', $actif);
 
             return $reponse->withHeader('Location', '/permissions')->withStatus(303);
         });

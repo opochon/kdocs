@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Annuaire;
 
+use Ged\Base;
 use Ged\Config;
 use RuntimeException;
 
@@ -99,6 +100,7 @@ final class Configuration
     public function enregistrer(array $modifications): void
     {
         $actuel = $this->lire();
+        $etaitActif = $actuel['actif'];
         $secret = trim((string) ($modifications['secret'] ?? ''));
         if ($secret !== '') {
             $actuel['secret_chiffre'] = $this->coffre->chiffrer($secret);
@@ -137,6 +139,12 @@ final class Configuration
                 }
             }
             $actuel['correspondances'] = array_slice($paires, 0, 200);
+        }
+        if ($etaitActif && (!$actuel['actif'] || $actuel['serveur'] === '' || $actuel['base_dn'] === '')) {
+            // Les ACL, partages et listes utilisent ce marqueur. Une nouvelle connexion AD
+            // resynchronisera les appartenances si l'annuaire est réactivé.
+            Base::pdo($this->config)->prepare('UPDATE securite_groupes_comptes SET actif = 0 WHERE source = ? AND actif = 1')
+                ->execute(['annuaire']);
         }
         $this->ecrire($actuel);
     }

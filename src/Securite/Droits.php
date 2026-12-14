@@ -98,7 +98,29 @@ final class Droits
             return false;
         }
 
-        return $this->manager()->userHasPermission((string) $compte, $permission);
+        if ($this->manager()->userHasPermission((string) $compte, $permission)) {
+            return true;
+        }
+        foreach ($this->rolesAnnuaire($compte) as $role) {
+            if (isset($this->manager()->getPermissionsByRoleName($role)[$permission])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string> Rôles temporaires, jamais copiés dans le rôle propre du compte. */
+    private function rolesAnnuaire(int $compte): array
+    {
+        $roles = $this->db->createCommand(
+            'SELECT DISTINCT g.role_code FROM securite_groupes g'
+            . ' INNER JOIN securite_groupes_comptes gc ON gc.groupe_id = g.id'
+            . ' WHERE gc.compte_id = ? AND gc.source = ? AND gc.actif = 1',
+            [1 => $compte, 'annuaire'],
+        )->queryColumn();
+
+        return array_values(array_map('strval', $roles));
     }
 
     /**
@@ -119,7 +141,8 @@ final class Droits
             return false;
         }
 
-        return in_array(MigrationDroits::ROLE_ADMIN, array_keys($this->manager()->getRolesByUserId((string) $compte)), true);
+        return in_array(MigrationDroits::ROLE_ADMIN, array_keys($this->manager()->getRolesByUserId((string) $compte)), true)
+            || in_array(MigrationDroits::ROLE_ADMIN, $this->rolesAnnuaire($compte), true);
     }
 
     /**
@@ -136,7 +159,12 @@ final class Droits
         }
         $manager = $this->manager();
         $permissions = array_keys($manager->getPermissionsByUserId($compte));
-        if (in_array(MigrationDroits::ROLE_ADMIN, array_keys($manager->getRolesByUserId($compte)), true)) {
+        $roles = $this->rolesAnnuaire($compte);
+        foreach ($roles as $role) {
+            $permissions = array_merge($permissions, array_keys($manager->getPermissionsByRoleName($role)));
+        }
+        if (in_array(MigrationDroits::ROLE_ADMIN, $roles, true)
+            || in_array(MigrationDroits::ROLE_ADMIN, array_keys($manager->getRolesByUserId($compte)), true)) {
             $permissions[] = '*';
         }
 

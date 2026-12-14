@@ -66,43 +66,17 @@ final class SynchronisationGroupes
             $roles[$role] = true;
             $this->db->createCommand(
                 "INSERT INTO securite_groupes_comptes (groupe_id, compte_id, source, actif) VALUES (?, ?, 'annuaire', 1)"
-                . " ON DUPLICATE KEY UPDATE source = 'annuaire', actif = 1",
+                . " ON DUPLICATE KEY UPDATE actif = 1",
                 [1 => $id, 2 => $compte],
             )->execute();
         }
-        $this->resynchroniserRoles($compte, array_keys($roles));
+        // Un rôle AD est porté par l'appartenance active. L'affecter au compte
+        // écraserait son rôle GED et prolongerait le droit après désactivation.
+        foreach (array_keys($roles) as $role) {
+            $this->droits?->assurerRole((string) $role);
+        }
 
         return ['groupes' => $nomsGed, 'roles' => array_keys($roles)];
-    }
-
-    /**
-     * Les rôles portés par les groupes K-GED suivent l'annuaire ; le rôle propre du compte (colonne
-     * `comptes.role`) n'est jamais retiré. Seuls les rôles qui sont AUSSI portés par un groupe sont
-     * révoqués, et uniquement pour un compte miroir de l'annuaire.
-     *
-     * @param list<string> $rolesCourants
-     */
-    private function resynchroniserRoles(int $compte, array $rolesCourants): void
-    {
-        if ($this->droits === null) {
-            return;
-        }
-        $rolesGroupes = [];
-        foreach ($this->db->createCommand('SELECT DISTINCT role_code FROM securite_groupes')->queryColumn() as $role) {
-            $rolesGroupes[(string) $role] = true;
-        }
-        $manager = $this->droits->manager();
-        foreach (array_keys($manager->getRolesByUserId((string) $compte)) as $role) {
-            $role = (string) $role;
-            if ($role !== 'administrateur' && isset($rolesGroupes[$role]) && !in_array($role, $rolesCourants, true)) {
-                $manager->revoke($role, (string) $compte);
-            }
-        }
-        foreach ($rolesCourants as $role) {
-            if ($role !== '') {
-                $this->droits->affecterRole($role, $compte);
-            }
-        }
     }
 
     /** Le rôle d'un groupe K-GED, pour l'affichage du résultat de synchronisation. */
