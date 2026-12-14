@@ -77,7 +77,7 @@ export async function afficher(conteneur, fiche) {
 
 function afficherMessage(conteneur, cause) {
   const alerte = document.createElement('div');
-  alerte.className = 'alert alert-secondary mb-0';
+  alerte.className = 'kg-alerte kg-alerte--info kg-m-0';
   alerte.setAttribute('role', 'status');
   alerte.setAttribute('data-testid', 'apercu-message');
   alerte.textContent = cause;

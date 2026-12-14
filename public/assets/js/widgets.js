@@ -43,7 +43,7 @@ if (grille) {
     return p;
   };
   const erreur = (corps, texte) => {
-    const p = el('p', 'alerte erreur alert alert-danger', texte);
+    const p = el('p', 'kg-alerte kg-alerte--erreur', texte);
     p.setAttribute('role', 'alert');
     corps.append(p);
     return p;
@@ -230,28 +230,28 @@ if (grille) {
     sansDate.name = 'sans_date';
     sansDate.value = '1';
     sansDate.setAttribute('data-testid', `widget-sans-date-${courant.id}`);
-    const labelSansDate = el('label', 'form-check');
-    labelSansDate.append(sansDate, el('span', 'form-check-label', 'Sans date (exception tracée)'));
+    const labelSansDate = el('label', 'kg-d-flex kg-items-center kg-gap-8px kg-fs-12px');
+    labelSansDate.append(sansDate, el('span', 'kg-fs-12px', 'Sans date (exception tracée)'));
     const emetteurInconnu = document.createElement('input');
     emetteurInconnu.type = 'checkbox';
-    emetteurInconnu.className = 'form-check-input';
+    emetteurInconnu.className = 'kg-m-0';
     emetteurInconnu.name = 'emetteur_inconnu';
     emetteurInconnu.value = '1';
     emetteurInconnu.setAttribute('data-testid', `widget-emetteur-inconnu-${courant.id}`);
-    const labelEmetteurInconnu = el('label', 'form-check');
-    labelEmetteurInconnu.append(emetteurInconnu, el('span', 'form-check-label', 'Émetteur inconnu (exception tracée)'));
+    const labelEmetteurInconnu = el('label', 'kg-d-flex kg-items-center kg-gap-8px kg-fs-12px');
+    labelEmetteurInconnu.append(emetteurInconnu, el('span', 'kg-fs-12px', 'Émetteur inconnu (exception tracée)'));
     champs.append(labelType, labelDate, labelSansDate, labelEmetteurInconnu);
 
-    const refus = el('p', 'text-danger');
+    const refus = el('p', 'kg-c-var-kg-danger');
     refus.setAttribute('data-testid', `widget-refus-${courant.id}`);
     refus.setAttribute('role', 'alert');
     refus.hidden = true;
 
     const actions = el('div', 'actions');
-    const valider = el('button', 'btn btn-sm btn-primary', 'Valider');
+    const valider = el('button', 'k-btn k-pri kg-fs-12px', 'Valider');
     valider.type = 'submit';
     valider.setAttribute('data-testid', `widget-valider-${courant.id}`);
-    const corriger = el('button', 'btn btn-sm btn-outline-secondary', 'Corriger');
+    const corriger = el('button', 'k-btn kg-fs-12px', 'Corriger');
     corriger.type = 'button';
     corriger.setAttribute('data-testid', `widget-corriger-${courant.id}`);
     corriger.addEventListener('click', () => { select.focus(); });
@@ -329,22 +329,23 @@ if (grille) {
       li.append(lien);
       if (doc.ajoute_le) li.append(el('span', 'widget-favoris-date', doc.ajoute_le));
 
-      const menu = el('div', 'dropdown');
-      const toggle = el('button', 'btn btn-sm btn-outline-secondary', '…');
-      toggle.type = 'button';
-      toggle.dataset.bsToggle = 'dropdown';
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.setAttribute('aria-label', `Options de ${doc.titre}`);
-      toggle.setAttribute('data-testid', `widget-favoris-menu-${doc.id}`);
-      const ul = el('ul', 'dropdown-menu dropdown-menu-end');
+      // Menu natif <details> : aucun composant Bootstrap ni script de bascule.
+      const menu = el('details', 'kg-menu');
+      const resume = el('summary', 'k-btn kg-fs-12px', '…');
+      resume.setAttribute('aria-label', `Options de ${doc.titre}`);
+      resume.setAttribute('data-testid', `widget-favoris-menu-${doc.id}`);
+      const ul = el('ul', 'kg-menu__liste');
       const item = el('li');
-      const retirer = el('button', 'dropdown-item text-danger', 'Retirer');
+      const retirer = el('button', 'kg-c-var-kg-danger', 'Retirer');
       retirer.type = 'button';
       retirer.setAttribute('data-testid', `favori-retirer-${doc.id}`);
-      retirer.addEventListener('click', () => retirerFavori(widget, doc.id));
+      retirer.addEventListener('click', () => {
+        menu.open = false;
+        retirerFavori(widget, doc.id);
+      });
       item.append(retirer);
       ul.append(item);
-      menu.append(toggle, ul);
+      menu.append(resume, ul);
       li.append(menu);
       liste.append(li);
     });

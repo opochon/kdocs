@@ -123,7 +123,7 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
           + `color:${terme && item.str.toLocaleLowerCase('fr').includes(terme) ? '#000' : 'transparent'};`,
       });
       if (terme && item.str.toLocaleLowerCase('fr').includes(terme)) {
-        span.className = 'bg-warning bg-opacity-50';
+        span.className = 'kg-bg-var-kg-warn-soft';
       }
       couche.append(span);
     }

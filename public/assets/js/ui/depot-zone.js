@@ -28,20 +28,20 @@ if (formulaire) {
     liste.replaceChildren();
     choix.forEach((fichier, index) => {
       const li = document.createElement('li');
-      li.className = 'd-flex align-items-center gap-2 py-1 border-bottom';
+      li.className = 'kg-d-flex kg-items-center kg-gap-8px kg-p-4px-0 kg-border-b-1px-solid-var-kg-border-soft';
       const nom = document.createElement('span');
-      nom.className = 'flex-grow-1 text-truncate';
+      nom.className = 'kg-flex-1 kg-overflow-hidden kg-ellipsis-ellipsis kg-ws-nowrap';
       nom.textContent = fichier.name;
       const poids = document.createElement('span');
-      poids.className = 'text-body-secondary small text-nowrap';
+      poids.className = 'kg-c-var-kg-text-2 kg-fs-12px kg-ws-nowrap';
       poids.textContent = taille(fichier.size);
       const statut = document.createElement('span');
-      statut.className = 'badge badge-neutre text-nowrap';
+      statut.className = 'kg-badge kg-badge--muted kg-ws-nowrap';
       statut.textContent = 'En attente';
       statut.dataset.depotStatut = String(index);
       const retirer = document.createElement('button');
       retirer.type = 'button';
-      retirer.className = 'btn btn-sm btn-outline-secondary';
+      retirer.className = 'k-btn kg-p-0-8px kg-fs-12px';
       retirer.textContent = 'Retirer';
       retirer.setAttribute('aria-label', `Retirer ${fichier.name}`);
       retirer.addEventListener('click', () => {
@@ -80,13 +80,13 @@ if (formulaire) {
   for (const evenement of ['dragenter', 'dragover']) {
     zone.addEventListener(evenement, (e) => {
       e.preventDefault();
-      zone.classList.add('border-primary');
+      zone.classList.add('kg-border-1px-solid-var-kg-accent');
     });
   }
   for (const evenement of ['dragleave', 'drop']) {
     zone.addEventListener(evenement, (e) => {
       e.preventDefault();
-      zone.classList.remove('border-primary');
+      zone.classList.remove('kg-border-1px-solid-var-kg-accent');
     });
   }
   zone.addEventListener('drop', (e) => {

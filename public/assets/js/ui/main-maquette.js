@@ -366,7 +366,6 @@
     if (valeurs.noSel) barre.classList.add('sans-selection');
     const actions = document.createElement('div');
     actions.className = 'commandes-actions';
-    actions.style.cssText = 'display:flex;align-items:center;gap:2px';
     if (nouveau) actions.appendChild(nouveau);
     if (importer) actions.appendChild(importer);
     barre.insertBefore(actions, barre.firstChild);
@@ -374,7 +373,6 @@
   const affecter = (bouton, testid, action) => {
     if (!bouton) return;
     bouton.setAttribute('data-testid', testid);
-    bouton.classList.add('btn');
     if (action) {
       // Repère de mécanisme : l'oracle « aucun bouton visible sans geste » lit cet attribut.
       bouton.setAttribute('data-action', testid);
@@ -964,7 +962,7 @@
       zone = document.createElement('div');
       zone.setAttribute('data-testid', 'agent-poste-absent');
       zone.setAttribute('role', 'alert');
-      zone.className = 'alert alert-info d-flex flex-wrap align-items-center gap-2';
+      zone.className = 'kg-alerte kg-alerte--info kg-d-flex kg-wrap-wrap kg-items-center kg-gap-8px';
       (document.querySelector('main') || racine).prepend(zone);
     }
     zone.replaceChildren();
@@ -973,7 +971,7 @@
       ? 'L’agent K-Docs ne répond pas sur ce poste. Vérifiez qu’il est démarré, ou réinstallez-le.'
       : 'L’agent K-Docs n’est pas installé ou appairé sur ce compte : ouvrez « Réglages › Appareils reliés ».';
     const lien = document.createElement('a');
-    lien.className = 'btn btn-sm btn-primary ms-auto';
+    lien.className = 'k-btn k-pri kg-fs-12px kg-ml-auto';
     lien.href = '/reglages/appareils';
     lien.dataset.testid = 'agent-poste-installer';
     lien.textContent = 'Installer l’agent';

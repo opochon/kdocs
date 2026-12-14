@@ -22,12 +22,8 @@ if (modal) {
     chargerAdresses();
     if (modal.tagName === 'DIALOG' && typeof modal.showModal === 'function') {
       if (!modal.open) modal.showModal();
-    } else if (window.bootstrap && window.bootstrap.Modal) {
-      window.bootstrap.Modal.getOrCreateInstance(modal).show();
     } else {
-      modal.classList.add('show');
-      modal.removeAttribute('aria-hidden');
-      modal.style.display = 'block';
+      modal.setAttribute('open', '');
     }
   }
 

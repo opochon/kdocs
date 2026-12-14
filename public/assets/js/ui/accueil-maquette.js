@@ -210,17 +210,17 @@
     const exception = (nom, libelle, testId) => {
       const label = document.createElement('label');
       label.setAttribute('data-accueil-champ', nom);
-      label.className = 'form-check';
+      label.className = 'kg-d-flex kg-items-center kg-gap-8px kg-fs-12px';
       label.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:#616161';
       const boite = document.createElement('input');
       boite.type = 'checkbox';
-      boite.className = 'form-check-input';
+      boite.className = 'kg-m-0';
       boite.name = nom;
       boite.value = '1';
       boite.setAttribute('data-testid', testId);
       boite.style.cssText = 'flex:none;width:16px;height:16px;margin:0';
       const libelleNoeud = document.createElement('span');
-      libelleNoeud.className = 'form-check-label';
+      libelleNoeud.className = 'kg-fs-12px';
       libelleNoeud.textContent = libelle;
       label.append(boite, libelleNoeud);
       ancrage?.insertAdjacentElement('afterend', label);

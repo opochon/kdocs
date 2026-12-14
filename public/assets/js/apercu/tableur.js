@@ -40,7 +40,7 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     const feuille = classeur.Sheets[nom];
     const html = bibliotheque.utils.sheet_to_html(feuille, { id: 'tableur-table', editable: false });
     const table = assainirTable(html);
-    table.classList.add('table', 'table-sm', 'table-bordered', 'table-striped', 'align-middle', 'mb-0');
+    table.classList.add('kg-table', 'kg-table--auto');
     corps.append(table);
   }
 

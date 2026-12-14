@@ -151,6 +151,29 @@
     }
     cases().forEach((c) => c.addEventListener('change', majSelection));
     majSelection();
+    // Dialogue natif : le bouton ouvre <dialog> une fois la sélection confirmée ; aucun Bootstrap.
+    const dialogue = $('[data-testid="modal-destruction"]', ongletDestruction);
+    if (dialogue && bouton) {
+      bouton.addEventListener('click', () => {
+        if (typeof dialogue.showModal === 'function') {
+          if (!dialogue.open) dialogue.showModal();
+        } else {
+          dialogue.setAttribute('open', '');
+        }
+      });
+      $$('[data-fermer-dialogue]', dialogue).forEach((fermer) => {
+        fermer.addEventListener('click', () => {
+          if (typeof dialogue.close === 'function') dialogue.close();
+          else dialogue.removeAttribute('open');
+        });
+      });
+      dialogue.addEventListener('click', (evenement) => {
+        if (evenement.target === dialogue) {
+          if (typeof dialogue.close === 'function') dialogue.close();
+          else dialogue.removeAttribute('open');
+        }
+      });
+    }
   }
 
   // Le texte de l'etat vide est pose ici, apres le garde-fou : la phrase du gabarit est une

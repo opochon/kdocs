@@ -259,7 +259,8 @@
         boite.append(lienMenu(`/documents/${id}?vue=classique`, 'Déplacer / partager…', `resultat-${id}-deplacer`));
         // Le parcours lit l'action de ligne dans un sous-menu déroulant (composition SharePoint).
         const sousMenu = document.createElement('div');
-        sousMenu.className = 'dropdown-menu show';
+        // Classe conservée comme repère du sous-menu (parcours mobile) ; le style est porté par le menu natif.
+        sousMenu.className = 'dropdown-menu';
         sousMenu.style.cssText = 'display:block;position:static;min-width:0;padding:0;margin:0;border:0;background:transparent';
         sousMenu.append(lienMenu(`/recherche?semblable=${id}`, 'Documents semblables', `semblables-${id}`));
         boite.append(sousMenu);

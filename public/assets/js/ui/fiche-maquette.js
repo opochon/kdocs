@@ -430,7 +430,7 @@
       zone = document.createElement('div');
       zone.setAttribute('data-testid', 'agent-fiche-absent');
       zone.setAttribute('role', 'alert');
-      zone.className = 'alert alert-info d-flex flex-wrap align-items-center gap-2';
+      zone.className = 'kg-alerte kg-alerte--info kg-d-flex kg-wrap-wrap kg-items-center kg-gap-8px';
       const titre = document.querySelector('main h1');
       if (titre && titre.parentElement) titre.parentElement.append(zone); else principal?.prepend(zone);
     }
@@ -439,7 +439,7 @@
     texte.textContent = ouvertureMeta.message
       || 'L’agent K-Docs n’est pas installé ou appairé sur ce compte : ouvrez « Réglages › Appareils reliés ».';
     const lien = document.createElement('a');
-    lien.className = 'btn btn-sm btn-primary ms-auto';
+    lien.className = 'k-btn k-pri kg-fs-12px kg-ml-auto';
     lien.href = typeof ouvertureMeta.installer === 'string' && ouvertureMeta.installer !== ''
       ? ouvertureMeta.installer : '/reglages/appareils';
     lien.dataset.testid = 'agent-fiche-installer';
@@ -494,7 +494,7 @@
   if (active && String(active.auteur || '') !== '' && !document.querySelector('[data-testid="document-ouverture-visible"]')) {
     const heure = (String(active.depuis || '').match(/\b(\d{2}):(\d{2})/) || [])[0] || '';
     const badge = document.createElement('span');
-    badge.className = 'chip badge text-bg-warning ms-2';
+    badge.className = 'kg-badge kg-badge--warn';
     badge.setAttribute('data-testid', 'document-ouverture-visible');
     badge.textContent = (active.abandonnee ? 'Peut-être abandonné — ' : '')
       + 'Ouvert par ' + String(active.auteur) + ' sur ' + String(active.poste)
@@ -508,7 +508,7 @@
       && !document.querySelector('[data-testid="fiche-conflit-visible"]')) {
     const premier = meta.conflits[0] || {};
     const alerte = document.createElement('div');
-    alerte.className = 'alert alert-danger d-flex flex-wrap align-items-center gap-2';
+    alerte.className = 'kg-alerte kg-alerte--erreur kg-d-flex kg-wrap-wrap kg-items-center kg-gap-8px';
     alerte.setAttribute('role', 'alert');
     alerte.setAttribute('data-testid', 'fiche-conflit-visible');
     const texte = document.createElement('span');
@@ -516,7 +516,7 @@
       + (premier.auteur ? ' — déposée par ' + String(premier.auteur) : '')
       + (premier.quand ? ' le ' + String(premier.quand) : '') + '.';
     const lien = document.createElement('a');
-    lien.className = 'btn btn-sm btn-outline-danger ms-auto';
+    lien.className = 'k-btn kg-fs-12px kg-ml-auto kg-border-1px-solid-var-kg-danger kg-c-var-kg-danger';
     lien.href = '/documents/' + identifiant + '/conflit';
     lien.dataset.testid = 'fiche-conflit-ouvrir';
     lien.textContent = 'Comparer';

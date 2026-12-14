@@ -1008,11 +1008,13 @@ function activerOngletDetails(nom) {
     b.setAttribute('aria-selected', 'false');
   }
   for (const p of document.querySelectorAll('.details-corps > .tab-pane')) {
-    p.classList.remove('show', 'active');
+    p.classList.remove('active');
+    p.hidden = true;
   }
   bouton.classList.add('active');
   bouton.setAttribute('aria-selected', 'true');
-  panneau.classList.add('show', 'active');
+  panneau.classList.add('active');
+  panneau.hidden = false;
 }
 // Onglets du volet : UN SEUL gestionnaire d'état (clavier ET souris), en phase de capture pour
 // passer avant le data-api de Bootstrap. Deux gestionnaires concurrents laissaient un panneau
