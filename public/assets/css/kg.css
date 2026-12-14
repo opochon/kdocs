@@ -2888,3 +2888,12 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
     > [role="tablist"] > [role="tab"] { min-height: var(--kg-touch); }
   }
 }
+
+/* Sources distantes : les cartes portent leur marge intérieure (le texte ne touche plus le cadre),
+   les blocs d'une carte sont espacés régulièrement et les boutons gardent leur largeur. */
+[data-testid="ecran-sources-distantes"] .k-card { padding: var(--kg-esp-4); gap: var(--kg-esp-2); }
+[data-testid="ecran-sources-distantes"] .k-card > * { margin-block: 0; }
+[data-testid="ecran-sources-distantes"] .k-card form > .k-btn,
+[data-testid="ecran-sources-distantes"] .k-card > form .k-btn { align-self: flex-start; }
+[data-testid="ecran-sources-distantes"] .k-card > .k-row:first-of-type { margin-top: var(--kg-esp-1); }
+[data-testid="ecran-sources-distantes"] aside > .k-card { flex: none; }
