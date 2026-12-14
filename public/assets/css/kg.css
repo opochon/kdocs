@@ -1736,6 +1736,17 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .kg-cols-documents.k-row > :nth-child(4) { padding-left: var(--kg-esp-2); }
 .volet-proposition { min-width: 0; overflow-wrap: anywhere; }
 
+/* Le rail suit la hauteur du cadre, même si le menu est court. */
+@media (min-width: 901px) {
+  .kg-minh-100vh > .kg-d-flex > .kg-rail { height: auto; align-self: stretch; }
+}
+
+/* Le fond reste visible après la dernière carte ou le dernier champ. */
+main:has(> .kg-d-grid > .k-card),
+main > .kg-d-flex > aside:has(> .kg-overflow-auto.kg-dir-column),
+main:has(> .kg-corbeille-centre) { background: var(--kg-surface-2); }
+.k-card > p[data-testid$="-vide"] { text-align: center; text-wrap: balance; }
+
 /* Accueil, connexion et états vides */
 .volet-proposition :is(input,select,textarea) { max-width: 100%; min-width: 0; }
 [data-testid="ecran-accueil"] .k-card { box-shadow: 0 4px 16px var(--kg-ombre-carte); }
@@ -1751,12 +1762,14 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 [data-testid="ecran-connexion"] form { gap: var(--kg-esp-4); }
 [data-testid="produit-version"] { text-align: center; overflow-wrap: anywhere; }
 :is([data-testid="corbeille-vide"],[data-testid="file-vide"],[data-testid="apercu-vide"],[data-testid="champs-vides"],[data-testid="recherche-vide"],[data-testid="partages-vide"],[data-testid="explorateur-vide"]) {
-  text-align: center; line-height: 1.6; padding: var(--kg-esp-5); background: var(--kg-surface-2);
+  box-sizing: border-box; width: min(100%, 32rem); margin-inline: auto;
+  text-align: center; text-wrap: balance; line-height: 1.6;
+  padding: clamp(16px, 3vw, 32px); border-radius: var(--kg-r-lg); background: var(--kg-surface-2);
 }
 :is([data-testid="corbeille-vide"],[data-testid="file-vide"],[data-testid="apercu-vide"],[data-testid="champs-vides"],[data-testid="recherche-vide"],[data-testid="partages-vide"],[data-testid="explorateur-vide"])::before {
-  content: ""; display: block; margin: 0 auto var(--kg-esp-3); width: 64px; height: 64px;
+  content: ""; display: block; margin: 0 auto var(--kg-esp-3); width: clamp(76px, 8vw, 112px); aspect-ratio: 1;
   border-radius: var(--kg-r-cercle);
-  background: var(--kg-accent-soft) center no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40' stroke='%233980c6' stroke-linejoin='round' stroke-width='1.5'%3E%3Cpath fill='white' d='M9 5h16l6 6v23H9zM25 5v6h6M14 16h12M14 21h8'/%3E%3Cpath fill='%23ffdb82' d='M4 24h10l2 4h8l2-4h10v11H4z'/%3E%3C/svg%3E");
+  background: var(--kg-accent-soft) center / 70% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40' stroke='%233980c6' stroke-linejoin='round' stroke-width='1.5'%3E%3Cpath fill='white' d='M9 5h16l6 6v23H9zM25 5v6h6M14 16h12M14 21h8'/%3E%3Cpath fill='%23ffdb82' d='M4 24h10l2 4h8l2-4h10v11H4z'/%3E%3C/svg%3E");
 }
 
 /* Traitement et correction */
@@ -2524,10 +2537,13 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 .kg-corbeille-regles summary { color: var(--kg-accent); cursor: pointer; padding-block: 6px; }
 .kg-corbeille-regles ul { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 
-.kg-corbeille-centre { display: grid; place-items: center; padding: 24px 16px; }
-.kg-corbeille-centre [data-testid="corbeille-vide"] { background: transparent; }
+.kg-corbeille-centre { display: grid; justify-items: center; align-content: start; padding: clamp(24px, 7vh, 72px) 16px; }
+.kg-corbeille-centre [data-testid="corbeille-vide"] {
+  background: var(--kg-surface); border: var(--kg-trait) solid var(--kg-border);
+  box-shadow: 0 4px 16px var(--kg-ombre-carte);
+}
 .kg-corbeille-centre [data-testid="corbeille-vide"]::before {
-  width: 104px; height: 104px; background-size: 76px;
+  width: clamp(92px, 9vw, 132px);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='white' stroke='%233980c6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5'%3E%3Cpath d='M14 20h36l-3 33q0 4-4 4H21q-4 0-4-4z'/%3E%3Cpath d='M25 28l1 20m6-20v20m7-20-1 20M10 20h44M23 14l2-6h14l2 6'/%3E%3Crect x='10' y='14' width='44' height='6' rx='3' fill='%23badafa'/%3E%3C/svg%3E");
 }
 .kg-corbeille-centre h2 { margin: 16px 0 8px; font-size: 20px; font-weight: 600; }
