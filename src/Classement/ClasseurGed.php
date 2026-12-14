@@ -506,7 +506,7 @@ final class ClasseurGed implements Classeur
             $this->habitudes->retenirDestinataires(Regles::lireDestinataires($texte), $nomFichier);
         }
 
-        $titreRegle = Regles::titrePiece($texte, $type, $emetteur, $dateDocument);
+        $titreRegle = Regles::titrePiece($texte, $type, $emetteur, $dateDocument, $nomFichier);
         // Le nom de fichier n'est pas un titre : l'IA le recopie parfois (« 005 », « 003 »).
         $titreSource = Regles::titreUtilisable($reponseIa?->titre, $nomFichier) ? 'ia' : 'regle';
         $titre = $titreSource === 'ia' ? $reponseIa?->titre : $titreRegle;

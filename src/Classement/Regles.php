@@ -3145,8 +3145,23 @@ final class Regles
      * un titre : on lit alors la ligne de titre de la pièce, sinon type + émetteur + date. Jamais le
      * nom du fichier ni du lot d'ingestion.
      */
-    public static function titrePiece(string $texte, ?string $type, ?string $emetteur, ?string $date): ?string
-    {
+    public static function titrePiece(
+        string $texte,
+        ?string $type,
+        ?string $emetteur,
+        ?string $date,
+        ?string $nomFichier = null,
+    ): ?string {
+        // Un .docx porte souvent son vrai titre dans le corps (souvent sans mot de type : « Déterminations
+        // MAT 2025-242 annotées »), alors que le nom du fichier est un identifiant technique. Le contenu
+        // passe donc avant le repli type + émetteur + date.
+        if ($nomFichier !== null
+            && strtolower(pathinfo($nomFichier, PATHINFO_EXTENSION)) === 'docx') {
+            $titreWord = self::titreContenuWord($texte, $type, $emetteur, $date);
+            if ($titreWord !== null) {
+                return $titreWord;
+            }
+        }
         // Une ligne de titre de la pièce (« CONFIRMATION DE COMMANDE N° NET-… », « FACTURE N° AE-… »)
         // décrit mieux la pièce que la référence seule : le numéro ne dit pas ce qu'est le document.
         // Un relevé est identifié par sa banque et sa période : un titre générique (« RELEVE DE
@@ -3204,6 +3219,53 @@ final class Regles
         }
 
         return $compose;
+    }
+
+    /**
+     * Titre lu dans le contenu d'un .docx : première ligne de titre plausible (ni en-tête
+     * d'organisation, ni adresse, ni date, ni destinataire). Les en-têtes/pieds Word étant placés
+     * en tête par `TexteBureautique`, ils sont écartés ici pour laisser le titre du corps.
+     */
+    private static function titreContenuWord(string $texte, ?string $type, ?string $emetteur, ?string $date): ?string
+    {
+        $lignes = [];
+        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
+            if (trim($ligne) !== '') {
+                $lignes[] = $ligne;
+            }
+            if (count($lignes) >= 20) {
+                break;
+            }
+        }
+        foreach ($lignes as $ligne) {
+            $candidat = self::nettoyer($ligne);
+            $candidat = trim((string) preg_replace('/\b(?:N°|Nr\.|No\.)\s*/iu', '', $candidat));
+            if ($candidat === '' || mb_strlen($candidat) > 120) {
+                continue;
+            }
+            if (!self::titreRiche($candidat) || self::ligneEstDate($candidat)
+                || self::memeType($candidat, $type)
+                || ($emetteur !== null && self::normaliser($candidat) === self::normaliser($emetteur))
+                || preg_match('/^\s*[\d\-•*]/u', $candidat) === 1
+                || preg_match('/[.,;!?:]\s*$/u', $candidat) === 1
+                || preg_match('/\b(?:SA|Sàrl|Sarl|AG|GmbH|Sagl)\b/ui', $candidat) === 1
+                || preg_match('/\b(?:madame|monsieur|mme|mr|client|destinataire|rue|avenue|chemin|route|case postale|téléphone|telephone|mobile|fax|email|e-mail|courriel|iban)\b/ui', $candidat) === 1
+                || str_contains($candidat, '@') || str_contains(mb_strtolower($candidat), 'http')
+                || in_array(self::normaliser($candidat), ['ticket', 'client', 'minute'], true)) {
+                continue;
+            }
+            $mots = preg_split('/\s+/', self::normaliser($candidat)) ?: [];
+            if (count($mots) < 2 || count($mots) > 12) {
+                continue;
+            }
+            if ($date !== null && self::normaliser($candidat) === self::normaliser($date)) {
+                continue;
+            }
+
+            return mb_substr($candidat, 0, 200);
+        }
+
+        return null;
     }
 
     /** La première ligne d'en-tête qui nomme la pièce (« FACTURE N° … », « CONFIRMATION DE COMMANDE … »). */
@@ -3371,8 +3433,27 @@ final class Regles
         }
         $n = self::normaliser($stem);
 
-        return preg_match('/^(?:scan|scanner|img|image|photo|document|doc|piece|pj|file|fichier|sans titre|nouveau|new|dossier|screenshot|capture)[ _-]*\d*$/', $n) === 1
-            || preg_match('/^[a-f0-9]{16,}$/', $n) === 1;
+        if (preg_match('/^(?:scan|scanner|img|image|photo|document|doc|piece|pj|file|fichier|sans titre|nouveau|new|dossier|screenshot|capture)[ _-]*\d*$/', $n) === 1
+            || preg_match('/^[a-f0-9]{16,}$/', $n) === 1) {
+            return true;
+        }
+        // Nom technique (ex. « Determinations_MAT_2025_242_ANNOTE_sources_8 ») : soulignés à
+        // répétition, segments en majuscules de code et chiffres. Le contenu donne mieux.
+        $soulignes = substr_count($stem, '_');
+        $segments = preg_split('/[_\-\s]+/u', $stem) ?: [];
+        $segmentsCode = 0;
+        foreach ($segments as $segment) {
+            if ($segment !== '' && preg_match('/^[A-Z0-9]{2,}$/', $segment) === 1) {
+                ++$segmentsCode;
+            }
+        }
+        if ($soulignes >= 2 && preg_match('/\d/', $stem) === 1
+            && ($segmentsCode >= 2 || mb_strlen($stem) >= 24)) {
+            return true;
+        }
+
+        return preg_match('/[_\-]/', $stem) === 1 && !str_contains($stem, ' ')
+            && preg_match('/[A-Z]{2,}.*\d|\d.*[A-Z]{2,}/', $stem) === 1;
     }
 
     /**

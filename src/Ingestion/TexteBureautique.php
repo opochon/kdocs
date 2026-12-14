@@ -79,20 +79,120 @@ final class TexteBureautique
         return $texte === null ? null : $this->nettoyer($texte);
     }
 
-    /** `word/document.xml` : paragraphes dans l'ordre du document. */
+    /**
+     * `word/document.xml` : paragraphes dans l'ordre du document, encadrés par les en-têtes et pieds
+     * de page Word (`word/header*.xml`, `word/footer*.xml`). L'en-tête porte souvent la raison sociale
+     * et le pied la date : sans eux, un .docx perdait l'émetteur et la date que le même contenu
+     * donnerait dans un PDF.
+     */
     private function word(\ZipArchive $zip): ?string
     {
         $dom = $this->dom($this->partie($zip, 'word/document.xml'));
         if ($dom === null) {
             return null;
         }
-        $paragraphes = $this->noeuds($dom, '//*[local-name()="p" and not(ancestor::*[local-name()="p"])]');
+        $corps = $this->paragraphesWord($dom);
+
+        $relations = $this->relationsWord($zip);
+        $entetes = [];
+        $pieds = [];
+        foreach ($this->noeuds($dom, '//*[local-name()="headerReference" or local-name()="footerReference"]') as $reference) {
+            if (!$reference instanceof \DOMElement) {
+                continue;
+            }
+            $id = $reference->getAttributeNS(self::NS_RELATIONS, 'id');
+            $cible = $id !== '' ? ($relations[$id]['target'] ?? null) : null;
+            if ($cible === null) {
+                continue;
+            }
+            $chemin = $this->cheminRelatif('word', $cible);
+            if ($reference->localName === 'headerReference') {
+                $entetes[] = $chemin;
+            } else {
+                $pieds[] = $chemin;
+            }
+        }
+        // Parties liées mais non référencées par un sectPr, ou conteneur minimal sans relations :
+        // elles restent utiles au classement (nom de l'organisme, date de pied de page).
+        foreach ($relations as $relation) {
+            if (str_ends_with(strtolower($relation['type']), '/header')) {
+                $entetes[] = $this->cheminRelatif('word', $relation['target']);
+            } elseif (str_ends_with(strtolower($relation['type']), '/footer')) {
+                $pieds[] = $this->cheminRelatif('word', $relation['target']);
+            }
+        }
+        if ($entetes === [] && $pieds === []) {
+            $entetes = $this->partiesTriees($zip, 'word/header');
+            $pieds = $this->partiesTriees($zip, 'word/footer');
+        }
+
+        $lignes = array_merge(
+            $this->textesPartiesWord($zip, $this->uniques($entetes)),
+            $corps,
+            $this->textesPartiesWord($zip, $this->uniques($pieds)),
+        );
+
+        return implode("\n", $lignes);
+    }
+
+    /**
+     * Paragraphes de premier niveau d'une partie Word (document, en-tête ou pied de page).
+     *
+     * @return list<string>
+     */
+    private function paragraphesWord(\DOMDocument $dom): array
+    {
         $lignes = [];
-        foreach ($paragraphes as $paragraphe) {
+        foreach ($this->noeuds($dom, '//*[local-name()="p" and not(ancestor::*[local-name()="p"])]') as $paragraphe) {
             $lignes[] = self::contenu($paragraphe, self::WORD);
         }
 
-        return implode("\n", $lignes);
+        return $lignes;
+    }
+
+    /**
+     * @param list<string> $parties
+     * @return list<string>
+     */
+    private function textesPartiesWord(\ZipArchive $zip, array $parties): array
+    {
+        $lignes = [];
+        foreach (array_slice($parties, 0, self::MAX_PARTIES) as $partie) {
+            $dom = $this->dom($this->partie($zip, $partie));
+            if ($dom === null) {
+                continue;
+            }
+            foreach ($this->paragraphesWord($dom) as $ligne) {
+                if (trim($ligne) !== '') {
+                    $lignes[] = $ligne;
+                }
+            }
+        }
+
+        return $lignes;
+    }
+
+    /** @return array<string, array{target:string, type:string}> */
+    private function relationsWord(\ZipArchive $zip): array
+    {
+        $dom = $this->dom($this->partie($zip, 'word/_rels/document.xml.rels'));
+        if ($dom === null) {
+            return [];
+        }
+        $relations = [];
+        foreach ($this->noeuds($dom, '//*[local-name()="Relationship"]') as $relation) {
+            if (!$relation instanceof \DOMElement) {
+                continue;
+            }
+            $id = $relation->getAttribute('Id');
+            $cible = $relation->getAttribute('Target');
+            $type = $relation->getAttribute('Type');
+            if ($id !== '' && $cible !== '') {
+                $relations[$id] = ['target' => $cible, 'type' => $type];
+            }
+        }
+
+        return $relations;
     }
 
     /** Feuilles dans l'ordre du classeur ; cellules séparées par une tabulation, lignes par un saut. */
