@@ -37,8 +37,6 @@ final class Droits
     private readonly DroitsDossiers $dossiers;
     private readonly MigrationDroits $migration;
     private ?ManagerInterface $manager = null;
-    /** @var array<int, bool> */
-    private array $comptesActifs = [];
 
     public function __construct(
         private readonly Config $config,
@@ -339,14 +337,11 @@ final class Droits
         return in_array('*', $permissions, true) || in_array($permission, $permissions, true);
     }
 
-    private function compteActif(int $compte): bool
+    public function compteActif(int $compte): bool
     {
-        if (isset($this->comptesActifs[$compte])) {
-            return $this->comptesActifs[$compte];
-        }
         $actif = $this->db->createCommand('SELECT actif FROM comptes WHERE id = ?', [1 => $compte])->queryScalar();
 
-        return $this->comptesActifs[$compte] = $actif !== false && $actif !== null && (int) $actif === 1;
+        return $actif !== false && $actif !== null && (int) $actif === 1;
     }
 
     private function tablesRbacPresentes(): bool

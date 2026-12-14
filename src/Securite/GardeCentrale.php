@@ -65,6 +65,14 @@ final class GardeCentrale implements MiddlewareInterface
 
             return $this->redirigerConnexion($requete, $nonceCsp);
         }
+        // Les modules filtrent aussi les listes à partir des permissions de la requête.
+        $compte = $session['compte'] ?? null;
+        if ($this->droits !== null && is_int($compte) && $compte > 0) {
+            if (!$this->droits->compteActif($compte)) {
+                return $this->refuser($requete, 'compte inactif', $nonceCsp, $session['utilisateur']);
+            }
+            $session['permissions'] = $this->droits->permissionsPourCompte($compte);
+        }
         // Le rail (menu) compte comme les listes : le badge « À traiter » ne voit que les dossiers du compte.
         // Il reçoit aussi les permissions : la section Administration n'apparaît qu'aux rôles qui y ont droit.
         $this->vue->definirContexteRail(
