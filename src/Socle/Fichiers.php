@@ -238,11 +238,9 @@ final class Fichiers
     /**
      * Chemin absolu d'un chemin RELATIF confiné sous `$racine`, ou null si le chemin en sort.
      *
-     * La décision porte sur le chemin RÉSOLU : les liens symboliques du plus long préfixe existant
-     * sont suivis par `realpath()` et le résultat doit rester sous la racine canonique. Un `..`, un
-     * chemin absolu, un lecteur Windows ou un octet nul sont refusés. Le chemin rendu garde le
-     * préfixe demandé (les écritures recopient leur racine) ; un appelant qui sert un fichier
-     * existant peut le passer à `realpath()` sans changer la décision.
+     * Chaque segment doit être sûr, même après décodage, et aucun ne peut être un lien
+     * symbolique. Le plus long préfixe existant doit aussi se résoudre sous la racine canonique.
+     * On conserve le chemin demandé pour les écritures.
      */
     public static function cheminConfine(string $racine, string $relatif): ?string
     {
@@ -252,8 +250,20 @@ final class Fichiers
             || str_starts_with($relatif, '/') || preg_match('#^[A-Za-z]:#', $relatif) === 1) {
             return null;
         }
+        $courant = $racine;
         foreach (explode('/', $relatif) as $segment) {
-            if ($segment === '..') {
+            // Valider aussi les encodages successifs sans changer le nom réel sur disque.
+            $decode = $segment;
+            do {
+                $avant = $decode;
+                $decode = rawurldecode($avant);
+                if (rtrim($decode, ' ') === '..' || strpbrk($decode, "/\\:\0") !== false
+                    || preg_match('/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\.|$)/iu', $decode) === 1) {
+                    return null;
+                }
+            } while ($decode !== $avant);
+            $courant .= '/' . $segment;
+            if (is_link($courant)) {
                 return null;
             }
         }

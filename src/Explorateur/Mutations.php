@@ -42,9 +42,12 @@ final class Mutations
     public function deplacer(array $ids, mixed $cible): int
     {
         $ids = $this->identifiants($ids);
-        $cible = Chemin::normaliser($cible);
         $depot = new DepotFichiers($this->config);
         $racine = rtrim(str_replace('\\', '/', $depot->racine()), '/');
+        if (Fichiers::cheminConfine($racine, (string) $cible) === null) {
+            throw new ErreurExplorateur(400, 'déplacement', 'chemin de destination invalide');
+        }
+        $cible = Chemin::normaliser($cible);
         if ($cible !== '' && !is_dir($racine . '/' . $cible)) {
             throw new ErreurExplorateur(404, 'déplacement', 'dossier cible introuvable');
         }

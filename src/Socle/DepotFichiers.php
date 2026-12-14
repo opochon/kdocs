@@ -729,9 +729,10 @@ final class DepotFichiers implements Depot
     private function cheminRangement(array $meta): string
     {
         if (isset($meta['dossier']) && is_string($meta['dossier'])) {
-            $dossier = trim(str_replace('\\', '/', $meta['dossier']), '/');
-            if ($dossier !== '' && !str_contains($dossier, '..')) {
-                return $dossier;
+            $dossier = str_replace('\\', '/', $meta['dossier']);
+            if ($dossier !== '') {
+                $this->cheminAbsolu($dossier);
+                return rtrim($dossier, '/');
             }
         }
         // Pas de date crédible, pas d'année inventée : une pièce sans date attend sous Sans_date.
