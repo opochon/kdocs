@@ -97,6 +97,39 @@ class ClientCompatibleOpenAi implements ClientIa
         return $this->depuisReponse($parsed, $typesConnus, $modele);
     }
 
+    /**
+     * Demande JSON générique (apprentissage : nommer des groupes que l'analyse statistique ne
+     * tranche pas). Aucun appel n'est fait si l'IA n'est pas configurée ; une panne ou une réponse
+     * illisible rend `null`, sans bloquer l'appelant.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function demanderJson(string $systeme, string $invite, int $maxTokens = 800): ?array
+    {
+        if (!$this->disponible() || trim($invite) === '') {
+            return null;
+        }
+        $corps = (string) json_encode([
+            'model' => $this->modele(),
+            'max_tokens' => max(64, $maxTokens),
+            'temperature' => 0.1,
+            'messages' => [
+                ['role' => 'system', 'content' => $systeme],
+                ['role' => 'user', 'content' => $invite],
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $entetes = ['Accept: application/json', 'Content-Type: application/json'];
+        if ($this->ia->cle !== '') {
+            $entetes[] = 'Authorization: Bearer ' . $this->ia->cle;
+        }
+        $contenu = $this->appeler($this->pointEntree($this->ia->url), $entetes, $corps, $this->ia->delai);
+        if ($contenu === null) {
+            return null;
+        }
+
+        return self::extraireJson($contenu);
+    }
+
     /** @return array{appels:int, temps_s:float} Mesure cumulée, exploitable par les bancs. */
     public function statistiques(): array
     {

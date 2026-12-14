@@ -1,0 +1,125 @@
+{# Apprentissage du classement depuis une arborescence existante — fragment de la page composée (cadre unique, kg.css). #}
+<div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
+  <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Apprentissage</h1>
+    <span class="kg-badge" data-testid="apprentissage-nombre">{{ regles|length }} règle{{ regles|length > 1 ? 's' : '' }}</span>
+    <a class="kg-btn kg-btn--sm" href="/metadonnees?onglet=regles-classement" data-testid="apprentissage-lien-regles">Règles de classement</a>
+  </div>
+  <p class="kg-muted kg-mt-6px kg-m-0">L’analyse lit l’arborescence et les métadonnées des pièces sans rien déplacer. Une règle ne s’applique qu’après votre validation ; refusée ou modifiée, elle reste tracée.</p>
+</div>
+
+<div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  {% if erreur|default('') != '' %}
+  <div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="apprentissage-erreur">{{ erreur }}</div>
+  {% endif %}
+  {% if message|default('') != '' %}
+  <div class="kg-alerte kg-alerte--ok" role="status" data-testid="apprentissage-message">{{ message }}</div>
+  {% endif %}
+
+  <section class="kg-card kg-card--pad" aria-label="Analyser une arborescence">
+    <h2>Analyser une arborescence</h2>
+    <p class="kg-muted kg-mt-4px kg-m-0">Dossier du fonds à analyser (chemin relatif ; vide = tout le fonds). L’analyse ne modifie aucun fichier.</p>
+    <form method="post" action="/apprentissage/analyser" data-testid="formulaire-analyse" class="kg-d-flex kg-gap-10px kg-items-flex-end kg-wrap-wrap kg-mt-8px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="kg-field kg-flex-1 kg-minw-240px">Dossier
+        <input class="kg-input" name="dossier" value="{{ dossier|default('') }}" placeholder="p. ex. Fournisseurs" data-testid="champ-dossier-analyse">
+      </label>
+      <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-analyser">Lancer l’analyse</button>
+    </form>
+    <p class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-8px kg-m-0" data-testid="apprentissage-ia">
+      {% if ia.configuree %}IA configurée ({{ ia.modele }}) : appelée uniquement pour nommer les groupes que l’analyse statistique ne tranche pas.
+      {% else %}IA non configurée : l’analyse statistique seule est utilisée, aucun appel réseau n’est fait.{% endif %}
+    </p>
+    {% if derniere_analyse.pieces is defined %}
+    {% set dossierAnalyse = derniere_analyse.dossier|default('') %}
+    <p class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-6px kg-m-0" data-testid="apprentissage-derniere-analyse">
+      Dernière analyse : {{ derniere_analyse.le_affiche|default('') }} · {{ derniere_analyse.pieces }} pièce(s) lue(s)
+      · {{ derniere_analyse.pieces_ignorees|default(0) }} sans métadonnées
+      · dossier « {{ dossierAnalyse != '' ? dossierAnalyse : 'tout le fonds' }} »
+      {% if derniere_analyse.tronque|default(false) %} · parcours borné{% endif %}
+    </p>
+    {% endif %}
+  </section>
+
+  {% if groupements|length > 0 %}
+  <section class="kg-card kg-card--pad" aria-label="Groupes non tranchés" data-testid="apprentissage-groupements">
+    <h2>Groupes non tranchés</h2>
+    <p class="kg-muted kg-mt-4px kg-m-0">Ces groupes ne permettent pas encore une règle majoritaire fiable. L’IA facultative peut seulement les nommer ; aucune règle n’en est déduite automatiquement.</p>
+    <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px kg-mt-8px" data-testid="groupements-ia">
+      {% for g in groupements %}
+      <li class="kg-border-1px-solid-var-kg-border kg-r-4px kg-p-10px-12px kg-minw-0 kg-word-break-break-all" data-testid="groupement-{{ loop.index }}">
+        <strong>{{ g.libelle|default('') ?: g.description }}</strong>
+        {% if g.libelle|default('') != '' %}<span class="kg-fs-12px kg-c-var-kg-text-2">{{ g.description }}</span>{% endif %}
+        <span class="kg-fs-12px kg-c-var-kg-text-2">{{ g.source_libelle|default('à nommer') }} · {{ g.pieces|default(0) }} pièce(s) · {{ g.dossiers|default([])|join(', ') }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="kg-card kg-card--pad" aria-label="Règles proposées">
+    <h2>Règles proposées</h2>
+    <p class="kg-muted kg-mt-4px kg-m-0">Chaque règle indique ses conditions, son action de rangement, le nombre de pièces qui la confirment et ses contre-exemples. Validez-la pour qu’elle s’applique aux prochaines pièces et aux pièces « À traiter ».</p>
+    {% if regles|length == 0 %}
+    <p class="kg-muted kg-mt-8px kg-m-0" data-testid="apprentissage-vide">Aucune règle apprise pour le moment. Lancez l’analyse d’un dossier.</p>
+    {% else %}
+    <div class="kg-d-flex kg-dir-column kg-gap-10px kg-mt-8px" data-testid="apprentissage-liste">
+      {% for r in regles %}
+      <div class="kg-border-1px-solid-var-kg-border kg-r-4px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-8px kg-minw-0 kg-word-break-break-all" data-testid="regle-apprentissage-{{ r.id }}" data-etat="{{ r.etat }}">
+        <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+          <strong data-testid="regle-apprentissage-nom-{{ r.id }}">{{ r.nom }}</strong>
+          <span class="kg-badge {{ r.etat == 'validee' ? 'kg-badge--ok' : (r.etat == 'refusee' ? 'kg-badge--danger' : 'kg-badge--warn') }}" data-testid="regle-apprentissage-etat-{{ r.id }}">{{ r.etat_libelle }}</span>
+          <span class="kg-fs-12px kg-c-var-kg-text-2">{{ r.source|default('statistique') == 'statistique+ia' ? 'statistique + IA' : 'statistique' }}</span>
+        </div>
+        <div class="kg-fs-13px kg-word-break-break-all" data-testid="regle-apprentissage-condition-{{ r.id }}">
+          <b>Déclencheur :</b> dépôt d’un document · <b>Conditions :</b> {{ r.conditions_lisible }} → <b>{{ r.actions_lisible }}</b>
+        </div>
+        <div class="kg-fs-13px kg-c-var-kg-text-2 kg-word-break-break-all" data-testid="regle-apprentissage-compteurs-{{ r.id }}">
+          {{ r.confirmations }} pièce(s) confirment · {{ r.contre_exemples_nombre }} contre-exemple(s) · fiabilité {{ r.fiabilite }}
+          {% if r.groupe|default('') != '' %} · groupe : {{ r.groupe }}{% endif %}
+        </div>
+        {% if r.contre_exemples|length > 0 %}
+        <details class="kg-fs-12px kg-c-var-kg-text-2" data-testid="contre-exemples-{{ r.id }}">
+          <summary>Voir les contre-exemples</summary>
+          <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-4px kg-mt-4px">
+            {% for c in r.contre_exemples %}
+            <li class="kg-word-break-break-all"><span class="kg-font-consolas-monospace">{{ c.chemin }}</span> — {{ c.motif }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+        {% if r.etat != 'refusee' %}
+        <div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center">
+          {% if r.etat == 'proposee' %}
+          <form method="post" action="/apprentissage/regle/{{ r.id }}/valider" class="kg-m-0">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="regle-apprentissage-valider-{{ r.id }}">Valider</button>
+          </form>
+          {% endif %}
+          <form method="post" action="/apprentissage/regle/{{ r.id }}/refuser" class="kg-m-0">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="kg-btn kg-btn--sm" type="submit" data-testid="regle-apprentissage-refuser-{{ r.id }}">Refuser</button>
+          </form>
+        </div>
+        <details class="kg-fs-13px" data-testid="regle-apprentissage-modifier-bloc-{{ r.id }}">
+          <summary>Modifier la règle</summary>
+          <form method="post" action="/apprentissage/regle/{{ r.id }}/modifier" class="kg-d-flex kg-dir-column kg-gap-8px kg-mt-8px" data-testid="regle-apprentissage-modifier-{{ r.id }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label class="kg-field">Nom
+              <input class="kg-input" name="nom" value="{{ r.nom }}" data-testid="regle-apprentissage-nom-champ-{{ r.id }}" maxlength="180"></label>
+            <label class="kg-field">Condition · type (vide = aucun)
+              <input class="kg-input" name="condition_type" value="{{ r.condition_type }}" data-testid="regle-apprentissage-type-{{ r.id }}"></label>
+            <label class="kg-field">Condition · émetteur (vide = aucun)
+              <input class="kg-input" name="condition_emetteur" value="{{ r.condition_emetteur }}" data-testid="regle-apprentissage-emetteur-{{ r.id }}"></label>
+            <label class="kg-field">Dossier cible ({année} = année de la pièce)
+              <input class="kg-input" name="action_dossier" value="{{ r.action_dossier }}" data-testid="regle-apprentissage-dossier-{{ r.id }}"></label>
+            <div><button class="kg-btn kg-btn--sm" type="submit" data-testid="regle-apprentissage-enregistrer-{{ r.id }}">Enregistrer la modification</button></div>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>

@@ -288,6 +288,13 @@ final class DroitsRoutes
         'POST /metadonnees/emetteur' => 'application:administrer',
         // Lot v5-suggestion-regles : règles de classement explicites (Classement, écran Métadonnées).
         'POST /metadonnees/regle-classement' => 'application:administrer',
+        // Lot DC-apprentissage : écran d'administration « Apprentissage » (analyse d'arborescence,
+        // règles proposées, validation / modification / refus). Ligne hors secteur, signalée.
+        'GET /apprentissage' => 'application:administrer',
+        'POST /apprentissage/analyser' => 'application:administrer',
+        'POST /apprentissage/regle/{id:[A-Za-z0-9_-]+}/valider' => 'application:administrer',
+        'POST /apprentissage/regle/{id:[A-Za-z0-9_-]+}/modifier' => 'application:administrer',
+        'POST /apprentissage/regle/{id:[A-Za-z0-9_-]+}/refuser' => 'application:administrer',
         // Lot ged-mfiles-classes-1 (famille M-Files nº 1) : listes de valeurs nommées et définition
         // portable des classes. Lignes hors secteur, signalées dans docs/secteurs/classes-metadonnees.md.
         'POST /metadonnees/liste' => 'application:administrer',
@@ -627,6 +634,12 @@ final class DroitsRoutes
         // Suivi d'un travail de l'API d'entrée (identifiant numérique, route sous jeton).
         if (strtoupper($methode) === 'GET' && preg_match('#^/api/v1/depots/[0-9]+$#', $chemin) === 1) {
             return self::PERMISSIONS['GET /api/v1/depots/{id:[0-9]+}'];
+        }
+
+        // Lot DC-apprentissage : gestes sur une règle apprise (identifiant stable dans le chemin).
+        if (strtoupper($methode) === 'POST'
+            && preg_match('#^/apprentissage/regle/[A-Za-z0-9_-]+/(valider|modifier|refuser)$#', $chemin, $action) === 1) {
+            return self::PERMISSIONS['POST /apprentissage/regle/{id:[A-Za-z0-9_-]+}/' . $action[1]] ?? null;
         }
 
         if (strtoupper($methode) === 'GET') {

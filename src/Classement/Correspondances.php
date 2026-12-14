@@ -56,8 +56,8 @@ final class Correspondances
      * ni produire une valeur vide, ni rester « acceptée » puis ne jamais s'appliquer en silence.
      *
      * @return list<array{id:string, champ:string, algorithme:string, motif:string, valeur:string,
-     *               insensible:bool, emetteur:string, action:string, auteur:string, cree_le:string,
-     *               modifie_le:string, desactive_le:?string, desactive_par:string, actif:bool}>
+     *               insensible:bool, emetteur:string, condition_type:string, action:string, auteur:string,
+     *               cree_le:string, modifie_le:string, desactive_le:?string, desactive_par:string, actif:bool}>
      */
     public function regles(): array
     {
