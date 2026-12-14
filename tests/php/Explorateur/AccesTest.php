@@ -7,6 +7,7 @@ namespace Ged\Tests\Explorateur;
 use Ged\Explorateur\Acces;
 use Ged\Explorateur\Arbre;
 use Ged\Securite\DroitsDossiers;
+use Ged\Socle\Registre;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -166,6 +167,31 @@ final class AccesTest extends TestCase
         $restantes->execute([$dossier, $compte['groupe']]);
         self::assertSame(['lire' => 0], array_map('intval', $restantes->fetchAll(\PDO::FETCH_KEY_PAIR)),
             'le refus manuel reste et seule la copie intacte est retirée');
+    }
+
+    public function testRetablirConserveLaRegleModifieeQuandLeGroupeDuRegistreEstEnTexte(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026';
+        $droits = new DroitsDossiers($this->pdo());
+        $dossier = (int) $droits->dossierPourChemin($chemin);
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+        $acces->changer(['action' => 'arreter', 'dossier' => $chemin]);
+        $registre = new Registre($this->config());
+        $registre->modifier('acces', static function (array $etat) use ($dossier): array {
+            foreach ($etat['heritage_arrete'][$dossier]['copies'] as $index => $copie) {
+                $etat['heritage_arrete'][$dossier]['copies'][$index]['groupe'] = (string) $copie['groupe'];
+            }
+
+            return $etat;
+        });
+
+        $acces->changer(['action' => 'niveau', 'dossier' => $chemin, 'groupe' => $compte['groupe'],
+            'niveau' => 'lire', 'autorise' => '0']);
+        $acces->changer(['action' => 'retablir', 'dossier' => $chemin]);
+
+        self::assertFalse($droits->autorise($compte['compte'], $dossier, 'lire'));
     }
 
     public function testRetablirConserveLeRefusPoseDepuisAdministration(): void

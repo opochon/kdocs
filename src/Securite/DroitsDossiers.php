@@ -67,7 +67,7 @@ final class DroitsDossiers
             self::registre()->modifier('acces', static function (array $registre) use ($dossier, $groupe, $action): array {
                 $copies = $registre['heritage_arrete'][$dossier]['copies'] ?? [];
                 foreach ($copies as $index => $copie) {
-                    if (($copie['groupe'] ?? null) === $groupe && ($copie['action'] ?? null) === $action) {
+                    if ((int) ($copie['groupe'] ?? 0) === $groupe && ($copie['action'] ?? null) === $action) {
                         unset($copies[$index]);
                         $registre['heritage_arrete'][$dossier]['copies'] = array_values($copies);
                         break;
