@@ -100,9 +100,15 @@ final class Reproposition
     public function appliquer(array $meta, string $texte): array
     {
         $emetteur = trim((string) ($meta['emetteur'] ?? ''));
-        $typeRule = $this->correspondances->pourChamp($texte, 'type', $emetteur);
-        $dossierRule = $this->correspondances->pourChamp($texte, 'dossier', $emetteur);
-        $etiquettesRegles = $this->correspondances->pourChampToutes($texte, 'etiquettes', $emetteur);
+        $typeCourant = trim((string) ($meta['type'] ?? ''));
+        $typeRule = $this->correspondances->pourChamp($texte, 'type', $emetteur, $typeCourant);
+        if ($typeRule !== null) {
+            $typeCourant = (string) $typeRule['valeur'];
+        }
+        // Le type retenu (règle de type éventuelle, sinon celui du dossier) conditionne les règles
+        // apprises « type + émetteur ». Le marqueur `{année}` est résolu avec la date de la pièce.
+        $dossierRule = $this->correspondances->pourChamp($texte, 'dossier', $emetteur, $typeCourant);
+        $etiquettesRegles = $this->correspondances->pourChampToutes($texte, 'etiquettes', $emetteur, $typeCourant);
         if ($typeRule === null && $dossierRule === null && $etiquettesRegles === []) {
             return $meta;
         }
@@ -116,14 +122,16 @@ final class Reproposition
             $reasons[] = Correspondances::raison($typeRule);
             $ids[] = (string) $typeRule['id'];
             $suggestions = self::remplacerSuggestion($suggestions, 'type', (string) $typeRule['valeur'],
-                Correspondances::raison($typeRule));
+                Correspondances::raison($typeRule), (string) $typeRule['id']);
         }
         if ($dossierRule !== null) {
-            $meta['dossier'] = trim((string) $dossierRule['valeur'], '/');
+            $meta['dossier'] = Correspondances::resoudreDossier(
+                (string) $dossierRule['valeur'], isset($meta['date']) ? (string) $meta['date'] : null,
+            );
             $reasons[] = Correspondances::raison($dossierRule);
             $ids[] = (string) $dossierRule['id'];
             $suggestions = self::remplacerSuggestion($suggestions, 'dossier', (string) $meta['dossier'],
-                Correspondances::raison($dossierRule));
+                Correspondances::raison($dossierRule), (string) $dossierRule['id']);
         }
         if ($etiquettesRegles !== []) {
             $etiquettes = self::etiquettes($meta['etiquettes'] ?? null);
@@ -194,7 +202,8 @@ final class Reproposition
                 continue;
             }
             $emetteur = trim((string) ($meta['emetteur'] ?? ''));
-            if (!ReglesCorrection::correspond($regle, $texte, $emetteur)) {
+            $typeDocument = trim((string) ($meta['type'] ?? ''));
+            if (!ReglesCorrection::correspond($regle, $texte, $emetteur, $typeDocument)) {
                 continue;
             }
             $pieces++;
@@ -222,8 +231,13 @@ final class Reproposition
      * @param list<array<string, mixed>> $suggestions
      * @return list<array<string, mixed>>
      */
-    private static function remplacerSuggestion(array $suggestions, string $champ, string $valeur, string $raison): array
-    {
+    private static function remplacerSuggestion(
+        array $suggestions,
+        string $champ,
+        string $valeur,
+        string $raison,
+        string $regleId = '',
+    ): array {
         $trouve = false;
         foreach ($suggestions as $index => $suggestion) {
             if (($suggestion['champ'] ?? '') === $champ) {
@@ -231,12 +245,16 @@ final class Reproposition
                 $suggestions[$index]['valeur'] = $valeur;
                 $suggestions[$index]['source'] = 'regle';
                 $suggestions[$index]['raison'] = $raison;
+                if ($regleId !== '') {
+                    $suggestions[$index]['regle_id'] = $regleId;
+                }
                 $trouve = true;
                 break;
             }
         }
         if (!$trouve) {
-            $suggestions[] = ['champ' => $champ, 'valeur' => $valeur, 'source' => 'regle', 'raison' => $raison];
+            $suggestions[] = ['champ' => $champ, 'valeur' => $valeur, 'source' => 'regle', 'raison' => $raison]
+                + ($regleId !== '' ? ['regle_id' => $regleId] : []);
         }
 
         return $suggestions;

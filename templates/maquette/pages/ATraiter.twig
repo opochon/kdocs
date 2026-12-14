@@ -36,6 +36,7 @@
 <span class="kg-d-flex kg-gap-8px kg-items-center"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-atraiter-titre kg-overflow-hidden">{{d.titre}}</span><span class="{{ d.scoreStyle|classes }}">{{d.score}}</span></span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">{% if d.type %}{{d.type}}{% endif %}{% if d.type and d.emetteur %} · {% endif %}{{d.emetteur}}</span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">Reçu {{d.recu}}{% if d.source %} · {{d.source}}{% endif %}</span>
+{% if d.regle_resume %}<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="regle-piece-{{d.id}}">Règle : {{d.regle_resume}}</span>{% endif %}
 </a>
 </div>
 {% endfor %}
@@ -62,6 +63,7 @@
 {% if cur.preuve %}<span class="kg-c-var-kg-text-2" data-testid="raison-type"><span data-testid="raison-etiquettes">Indice relevé · « {{cur.preuve}} »</span></span>{% endif %}
 <span class="kg-c-var-kg-text-2" data-testid="raison-dossier">Le dossier dépend de la catégorie, de l’émetteur et de la date.</span>
 </div>
+{% if cur.regle_resume %}<div class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px" data-testid="regle-proposition"><b>Règle appliquée :</b> {{cur.regle_resume}}</div>{% endif %}
 <div data-testid="atraiter-recap" class="kg-d-flex kg-dir-column kg-gap-12px">
 <div role="status"><span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="atraiter-etat">À contrôler — déjà dans le fonds</span>
 <div data-testid="atraiter-stockage" class="kg-mt-4px kg-c-var-kg-text-2">La validation confirme le classement.</div></div>
@@ -94,7 +96,7 @@
 <p data-testid="refus-validation" hidden class="kg-m-0 kg-c-var-kg-danger-2 kg-fs-12px"></p>
 <div data-testid="resume-proposition" class="kg-fs-12px kg-c-var-kg-text-2">{{cur.type|default('Type à préciser')}}{% if cur.emetteur|trim %} · {{cur.emetteur}}{% endif %}{% if cur.date %} · {{cur.date}}{% endif %} · à contrôler</div>
 <details class="kg-fs-12px kg-c-var-kg-text-2"><summary data-testid="menu-plus-a-traiter">Plus d’options</summary>
-<span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}" data-icone="deposer">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
+<span><a href="/imports?import={{import}}" data-testid="{{ gestes['atraiter.mes-imports'].testid|default('lien-mes-imports') }}">Mes imports</a> · <a href="{{ gestes['atraiter.regles-de-classement'].href|default('/metadonnees?onglet=regles-classement') }}" data-testid="{{ gestes['atraiter.regles-de-classement'].testid|default('lien-regles') }}">Règles de classement</a> · <a href="/apprentissage" data-testid="lien-apprentissage">Apprentissage</a> · <a href="{{ gestes['atraiter.deposer-des-documents'].href|default('/deposer') }}" data-testid="{{ gestes['atraiter.deposer-des-documents'].testid|default('lien-deposer') }}" data-icone="deposer">Déposer des documents</a> · <a href="/a-traiter?doc={{cur.id}}&edition=1" data-testid="{{ gestes['atraiter.editer-les-pages'].testid|default('lien-edition-pages') }}">Éditer les pages</a></span></details>
 </form>
 {# Visionneuse d'édition : le lien « Éditer les pages » ouvre cette page avec ?edition=1,
    le script de l'écran révèle alors ce panneau. Les gestes sont les routes réelles. #}

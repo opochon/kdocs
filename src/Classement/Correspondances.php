@@ -187,15 +187,15 @@ final class Correspondances
     }
 
     /**
-     * Première règle ACTIVE qui correspond au texte (et à l'émetteur, si la règle le conditionne).
-     * Les règles les plus récentes passent en premier : une correction plus tardive gagne sur une
-     * règle antérieure.
+     * Première règle ACTIVE qui correspond au texte (et à l'émetteur, et au type du document si la
+     * règle le conditionne). Les règles les plus récentes passent en premier : une correction plus
+     * tardive gagne sur une règle antérieure.
      *
      * @return array<string, mixed>|null
      */
-    public function pourChamp(string $texte, string $champ, ?string $emetteur = null): ?array
+    public function pourChamp(string $texte, string $champ, ?string $emetteur = null, ?string $typeDocument = null): ?array
     {
-        $trouvees = $this->pourChampToutes($texte, $champ, $emetteur);
+        $trouvees = $this->pourChampToutes($texte, $champ, $emetteur, $typeDocument);
 
         return $trouvees[0] ?? null;
     }
@@ -207,7 +207,7 @@ final class Correspondances
      *
      * @return list<array<string, mixed>>
      */
-    public function pourChampToutes(string $texte, string $champ, ?string $emetteur = null): array
+    public function pourChampToutes(string $texte, string $champ, ?string $emetteur = null, ?string $typeDocument = null): array
     {
         $trouvees = [];
         $regles = array_reverse($this->regles());
@@ -215,7 +215,8 @@ final class Correspondances
             if ($regle['champ'] !== $champ) {
                 continue;
             }
-            if (!$regle['actif'] || !$this->emetteurCorrespond($regle, $emetteur)) {
+            if (!$regle['actif'] || !$this->emetteurCorrespond($regle, $emetteur)
+                || !$this->typeCorrespond($regle, $typeDocument)) {
                 continue;
             }
             if ($regle['motif'] !== '' && !Correspondance::correspond(
@@ -230,6 +231,7 @@ final class Correspondances
                 'motif' => $regle['motif'],
                 'algorithme' => $regle['algorithme'],
                 'emetteur' => $regle['emetteur'],
+                'condition_type' => $regle['condition_type'],
                 'action' => $regle['action'],
                 'auteur' => $regle['auteur'],
                 'cree_le' => $regle['cree_le'],
@@ -258,25 +260,27 @@ final class Correspondances
 
     /**
      * Libellé lisible et constant de la condition d'une règle. C'est la raison affichée par les
-     * suggestions : « règle : émetteur X + mot « tribunal » ».
+     * suggestions : « règle : type Facture + émetteur X + mot « tribunal » ».
      *
      * @param array<string, mixed> $regle
      */
     public static function raison(array $regle): string
     {
+        $conditionType = trim((string) ($regle['condition_type'] ?? ''));
         $emetteur = trim((string) ($regle['emetteur'] ?? ''));
         $motif = trim((string) ($regle['motif'] ?? ''));
-        if ($emetteur !== '' && $motif !== '') {
-            return 'règle : émetteur ' . $emetteur . ' + mot « ' . $motif . ' »';
+        $parties = [];
+        if ($conditionType !== '') {
+            $parties[] = 'type ' . $conditionType;
         }
         if ($emetteur !== '') {
-            return 'règle : émetteur ' . $emetteur;
+            $parties[] = 'émetteur ' . $emetteur;
         }
         if ($motif !== '') {
-            return 'règle : mot « ' . $motif . ' »';
+            $parties[] = 'mot « ' . $motif . ' »';
         }
 
-        return 'règle explicite';
+        return $parties !== [] ? 'règle : ' . implode(' + ', $parties) : 'règle explicite';
     }
 
     /**
@@ -299,6 +303,48 @@ final class Correspondances
         }
 
         return Regles::emetteursCorrespondent($condition, $emetteur);
+    }
+
+    /**
+     * La condition type d'une règle est-elle satisfaite par le type du document ? Une règle sans
+     * condition type passe toujours ; une règle qui en porte une ne s'applique jamais sans type connu.
+     *
+     * @param array<string, mixed> $regle
+     */
+    public function typeCorrespond(array $regle, ?string $typeDocument): bool
+    {
+        $condition = trim((string) ($regle['condition_type'] ?? ''));
+        if ($condition === '') {
+            return true;
+        }
+        $typeDocument = trim((string) $typeDocument);
+        if ($typeDocument === '') {
+            return false;
+        }
+
+        return Regles::memeType($condition, $typeDocument);
+    }
+
+    /**
+     * Résout le marqueur d'année d'un dossier de rangement appris (« Fournisseurs/X/{année} ») avec
+     * la date réelle de la pièce. Sans date crédible, le dossier va sous `Sans_date`, comme le dépôt.
+     */
+    public static function resoudreDossier(string $valeur, ?string $date): string
+    {
+        $annee = is_string($date) && preg_match('/^(\d{4})-\d{2}-\d{2}$/', trim($date), $m) === 1
+            ? $m[1] : 'Sans_date';
+        $dossier = str_replace(['{année}', '{annee}', '{ANNÉE}', '{ANNEE}'], $annee, $valeur);
+        $dossier = str_replace('\\', '/', $dossier);
+        $segments = [];
+        foreach (explode('/', trim($dossier, '/')) as $segment) {
+            $segment = trim($segment);
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                continue;
+            }
+            $segments[] = $segment;
+        }
+
+        return implode('/', $segments);
     }
 
     /**
@@ -373,13 +419,14 @@ final class Correspondances
         $motif = trim((string) ($regle['motif'] ?? ''));
         $valeur = trim((string) ($regle['valeur'] ?? ''));
         $emetteur = trim((string) ($regle['emetteur'] ?? ''));
+        $conditionType = trim((string) ($regle['condition_type'] ?? ''));
         $action = trim((string) ($regle['action'] ?? self::AJOUTER));
         if ($action === '') {
             $action = self::AJOUTER;
         }
-        // Un motif vide n'est accepté que comme condition purement « émetteur = X » : une règle qui
-        // ne correspondrait à rien serait un échec silencieux.
-        $motifValide = $motif !== '' || $emetteur !== '';
+        // Un motif vide n'est accepté que comme condition purement « émetteur = X » ou « type = T » :
+        // une règle qui ne correspondrait à rien serait un échec silencieux.
+        $motifValide = $motif !== '' || $emetteur !== '' || $conditionType !== '';
         if (!in_array($champ, self::CHAMPS, true)
             || !in_array($algorithme, Correspondance::ALGORITHMES_TEXTUELS, true)
             || !$motifValide
@@ -393,8 +440,14 @@ final class Correspondances
         $desactiveLe = trim((string) ($regle['desactive_le'] ?? ''));
         $id = $idImpose ?? trim((string) ($regle['id'] ?? ''));
         if ($id === '') {
-            $id = substr(hash('sha256', implode('|', [$champ, $algorithme, $motif, $valeur,
-                $emetteur, $action, (bool) ($regle['insensible'] ?? false) ? '1' : '0'])), 0, 16);
+            // La condition type n'entre dans l'empreinte que lorsqu'elle existe : les identifiants des
+            // règles antérieures (sans condition type) restent strictement les mêmes.
+            $empreinte = [$champ, $algorithme, $motif, $valeur,
+                $emetteur, $action, (bool) ($regle['insensible'] ?? false) ? '1' : '0'];
+            if ($conditionType !== '') {
+                $empreinte[] = 'type:' . $conditionType;
+            }
+            $id = substr(hash('sha256', implode('|', $empreinte)), 0, 16);
         }
 
         return [
@@ -405,6 +458,7 @@ final class Correspondances
             'valeur' => $valeur,
             'insensible' => (bool) ($regle['insensible'] ?? false),
             'emetteur' => $emetteur,
+            'condition_type' => $conditionType,
             'action' => $action,
             'auteur' => trim((string) ($regle['auteur'] ?? '')),
             'cree_le' => trim((string) ($regle['cree_le'] ?? '')),

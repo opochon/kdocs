@@ -127,15 +127,22 @@ final class ReglesCorrection
     }
 
     /**
-     * Une règle correspond-elle à cette pièce ? La condition émetteur est vérifiée avant le motif ;
-     * un motif vide accepte tous les textes de l'émetteur conditionné.
+     * Une règle correspond-elle à cette pièce ? Les conditions type et émetteur sont vérifiées avant
+     * le motif ; un motif vide accepte tous les textes qui satisfont les conditions.
      *
      * @param array<string, mixed> $regle
      */
-    public static function correspond(array $regle, string $texte, ?string $emetteur): bool
+    public static function correspond(array $regle, string $texte, ?string $emetteur, ?string $typeDocument = null): bool
     {
         if (($regle['actif'] ?? true) !== true) {
             return false;
+        }
+        $conditionType = trim((string) ($regle['condition_type'] ?? ''));
+        if ($conditionType !== '') {
+            $typeDocument = trim((string) $typeDocument);
+            if ($typeDocument === '' || !Regles::memeType($conditionType, $typeDocument)) {
+                return false;
+            }
         }
         $conditionEmetteur = trim((string) ($regle['emetteur'] ?? ''));
         if ($conditionEmetteur !== '') {

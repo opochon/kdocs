@@ -198,13 +198,10 @@ final class ClasseurGed implements Classeur
 
         // Règles explicites conditionnées par l'émetteur : elles ont été écrites par une correction
         // humaine. Elles sont évaluées maintenant, une fois l'émetteur de la pièce connu, et restent
-        // prioritaires sur l'habitude, l'apprentissage et l'IA.
+        // prioritaires sur l'habitude, l'apprentissage et l'IA. Les règles de dossier et d'étiquettes
+        // sont évaluées plus bas, une fois le TYPE de la pièce stabilisé (condition type des règles
+        // apprises) et la DATE lue (marqueur `{année}`).
         $correspondanceType = $this->correspondances->pourChamp($texte, 'type', $emetteur);
-        $correspondanceDossier = $this->correspondances->pourChamp($texte, 'dossier', $emetteur);
-        $correspondancesEtiquettes = $this->correspondances->pourChampToutes($texte, 'etiquettes', $emetteur);
-        $correspondanceEtiquettes = $correspondancesEtiquettes[0] ?? null;
-        $dossierExplicite = $correspondanceDossier !== null
-            ? trim((string) $correspondanceDossier['valeur'], '/') : null;
 
         $type = null;
         $source = 'regle';
@@ -553,6 +550,15 @@ final class ClasseurGed implements Classeur
                 'passage' => Regles::passageDuMontant($texte, $montant)];
         }
         $raison = self::raisonAvecPassage($raison, $justifications);
+
+        // Règles explicites de dossier et d'étiquettes : évaluées après le type stabilisé et la date
+        // lue. Une règle apprise peut porter « type ET émetteur » et un dossier avec `{année}`.
+        $correspondanceDossier = $this->correspondances->pourChamp($texte, 'dossier', $emetteur, $type);
+        $correspondancesEtiquettes = $this->correspondances->pourChampToutes($texte, 'etiquettes', $emetteur, $type);
+        $correspondanceEtiquettes = $correspondancesEtiquettes[0] ?? null;
+        $dossierExplicite = $correspondanceDossier !== null
+            ? Correspondances::resoudreDossier((string) $correspondanceDossier['valeur'], $dateDocument)
+            : null;
 
         // ---- Suggestion expliquée, champ par champ (lot v5-suggestion-regles) -------------------
         // Chaque valeur montre sa SOURCE et une raison courte. Les règles explicites de

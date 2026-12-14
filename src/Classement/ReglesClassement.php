@@ -121,9 +121,13 @@ final class ReglesClassement
     /** @param array<string, mixed> $regle */
     public static function condition(array $regle): string
     {
+        $conditionType = trim((string) ($regle['condition_type'] ?? ''));
         $emetteur = trim((string) ($regle['emetteur'] ?? ''));
         $motif = trim((string) ($regle['motif'] ?? ''));
         $parties = [];
+        if ($conditionType !== '') {
+            $parties[] = 'type = ' . $conditionType;
+        }
         if ($emetteur !== '') {
             $parties[] = 'émetteur = ' . $emetteur;
         }

@@ -6,7 +6,7 @@
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-meta-entete kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
-<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><button class="k-btn" data-icone="telecharger" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}" data-icone="deposer">Importer</button></div>
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><a class="k-btn" href="/apprentissage" data-testid="lien-apprentissage">Apprentissage</a><button class="k-btn" data-icone="telecharger" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}" data-icone="deposer">Importer</button></div>
 {% set onglet = _meta.onglet|default('types') %}
 {% set cible = {'types': 'types-de-document-12', 'listes': 'listes-de-valeurs-6', 'etiquettes': 'etiquettes-24', 'emetteurs': 'onglet-emetteurs', 'regles': 'regles-de-rangement', 'correspondances': 'onglet-correspondances', 'regles-classement': 'onglet-regles-classement'}[onglet]|default('types-de-document-12') %}
 {% set actifClasse = ' kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent' %}

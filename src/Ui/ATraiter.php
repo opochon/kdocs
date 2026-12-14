@@ -859,6 +859,11 @@ final class ATraiter
             'suggestions' => $proposition['suggestions'],
             'suggestions_par_champ' => array_column($proposition['suggestions'], null, 'champ'),
             'regle_raison' => (string) ($meta['classement']['preuve'] ?? ''),
+            'regles_proposition' => $proposition['regles_appliquees'],
+            'regle_resume' => implode(' ; ', array_values(array_unique(array_filter(array_map(
+                static fn (array $regle): string => trim((string) ($regle['raison'] ?? '')),
+                $proposition['regles_appliquees'],
+            ))))),
             'manques' => $proposition['manques'],
             'montant' => isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
             'etiquettes' => $this->etiquettes($meta['etiquettes'] ?? null),
@@ -957,6 +962,7 @@ final class ATraiter
             'confiance' => null, 'raison' => 'aucun document à contrôler', 'preuve' => '', 'date' => '',
             'dossier' => '', 'proposition' => null, 'manques' => ['date', 'emetteur'],
             'suggestions' => [], 'suggestions_par_champ' => [], 'regle_raison' => '',
+            'regles_proposition' => [], 'regle_resume' => '',
             'montant' => null, 'etiquettes' => [], 'pages' => 0, 'texte' => [], 'rendu' => null, 'lot' => 0,
             'import' => 0, 'justifications' => [], 'justifications_lignes' => [],
         ];

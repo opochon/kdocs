@@ -22,7 +22,8 @@ final class PropositionDocument
      * @param array<string, mixed> $ligne ligne d'index (colonnes `documents`) ou tableau portant `meta`
      * @return array{type:string, emetteur:string, date:string, titre:string, dossier:string,
      *               score:?float, confiance:?int, raison:string, source:string, preuve:string,
-     *               suggestions:list<array<string, mixed>>, statut:string, manques:list<string>}
+     *               suggestions:list<array<string, mixed>>, regles_appliquees:list<array<string, mixed>>,
+     *               statut:string, manques:list<string>}
      */
     public static function depuisLigne(array $ligne): array
     {
@@ -69,9 +70,56 @@ final class PropositionDocument
             'source' => $source,
             'preuve' => $preuve,
             'suggestions' => $suggestions,
+            'regles_appliquees' => self::reglesAppliquees($suggestions, $classement, $preuve),
             'statut' => self::texte($meta['statut'] ?? null) ?? self::texte($ligne['statut'] ?? null) ?? '',
             'manques' => $manques,
         ];
+    }
+
+    /**
+     * Règles explicites qui ont réellement produit la proposition, dans l'ordre des suggestions.
+     * Chaque entrée porte l'identifiant, le champ et le libellé de condition ; un ancien classement
+     * qui ne range que des identifiants dans `classement.regles` garde sa preuve comme libellé.
+     *
+     * @param list<array<string, mixed>> $suggestions
+     * @param array<string, mixed> $classement
+     * @return list<array{id:string, champ:string, raison:string}>
+     */
+    private static function reglesAppliquees(array $suggestions, array $classement, string $preuve): array
+    {
+        $regles = [];
+        $vues = [];
+        foreach ($suggestions as $suggestion) {
+            $raison = trim((string) ($suggestion['raison'] ?? ''));
+            $ids = [];
+            $regleId = trim((string) ($suggestion['regle_id'] ?? ''));
+            if ($regleId !== '') {
+                $ids[] = $regleId;
+            }
+            foreach ((array) ($suggestion['regles_ids'] ?? []) as $autre) {
+                if (is_string($autre) && trim($autre) !== '') {
+                    $ids[] = trim($autre);
+                }
+            }
+            foreach (array_values(array_unique($ids)) as $id) {
+                $cle = $id . '|' . (string) ($suggestion['champ'] ?? '');
+                if (isset($vues[$cle])) {
+                    continue;
+                }
+                $vues[$cle] = true;
+                $regles[] = ['id' => $id, 'champ' => (string) ($suggestion['champ'] ?? ''), 'raison' => $raison];
+            }
+        }
+        if ($regles === []) {
+            foreach ((array) ($classement['regles'] ?? []) as $id) {
+                $id = trim((string) $id);
+                if ($id !== '') {
+                    $regles[] = ['id' => $id, 'champ' => '', 'raison' => $preuve];
+                }
+            }
+        }
+
+        return $regles;
     }
 
     /**
