@@ -256,8 +256,16 @@ final class Module
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
 
-                return ['supprimes' => (new Mutations($config, $compte, $administrateur))
-                    ->supprimer(self::ids($corps), self::auteur($req))];
+                $mutations = new Mutations($config, $compte, $administrateur);
+                if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
+                    if (!is_string($corps['dossier'])) {
+                        throw new ErreurExplorateur(400, 'suppression', 'dossier à supprimer invalide');
+                    }
+
+                    return ['supprimes' => $mutations->supprimerDossier($corps['dossier'], self::auteur($req))];
+                }
+
+                return ['supprimes' => $mutations->supprimer(self::ids($corps), self::auteur($req))];
             });
         });
 

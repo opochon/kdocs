@@ -148,6 +148,31 @@ final class Mutations
         return $titre;
     }
 
+    /** Met à la corbeille les documents du sous-arbre sans effacer les fichiers hors index. */
+    public function supprimerDossier(string $dossier, string $auteur): int
+    {
+        if ($dossier === '' || Chemin::normaliser($dossier) !== $dossier || preg_match('~(^|/)\.~', $dossier)) {
+            throw new ErreurExplorateur(400, 'suppression', 'dossier à supprimer invalide');
+        }
+        $this->exigerDroit($dossier, 'modifier');
+        // Comparaison exacte même si la collation de la base ignore la casse et les accents.
+        $requete = $this->pdo->prepare('SELECT id, chemin_relatif FROM documents
+            WHERE supprime_le IS NULL AND absent_depuis IS NULL AND chemin_relatif LIKE BINARY ? ORDER BY id');
+        $requete->execute([Chemin::motifLike($dossier) . '/%']);
+        $ids = [];
+        foreach ($requete as $ligne) {
+            $this->exigerDroit((string) $ligne['chemin_relatif'], 'modifier');
+            $ids[] = (int) $ligne['id'];
+        }
+
+        $total = 0;
+        foreach (array_chunk($ids, self::MAX_IDS) as $lot) {
+            $total += $this->supprimer($lot, $auteur);
+        }
+
+        return $total;
+    }
+
     /**
      * Met des documents à la corbeille (jamais une suppression). Le fichier et ses annexes vont sous
      * `.corbeille/` en gardant leur arborescence ; la ligne d'index reste et porte `supprime_le`.
