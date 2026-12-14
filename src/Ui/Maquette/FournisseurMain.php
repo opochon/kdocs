@@ -108,6 +108,20 @@ final class FournisseurMain implements Fournisseur
         if ((string) ($parametres['affichage'] ?? '') === 'vignettes' && !isset($parametres['limite'])) {
             $parametres['limite'] = 100;
         }
+        // Comme l'Explorateur et SharePoint : sans recherche, filtre, vue ni demande explicite de
+        // sous-arborescence, un dossier (la racine comprise) ne montre QUE son propre contenu. Même
+        // règle que documents.js (navigation nue = vue directe) : le premier rendu ne la contredit plus.
+        $filtres = ['q', 'recursif', 'type', 'emetteur', 'de', 'a', 'etiquette', 'champ_cle', 'champ_valeur', 'vue', 'annee', 'statut'];
+        $filtre = false;
+        foreach ($filtres as $cle) {
+            if (trim((string) ($parametres[$cle] ?? '')) !== '') {
+                $filtre = true;
+                break;
+            }
+        }
+        if (!$filtre && !isset($parametres['direct'])) {
+            $parametres['direct'] = '1';
+        }
         $donnees = ['documents' => [], 'total' => 0];
         $accesReserve = '';
         if ($dossier !== '') {

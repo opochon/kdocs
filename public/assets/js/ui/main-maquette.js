@@ -307,7 +307,20 @@
     sousTitre.setAttribute('data-testid', 'documents-sous-titre');
     sousTitre.setAttribute('data-droits-dossier', '');
     sousTitre.style.cssText = 'margin:4px 0 0;font-size:14px;color:#616161';
-    sousTitre.textContent = nombre + ' document' + (nombre > 1 ? 's' : '');
+    // Ce que la liste MONTRE : « 8 dossiers », « 3 dossiers · 12 documents » ou « 12 documents »
+    // (jamais « 0 document » devant des dossiers pleins). Compté depuis l'arbre déjà chargé.
+    const prefixeVisible = dossier === '' ? '' : dossier + '/';
+    const sousDossiers = new Set();
+    for (const noeud of racine.querySelectorAll('[role="treeitem"][data-chemin]')) {
+      const chemin = noeud.getAttribute('data-chemin') || '';
+      if (chemin === '' || chemin === dossier || !chemin.startsWith(prefixeVisible)) continue;
+      const reste = chemin.slice(prefixeVisible.length);
+      if (reste !== '' && !reste.includes('/')) sousDossiers.add(chemin);
+    }
+    const parties = [];
+    if (sousDossiers.size > 0) parties.push(sousDossiers.size + ' dossier' + (sousDossiers.size > 1 ? 's' : ''));
+    if (nombre > 0 || sousDossiers.size === 0) parties.push(nombre + ' document' + (nombre > 1 ? 's' : ''));
+    sousTitre.textContent = parties.join(' · ');
     const droits = document.createElement('span');
     droits.textContent = ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
     if (!dossier) droits.hidden = true;
