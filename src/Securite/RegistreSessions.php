@@ -85,9 +85,8 @@ final class RegistreSessions
         if (!preg_match('/^[A-Za-z0-9_-]{40,}$/', $id) || $jeton === '') {
             return null;
         }
-        $maintenant ??= time();
         $fichier = $this->fichier($id);
-        $verrou = @fopen($fichier, 'c+');
+        $verrou = @fopen($fichier, 'r+');
         if ($verrou === false || !flock($verrou, LOCK_EX)) {
             return null;
         }
@@ -98,7 +97,7 @@ final class RegistreSessions
             }
             $session = json_decode($contenu, true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($session) || !isset($session['csrf'], $session['expire_le'])
-                || (int) $session['expire_le'] < $maintenant || !hash_equals((string) $session['csrf'], $jeton)) {
+                || (int) $session['expire_le'] < ($maintenant ?? time()) || !hash_equals((string) $session['csrf'], $jeton)) {
                 return null;
             }
             $nouveau = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -106,8 +105,10 @@ final class RegistreSessions
             // Le jeton a une longueur fixe : réécrire le JSON ne laisse aucun reliquat.
             // Une session expirée est ignorée par lire(), jamais purgée en masse.
             rewind($verrou);
-            fwrite($verrou, json_encode($session, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
-            fflush($verrou);
+            $json = json_encode($session, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            if (fwrite($verrou, $json) !== strlen($json) || !fflush($verrou)) {
+                return null;
+            }
 
             return $nouveau;
         } catch (\JsonException) {

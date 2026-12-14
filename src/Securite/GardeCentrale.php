@@ -56,14 +56,7 @@ final class GardeCentrale implements MiddlewareInterface
         $id = (string) ($requete->getCookieParams()['gedv2_session'] ?? '');
         $session = $this->sessions->lire($id);
         if ($session === null) {
-            // Point 13 de la checklist : un visiteur qui ouvre une PAGE est envoyé vers la connexion
-            // (puis ramené à la page demandée), au lieu de lire un 403. Les API gardent le refus
-            // machine 403 : un client sous jeton ne doit jamais recevoir une page de connexion.
-            if (str_starts_with($chemin, '/api/')) {
-                return $this->refuser($requete, 'session absente ou expirée', $nonceCsp);
-            }
-
-            return $this->redirigerConnexion($requete, $nonceCsp);
+            return $this->sessionAbsente($requete, $nonceCsp);
         }
         // Les modules filtrent aussi les listes à partir des permissions de la requête.
         $compte = $session['compte'] ?? null;
@@ -91,6 +84,10 @@ final class GardeCentrale implements MiddlewareInterface
             $csrf = $this->csrfSaisi($requete);
             $nouveauCsrf = $this->sessions->consommerCsrf($id, $csrf);
             if ($nouveauCsrf === null) {
+                // La session peut expirer pendant les contrôles ou l’attente du verrou CSRF.
+                if ($this->sessions->lire($id) === null) {
+                    return $this->sessionAbsente($requete, $nonceCsp);
+                }
                 return $this->refuser($requete, 'jeton CSRF absent, invalide ou déjà utilisé', $nonceCsp, $session['utilisateur']);
             }
             $session['csrf'] = $nouveauCsrf;
@@ -134,8 +131,12 @@ final class GardeCentrale implements MiddlewareInterface
      * aucun contenu protégé, mais elle reste un refus d'accès : elle est journalisée avec l'auteur
      * (« anonyme ») et l'adresse IP, pour garder la valeur probante du journal.
      */
-    private function redirigerConnexion(ServerRequestInterface $requete, string $nonceCsp): ResponseInterface
+    private function sessionAbsente(ServerRequestInterface $requete, string $nonceCsp): ResponseInterface
     {
+        // Un client API doit recevoir un refus, même si la session expire en cours de requête.
+        if (str_starts_with($requete->getUri()->getPath(), '/api/')) {
+            return $this->refuser($requete, 'session absente ou expirée', $nonceCsp);
+        }
         $this->consignerRefus($requete, 'session absente ou expirée');
         $uri = $requete->getUri();
         $demande = $uri->getPath();

@@ -22,6 +22,16 @@ use Ged\Tests\Socle\SupportCorpus;
 use Ged\Ui\Depot;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Ged\Securite\DroitsDossiers;
+use Ged\Securite\GardeCentrale;
+use Ged\Securite\JournalAudit;
+use Ged\Securite\RegistreSessions;
+use Ged\Ui\Vue;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Factory\UriFactory;
+use Slim\Psr7\Response;
 use Slim\Psr7\UploadedFile;
 
 final class ReglesCasseTest extends TestCase
@@ -72,6 +82,65 @@ final class ReglesCasseTest extends TestCase
             self::assertSame(hash('sha256', $texte), $ligne['empreinte']);
             self::assertStringEqualsFile("$this->racine/fonds/$rel", $texte);
             self::assertSame((int) $ligne['id'], $this->meta($rel)['_ged_id']);
+        }
+    }
+
+    #[TestWith(['rejeu'])]
+    #[TestWith(['autre session'])]
+    #[TestWith(['expiration'])]
+    public function testR11_FormulaireSousSession(string $cas): void
+    {
+        $sessions = new RegistreSessions("$this->racine/sessions");
+        $session = $sessions->ouvrir('a', ['*']);
+        $journal = "$this->racine/audit.ndjson";
+        $garde = new GardeCentrale($sessions, new JournalAudit($journal),
+            new Vue(dirname(__DIR__, 3) . '/templates'), new DroitsDossiers($this->pdo));
+        $action = $this->createMock(RequestHandlerInterface::class);
+        $action->expects(self::exactly($cas === 'rejeu' ? 1 : 0))->method('handle')
+            ->willReturnCallback(function (): Response {
+                (new DepotFichiers($this->config))->deposer(
+                    $this->pieceADeposer('rapport.txt', 'unique'), ['dossier' => 'Depot']
+                );
+                return new Response(201);
+            });
+
+        $cookies = ['gedv2_session' => $session['id']];
+        if ($cas === 'expiration') {
+            // Faire expirer la session entre le contrôle des droits et la consommation du jeton.
+            $requete = $this->createMock(ServerRequestInterface::class);
+            $requete->method('getMethod')->willReturn('POST');
+            $requete->method('getUri')->willReturn((new UriFactory())->createUri('/deposer'));
+            $requete->method('getCookieParams')->willReturn($cookies);
+            $requete->method('getServerParams')->willReturn([]);
+            $requete->method('getHeaderLine')->willReturnMap([['X-GED-Teste-Garde', '1'], ['X-CSRF-Token', '']]);
+            $requete->expects(self::once())->method('getParsedBody')->willReturnCallback(function () use ($session): array {
+                $fichier = "$this->racine/sessions/" . hash('sha256', $session['id']) . '.json';
+                $etat = json_decode(file_get_contents($fichier), true, 512, JSON_THROW_ON_ERROR);
+                $etat['expire_le'] = time() - 1;
+                file_put_contents($fichier, json_encode($etat, JSON_THROW_ON_ERROR), LOCK_EX);
+                return ['csrf' => $session['csrf']];
+            });
+        } else {
+            $jeton = $cas === 'rejeu' ? $session['csrf'] : $sessions->ouvrir('a', ['*'])['csrf'];
+            $requete = (new ServerRequestFactory())->createServerRequest('POST', '/deposer')
+                ->withHeader('X-GED-Teste-Garde', '1')->withCookieParams($cookies)->withParsedBody(['csrf' => $jeton]);
+            if ($cas === 'rejeu') {
+                self::assertSame(201, $garde->process($requete, $action)->getStatusCode());
+            }
+        }
+
+        $refus = $garde->process($requete, $action);
+        $this->verifier(...($cas === 'rejeu' ? ['unique'] : []));
+        $trace = json_decode(file_get_contents($journal), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('refus', $trace['action']);
+        self::assertSame('/deposer', $trace['contexte']['chemin']);
+        if ($cas === 'expiration') {
+            self::assertSame(303, $refus->getStatusCode());
+            self::assertSame('/connexion?next=%2Fdeposer', $refus->getHeaderLine('Location'));
+            self::assertStringContainsString('expirée', $trace['contexte']['cause']);
+        } else {
+            self::assertSame(403, $refus->getStatusCode());
+            self::assertStringContainsString('CSRF', $trace['contexte']['cause']);
         }
     }
 
