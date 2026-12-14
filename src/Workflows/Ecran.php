@@ -145,33 +145,80 @@ final class Ecran
      */
     public function editeur(int $circuitId, array $parametres): ?array
     {
-        $circuit = (new Circuits($this->pdo))->parId($circuitId);
-        if ($circuit === null) {
-            return null;
+        $circuit = null;
+        $regles = [];
+        $graphe = AdaptateurGraphe::grapheVide('Règles de rangement');
+        if ($circuitId > 0) {
+            $circuit = (new Circuits($this->pdo))->parId($circuitId);
+            if ($circuit === null) {
+                return null;
+            }
+            $regles = (new Editeur($this->pdo))->reglesAssociees($circuit);
+            $graphe = AdaptateurGraphe::versGraphe($circuit, $regles);
         }
 
-        $regles = (new Editeur($this->pdo))->reglesAssociees($circuit);
-        $graphe = AdaptateurGraphe::versGraphe($circuit, $regles);
-        $essai = $this->essaiEditeur($parametres, $graphe, $regles);
+        $essai = $circuitId > 0 ? $this->essaiEditeur($parametres, $graphe, $regles) : null;
         $fonds = Fonds::depuis($this->config, $this->pdo);
 
+        $circuitsListe = [];
+        $workflowsListe = [];
+        $reglesToutes = [];
+        if ($this->tablesPresentes()) {
+            foreach ((new Circuits($this->pdo))->toutes() as $c) {
+                $circuitsListe[] = ['id' => (int) $c['id'], 'nom' => (string) $c['nom'], 'actif' => (bool) $c['actif']];
+            }
+            $workflowsListe = (new DepotWorkflows($this->pdo))->toutes();
+            $reglesToutes = (new Regles($this->pdo))->toutes();
+        }
+        $reglesClassement = (new \Ged\Classement\ReglesClassement($this->config, $this->pdo))->lister();
+        $cibleClassement = trim((string) ($parametres['classement'] ?? ''));
+        $cibleRegle = (int) ($parametres['regle'] ?? 0);
+
+        $circuitResume = $circuit !== null
+            ? ['id' => $circuitId, 'nom' => $circuit['nom'], 'gabarit' => $circuit['gabarit'],
+                'actif' => $circuit['actif'], 'regles' => count($regles)]
+            : ['id' => 0, 'nom' => 'Règles de rangement et workflows', 'gabarit' => null,
+                'actif' => true, 'regles' => count($reglesClassement)];
+
         $donneesJs = [
-            'meta' => ['circuit_id' => $circuitId, 'nom' => $circuit['nom'], 'gabarit' => $circuit['gabarit'], 'actif' => $circuit['actif']],
+            'meta' => ['circuit_id' => $circuitId, 'nom' => $circuitResume['nom'], 'gabarit' => $circuitResume['gabarit'], 'actif' => $circuitResume['actif']],
             'graphe' => $graphe,
             'catalogue' => Catalogue::tout(),
             'champs_posables' => Moteur::CHAMPS_POSABLES,
             'declencheurs' => self::DECLENCHEURS,
+            'circuits_liste' => $circuitsListe,
+            'workflows' => $workflowsListe,
+            'regles_workflow' => $reglesToutes,
+            'regles_classement' => $reglesClassement,
+            'champs_correspondance' => \Ged\Classement\Correspondances::CHAMPS,
+            'algorithmes_correspondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
+            'cible_classement' => $cibleClassement,
+            'cible_regle' => $cibleRegle,
             'essai' => $essai,
-            'urls' => ['enregistrer' => '/workflows/circuits/' . $circuitId, 'essai' => '/workflows/essai', 'liste' => '/workflows'],
+            'urls' => [
+                'enregistrer' => '/workflows/circuits/' . $circuitId,
+                'essai' => '/workflows/essai',
+                'liste' => '/workflows',
+                'regle_classement' => '/metadonnees/regle-classement',
+                'regle_basculer' => '/workflows/regles',
+            ],
         ];
 
         return [
-            'circuit' => ['id' => $circuitId, 'nom' => $circuit['nom'], 'gabarit' => $circuit['gabarit'],
-                'actif' => $circuit['actif'], 'regles' => count($regles)],
+            'circuit' => $circuitResume,
             'graphe' => $graphe,
             'catalogue' => Catalogue::tout(),
             'documents' => $this->documents($fonds),
             'declencheurs' => self::DECLENCHEURS,
+            'circuits_liste' => $circuitsListe,
+            'workflows' => $workflowsListe,
+            'regles_workflow' => $reglesToutes,
+            'regles_classement' => $reglesClassement,
+            'champs_correspondance' => \Ged\Classement\Correspondances::CHAMPS,
+            'algorithmes_correspondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
+            'champs_posables' => Moteur::CHAMPS_POSABLES,
+            'cible_classement' => $cibleClassement,
+            'cible_regle' => $cibleRegle,
             'essai' => $essai,
             'donnees_json' => self::jsonSur($donneesJs),
         ];

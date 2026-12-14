@@ -519,20 +519,49 @@ final class Module
                 $fait = match ($action) {
                     'desactiver' => $regles->desactiver($id, $auteur),
                     'reactiver' => $regles->reactiver($id),
+                    'valider' => $regles->valider($id, $auteur),
+                    'refuser' => $regles->refuser($id, $auteur),
                     'modifier' => $regles->modifier($id, [
                         'emetteur' => trim((string) ($corps['emetteur'] ?? '')),
                         'motif' => trim((string) ($corps['motif'] ?? '')),
                         'valeur' => trim((string) ($corps['valeur'] ?? '')),
                         'action' => trim((string) ($corps['action_etiquette'] ?? '')) ?: 'ajouter',
-                    ], $auteur),
-                    default => throw new RuntimeException('action inconnue (modifier, desactiver, reactiver, tester)'),
+                    ] + (isset($corps['algorithme']) && trim((string) $corps['algorithme']) !== ''
+                        ? ['algorithme' => trim((string) $corps['algorithme'])] : [])
+                      + (isset($corps['champ']) && trim((string) $corps['champ']) !== ''
+                        ? ['champ' => trim((string) $corps['champ'])] : []), $auteur),
+                    default => throw new RuntimeException('action inconnue (modifier, desactiver, reactiver, valider, refuser, tester)'),
                 };
                 if (!$fait) {
                     throw new RuntimeException("règle $id introuvable ou inchangée");
                 }
 
+                if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+                    $session = $req->getAttribute('ged.session');
+                    $csrf = is_array($session) ? (string) ($session['csrf'] ?? '') : '';
+                    $rep->getBody()->write((string) json_encode([
+                        'ok' => true,
+                        'csrf' => $csrf,
+                        'id' => $id,
+                        'action' => $action,
+                    ], JSON_UNESCAPED_UNICODE));
+
+                    return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')->withStatus(200);
+                }
+
+                $retour = trim((string) ($corps['retour'] ?? ''));
+                if ($retour !== '' && str_starts_with($retour, '/workflows/circuits/')) {
+                    return $rep->withHeader('Location', $retour)->withStatus(303);
+                }
+
                 return $rep->withHeader('Location', '/metadonnees?onglet=regles-classement&modifiee=' . rawurlencode($id))->withStatus(303);
             } catch (RuntimeException $e) {
+                if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+                    $rep->getBody()->write((string) json_encode(['ok' => false, 'cause' => $e->getMessage()], JSON_UNESCAPED_UNICODE));
+
+                    return $rep->withHeader('Content-Type', 'application/json; charset=utf-8')->withStatus(422);
+                }
+
                 return self::nommer($vue, $rep, 'POST /metadonnees/regle-classement', $e->getMessage());
             }
         });

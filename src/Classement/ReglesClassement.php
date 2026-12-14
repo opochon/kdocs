@@ -30,24 +30,28 @@ final class ReglesClassement
     }
 
     /**
-     * @return list<array{id:string, condition:string, resultat:string, champ:string, action:string,
-     *               emetteur:string, motif:string, valeur:string, auteur:string, cree_le:string,
-     *               cree_le_affiche:string, desactive_le:?string, desactive_le_affiche:string,
-     *               actif:bool, pieces_touchees:int}>
+     * @return list<array{id:string, condition:string, resultat:string, champ:string, algorithme:string, action:string,
+     *               emetteur:string, motif:string, valeur:string, statut:string, proposee:bool,
+     *               auteur:string, cree_le:string, cree_le_affiche:string, desactive_le:?string,
+     *               desactive_le_affiche:string, actif:bool, pieces_touchees:int}>
      */
     public function lister(): array
     {
         $lignes = [];
         foreach (array_reverse($this->correspondances->regles()) as $regle) {
+            $statut = (string) ($regle['statut'] ?? '');
             $lignes[] = [
                 'id' => (string) $regle['id'],
                 'condition' => self::condition($regle),
                 'resultat' => self::resultat($regle),
                 'champ' => (string) $regle['champ'],
+                'algorithme' => (string) $regle['algorithme'],
                 'action' => (string) $regle['action'],
                 'emetteur' => (string) $regle['emetteur'],
                 'motif' => (string) $regle['motif'],
                 'valeur' => (string) $regle['valeur'],
+                'statut' => $statut,
+                'proposee' => $statut === 'proposee',
                 'auteur' => (string) $regle['auteur'],
                 'cree_le' => (string) $regle['cree_le'],
                 // Stockage UTC, affichage Europe/Zurich : une seule conversion pour tous les écrans.
@@ -86,6 +90,26 @@ final class ReglesClassement
     public function reactiver(string $id): bool
     {
         return $this->correspondances->reactiver($id);
+    }
+
+    /** Valide une règle proposée par l'apprentissage : elle devient active. */
+    public function valider(string $id, string $auteur): bool
+    {
+        return $this->correspondances->modifier($id, [
+            'statut' => 'validee',
+            'desactive_le' => null,
+            'desactive_par' => '',
+        ], $auteur);
+    }
+
+    /** Refuse une règle proposée par l'apprentissage : elle reste tracée et inactive. */
+    public function refuser(string $id, string $auteur): bool
+    {
+        return $this->correspondances->modifier($id, [
+            'statut' => 'refusee',
+            'desactive_le' => gmdate(DATE_ATOM),
+            'desactive_par' => trim($auteur) !== '' ? trim($auteur) : 'systeme',
+        ], $auteur);
     }
 
     /** @param array<string, mixed> $changements */

@@ -79,9 +79,11 @@ final class Module
             }
             $donnees['ecran'] = 'workflows';
             $donnees['csrf'] = self::csrf($req);
+            $donnees['peut_gerer'] = true;
+            $scripts = '<script src="/assets/js/ui/editeur-workflows.js" defer></script>';
 
             return Page::repondre($rep, $req, $vue, 'Workflow — ' . (string) ($donnees['workflow']['nom'] ?? ''),
-                'pages/workflows-admin-edition.twig', $donnees, 'workflows', 'ecran-workflows-admin-edition');
+                'pages/workflows-admin-edition.twig', $donnees, 'workflows', 'ecran-workflows-admin-edition', $scripts);
         });
 
         $app->post('/workflows/admin/{id:[0-9]+}', function (Requete $req, Reponse $rep, array $args) use ($pdo, $vue, $audit): Reponse {
@@ -98,19 +100,43 @@ final class Module
             }
             try {
                 $nom = $formulaire->nom;
-                // Les définitions gardent leurs déclencheurs et actions : l'écran n'édite que nom, ordre, actif.
+                // Les définitions gardent leurs déclencheurs et actions par défaut, sauf si le schéma les édite.
                 $maj = $workflow;
                 $maj['nom'] = $nom;
                 $maj['ordre'] = (int) ($corps['ordre'] ?? $workflow['ordre']);
                 $maj['actif'] = !empty($corps['actif']);
+                if (isset($corps['triggers_json']) && is_string($corps['triggers_json'])) {
+                    $dec = json_decode($corps['triggers_json'], true);
+                    if (is_array($dec)) {
+                        $maj['triggers'] = array_values(array_filter($dec, 'is_array'));
+                    }
+                } elseif (isset($corps['triggers']) && is_array($corps['triggers'])) {
+                    $maj['triggers'] = array_values(array_filter($corps['triggers'], 'is_array'));
+                }
+                if (isset($corps['actions_json']) && is_string($corps['actions_json'])) {
+                    $dec = json_decode($corps['actions_json'], true);
+                    if (is_array($dec)) {
+                        $maj['actions'] = array_values(array_filter($dec, 'is_array'));
+                    }
+                } elseif (isset($corps['actions']) && is_array($corps['actions'])) {
+                    $maj['actions'] = array_values(array_filter($corps['actions'], 'is_array'));
+                }
                 $depot->mettreAJour((int) $args['id'], $maj);
             } catch (ErreurWorkflow $e) {
+                if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+                    return self::json($rep, ['ok' => false, 'cause' => $e->getMessage()], 422);
+                }
+
                 return self::erreur($vue, $rep, 422, 'POST /workflows/admin/' . (int) $args['id'], $e->getMessage());
             }
             self::auditer($audit, $req, 'workflow_modifie', [
                 'objet' => 'workflow:' . (int) $args['id'], 'action' => 'modification',
                 'nom' => (string) ($corps['nom'] ?? ''), 'actif' => !empty($corps['actif']),
             ]);
+
+            if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+                return self::json($rep, ['ok' => true, 'csrf' => self::csrf($req), 'id' => (int) $args['id']]);
+            }
 
             return self::redirection($rep, '/workflows/admin/' . (int) $args['id']);
         });
@@ -171,6 +197,15 @@ final class Module
             self::auditer($audit, $req, 'workflow_modifie', [
                 'objet' => 'regle:' . (int) $args['id'], 'action' => 'bascule', 'actif' => $actif,
             ]);
+
+            if (str_contains($req->getHeaderLine('Accept'), 'application/json')) {
+                return self::json($rep, [
+                    'ok' => true,
+                    'csrf' => self::csrf($req),
+                    'id' => (int) $args['id'],
+                    'actif' => $actif,
+                ]);
+            }
 
             return self::redirection($rep, '/workflows');
         });
@@ -265,13 +300,22 @@ final class Module
             return self::redirection($rep, '/workflows/circuits/' . $id . '/editeur');
         });
 
-        // L'éditeur graphique n'est pas porté dans cette version : la route explique la suite
-        // au lieu d'ouvrir un concepteur incomplet. Le contrat d'URL reste stable.
-        $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep) use ($vue): Reponse {
-            return Page::repondre($rep, $req, $vue, 'Éditeur de circuit', 'pages/workflows-seconde-etape.twig',
-                // Repère de l'ÉCRAN (cadre Simple) distinct du fragment : le fragment porte déjà
-                // workflows-seconde-etape, deux fois le même testid cassaient les parcours (mode strict).
-                [], 'workflows', 'ecran-workflows-editeur');
+        // Éditeur visuel des règles et des workflows (schéma gauche → droite).
+        $app->get('/workflows/circuits/{id:[0-9]+}/editeur', function (Requete $req, Reponse $rep, array $args) use ($ecran, $vue): Reponse {
+            $id = (int) ($args['id'] ?? 0);
+            $donnees = $ecran->editeur($id, $req->getQueryParams());
+            if ($donnees === null) {
+                return self::erreur($vue, $rep, 404, 'GET /workflows/circuits/' . $id . '/editeur', 'circuit introuvable');
+            }
+            $session = $req->getAttribute('ged.session');
+            $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+            $donnees['csrf'] = self::csrf($req);
+            $donnees['peut_gerer'] = in_array('*', $permissions, true) || in_array('workflow.gerer', $permissions, true);
+            $donnees['peut_administrer'] = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
+            $scripts = '<script src="/assets/js/ui/editeur-workflows.js" defer></script>';
+
+            return Page::repondre($rep, $req, $vue, 'Éditeur de workflows — ' . (string) ($donnees['circuit']['nom'] ?? ''),
+                'pages/workflows-editeur.twig', $donnees, 'workflows', 'ecran-workflows-editeur', $scripts);
         });
 
         // Enregistrer le dessin : le graphe se projette sur le circuit (états/transitions) et ses règles.

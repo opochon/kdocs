@@ -88,6 +88,14 @@ final class Regles
     /** Active ou met en veille une règle (jamais de suppression). */
     public function basculer(int $id, bool $actif): void
     {
+        $existante = $this->parId($id);
+        if ($existante !== null && ($existante['statut'] ?? '') === 'proposee') {
+            $existante['actif'] = $actif;
+            $existante['statut'] = $actif ? 'validee' : 'refusee';
+            $this->mettreAJour($id, $existante);
+
+            return;
+        }
         $this->db->createCommand("UPDATE workflow_definitions SET actif = ? WHERE id = ? AND genre = 'regle'",
             [1 => $actif ? 1 : 0, $id])->execute();
     }
@@ -104,6 +112,10 @@ final class Regles
         ];
         if (isset($regle['circuit_id']) && (int) $regle['circuit_id'] > 0) {
             $corps['circuit_id'] = (int) $regle['circuit_id'];
+        }
+        $statut = trim((string) ($regle['statut'] ?? ''));
+        if (in_array($statut, ['proposee', 'validee', 'refusee'], true)) {
+            $corps['statut'] = $statut;
         }
 
         return $corps;
@@ -127,6 +139,7 @@ final class Regles
             'conditions' => array_values((array) ($corps['conditions'] ?? [])),
             'actions' => array_values((array) ($corps['actions'] ?? [])),
             'circuit_id' => isset($corps['circuit_id']) ? (int) $corps['circuit_id'] : null,
+            'statut' => (string) ($corps['statut'] ?? ''),
         ];
     }
 }

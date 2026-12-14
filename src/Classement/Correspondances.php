@@ -56,8 +56,9 @@ final class Correspondances
      * ni produire une valeur vide, ni rester « acceptée » puis ne jamais s'appliquer en silence.
      *
      * @return list<array{id:string, champ:string, algorithme:string, motif:string, valeur:string,
-     *               insensible:bool, emetteur:string, condition_type:string, action:string, auteur:string,
-     *               cree_le:string, modifie_le:string, desactive_le:?string, desactive_par:string, actif:bool}>
+     *               insensible:bool, emetteur:string, condition_type:string, action:string, statut:string,
+     *               auteur:string, cree_le:string, modifie_le:string, desactive_le:?string, desactive_par:string,
+     *               actif:bool}>
      */
     public function regles(): array
     {
@@ -438,6 +439,10 @@ final class Correspondances
             $action = self::AJOUTER;
         }
         $desactiveLe = trim((string) ($regle['desactive_le'] ?? ''));
+        $statut = trim((string) ($regle['statut'] ?? ''));
+        if (!in_array($statut, ['', 'proposee', 'validee', 'refusee'], true)) {
+            $statut = '';
+        }
         $id = $idImpose ?? trim((string) ($regle['id'] ?? ''));
         if ($id === '') {
             // La condition type n'entre dans l'empreinte que lorsqu'elle existe : les identifiants des
@@ -460,12 +465,13 @@ final class Correspondances
             'emetteur' => $emetteur,
             'condition_type' => $conditionType,
             'action' => $action,
+            'statut' => $statut,
             'auteur' => trim((string) ($regle['auteur'] ?? '')),
             'cree_le' => trim((string) ($regle['cree_le'] ?? '')),
             'modifie_le' => trim((string) ($regle['modifie_le'] ?? '')),
             'desactive_le' => $desactiveLe !== '' ? $desactiveLe : null,
             'desactive_par' => trim((string) ($regle['desactive_par'] ?? '')),
-            'actif' => $desactiveLe === '',
+            'actif' => $desactiveLe === '' && $statut !== 'proposee' && $statut !== 'refusee',
         ];
     }
 }

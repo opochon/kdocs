@@ -282,14 +282,21 @@ final class AdaptateurGraphe
         }
 
         $declencheur = (array) ($depart['config'] ?? []);
+        $statut = trim((string) ($declencheur['statut'] ?? ''));
+        $actif = array_key_exists('actif', $declencheur)
+            ? !empty($declencheur['actif'])
+            : ($statut !== 'proposee' && $statut !== 'refusee');
         $regle = [
             'nom' => self::nom($depart),
             'declencheur' => (string) ($declencheur['evenement'] ?? 'document_depose'),
             'conditions' => $conditions,
             'actions' => $actions,
-            'actif' => true,
+            'actif' => $actif,
             'gabarit' => null,
         ];
+        if (in_array($statut, ['proposee', 'validee', 'refusee'], true)) {
+            $regle['statut'] = $statut;
+        }
 
         return [$regle, $infos];
     }
@@ -356,7 +363,7 @@ final class AdaptateurGraphe
         $role = (string) ($entree['role'] ?? '');
         $rang = (int) ($entree['rang'] ?? 0);
         $config = match ($role) {
-            'declencheur' => ['evenement' => (string) ($regle['declencheur'] ?? 'document_depose')],
+            'declencheur' => self::configDeclencheur($regle),
             'condition' => (array) ($regle['conditions'][$rang] ?? []),
             'action' => (array) ($regle['actions'][$rang] ?? []),
             default => throw new ErreurWorkflow("rôle inconnu dans la disposition : « $role »"),
@@ -375,6 +382,24 @@ final class AdaptateurGraphe
         return ['id' => (string) $entree['id'], 'genre' => (string) ($entree['genre'] ?? ''),
             'type' => $type, 'nom' => (string) ($entree['nom'] ?? ''), 'x' => (int) ($entree['x'] ?? 0), 'y' => (int) ($entree['y'] ?? 0),
             'config' => $config];
+    }
+
+    /**
+     * @param array<string, mixed> $regle
+     * @return array<string, mixed>
+     */
+    private static function configDeclencheur(array $regle): array
+    {
+        $config = ['evenement' => (string) ($regle['declencheur'] ?? 'document_depose')];
+        $statut = trim((string) ($regle['statut'] ?? ''));
+        if (in_array($statut, ['proposee', 'validee', 'refusee'], true)) {
+            $config['statut'] = $statut;
+        }
+        if (array_key_exists('actif', $regle) && $regle['actif'] === false) {
+            $config['actif'] = false;
+        }
+
+        return $config;
     }
 
     /**
