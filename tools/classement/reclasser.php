@@ -222,19 +222,25 @@ foreach ($pieces as $piece) {
         $typesLus[] = $type;
     }
 
-    // Un reclassement ne RÉTROGRADE pas une pièce déjà validée : sans IA, le classeur ne peut pas
-    // re-valider, et repasser 4 pièces en « à contrôler » n'apprendrait rien à l'utilisateur. Un
-    // état interne (grand livre) fait exception : il ne reste jamais validé.
-    $statut = !empty($proposition['valide']) ? 'valide' : 'a_controler';
-    if ($statut === 'a_controler' && !$etatInterne && (string) ($meta['statut'] ?? '') === 'valide') {
-        $statut = 'valide';
-    }
+    // Une date existante crédible n'est jamais effacée par une passe muette ; et AUCUNE pièce n'est
+    // valide sans date crédible, même si l'ancien statut ou la proposition le prétendait. Un
+    // reclassement ne rétrograde pas une pièce déjà validée dont la date reste crédible ; un état
+    // interne (grand livre) ne reste jamais validé.
+    $dateExistante = isset($meta['date']) && is_string($meta['date']) ? trim($meta['date']) : null;
+    $date = Reclassement::dateRetenue($dateExistante, $proposition['date'] ?? null);
+    $statut = Reclassement::statutRetenu(
+        (string) ($meta['statut'] ?? ''),
+        !empty($proposition['valide']),
+        $date,
+        $dateExistante,
+        $etatInterne,
+    );
 
     $nouvelles = [
         'titre' => $titre,
         'type' => $type,
         'emetteur' => $emetteur,
-        'date' => $proposition['date'] ?? null,
+        'date' => $date,
         'montant' => Reclassement::montantRetenu(
             isset($meta['montant']) && is_numeric($meta['montant']) ? (float) $meta['montant'] : null,
             isset($proposition['montant']) && is_numeric($proposition['montant']) ? (float) $proposition['montant'] : null,

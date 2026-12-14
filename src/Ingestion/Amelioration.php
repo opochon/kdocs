@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Ingestion;
 
+use Ged\Classement\Reclassement;
 use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Contrats\Classeur;
@@ -242,15 +243,27 @@ final class Amelioration
             return [];
         }
 
+        $dateExistante = is_string($meta['date'] ?? null) ? trim((string) $meta['date']) : null;
+        $date = Reclassement::dateRetenue(
+            $dateExistante,
+            is_string($proposition['date'] ?? null) ? $proposition['date'] : null,
+        );
+        $statut = Reclassement::statutRetenu(
+            (string) ($meta['statut'] ?? ''),
+            (bool) $proposition['valide'],
+            $date,
+            $dateExistante,
+        );
+
         return [
             'titre' => Regles::titreUtilisable($proposition['titre']) ? $proposition['titre'] : ($meta['titre'] ?? $nom),
             'type' => $proposition['type'],
             'emetteur' => $proposition['emetteur'],
-            'date' => $proposition['date'],
+            'date' => $date,
             'montant' => $proposition['montant'],
             'etiquettes' => $proposition['etiquettes'],
             'raison' => $proposition['raison'],
-            'statut' => $proposition['valide'] ? 'valide' : 'a_controler',
+            'statut' => $statut,
             'classement' => [
                 'source' => $proposition['source'],
                 'confiance' => $proposition['confiance'],

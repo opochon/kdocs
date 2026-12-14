@@ -465,13 +465,15 @@ final class ClasseurGed implements Classeur
                 ? 'date à contrôler : date crédible absente dans l’IA ou le document'
                 : 'date à contrôler : IA et document ne concordent pas';
         }
-        if ($valide && ($emetteur === null || $dateDocument === null)) {
-            // Garde finale du lot v5 : aucune pièce n'est validable sans émetteur NI date, même si
-            // une habitude ou le classifieur appris a tranché le type.
+        if ($valide && ($emetteur === null || $dateDocument === null || !Regles::datePlausible($dateDocument))) {
+            // Garde finale du lot v5 : aucune pièce n'est validable sans émetteur NI date crédible,
+            // même si une habitude ou le classifieur appris a tranché le type.
             $valide = false;
             $raison = $emetteur === null
                 ? 'émetteur absent : aucune pièce n’est validable sans émetteur'
-                : 'date absente : aucune pièce n’est validable sans date';
+                : ($dateDocument === null
+                    ? 'date absente : aucune pièce n’est validable sans date'
+                    : 'date non crédible : aucune pièce n’est validable sans date crédible');
         }
         if ($valide && trim((string) $preuve) === '') {
             $valide = false;

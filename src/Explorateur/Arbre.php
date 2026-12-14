@@ -126,12 +126,16 @@ final class Arbre
             }
         }
 
-        // LE DOSSIER FAIT FOI : les répertoires réels vides apparaissent aussi (compte 0), filtrés
-        // par les droits de lecture. Un plafond borné évite un arbre infini sur un fonds aberrant.
+        // LE DOSSIER FAIT FOI, mais un répertoire vide résiduel (ex. année 2016 avec 0 pièce) n'est
+        // pas un dossier de la bibliothèque : il n'apparaît que s'il a été créé par un humain ou
+        // s'il contient réellement quelque chose (fichier non caché, même non indexé).
         try {
-            $disque = (new Dossiers($this->config, $this->compte, $this->administrateur))->dossiersDisque('');
+            $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
+            $crees = $dossiers->cheminsCrees();
+            $disque = $dossiers->dossiersDisque('');
             foreach (array_slice($disque, 0, 5_000) as $chemin) {
-                if (!isset($plats[$chemin])) {
+                if (!isset($plats[$chemin])
+                    && (isset($crees[$chemin]) || $dossiers->aDuContenu($chemin))) {
                     $plats[$chemin] = $this->noeudVide($chemin);
                 }
             }
@@ -272,8 +276,10 @@ final class Arbre
         $racine = $this->stockage();
         $mtime = @filemtime($racine);
 
-        return hash('sha256', $racine . '|' . ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0')
-            . '|' . $n . '|' . $m . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch());
+        // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides.
+        return hash('sha256', 'arbre-v2|' . $racine . '|' . ($this->compte ?? 0) . '|'
+            . ($this->administrateur ? '1' : '0') . '|' . $n . '|' . $m
+            . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch());
     }
 
     /** Chemin normalisé du fonds : il sépare les caches de deux bibliothèques d'un même poste. */
@@ -558,13 +564,15 @@ final class Arbre
         }
         unset($enfant);
 
-        // LE DOSSIER FAIT FOI : un répertoire réel existe même sans document (dossier créé à la main ou
-        // depuis la bibliothèque). Il apparaît donc dans l'arbre avec un compte de 0 ; les droits de
-        // lecture filtrent ce qu'un compte non administrateur peut voir.
+        // LE DOSSIER FAIT FOI, sauf un répertoire vide résiduel : il n'apparaît que s'il a été créé
+        // par un humain ou contient réellement quelque chose. Les droits de lecture filtrent ce
+        // qu'un compte non administrateur peut voir.
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
         $base = $racine . ($dossier === '' ? '' : '/' . $dossier);
         $repertoires = is_dir($base) ? @scandir($base) : false;
         if ($repertoires !== false) {
+            $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
+            $crees = $dossiers->cheminsCrees();
             $droits = null;
             if ($this->compte !== null && !$this->administrateur) {
                 $droits = new \Ged\Securite\DroitsDossiers($this->pdo());
@@ -578,6 +586,9 @@ final class Arbre
                     continue;
                 }
                 $chemin = $dossier === '' ? $segment : $dossier . '/' . $segment;
+                if (!isset($crees[$chemin]) && !$dossiers->aDuContenu($chemin)) {
+                    continue;
+                }
                 if ($droits !== null) {
                     $id = $droits->dossierPourChemin($chemin);
                     if ($id === null || !$droits->autorise((int) $this->compte, $id, 'lire')) {

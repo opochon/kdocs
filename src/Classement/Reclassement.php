@@ -74,6 +74,49 @@ final class Reclassement
     }
 
     /**
+     * Date retenue : une date proposée crédible remplace l'existant ; sinon une date existante
+     * crédible n'est jamais effacée par une passe qui n'a rien lu ; sinon aucune date.
+     */
+    public static function dateRetenue(?string $existant, ?string $propose): ?string
+    {
+        $propose = $propose === null ? null : trim($propose);
+        if (Regles::datePlausible($propose)) {
+            return $propose;
+        }
+        $existant = $existant === null ? null : trim($existant);
+        if (Regles::datePlausible($existant)) {
+            return $existant;
+        }
+
+        return null;
+    }
+
+    /**
+     * Statut retenu : AUCUN document n'est `valide` sans date crédible, même si la proposition ou
+     * l'ancien statut prétend le contraire. Un reclassement ne rétrograde pas une pièce déjà
+     * validée dont la date reste crédible, sauf état comptable interne (grand livre).
+     */
+    public static function statutRetenu(
+        string $statutExistant,
+        bool $propositionValide,
+        ?string $date,
+        ?string $dateExistante = null,
+        bool $etatInterne = false,
+    ): string {
+        if ($etatInterne || !Regles::datePlausible($date)) {
+            return 'a_controler';
+        }
+        if ($propositionValide) {
+            return 'valide';
+        }
+        if ($statutExistant === 'valide' && Regles::datePlausible($dateExistante)) {
+            return 'valide';
+        }
+
+        return 'a_controler';
+    }
+
+    /**
      * L'émetteur d'un lot (plusieurs pièces issues du même fichier source) : le nom crédible le plus
      * fréquent parmi les pièces qui en portent un. Une pièce centrale d'un jugement n'a pas d'en-tête ;
      * la première page du même lot le porte, et le rangement reste ainsi année/type/émetteur.

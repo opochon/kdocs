@@ -7,6 +7,7 @@ namespace Ged\Explorateur;
 use Ged\Config;
 use Ged\Securite\DroitsDossiers;
 use Ged\Socle\Fichiers;
+use Ged\Socle\Registre;
 use PDO;
 
 /**
@@ -20,6 +21,8 @@ use PDO;
 final class Dossiers
 {
     private const MAX_DOSSIERS = 5_000;
+    /** Registre du fonds qui distingue un dossier créé par un humain d'un répertoire vide résiduel. */
+    private const REGISTRE_CREES = 'dossiers-crees';
 
     private readonly PDO $pdo;
 
@@ -80,6 +83,25 @@ final class Dossiers
         if (!@mkdir($absolu, 0775) && !is_dir($absolu)) {
             throw new ErreurExplorateur(500, 'création de dossier', 'le dossier n’a pas pu être créé');
         }
+        // Un dossier créé par un humain reste visible même vide ; le registre du fonds en garde la
+        // trace (jamais de suppression : un dossier existant peut être réutilisé après un dépôt).
+        try {
+            (new Registre($this->config))->modifier(self::REGISTRE_CREES, static function (array $etat) use ($chemin): array {
+                $chemins = [];
+                foreach ((array) ($etat['chemins'] ?? []) as $connu) {
+                    if (is_string($connu) && $connu !== '' && !in_array($connu, $chemins, true)) {
+                        $chemins[] = $connu;
+                    }
+                }
+                if (!in_array($chemin, $chemins, true)) {
+                    $chemins[] = $chemin;
+                }
+
+                return ['chemins' => $chemins];
+            }, ['chemins' => []]);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] dossier créé non inscrit au registre : ' . $chemin . ' — ' . $e->getMessage());
+        }
         // Un dossier VIDE n'écrit aucune ligne d'index : la signature du cache d'arbre ne changerait
         // pas pour un sous-dossier. On vide donc explicitement le cache après la création.
         Arbre::viderCache($this->config);
@@ -137,8 +159,12 @@ final class Dossiers
             }
         }
 
+        // Les répertoires vides résiduels (ex. une année 2016 avec 0 pièce) ne sont pas proposés :
+        // seuls ceux créés par un humain ou contenant réellement quelque chose restent visibles.
+        $crees = $this->cheminsCrees();
         foreach ($this->dossiersDisque('') as $disque) {
-            if (count($chemins) < self::MAX_DOSSIERS) {
+            if (count($chemins) < self::MAX_DOSSIERS
+                && (isset($crees[$disque]) || $this->aDuContenu($disque))) {
                 $chemins[$disque] = true;
             }
         }
@@ -155,6 +181,74 @@ final class Dossiers
         usort($liste, static fn (array $a, array $b): int => strnatcasecmp($a['chemin'], $b['chemin']));
 
         return $liste;
+    }
+
+    /**
+     * Chemins créés par un humain depuis la bibliothèque, ancêtres compris. Un descendant créé
+     * (`2024/Janvier`) rend aussi son parent (`2024`) visible.
+     *
+     * @return array<string, true>
+     */
+    public function cheminsCrees(): array
+    {
+        try {
+            $etat = (new Registre($this->config))->lire(self::REGISTRE_CREES, ['chemins' => []]);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] registre des dossiers créés illisible : ' . $e->getMessage());
+
+            return [];
+        }
+        $crees = [];
+        foreach ((array) ($etat['chemins'] ?? []) as $chemin) {
+            if (!is_string($chemin)) {
+                continue;
+            }
+            $prefixe = '';
+            foreach (explode('/', trim(str_replace('\\', '/', $chemin), '/')) as $segment) {
+                if ($segment === '' || $segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
+                    continue;
+                }
+                $prefixe = $prefixe === '' ? $segment : $prefixe . '/' . $segment;
+                $crees[$prefixe] = true;
+            }
+        }
+
+        return $crees;
+    }
+
+    /**
+     * Le dossier contient-il quelque chose de visible (fichier non caché, même non indexé) dans son
+     * sous-arbre ? Sert à distinguer une année résiduelle vide d'un dossier réellement peuplé.
+     */
+    public function aDuContenu(string $chemin): bool
+    {
+        $chemin = Chemin::normaliser($chemin);
+        $base = $this->racine() . ($chemin === '' ? '' : '/' . $chemin);
+        if (!is_dir($base)) {
+            return false;
+        }
+        $pile = [$base];
+        $vus = 0;
+        while ($pile !== []) {
+            $courant = array_pop($pile);
+            foreach (@scandir($courant) ?: [] as $nom) {
+                if ($nom === '.' || $nom === '..' || str_starts_with($nom, '.')) {
+                    continue;
+                }
+                $enfant = $courant . '/' . $nom;
+                if (is_file($enfant)) {
+                    return true;
+                }
+                if (is_dir($enfant)) {
+                    $pile[] = $enfant;
+                    if (++$vus >= self::MAX_DOSSIERS * 5) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
