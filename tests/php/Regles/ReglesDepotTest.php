@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Tests\Regles;
+
+use Ged\Explorateur\Mutations;
+use Ged\Socle\DepotFichiers;
+use Ged\Tests\Socle\SupportCorpus;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class ReglesDepotTest extends TestCase
+{
+    use SupportCorpus;
+
+    private DepotFichiers $depot;
+    private Mutations $explorateur;
+
+    protected function setUp(): void
+    {
+        $this->setUpCorpus();
+        $this->depot = new DepotFichiers($this->config);
+        $this->explorateur = new Mutations($this->config, null, true);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownCorpus();
+    }
+
+    private function deposer(string $contenu): int
+    {
+        return $this->depot->deposer($this->pieceADeposer("$contenu.pdf", $contenu), [
+            'titre' => 'Rapport', 'reference' => $contenu,
+        ]);
+    }
+
+    private function chemin(int $id): string
+    {
+        $ligne = $this->depot->fiche($id);
+        self::assertNotNull($ligne);
+        self::assertNull($ligne['supprime_le']);
+
+        return $ligne['chemin_relatif'];
+    }
+
+    private function verifier(int $id, string $contenu): void
+    {
+        $rel = $this->chemin($id);
+        $fichier = $this->racine . '/fonds/' . $rel;
+        self::assertStringEqualsFile($fichier, $contenu);
+        self::assertSame(hash('sha256', $contenu), $this->depot->fiche($id)['empreinte']);
+        self::assertSame('Rapport', $this->meta($rel)['titre']);
+        self::assertSame($contenu, $this->meta($rel)['reference']);
+        $versions = $this->versions($rel);
+        self::assertCount(1, $versions);
+        self::assertStringEqualsFile(dirname($fichier) . '/.versions/' . basename($rel) . '/' . $versions[0], $contenu);
+    }
+
+    public function testD1_DepotSurDisqueAvecMetadonneesEtEmpreinteIndexee(): void
+    {
+        $this->verifier($this->deposer('original'), 'original');
+    }
+
+    public function testD2_DeplacementCompletEtIndexMisAJour(): void
+    {
+        $id = $this->deposer('original');
+        $avant = $this->racine . '/fonds/' . $this->chemin($id);
+        mkdir($this->racine . '/fonds/Arrivee');
+        $this->explorateur->deplacer([$id], 'Arrivee');
+        self::assertSame('Arrivee/Rapport.pdf', $this->chemin($id));
+        $this->verifier($id, 'original');
+        self::assertFileDoesNotExist($avant);
+        self::assertFileDoesNotExist("$avant.meta.json");
+        self::assertDirectoryDoesNotExist(dirname($avant) . '/.versions/Rapport.pdf');
+    }
+
+    #[TestWith(['.meta.json'])]
+    #[TestWith(['.versions'])]
+    public function testD2_EchecNommeEtRetourIntegralALOrigine(string $etape): void
+    {
+        $id = $this->deposer('original');
+        $avant = $this->chemin($id);
+        $cible = $this->racine . '/fonds/Arrivee';
+        mkdir($cible);
+        if ($etape === '.meta.json') {
+            mkdir("$cible/Rapport.pdf.meta.json");
+        } else {
+            file_put_contents("$cible/.versions", 'obstacle');
+        }
+        try {
+            $this->explorateur->deplacer([$id], 'Arrivee');
+            self::fail('Le déplacement devait échouer');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString($etape, $e->getMessage());
+        }
+        self::assertSame($avant, $this->chemin($id));
+        $this->verifier($id, 'original');
+        self::assertFileDoesNotExist("$cible/Rapport.pdf");
+        if ($etape === '.versions') {
+            self::assertFileDoesNotExist("$cible/Rapport.pdf.meta.json");
+            self::assertStringEqualsFile("$cible/.versions", 'obstacle');
+        } else {
+            self::assertDirectoryExists("$cible/Rapport.pdf.meta.json");
+        }
+    }
+
+    #[TestWith(['depot'])]
+    #[TestWith(['deplacement'])]
+    #[TestWith(['restauration'])]
+    public function testD3_HomonymesConserventContenusMetadonneesEtVersions(string $geste): void
+    {
+        $a = $this->deposer('premier');
+        $occupe = $this->chemin($a);
+        if ($geste === 'restauration') {
+            $this->depot->miseALaCorbeille($a, 'test');
+        } elseif ($geste === 'deplacement') {
+            mkdir($this->racine . '/fonds/Arrivee');
+            $this->explorateur->deplacer([$a], 'Arrivee');
+        }
+        if ($geste === 'deplacement') {
+            $occupe = $this->chemin($a);
+        }
+        $b = $this->deposer('second');
+        if ($geste === 'restauration') {
+            self::assertSame($occupe, $this->chemin($b));
+            self::assertSame('Rapport.pdf', basename($occupe));
+            $this->depot->restaurer($a);
+        } elseif ($geste === 'deplacement') {
+            self::assertSame(basename($occupe), basename($this->chemin($b)));
+            $this->explorateur->deplacer([$b], 'Arrivee');
+        }
+        self::assertSame($occupe, $this->chemin($geste === 'restauration' ? $b : $a));
+        self::assertNotSame($this->chemin($a), $this->chemin($b));
+        self::assertSame(dirname($this->chemin($a)), dirname($this->chemin($b)));
+        $this->verifier($a, 'premier');
+        $this->verifier($b, 'second');
+    }
+
+    public function testD3_DeplacementPreserveLesMetadonneesDejaPresentes(): void
+    {
+        $id = $this->deposer('original');
+        $cible = $this->racine . '/fonds/Arrivee';
+        mkdir($cible);
+        file_put_contents("$cible/Rapport.pdf.meta.json", '{"titre":"Existant"}');
+        $this->explorateur->deplacer([$id], 'Arrivee');
+        self::assertStringEqualsFile("$cible/Rapport.pdf.meta.json", '{"titre":"Existant"}');
+        $this->verifier($id, 'original');
+    }
+}

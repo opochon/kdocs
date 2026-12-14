@@ -199,24 +199,30 @@ final class Fichiers
     }
 
     /**
-     * Un nom encore libre dans un dossier : « nom », « nom-2 », « nom-3 »… Le premier essai ne
-     * regarde ni `.meta.json` ni `.versions/` : ils suivent leur fichier, ils n'occupent pas un nom.
+     * Un nom encore libre dans un dossier : « nom », « nom-2 », « nom-3 »… Les métadonnées
+     * encore présentes réservent le nom même si le document manque.
      * Un DOSSIER qui porte déjà le nom l'occupe aussi (objet multi-fichiers : la restauration ne
      * renomme jamais le dossier d'un autre document).
      */
     public static function nomDisponible(string $dossier, string $nom): string
     {
-        if (!is_file("$dossier/$nom") && !is_dir("$dossier/$nom")) {
+        if (!self::nomOccupe("$dossier/$nom")) {
             return $nom;
         }
         $base = pathinfo($nom, PATHINFO_FILENAME);
         $extension = pathinfo($nom, PATHINFO_EXTENSION);
         for ($i = 2; ; $i++) {
             $essai = $extension !== '' ? "$base-$i.$extension" : "$base-$i";
-            if (!is_file("$dossier/$essai") && !is_dir("$dossier/$essai")) {
+            if (!self::nomOccupe("$dossier/$essai")) {
                 return $essai;
             }
         }
+    }
+
+    private static function nomOccupe(string $chemin): bool
+    {
+        return file_exists($chemin) || is_link($chemin)
+            || is_file("$chemin.meta.json") || is_link("$chemin.meta.json");
     }
 
     /**

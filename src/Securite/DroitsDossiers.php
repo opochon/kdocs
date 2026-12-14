@@ -155,8 +155,8 @@ final class DroitsDossiers
         $chemin = $aliasDocument . '.chemin_relatif';
         $limite = '';
         if ($arrets !== []) {
-            $marques = implode(',', array_fill(0, count($arrets), '?'));
-            $limite = "    AND NOT EXISTS (SELECT 1 FROM securite_dossiers arret WHERE arret.id IN ($marques)\n"
+            $limite = '    AND NOT EXISTS (SELECT 1 FROM securite_dossiers arret WHERE arret.id IN ('
+                . implode(',', array_fill(0, count($arrets), '?')) . ")\n"
                 . "      AND CHAR_LENGTH(arret.chemin_relatif) > CHAR_LENGTH(dossier.chemin_relatif)\n"
                 . "      AND ($chemin = arret.chemin_relatif OR LEFT($chemin, CHAR_LENGTH(arret.chemin_relatif) + 1) = CONCAT(arret.chemin_relatif, '/')))\n";
         }
