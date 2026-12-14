@@ -144,6 +144,30 @@ final class AccesTest extends TestCase
             'la règle manuelle reste, la copie de l’héritage est partie');
     }
 
+    public function testRetablirConserveUneCopieModifieeManuellement(): void
+    {
+        $this->semerCorpusDeBase();
+        $compte = $this->compteAvecRefusContrat();
+        $chemin = $this->prefixe() . '/2026';
+        $droits = new DroitsDossiers($this->pdo());
+        $dossier = (int) $droits->dossierPourChemin($chemin);
+        $droits->poserRegle((int) $droits->dossierPourChemin($this->prefixe()), $compte['groupe'], 'modifier', true);
+        $acces = new Acces($this->config(), $compte['compte'], false, true);
+
+        $acces->changer(['action' => 'arreter', 'dossier' => $chemin]);
+        self::assertTrue($droits->autorise($compte['compte'], $dossier, 'lire'));
+        $acces->changer(['action' => 'niveau', 'dossier' => $chemin, 'groupe' => $compte['groupe'],
+            'niveau' => 'lire', 'autorise' => '0']);
+        $retour = $acces->changer(['action' => 'retablir', 'dossier' => $chemin]);
+
+        self::assertTrue($retour['acces']['heritage']);
+        $restantes = $this->pdo()->prepare('SELECT action_code, autorise FROM securite_dossiers_droits'
+            . ' WHERE dossier_id = ? AND groupe_id = ?');
+        $restantes->execute([$dossier, $compte['groupe']]);
+        self::assertSame(['lire' => 0], array_map('intval', $restantes->fetchAll(\PDO::FETCH_KEY_PAIR)),
+            'le refus manuel reste et seule la copie intacte est retirée');
+    }
+
     public function testAccorderUnNiveauEtVerifierLAccesDUnePersonne(): void
     {
         $this->semerCorpusDeBase();
