@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  *   php tools/rotation-journal-audit.php [--taille=10M] [--archives=5] [--fichier=<chemin>] [--force] [--json]
  *
- * Taille OU changement de jour, N archives gzip. L'écriture concurrente reste protégée par le même
+ * Taille OU changement de jour, toutes les archives gzip sont conservées. L'écriture concurrente reste protégée par le même
  * verrou que JournalAudit : aucune ligne n'est perdue ni coupée. Le journal est aussi mis en rotation
  * automatiquement après une écriture quand l'un des critères est atteint ; cet outil sert à la
  * vérification manuelle et aux tâches planifiées.

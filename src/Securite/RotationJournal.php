@@ -11,7 +11,7 @@ use RuntimeException;
  * Rotation du journal de sécurité « à la manière de logrotate(8) ».
  *
  * Deux critères, comme `daily` + `maxsize` : la taille (`size`, suffixes k/M/G admis) OU le changement
- * de jour. N archives sont gardées (`rotate N`), les anciennes sont compactées avec gzip (`compress`).
+ * de jour. Toutes les archives sont conservées. N limite uniquement la liste récente.
  * Le fichier courant n'est JAMAIS recopié puis remis à zéro à sa place : logrotate(8) écarte
  * lui-même cette méthode à cause du « très petit laps de temps » où des lignes peuvent être perdues.
  * L'ancien fichier est renommé atomiquement, puis un nouveau est créé immédiatement (`create`).
@@ -60,7 +60,7 @@ final class RotationJournal
     }
 
     /**
-     * Fait tourner le journal si nécessaire (ou toujours avec `$force`), puis compacte et élague.
+     * Fait tourner le journal si nécessaire (ou toujours avec `$force`), puis compacte.
      *
      * @return array{archive:?string,raison:?string,taille:int,archives:int}
      */
@@ -71,7 +71,7 @@ final class RotationJournal
         try {
             $raison = $force ? 'force' : $this->raison($maintenant);
             if ($raison === null) {
-                return ['archive' => null, 'raison' => null, 'taille' => $this->taille(), 'archives' => count($this->archives())];
+                return ['archive' => null, 'raison' => null, 'taille' => $this->taille(), 'archives' => count($this->historique())];
             }
             $taille = $this->taille();
             $archive = $this->nomArchive($maintenant);
@@ -84,23 +84,29 @@ final class RotationJournal
             if ($taille > 0) {
                 $this->compacter($archive);
             }
-            $this->pruner();
+
 
             return ['archive' => $taille > 0 ? $archive . '.gz' : null, 'raison' => $raison,
-                'taille' => $taille, 'archives' => count($this->archives())];
+                'taille' => $taille, 'archives' => count($this->historique())];
         } finally {
             self::deverrouiller($verrou);
         }
     }
 
-    /** @return list<string> Archives présentes, de la plus ancienne à la plus récente (nom daté). */
+    /** @return list<string> Archives récentes, de la plus ancienne à la plus récente (nom daté). */
     public function archives(): array
+    {
+        return $this->archives === 0 ? [] : array_slice($this->historique(), -$this->archives);
+    }
+
+    /** @return list<string> Toutes les archives dans l’ordre de rotation. */
+    public function historique(): array
     {
         $motif = $this->fichier . '-*';
         $trouves = glob($motif) ?: [];
         $archives = [];
         foreach ($trouves as $chemin) {
-            if (!is_file($chemin) || str_contains($chemin, '.tmp')) {
+            if (!is_file($chemin) || preg_match('/^\d{8}-\d{6}(?:-\d+)?(?:\.gz)?$/D', substr($chemin, strlen($this->fichier) + 1)) !== 1) {
                 continue;
             }
             $archives[$this->cleTri($chemin)] = $chemin;
@@ -209,6 +215,11 @@ final class RotationJournal
     private function nomArchive(int $maintenant): string
     {
         $base = $this->fichier . '-' . date('Ymd-His', $maintenant);
+        // Une horloge qui recule ne doit pas intercaler une archive dans la chaîne.
+        $historique = $this->historique();
+        if ($historique !== []) {
+            $base = max($base, substr(end($historique), 0, strlen($base)));
+        }
         $candidat = $base;
         $rang = 1;
         while (file_exists($candidat) || file_exists($candidat . '.gz')) {
@@ -248,11 +259,16 @@ final class RotationJournal
             fclose($source);
             throw new RuntimeException('rotation du journal : compression impossible');
         }
+        $empreinte = hash_init('sha256');
         try {
             while (($bloc = fread($source, 1_048_576)) !== false && $bloc !== '') {
-                if (gzwrite($sortie, $bloc) === false) {
+                hash_update($empreinte, $bloc);
+                if (gzwrite($sortie, $bloc) !== strlen($bloc)) {
                     throw new RuntimeException('rotation du journal : écriture gzip impossible');
                 }
+            }
+            if (!feof($source)) {
+                throw new RuntimeException('rotation du journal : lecture incomplète');
             }
         } catch (\Throwable $e) {
             gzclose($sortie);
@@ -260,25 +276,17 @@ final class RotationJournal
             @unlink($temporaire);
             throw $e;
         }
-        gzclose($sortie);
+        $ferme = gzclose($sortie);
         fclose($source);
+        // Un disque plein peut tronquer le gzip même si gzwrite a accepté les blocs.
+        if (!$ferme || hash_file('sha256', 'compress.zlib://' . $temporaire) !== hash_final($empreinte)) {
+            throw new RuntimeException('rotation du journal : empreinte de l’archive incorrecte');
+        }
         if (!@rename($temporaire, $cible)) {
             @unlink($temporaire);
             throw new RuntimeException('rotation du journal : publication de l’archive impossible');
         }
         @unlink($archive);
-    }
-
-    /** `rotate N` : garde les N archives les plus récentes, supprime les plus anciennes. */
-    private function pruner(): void
-    {
-        $archives = $this->archives();
-        $excedent = count($archives) - $this->archives;
-        for ($i = 0; $i < $excedent; ++$i) {
-            if (!@unlink($archives[$i])) {
-                throw new RuntimeException('rotation du journal : ancienne archive impossible à retirer');
-            }
-        }
     }
 
     /** Taille logrotate : 10, 10k, 10M, 1G (base 1024). */

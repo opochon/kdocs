@@ -3,14 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Purge le journal d'audit par rétention (équivalent fonctionnel de la commande Paperless
- * `prune_audit_logs`) :
+ * Bilan en lecture seule. La rétention ne peut plus effacer d’entrées.
  *
  *   php tools/purger-journal-audit.php [--retention=90] [--fichier=<chemin>] [--json]
- *
- * Seules les entrées d'audit PLUS ANCIENNES que la rétention sont retirées ; une entrée illisible est
- * CONSERVÉE (jamais de destruction silencieuse). Aucune donnée utilisateur (documents, versions, corbeille)
- * n'est concernée. Le fichier vient de `SECURITE_DOSSIER/audit.ndjson` (ou de `--fichier`).
  */
 
 $racine = dirname(__DIR__);

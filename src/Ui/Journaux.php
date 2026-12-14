@@ -880,8 +880,7 @@ final class Journaux
         // Rotation à la logrotate : l'écran lit AUSSI les archives, du plus ancien au plus récent.
         // Le nom d'archive est daté (`audit.ndjson-AAAAMMJJ-HHMMSS[-n][.gz]`) ; seuls ces fichiers
         // sont retenus, jamais le verrou ni un temporaire de compression.
-        $archives = glob($audit . '-*') ?: [];
-        sort($archives, SORT_STRING);
+        $archives = (new \Ged\Securite\RotationJournal($audit))->historique();
         foreach ($archives as $fichier) {
             $nom = basename($fichier);
             if (!is_file($fichier) || preg_match('/^audit\.ndjson-\d{8}-\d{6}(-\d+)?(\.gz)?$/', $nom) !== 1) {
@@ -1013,11 +1012,18 @@ final class Journaux
         $lisibles = $this->compte === null ? null : $this->documentsLisibles();
         $entrees = 0;
         $ecarts = [];
-        foreach ($this->sources() as $source) {
+        // Les archives précèdent le journal courant. L’archivage a sa propre chaîne.
+        $sources = $this->sources();
+        [$audit, $archivage] = $sources;
+        $archives = array_slice($sources, 2);
+        $precedent = '';
+        foreach ([...$archives, $audit, $archivage] as $source) {
             if (!$source['existe']) {
                 continue;
             }
-            $precedent = '';
+            if ($source['nom'] === 'archivage') {
+                $precedent = '';
+            }
             try {
                 foreach ($this->lignesDeFichier($source['fichier']) as $ligne) {
                     if ($ligne === '') {
@@ -1034,7 +1040,9 @@ final class Journaux
                         $entrees++;
                     }
                     $declaree = $decode['precedent'] ?? null;
-                    if (is_string($declaree) && $declaree !== '' && $precedent !== '' && !hash_equals($precedent, $declaree)) {
+                    $chainageRequis = $source['nom'] !== 'archivage' || (is_string($declaree) && $declaree !== '');
+                    if ($chainageRequis && $precedent !== ''
+                        && (!is_string($declaree) || !hash_equals($precedent, $declaree))) {
                         $ecarts[] = $source['nom'] . ' : chaîne rompue à ' . (string) ($decode['horodatage'] ?? '?');
                     }
                     $precedent = $empreinte;

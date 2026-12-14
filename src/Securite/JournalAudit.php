@@ -59,20 +59,7 @@ final class JournalAudit
             throw new RuntimeException('Impossible d’ajouter l’entrée d’audit.');
         }
         try {
-            $precedent = '';
-            $stat = fstat($poignee);
-            $taille = is_array($stat) ? (int) $stat['size'] : 0;
-            if ($taille > 0) {
-                fseek($poignee, max(0, $taille - 65536));
-                $queue = stream_get_contents($poignee);
-                if (is_string($queue)) {
-                    $lignes = preg_split('/\R/', trim($queue));
-                    $derniere = $lignes === false ? '' : (string) end($lignes);
-                    if ($derniere !== '') {
-                        $precedent = hash('sha256', $derniere);
-                    }
-                }
-            }
+            $precedent = $this->empreintePrecedente($poignee);
             $entree = ['horodatage' => gmdate('c', $maintenant ?? time()), 'action' => $action,
                 'utilisateur' => $acteur, 'contexte' => $contexte, 'precedent' => $precedent];
             $ligne = json_encode($entree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL;
@@ -121,6 +108,54 @@ final class JournalAudit
                 error_log('[GEDv2 audit] rotation du journal impossible : ' . $e->getMessage());
             }
         }
+    }
+
+    /** @param resource $flux */
+    private function empreintePrecedente($flux): string
+    {
+        $stat = fstat($flux);
+        if ($stat === false) {
+            throw new RuntimeException('Taille du journal indisponible.');
+        }
+        $position = $stat['size'];
+        if ($position === 0) {
+            $archives = ($this->rotation ?? new RotationJournal($this->fichier))->historique();
+            if ($archives === []) {
+                return '';
+            }
+            $chemin = end($archives);
+            $archive = fopen(str_ends_with($chemin, '.gz') ? 'compress.zlib://' . $chemin : $chemin, 'rb');
+            if ($archive === false) {
+                throw new RuntimeException('Archive d’audit illisible.');
+            }
+            try {
+                $derniere = '';
+                while (($ligne = fgets($archive)) !== false) {
+                    $derniere = rtrim($ligne, "\r\n");
+                }
+                if (!feof($archive) || $derniere === '') {
+                    throw new RuntimeException('Archive d’audit incomplète.');
+                }
+
+                return hash('sha256', $derniere);
+            } finally {
+                fclose($archive);
+            }
+        }
+
+        // Remonter par blocs pour inclure aussi les entrées de plus de 64 Kio.
+        $queue = '';
+        do {
+            $taille = min(65536, $position);
+            $position -= $taille;
+            if (fseek($flux, $position) !== 0 || ($bloc = fread($flux, $taille)) === false || strlen($bloc) !== $taille) {
+                throw new RuntimeException('Lecture du journal d’audit impossible.');
+            }
+            $queue = rtrim($bloc . $queue, "\r\n");
+            $fin = strrpos($queue, "\n");
+        } while ($fin === false && $position > 0);
+
+        return hash('sha256', $fin === false ? $queue : substr($queue, $fin + 1));
     }
 
     /**
