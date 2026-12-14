@@ -1375,6 +1375,22 @@ final class Catalogue
             if ($dossier === '' || str_contains($dossier, '..')) {
                 throw new ErreurApi(400, 'dossier : chemin vide ou hors du fonds', $etape);
             }
+            // Ne révéler l’absence d’un dossier qu’aux comptes autorisés à y déposer.
+            if (!$this->administrateur) {
+                $arrivee = $this->droits->dossierPourChemin($dossier);
+                if ($arrivee === null || !$this->droits->autorise($this->compte, $arrivee, 'deposer')) {
+                    throw new ErreurApi(403, 'droit de dépôt insuffisant sur le dossier de destination', $etape);
+                }
+            }
+            // Un déplacement explicite ne doit pas recréer une destination disparue.
+            try {
+                $destination = $this->depot->cheminAbsolu($dossier);
+            } catch (\InvalidArgumentException $e) {
+                throw new ErreurApi(400, 'dossier hors du fonds', $etape, $e);
+            }
+            if (!is_dir($destination)) {
+                throw new ErreurApi(404, 'dossier de destination introuvable', $etape);
+            }
             $propre['dossier'] = $dossier;
         }
         // Propriétaire (DocumentFilterSet.owner) : null l'efface, un identifiant de compte le pose.

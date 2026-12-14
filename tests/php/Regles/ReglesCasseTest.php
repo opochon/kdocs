@@ -85,6 +85,85 @@ final class ReglesCasseTest extends TestCase
         }
     }
 
+    #[TestWith(['version', 404, 'introuvable'])]
+    #[TestWith(['déplacement', 404, 'dossier'])]
+    #[TestWith(['métadonnées', 404, 'introuvable'])]
+    #[TestWith(['json', 400, 'JSON'])]
+    public function testR12_ApiDansLeDesordre(string $cas, int $statut, string $mot): void
+    {
+        \Ged\Securite\Schema::installer($this->pdo);
+        \Ged\Jonctions\Schema::installer($this->pdo);
+        $fonds = new DepotFichiers($this->config);
+        $id = $fonds->deposer($this->pieceADeposer('original.docx', 'original'), ['titre' => 'Original', 'dossier' => 'Depot']);
+        $version = $cas === 'version';
+        if ($version) {
+            $fonds->miseALaCorbeille($id, 'test');
+        }
+        if ($cas === 'déplacement') {
+            $cible = "$this->racine/fonds/Cible";
+            mkdir($cible);
+            self::assertTrue(rename($cible, "$this->racine/Cible-retiree"));
+        }
+        $etat = function (): array {
+            $disque = [];
+            $racine = new \RecursiveDirectoryIterator("$this->racine/fonds", \FilesystemIterator::SKIP_DOTS);
+            foreach (new \RecursiveIteratorIterator($racine, \RecursiveIteratorIterator::SELF_FIRST) as $piece) {
+                $disque[$piece->getPathname()] = $piece->isDir() ? null : hash_file('sha256', $piece->getPathname());
+            }
+            ksort($disque);
+            return [$disque, $this->pdo->query('SELECT * FROM documents ORDER BY id')->fetchAll(),
+                $this->pdo->query('SELECT * FROM document_versions')->fetchAll(),
+                $this->pdo->query('SELECT * FROM document_deplacements')->fetchAll()];
+        };
+        $avant = $etat();
+        $journal = "$this->racine/refus.log";
+        $debit = getenv('API_DEBIT_DOSSIER');
+        $this->pdo->beginTransaction();
+        $ancien = ini_set('error_log', $journal);
+        putenv("API_DEBIT_DOSSIER=$this->racine/debit");
+        try {
+            $nom = basename($this->racine);
+            $this->pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
+                ->execute([$nom, 'test', 'admin']);
+            $compte = (int) $this->pdo->lastInsertId();
+            $droits = new DroitsDossiers($this->pdo);
+            $jetons = new \Ged\Jonctions\Jetons($this->pdo);
+            $jeton = $version ? $jetons->creerAppairage('kdocs', 'poste', $compte, $nom)
+                : $jetons->creerPourCompte('test', $jetons::PORTEE_ECRITURE, $compte, $nom);
+            $args = ['id' => (string) ($cas === 'métadonnées' ? $id + 1 : $id)];
+            $url = $version ? "/api/v1/edition/documents/$id/versions" : '/api/v1/documents/' . $args['id'];
+            $requete = (new ServerRequestFactory())->createServerRequest('POST', $url)
+                ->withHeader('Authorization', 'Bearer ' . $jeton);
+            if ($version) {
+                $requete = $requete->withParsedBody(['version_base' => '1'])
+                    ->withUploadedFiles(['fichier' => $this->fichier('suite', 'suite.docx')]);
+                $reponse = (new \Ged\Edition\Api($this->config, $jetons, $droits))->version($requete, new Response(), $args);
+            } else {
+                if ($cas === 'json') {
+                    $requete = $requete->withHeader('Content-Type', 'application/json; charset=utf-8');
+                    $requete->getBody()->write('{"titre":"inachevé');
+                    $requete->getBody()->rewind();
+                } else {
+                    $requete = $requete->withParsedBody($cas === 'déplacement' ? ['dossier' => 'Cible'] : ['titre' => 'Suite']);
+                }
+                $api = new \Ged\Jonctions\DocumentsApi($this->config, $jetons, $this->api, $this->direct, $droits);
+                $reponse = $api->modifier($requete, new Response(), $args);
+            }
+            $corps = (string) $reponse->getBody();
+            self::assertSame($statut, $reponse->getStatusCode(), $corps);
+            $erreur = json_decode($corps, true, 512, JSON_THROW_ON_ERROR)['erreur'];
+            self::assertStringContainsString($mot, $erreur['cause']);
+            self::assertSame($avant, $etat());
+            self::assertStringContainsString("POST $url", (string) @file_get_contents($journal));
+            self::assertStringContainsString($erreur['cause'], (string) file_get_contents($journal));
+            self::assertStringNotContainsString($jeton, (string) file_get_contents($journal));
+        } finally {
+            ini_set('error_log', (string) $ancien);
+            putenv($debit === false ? 'API_DEBIT_DOSSIER' : 'API_DEBIT_DOSSIER=' . $debit);
+            $this->pdo->rollBack();
+        }
+    }
+
     #[TestWith(['rejeu'])]
     #[TestWith(['autre session'])]
     #[TestWith(['expiration'])]

@@ -403,6 +403,7 @@ final class Api
     private function erreur(Reponse $reponse, ErreurApi $erreur): Reponse
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
+        $erreur->journaliserRefus($reference);
 
         return $this->json($reponse, $erreur->statut, [
             'erreur' => ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference],

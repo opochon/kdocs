@@ -119,6 +119,12 @@ final class DocumentsApi
         try {
             $session = $this->apiJeton->authentifier($requete, $etape, true);
             $corps = $requete->getParsedBody();
+            // Slim renvoie null aussi bien pour un JSON tronqué que pour un corps absent.
+            $type = strtolower(trim(explode(';', $requete->getHeaderLine('Content-Type'))[0]));
+            if ($corps === null && $type === 'application/json'
+                && !json_validate((string) $requete->getBody())) {
+                throw new ErreurApi(400, 'corps JSON invalide', $etape);
+            }
             $corps = is_array($corps) ? $corps : [];
             $this->validerMetadonneesApi($corps, $etape);
 
@@ -302,6 +308,7 @@ final class DocumentsApi
     private function erreur(Reponse $reponse, ErreurApi $erreur): Reponse
     {
         $reference = substr(hash('sha256', $erreur->etape . $erreur->cause . microtime()), 0, 10);
+        $erreur->journaliserRefus($reference);
 
         $charge = ['etape' => $erreur->etape, 'cause' => $erreur->cause, 'reference' => $reference];
         if ($erreur->erreurs !== []) {

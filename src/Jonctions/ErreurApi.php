@@ -20,4 +20,12 @@ final class ErreurApi extends \RuntimeException
     ) {
         parent::__construct($cause, 0, $precedente);
     }
+
+    public function journaliserRefus(string $reference): void
+    {
+        if ($this->statut >= 400 && $this->statut < 500) {
+            $cause = str_replace(["\r", "\n", "\0"], ' ', $this->cause);
+            error_log(sprintf('[GEDv2 API] %s (%d, %s) : %s', $this->etape, $this->statut, $reference, $cause));
+        }
+    }
 }
