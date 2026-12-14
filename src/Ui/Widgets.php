@@ -405,16 +405,48 @@ final class Widgets
             return ['entrees' => [], 'message' => 'Aucune activité enregistrée à votre nom.'];
         }
         $entrees = [];
+        $documents = [];
         foreach ($this->dernieresLignes($fichier, 400) as $ligne) {
             $entree = json_decode($ligne, true);
             if (!is_array($entree) || (string) ($entree['utilisateur'] ?? '') !== $this->utilisateur) {
                 continue;
             }
+            $contexte = $entree['contexte'] ?? [];
+            $objet = (string) ($contexte['objet'] ?? $contexte['cible'] ?? '');
+            $document = (int) ($contexte['document'] ?? $contexte['document_id'] ?? 0);
+            if (preg_match('~(?:document:|/documents?/)([0-9]+)~', $objet, $match)) {
+                $document = (int) $match[1];
+            }
+            if ($document > 0) {
+                $documents[count($entrees)] = $document;
+            }
             $entrees[] = [
                 'action' => str_replace('_', ' ', (string) ($entree['action'] ?? 'activité')),
                 'quand' => $this->dateLisible((string) ($entree['horodatage'] ?? '')),
-                'objet' => (string) ($entree['contexte']['objet'] ?? $entree['contexte']['cible'] ?? ''),
+                'objet' => $objet,
             ];
+        }
+
+        // Un ancien événement ne vaut pas autorisation de lecture aujourd’hui.
+        // Vérifier toutes les références en une requête avant de borner le widget.
+        if ($documents !== [] && !$this->administrateur) {
+            $lisibles = [];
+            if ($this->compte !== null && $this->pdo !== null) {
+                [$predicat, $parametres] = $this->predicatLecture('d');
+                $ids = array_values(array_unique($documents));
+                $requete = $this->pdo->prepare(self::sql([
+                    'SELECT d.id FROM documents d WHERE d.supprime_le IS NULL AND d.absent_depuis IS NULL',
+                    'AND d.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') AND',
+                    $predicat,
+                ]));
+                $requete->execute([...$ids, ...$parametres]);
+                $lisibles = array_flip($requete->fetchAll(PDO::FETCH_COLUMN));
+            }
+            foreach ($documents as $index => $id) {
+                if (!isset($lisibles[$id])) {
+                    unset($entrees[$index]);
+                }
+            }
         }
 
         return ['entrees' => array_slice(array_reverse($entrees), 0, self::AFFICHAGE_MAX),
