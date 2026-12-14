@@ -2731,3 +2731,17 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
   .reglages-affichage .k-f { gap: 3px; font-size: 13px; }
   .reglages-affichage .k-f + .k-f { margin-top: 8px; }
 }
+
+/* Aperçus Word et Excel dans le volet de détails et la fiche : jamais plus larges que leur cadre.
+   docx-preview pose la largeur papier ; le classeur réutilisait des classes Bootstrap absentes de kg.css. */
+[data-details-apercu] { min-width: 0; overflow: hidden; }
+.apercu-aiguilleur { min-width: 0; max-width: 100%; }
+.docx-corps { max-width: 100%; overflow: hidden; }
+.docx-corps .docx-wrapper { padding: 8px; background: var(--kg-surface-2); }
+.docx-corps .docx-wrapper > section.docx { margin-bottom: 8px; box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+[data-testid="apercu-tableur"] { max-width: 100%; overflow: auto; }
+[data-testid="apercu-tableur"] table { border-collapse: collapse; font-size: var(--kg-fs-xs); }
+[data-testid="apercu-tableur"] td, [data-testid="apercu-tableur"] th {
+  border: var(--kg-trait) solid var(--kg-border); padding: 2px 6px; white-space: nowrap;
+}
+[data-testid="apercu-feuilles"] { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0 0 8px; padding: 0; }

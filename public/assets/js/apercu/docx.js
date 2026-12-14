@@ -38,7 +38,23 @@ export async function afficher(conteneur, fiche, { signal } = {}) {
     renderEndnotes: true,
   });
 
+  // La page Word a sa largeur papier (A4 ≈ 794 px) : dans un volet étroit elle débordait des deux
+  // côtés et le début des lignes disparaissait. On la réduit à la largeur disponible, jamais au-delà de 1.
+  const ajuster = () => {
+    const enveloppe = corps.querySelector('.docx-wrapper');
+    const page = corps.querySelector('section.docx');
+    if (!enveloppe || !page) return;
+    enveloppe.style.zoom = '';
+    const disponible = corps.clientWidth;
+    const largeur = page.offsetWidth + 16;
+    enveloppe.style.zoom = disponible > 0 && largeur > disponible ? String(disponible / largeur) : '';
+  };
+  ajuster();
+  const observateur = typeof ResizeObserver === 'function' ? new ResizeObserver(ajuster) : null;
+  observateur?.observe(corps);
+
   return () => {
+    observateur?.disconnect();
     corps.remove();
     styles.remove();
   };
