@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Ged\Ui;
 
+use Ged\Base;
 use Ged\Config;
+use Ged\Securite\DroitsDossiers;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Écran « Journaux » (modèle Paperless `LogsComponent`, lot ged-parite-ecrans-1).
  *
  * Paperless lit ses fichiers `.log` ; GEDv2 lit son journal d'audit NDJSON — écrit en AJOUT SEUL par
  * `Ged\Securite\JournalAudit` — et le journal de scellement/rétention de l'archivage. Les deux vivent
- * dans des fichiers du fonds de travail : rien à lire en base, rien à modifier.
+ * dans des fichiers du fonds de travail : la base sert uniquement au contrôle de lecture.
  *
  * L'écran est réservé aux administrateurs (permission `application:administrer`). Il est en LECTURE
  * (aucune écriture, aucune purge) et nomme une source illisible au lieu de rendre un 500.
@@ -22,13 +25,61 @@ final class Journaux
     public const LIGNES_MIN = 10;
     public const LIGNES_MAX = 1000;
 
-    public function __construct(private readonly Config $config)
+    public function __construct(private readonly Config $config, private readonly ?int $compte = null)
     {
     }
 
     public static function depuisRacine(?string $racine = null): self
     {
         return new self(new Config($racine ?? dirname(__DIR__, 2)));
+    }
+
+    public static function pourRequete(ServerRequestInterface $requete, ?string $racine): self
+    {
+        $session = $requete->getAttribute('ged.session');
+        if (!is_array($session) || in_array('*', (array) ($session['permissions'] ?? []), true)) {
+            return self::depuisRacine($racine);
+        }
+
+        return new self(new Config($racine ?? dirname(__DIR__, 2)), (int) ($session['compte'] ?? 0));
+    }
+
+    /** @return array<int, true> */
+    private function documentsLisibles(): array
+    {
+        if (!$this->compte) {
+            return [];
+        }
+        [$condition, $valeurs] = DroitsDossiers::predicatLecture('d', $this->compte);
+        $requete = Base::pdo($this->config)->prepare(
+            'SELECT d.id FROM documents d WHERE d.supprime_le IS NULL AND d.absent_depuis IS NULL AND ' . $condition
+        );
+        $requete->execute($valeurs);
+
+        return array_fill_keys($requete->fetchAll(\PDO::FETCH_COLUMN), true);
+    }
+
+    /**
+     * @param array<string, mixed> $contexte
+     * @param array<int, true> $lisibles
+     */
+    private static function visible(array $contexte, array $lisibles): bool
+    {
+        foreach (['document', 'document_id'] as $cle) {
+            if (isset($contexte[$cle]) && !isset($lisibles[(int) $contexte[$cle]])) {
+                return false;
+            }
+        }
+        foreach (['objet', 'cible', 'route', 'chemin'] as $cle) {
+            preg_match_all('~(?:document:|/documents?/)([0-9]+)~', (string) ($contexte[$cle] ?? ''), $references);
+            foreach ($references[1] as $id) {
+                if (!isset($lisibles[(int) $id])) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /** @var array<string, string> Périodes proposées à la barre de filtres. */
@@ -79,6 +130,7 @@ final class Journaux
 
         $sources = $this->sources();
         $erreurs = [];
+        $lisibles = $this->compte === null ? null : $this->documentsLisibles();
         $existantes = [];
         $index = [];
         foreach ($sources as $source) {
@@ -86,6 +138,10 @@ final class Journaux
                 continue;
             }
             $existantes[] = $source;
+            // Les compteurs et facettes de l’index global incluent les documents interdits.
+            if ($lisibles !== null) {
+                continue;
+            }
             try {
                 $index[$source['nom']] = $this->indexer($source['fichier']);
             } catch (\Throwable $e) {
@@ -109,11 +165,6 @@ final class Journaux
                 $utilisateurs[$valeur] = true;
             }
         }
-        $actions = array_keys($actions);
-        sort($actions);
-        $utilisateurs = array_keys($utilisateurs);
-        sort($utilisateurs, SORT_NATURAL | SORT_FLAG_CASE);
-
         $seuil = match ($periode) {
             '24h' => time() - 86400,
             '7j' => time() - 7 * 86400,
@@ -134,7 +185,17 @@ final class Journaux
         } else {
             // Filtrage en FLUX : on ne garde que les entrées retenues. Un journal de plusieurs
             // dizaines de milliers de lignes ne doit jamais être chargé entier en mémoire.
-            $garde = static function (array $e) use ($action, $utilisateur, $seuil, $aiguille, $categorie): bool {
+            $garde = static function (array $e) use ($action, $utilisateur, $seuil, $aiguille, $categorie,
+                $lisibles, &$totalJournal, &$actions, &$utilisateurs
+            ): bool {
+                if ($lisibles !== null) {
+                    if (!self::visible($e['contexte'], $lisibles)) {
+                        return false;
+                    }
+                    ++$totalJournal;
+                    $actions[$e['action']] = true;
+                    $utilisateurs[$e['utilisateur']] = true;
+                }
                 if ($categorie !== '' && self::categorieAction($e['action']) !== $categorie) {
                     return false;
                 }
@@ -197,6 +258,11 @@ final class Journaux
             }
             $totalFiltre = count($retenues);
         }
+
+        $actions = array_keys($actions);
+        sort($actions);
+        $utilisateurs = array_keys($utilisateurs);
+        sort($utilisateurs, SORT_NATURAL | SORT_FLAG_CASE);
 
         $pages = max(1, (int) ceil($totalFiltre / $lignes));
         $page = max(1, min($pages, (int) ($parametres['page'] ?? 1)));
@@ -944,6 +1010,7 @@ final class Journaux
      */
     public function verifierIntegrite(): array
     {
+        $lisibles = $this->compte === null ? null : $this->documentsLisibles();
         $entrees = 0;
         $ecarts = [];
         foreach ($this->sources() as $source) {
@@ -962,7 +1029,10 @@ final class Journaux
                         continue;
                     }
                     $empreinte = hash('sha256', $ligne);
-                    $entrees++;
+                    // Vérifier toute la chaîne, mais ne compter que les lignes accessibles.
+                    if ($lisibles === null || self::visible((array) ($decode['contexte'] ?? []), $lisibles)) {
+                        $entrees++;
+                    }
                     $declaree = $decode['precedent'] ?? null;
                     if (is_string($declaree) && $declaree !== '' && $precedent !== '' && !hash_equals($precedent, $declaree)) {
                         $ecarts[] = $source['nom'] . ' : chaîne rompue à ' . (string) ($decode['horodatage'] ?? '?');

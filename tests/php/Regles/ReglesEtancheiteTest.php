@@ -24,6 +24,7 @@ final class ReglesEtancheiteTest extends TestCase
     private string|false $ancienDossier;
     private RequestHandlerInterface $app;
     private string $session;
+    private int $compte;
     private int $visible;
     private int $secret;
 
@@ -39,7 +40,7 @@ final class ReglesEtancheiteTest extends TestCase
         $nom = "lecteur-$code@gedv2.test";
         $this->pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
             ->execute([$nom, password_hash($code, PASSWORD_DEFAULT), 'utilisateur']);
-        $compte = (int) $this->pdo->lastInsertId();
+        $this->compte = $compte = (int) $this->pdo->lastInsertId();
         (new Droits($this->config, $this->pdo))->affecterRole('utilisateur', $compte);
         $groupe = $droits->creerGroupe("lecture-$code", 'utilisateur');
         $droits->ajouterCompteAuGroupe($compte, $groupe);
@@ -66,7 +67,7 @@ final class ReglesEtancheiteTest extends TestCase
             $this->pdo->prepare('INSERT INTO document_collaboration (document_id, type, type_partage, cible_type, cible_id, auteur)
                 VALUES (?, ?, ?, ?, ?, ?)')
                 ->execute([$id, 'partage', 'interne', 'compte', $compte, 'test']);
-            $journal->ajouter('document_depose', $nom, ['objet' => "document:$id", 'document' => $id]);
+            $journal->ajouter('document_depose', $nom, ['objet' => "document:$id", 'document' => $id, 'titre' => $titre, 'apres' => $titre]);
             $acl = $droits->assurerDossierPourChemin($chemin);
             self::assertNotNull($acl);
             if ($marque === 'Public') {
@@ -88,7 +89,7 @@ final class ReglesEtancheiteTest extends TestCase
         $this->tearDownCorpus();
     }
 
-    private function verifier(string $url, string $temoin, int $statut = 200): void
+    private function verifier(string $url, string $temoin, int $statut = 200): string
     {
         $requete = (new ServerRequestFactory())->createServerRequest('GET', $url)
             ->withHeader('X-GED-Teste-Garde', '1')
@@ -104,6 +105,8 @@ final class ReglesEtancheiteTest extends TestCase
         }
         self::assertDoesNotMatchRegularExpression("/document:$this->secret\\b/", $corps, $url);
         self::assertDoesNotMatchRegularExpression('/(?:Titre|Fichier|Extrait|Dossier|Vignette)Secret/i', $corps, $url);
+
+        return $corps;
     }
 
     public function testR1_ListeArbreEtPartages(): void
@@ -138,5 +141,27 @@ final class ReglesEtancheiteTest extends TestCase
         $this->verifier('/tableau-de-bord/widget/partages', 'TitrePublic');
         $this->verifier('/tableau-de-bord/widget/a-classer', 'TitrePublic');
         $this->verifier('/tableau-de-bord/widget/activite', "document:$this->visible");
+    }
+
+    public function testR1_JournauxAvecLectureRestreinte(): void
+    {
+        $droits = new Droits($this->config, $this->pdo);
+        $role = 'audit-' . bin2hex(random_bytes(6));
+        $droits->creerRole($role, 'Lecture du journal', ['application:administrer']);
+        $droits->affecterRole($role, $this->compte);
+        self::assertFalse($droits->estAdministrateur($this->compte));
+        $journal = new JournalAudit($this->racine . '/audit.ndjson');
+        $journal->ajouter('acces_refuse', 'test', ['objet' => "route:/documents/$this->secret/fichier"]);
+        $journal->ajouter('document_modifie', 'test', ['document_id' => $this->secret, 'objet' => 'TitreSecret']);
+        foreach (['/journaux', '/journaux/export.csv'] as $url) {
+            $corps = $this->verifier($url, "document:$this->visible");
+            self::assertStringContainsString('TitrePublic', $corps);
+            self::assertDoesNotMatchRegularExpression("~/(?:documents|document)/$this->secret\\b~", $corps);
+            if ($url === '/journaux') {
+                self::assertStringContainsString('1 événement ·', $corps);
+            } else {
+                self::assertCount(2, explode("\n", trim($corps)));
+            }
+        }
     }
 }

@@ -797,7 +797,7 @@ final class Module
         // Export CSV des entrées filtrées : lecture seule, mêmes filtres que l'écran.
         $app->get('/journaux/export.csv', function (Requete $req, Reponse $rep) use ($config): Reponse {
             try {
-                $csv = Journaux::depuisRacine($config->racine())->csv($req->getQueryParams());
+                $csv = Journaux::pourRequete($req, $config->racine())->csv($req->getQueryParams());
                 $rep->getBody()->write($csv);
 
                 return $rep->withHeader('Content-Type', 'text/csv; charset=utf-8')
@@ -812,7 +812,7 @@ final class Module
         // Vérification de la chaîne d'intégrité : lecture seule, aucun octet du journal n'est réécrit.
         $app->post('/journaux/verifier', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             try {
-                $bilan = Journaux::depuisRacine($config->racine())->verifierIntegrite();
+                $bilan = Journaux::pourRequete($req, $config->racine())->verifierIntegrite();
                 $etat = $bilan['ecarts'] === [] ? 'ok' : 'ecarts';
                 return $rep->withHeader('Location', '/journaux?integrite=' . $etat . '&verifiees=' . $bilan['entrees'])->withStatus(303);
             } catch (Throwable $e) {

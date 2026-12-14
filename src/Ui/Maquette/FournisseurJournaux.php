@@ -29,7 +29,7 @@ final class FournisseurJournaux implements Fournisseur
     public function valeurs(Requete $requete): array
     {
         $parametres = $requete->getQueryParams();
-        $donnees = Journaux::depuisRacine($this->racine)->donnees($parametres);
+        $donnees = Journaux::pourRequete($requete, $this->racine)->donnees($parametres);
 
         $lignes = [];
         $details = [];

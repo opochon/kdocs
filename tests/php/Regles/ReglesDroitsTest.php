@@ -111,6 +111,30 @@ final class ReglesDroitsTest extends TestCase
         $this->verifierLecture(false);
     }
 
+    public function testR2_RetraitDuGroupeSansReconnexion(): void
+    {
+        $this->connecter();
+        $this->acl->poserRegle($this->enfant, $this->groupe, 'lire', true);
+        $this->verifierLecture(true);
+        $this->pdo->prepare('UPDATE securite_groupes_comptes SET actif = ? WHERE compte_id = ? AND groupe_id = ?')
+            ->execute([0, $this->compte, $this->groupe]);
+        $this->verifierLecture(false);
+        $this->lire('/aide');
+    }
+
+    public function testR2_SuppressionRegleSansReconnexion(): void
+    {
+        $this->connecter();
+        $autre = $this->acl->creerGroupe('SansMembre' . $this->compte, 'utilisateur');
+        $this->acl->poserRegle($this->enfant, $this->groupe, 'lire', true);
+        $this->verifierLecture(true);
+        // Retirer la règle du groupe sans effacer la ligne ni poser de refus.
+        $this->pdo->prepare('UPDATE securite_dossiers_droits SET groupe_id = ? WHERE dossier_id = ? AND groupe_id = ? AND action_code = ?')
+            ->execute([$autre, $this->enfant, $this->groupe, 'lire']);
+        $this->verifierLecture(false);
+        $this->lire('/aide');
+    }
+
     public function testR2_RetrogradationSansReconnexion(): void
     {
         $this->connecter('administrateur');
