@@ -1744,8 +1744,18 @@ main button[data-testid="action-reinitialiser-mot-de-passe"]:disabled {
 /* Le fond reste visible après la dernière carte ou le dernier champ. */
 main:has(> .kg-d-grid > .k-card),
 main > .kg-d-flex > aside:has(> .kg-overflow-auto.kg-dir-column),
-main:has(> .kg-corbeille-centre) { background: var(--kg-surface-2); }
-.k-card > p[data-testid$="-vide"] { text-align: center; text-wrap: balance; }
+main:has(> div > form > fieldset + fieldset),
+main:has(> .kg-flex-1 > [data-testid$="-vide"]:not([hidden])) { background: var(--kg-surface-2); }
+main > div > form:has(> fieldset + fieldset) > fieldset { background: var(--kg-surface); }
+.k-card > p[data-testid$="-vide"] {
+  max-inline-size: 44ch; margin-inline: auto; text-align: center; text-wrap: balance;
+}
+
+/* Centrer le message dans la place disponible, sans masquer son début à fort zoom. */
+main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):not(:has(> :not([hidden]) ~ :not([hidden]))) {
+  display: grid; justify-items: center; align-content: safe center;
+  padding: var(--kg-esp-4);
+}
 
 /* Accueil, connexion et états vides */
 .volet-proposition :is(input,select,textarea) { max-width: 100%; min-width: 0; }
@@ -2537,7 +2547,6 @@ main:has(> .kg-corbeille-centre) { background: var(--kg-surface-2); }
 .kg-corbeille-regles summary { color: var(--kg-accent); cursor: pointer; padding-block: 6px; }
 .kg-corbeille-regles ul { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 
-.kg-corbeille-centre { display: grid; justify-items: center; align-content: start; padding: clamp(24px, 7vh, 72px) 16px; }
 .kg-corbeille-centre [data-testid="corbeille-vide"] {
   background: var(--kg-surface); border: var(--kg-trait) solid var(--kg-border);
   box-shadow: 0 4px 16px var(--kg-ombre-carte);
