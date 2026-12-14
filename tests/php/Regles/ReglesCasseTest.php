@@ -75,6 +75,87 @@ final class ReglesCasseTest extends TestCase
         }
     }
 
+    #[TestWith(['titre', 'titre'])]
+    #[TestWith(['déplacement', 'déplacement'])]
+    #[TestWith(['version', 'version'])]
+    #[TestWith(['titre', 'déplacement'])]
+    #[TestWith(['déplacement', 'version'])]
+    #[TestWith(['version', 'titre'])]
+    #[TestWith(['titre', 'version'])]
+    #[TestWith(['version', 'déplacement'])]
+    #[TestWith(['déplacement', 'titre'])]
+    public function testR10_ModificationsSimultanees(string $premiere, string $seconde): void
+    {
+        $depot = new DepotFichiers($this->config);
+        $id = $depot->deposer($this->pieceADeposer('rapport.txt', 'initial'), ['titre' => 'Rapport', 'dossier' => 'Depot']);
+        $suite = $this->pieceADeposer('suite.txt', 'première version');
+        $autre = $this->pieceADeposer('autre.txt', 'seconde version');
+        mkdir("$this->racine/fonds/Autre");
+        $code = <<<'FILS'
+            require $argv[1] . '/vendor/autoload.php';
+            $config = new Ged\Config($argv[1]);
+            if ($config->get('DB_NAME') !== 'gedv2_test') {
+                exit(2);
+            }
+            $depot = new Ged\Socle\DepotFichiers($config);
+            $id = (int) $argv[2];
+            match ($argv[3]) {
+                'titre' => $depot->mettreAJour($id, ['titre' => 'Premier'], 'test'),
+                'déplacement' => (new Ged\Explorateur\Mutations($config, null, true))->deplacer([$id], ''),
+                'version' => $depot->remplacerContenu($id, $argv[4], 'test'),
+            };
+            FILS;
+
+        // Le fils a publié sur disque et attend l'autorisation du parent pour valider l'index.
+        $this->pdo->exec("CREATE TRIGGER pause_r10 BEFORE UPDATE ON documents FOR EACH ROW
+            BEGIN SET @pret = GET_LOCK('gedv2_test.r10.pret', 0);
+            SET @suite = GET_LOCK('gedv2_test.r10.suite', 15); END");
+        $this->pdo->query("SELECT GET_LOCK('gedv2_test.r10.suite', 0)")->fetchColumn();
+        $journal = "$this->racine/concurrence.log";
+        $ancien = ini_set('error_log', $journal);
+        $fils = proc_open([PHP_BINARY, '-r', $code, dirname(__DIR__, 3), (string) $id, $premiere, $suite], [], $flux);
+        try {
+            self::assertIsResource($fils);
+            $limite = microtime(true) + 10;
+            do {
+                $pret = $this->pdo->query("SELECT IS_USED_LOCK('gedv2_test.r10.pret')")->fetchColumn();
+            } while (!$pret && microtime(true) < $limite && proc_get_status($fils)['running']);
+            self::assertNotEmpty($pret, 'Le fils doit atteindre la mise à jour de l’index');
+            try {
+                match ($seconde) {
+                    'titre' => $depot->mettreAJour($id, ['titre' => 'Second'], 'test'),
+                    'déplacement' => (new \Ged\Explorateur\Mutations($this->config, null, true))->deplacer([$id], 'Autre'),
+                    'version' => $depot->remplacerContenu($id, $autre, 'test'),
+                };
+                self::fail('Écriture concurrente acceptée');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString("modification concurrente du document $id", $e->getMessage());
+                self::assertStringContainsString($e->getMessage(), (string) file_get_contents($journal));
+            }
+        } finally {
+            ini_set('error_log', (string) $ancien);
+            $this->pdo->query("SELECT RELEASE_LOCK('gedv2_test.r10.suite')")->fetchColumn();
+            $statut = is_resource($fils) ? proc_close($fils) : -1;
+            $this->pdo->exec('DROP TRIGGER pause_r10');
+        }
+        self::assertSame(0, $statut);
+        $rel = $premiere === 'déplacement' ? 'Rapport.txt' : 'Depot/Rapport.txt';
+        $fiche = $depot->fiche($id);
+        self::assertSame($rel, $fiche['chemin_relatif']);
+        self::assertSame($premiere === 'titre' ? 'Premier' : 'Rapport', $fiche['meta']['titre']);
+        self::assertSame($fiche['meta'], $this->meta($rel));
+        $this->verifier($premiere === 'version' ? 'première version' : 'initial');
+        self::assertStringEqualsFile($autre, 'seconde version');
+        self::assertFileDoesNotExist("$this->racine/fonds/Autre/Rapport.txt");
+        if ($premiere === 'déplacement') {
+            self::assertFileDoesNotExist("$this->racine/fonds/Depot/Rapport.txt");
+            self::assertFileDoesNotExist("$this->racine/fonds/Depot/Rapport.txt.meta.json");
+        }
+        $versions = $this->versions($rel);
+        self::assertCount($premiere === 'version' ? 2 : 1, $versions);
+        self::assertStringEqualsFile(dirname("$this->racine/fonds/$rel") . "/.versions/Rapport.txt/$versions[0]", 'initial');
+    }
+
     private function sauvegardeD12(?\Closure $apresCompression = null): Sauvegarde
     {
         return new Sauvegarde(new Config($this->racine), new class implements Dumper {

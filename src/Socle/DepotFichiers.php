@@ -186,7 +186,50 @@ final class DepotFichiers implements Depot
             [1 => $idDocument, $numero, $nomArchive, Fichiers::empreinte($absoluArchive), (int) filesize($absoluArchive)])->execute();
     }
 
+    /**
+     * Verrou MariaDB indépendant du chemin et des transactions SQL. Acquérir tout le lot
+     * avant la première lecture évite aussi un instantané ancien en REPEATABLE READ.
+     *
+     * @template T
+     * @param list<int> $ids
+     * @param callable(): T $operation
+     * @return T
+     */
+    public function sousVerrouDocuments(array $ids, callable $operation): mixed
+    {
+        $pris = [];
+        try {
+            foreach ($ids as $id) {
+                $cle = 'kged.document.' . $id;
+                $accord = $this->db->createCommand("SELECT GET_LOCK(CONCAT(DATABASE(), '.', ?), 0)",
+                    [1 => $cle])->queryScalar();
+                if ((int) $accord !== 1) {
+                    $message = $accord === null ? "verrou indisponible pour le document $id"
+                        : "modification concurrente du document $id, rechargez la fiche";
+                    error_log($message);
+                    throw new \RuntimeException($message, 409);
+                }
+                $pris[] = $cle;
+            }
+
+            return $operation();
+        } finally {
+            foreach ($pris as $cle) {
+                $this->db->createCommand("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '.', ?))",
+                    [1 => $cle])->queryScalar();
+            }
+        }
+    }
+
     public function mettreAJour(int $idDocument, array $metadonnees, string $auteur, ?int $compte = null, bool $administrateur = false): void
+    {
+        $this->sousVerrouDocuments([$idDocument], function () use ($idDocument, $metadonnees, $auteur, $compte, $administrateur): void {
+            $this->mettreAJourSousVerrou($idDocument, $metadonnees, $auteur, $compte, $administrateur);
+        });
+    }
+
+    /** @param array<string, mixed> $metadonnees */
+    private function mettreAJourSousVerrou(int $idDocument, array $metadonnees, string $auteur, ?int $compte, bool $administrateur): void
     {
         $ligne = $this->fiche($idDocument);
         if ($ligne === null) {
@@ -555,6 +598,12 @@ final class DepotFichiers implements Depot
      * rangement distincte et est donc refusé plutôt que de servir un PNG sous une extension PDF.
      */
     public function remplacerContenu(int $idDocument, string $nouveauFichier, string $auteur): int
+    {
+        return $this->sousVerrouDocuments([$idDocument],
+            fn (): int => $this->remplacerSousVerrou($idDocument, $nouveauFichier, $auteur));
+    }
+
+    private function remplacerSousVerrou(int $idDocument, string $nouveauFichier, string $auteur): int
     {
         $ligne = $this->fiche($idDocument);
         if ($ligne === null || $ligne['supprime_le'] !== null) {

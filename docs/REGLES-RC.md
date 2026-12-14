@@ -31,6 +31,7 @@ Emplacement des tests : `tests/php/Regles/` (PHPUnit, base gedv2_test) et `tests
 - **R7 Active Directory** : un dossier illisible pour le compte de service s'affiche « accès réservé » sans erreur ; un groupe imbriqué donne bien ses droits ; AD désactivé = droits GED seuls.
 - **R8 Traçabilité** : chaque refus d'accès et chaque changement de droit est journalisé ; le journal n'est pas modifiable par l'application.
 - **R9 Session** : toute action qui modifie exige le jeton CSRF ; une session expirée ou volée (autre jeton) est refusée.
+- **R10 Concurrence** : deux modifications simultanées du même document (métadonnées, déplacement, nouvelle version) entraînent un refus ou une fusion explicite et journalisée. Aucun écrasement silencieux, le `.meta.json` reste conforme à l’index.
 
 ## Lecture par le juge
 Le juge à froid ne cherche plus au hasard : il vérifie que chaque règle a son test, que le test teste vraiment

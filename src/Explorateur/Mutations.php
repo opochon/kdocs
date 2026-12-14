@@ -56,6 +56,20 @@ final class Mutations
         }
         $this->exigerDroit($cible, 'modifier');
 
+        try {
+            return $depot->sousVerrouDocuments($ids,
+                fn (): int => $this->deplacerSousVerrou($depot, $ids, $racine, $cible));
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 409) {
+                throw new ErreurExplorateur(409, 'déplacement', $e->getMessage());
+            }
+            throw $e;
+        }
+    }
+
+    /** @param list<int> $ids */
+    private function deplacerSousVerrou(DepotFichiers $depot, array $ids, string $racine, string $cible): int
+    {
         // L'index et le journal sont validés ensemble, une fois tout le lot déplacé.
         $retours = [];
         $this->pdo->beginTransaction();
