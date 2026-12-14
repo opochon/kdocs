@@ -2589,6 +2589,15 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-meta-entete .k-tab { height: auto; min-height: 40px; }
 .kg-meta-choix { display: none; }
 .kg-meta-fiche { overflow-wrap: anywhere; container-type: inline-size; }
+/* Les indices de reconnaissance occupent la moitié de la synthèse sur bureau. */
+@container (min-width: 600px) {
+  .kg-meta-fiche > .kg-cols-repeat-auto-fill-minmax-240px-1fr {
+    grid-template-columns: minmax(165px, 1fr) minmax(0, 2fr) minmax(165px, 1fr);
+  }
+}
+@container (width < 600px) {
+  .kg-meta-fiche > .kg-cols-repeat-auto-fill-minmax-240px-1fr { grid-template-columns: minmax(0, 1fr); }
+}
 .kg-meta-fiche > [data-testid="metadonnees-administration"] { padding: 16px 0 0; gap: 0; }
 .kg-meta-fiche .k-card, .kg-meta-panneau .k-card,
 [data-testid="ecran-metadonnees"] [data-testid="formulaire-correspondance"] { padding: 16px; min-width: 0; }
