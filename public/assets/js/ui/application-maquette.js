@@ -62,27 +62,23 @@
       ['lien-roles', '/administration/roles', 'Rôles'],
       ['application-vue-classique', '/application?classique=1', 'Vue classique de l’application'],
     ];
-    const menu = document.createElement('div');
-    menu.className = 'dropdown mt-2';
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'btn btn-sm btn-outline-secondary';
-    bouton.setAttribute('data-bs-toggle', 'dropdown');
-    bouton.setAttribute('aria-expanded', 'false');
+    // Menu natif (<details>) : Bootstrap n'est pas chargé, l'ancien « dropdown » restait déplié.
+    const menu = document.createElement('details');
+    menu.className = 'k-menu kg-application-plus';
+    const bouton = document.createElement('summary');
+    bouton.className = 'k-btn';
     bouton.setAttribute('aria-label', 'Plus de fonctions');
+    bouton.setAttribute('title', 'Plus de fonctions');
     bouton.setAttribute('data-testid', 'application-menu-plus');
-    bouton.textContent = '…';
-    const liste = document.createElement('ul');
-    liste.className = 'dropdown-menu';
+    bouton.textContent = 'Plus de fonctions';
+    const liste = document.createElement('div');
+    liste.className = 'k-menu-liste';
     fonctions.forEach(([id, href, libelle]) => {
-      const li = document.createElement('li');
       const lien = document.createElement('a');
-      lien.className = 'dropdown-item';
       lien.href = href;
       lien.setAttribute('data-testid', id);
       lien.textContent = libelle;
-      li.appendChild(lien);
-      liste.appendChild(li);
+      liste.appendChild(lien);
     });
     menu.appendChild(bouton);
     menu.appendChild(liste);

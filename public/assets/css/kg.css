@@ -2897,3 +2897,27 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 [data-testid="ecran-sources-distantes"] .k-card > form .k-btn { align-self: flex-start; }
 [data-testid="ecran-sources-distantes"] .k-card > .k-row:first-of-type { margin-top: var(--kg-esp-1); }
 [data-testid="ecran-sources-distantes"] aside > .k-card { flex: none; }
+
+/* Application : cartes avec marge intérieure, lignes de tâches en colonnes alignées,
+   pastilles d'état et boutons à leur largeur (plus de barres ni de boutons étirés). */
+[data-testid="ecran-application"] .k-card { padding: var(--kg-esp-4); gap: var(--kg-esp-2); }
+[data-testid="ecran-application"] .k-card.kg-d-flex:not(.kg-dir-column) { flex-direction: row; align-items: center; }
+[data-testid="ecran-application"] .k-card .k-btn,
+[data-testid="ecran-application"] .k-card form > .k-btn { align-self: flex-start; }
+[data-testid="ecran-application"] .k-card.kg-d-flex:not(.kg-dir-column) > .k-btn { align-self: center; }
+.kg-tache-ligne {
+  display: grid; align-items: center; gap: var(--kg-esp-3);
+  grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) minmax(130px, 160px) minmax(90px, 120px) max-content;
+}
+.kg-tache-ligne > .kg-badge { justify-self: start; width: auto; }
+.kg-tache-ligne > .k-btn, .kg-tache-ligne > form { justify-self: end; }
+.kg-tache-ligne:first-child { border-top: 0; }
+@media (max-width: 900px) {
+  .kg-tache-ligne { grid-template-columns: 1fr max-content; }
+  .kg-tache-ligne > :nth-child(2), .kg-tache-ligne > :nth-child(3) { grid-column: 1 / -1; }
+}
+.kg-application-plus { margin: var(--kg-esp-3) var(--kg-esp-2) 0; }
+.kg-application-plus > summary { width: 100%; justify-content: flex-start; list-style: none; }
+.kg-application-plus > summary::-webkit-details-marker { display: none; }
+/* Titres d'écran : jamais coupés en deux lignes par la barre de commandes voisine. */
+main h1.kg-fs-24px { white-space: nowrap; }

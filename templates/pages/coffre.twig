@@ -1,6 +1,7 @@
 {# Écran « Coffre local » (HE-059) : mode monté, secondaire (Dokany), documents de travail en clair.
    Aucune valeur inventée : tout vient de Ged\Coffre\CoffreLocal (state du registre + disque). #}
 <div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <h1 class="kg-m-0 kg-fs-24px kg-fw-600" data-testid="coffre-titre">Coffre local</h1>
   {% if succes != '' %}<p class="kg-card kg-card--pad kg-m-0" role="status" data-testid="coffre-succes">{{ succes }}</p>{% endif %}
   {% if erreur != '' %}<p class="kg-card kg-card--pad kg-m-0" role="alert" data-testid="coffre-erreur">{{ erreur }}</p>{% endif %}
 
