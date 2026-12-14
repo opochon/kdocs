@@ -1152,11 +1152,22 @@
   appliquerColonneDossier(colonneDossierVisible);
 
   // Lignes de DOSSIERS : les sous-dossiers du dossier courant sont des LIGNES de la liste, comme dans
-  // l'Explorateur/SharePoint (nom cliquable avec title complet, colonne Date PRÉSENTE et VIDE : aucune
-  // date n'est inventée). Elles précèdent les pièces et se déduisent de l'arbre déjà chargé.
+  // l'Explorateur Windows (icône dossier, nom cliquable avec title complet, nombre d'éléments, colonne
+  // Date PRÉSENTE et VIDE : aucune date n'est inventée). Elles précèdent les pièces et se déduisent de
+  // l'arbre déjà chargé ; la rangée de grandes tuiles reste réservée au mode Vignettes.
   const grilleDossiers = racine.querySelector('[role="grid"]');
   const arbreDossiers = racine.querySelector('[role="tree"]');
   const dossierCourantLignes = url.searchParams.get('dossier') || '';
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  const compteDeDossier = (noeud) => {
+    // `data-compte` posé par le serveur : fiable même pour un dossier vide (aucun compteur visible
+    // dans l'arbre), contrairement à la lecture du dernier texte du nœud qui prenait l'année « 2016 ».
+    const brut = noeud.getAttribute('data-compte');
+    if (brut !== null && /^\d+$/.test(brut)) return Number(brut);
+    const compteur = noeud.querySelector(':scope > .kg-ml-auto:not([data-testid="acces-reserve"])');
+    const lu = compteur ? Number.parseInt(compteur.textContent || '', 10) : NaN;
+    return Number.isFinite(lu) ? lu : 0;
+  };
   if (grilleDossiers && arbreDossiers) {
     const prefixeLignes = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
     const dossiersVus = new Set();
@@ -1175,8 +1186,6 @@
       const ligneDossier = document.createElement('div');
       ligneDossier.className = 'kg-row kg-cols-documents ligne-dossier';
       ligneDossier.setAttribute('data-chemin', chemin);
-      ligneDossier.style.cssText += ';display:grid;align-items:center;min-height:44px;padding:0 14px;'
-        + 'border-bottom:1px solid #f0f0f0;cursor:pointer';
       const lienDossier = document.createElement('a');
       lienDossier.className = 'nom-lien';
       lienDossier.href = '/documents?dossier=' + encodeURIComponent(chemin);
@@ -1197,7 +1206,12 @@
       if (racine.querySelector('[role="grid"]')?.classList.contains('kg-liste--sans-dossier')) dossierParent.hidden = true;
       const nomDossier = document.createElement('span');
       nomDossier.setAttribute('data-colonne', 'titre');
-      nomDossier.append(lienDossier);
+      nomDossier.className = 'dossier-nom';
+      const compteDossier = document.createElement('span');
+      compteDossier.className = 'dossier-compte';
+      compteDossier.setAttribute('data-testid', 'dossier-compte');
+      compteDossier.textContent = pluriel(compteDeDossier(noeud), 'élément');
+      nomDossier.append(lienDossier, compteDossier);
       const dateDossier = document.createElement('span');
       dateDossier.setAttribute('data-colonne', 'date');
       // Vraie icône de dossier (tracé SVG), pas un emoji : selon la police du poste, « 📁 »
@@ -1219,15 +1233,7 @@
       fragmentDossiers.appendChild(ligneDossier);
     }
     if (fragmentDossiers.childElementCount > 0) {
-      if (fragmentDossiers.childElementCount > 3) {
-        const dossiers = document.createElement('section');
-        dossiers.className = 'kg-dossiers';
-        dossiers.setAttribute('aria-label', 'Sous-dossiers');
-        dossiers.append(fragmentDossiers);
-        grilleDossiers.prepend(dossiers);
-      } else {
-        grilleDossiers.insertBefore(fragmentDossiers, ancreDossiers);
-      }
+      grilleDossiers.insertBefore(fragmentDossiers, ancreDossiers);
     }
   }
 
@@ -1245,7 +1251,7 @@
       if (reste === '' || reste.includes('/') || vus.has(chemin)) continue;
       vus.add(chemin);
       const libelle = noeud.getAttribute('data-libelle') || reste;
-      const compte = Number.parseInt((noeud.lastElementChild && noeud.lastElementChild.textContent) || '', 10);
+      const compte = compteDeDossier(noeud);
       const tuile = document.createElement('a');
       tuile.className = 'kg-tile tuile-dossier';
       tuile.href = '/documents?dossier=' + encodeURIComponent(chemin);
@@ -1258,7 +1264,7 @@
       nom.textContent = libelle;
       const detail = document.createElement('span');
       detail.className = 'tuile-dossier-compte';
-      detail.textContent = Number.isFinite(compte) ? `${compte} document${compte > 1 ? 's' : ''}` : 'Dossier';
+      detail.textContent = pluriel(compte, 'élément');
       tuile.append(nom, detail);
       tuile.addEventListener('click', (evenement) => {
         evenement.preventDefault();

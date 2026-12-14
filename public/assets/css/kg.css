@@ -2235,19 +2235,14 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 #actions-mobile { background: var(--kg-surface-2); max-height: 42dvh; overflow: auto; }
 #actions-mobile .k-btn { background: var(--kg-surface); border: var(--kg-trait) solid var(--kg-border); }
 #actions-mobile .k-btn:hover { background: var(--kg-accent-soft); }
-.kg-dossiers {
-  display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
-  gap: var(--kg-esp-2); padding: var(--kg-esp-3) var(--kg-esp-4); max-height: max(226px,26dvh); overflow: auto;
-}
+.kg-icone-dossier { display: inline-flex; align-items: center; }
+.ligne-dossier { min-height: 44px; cursor: pointer; }
+.ligne-dossier:hover { background-color: var(--kg-surface-3); }
 .ligne-dossier .nom-lien { color: var(--kg-text); font-weight: 600; font-size: 14px; }
 .ligne-dossier .nom-lien:hover { text-decoration: underline; }
-[data-testid="ecran-documents"] [role="grid"] .kg-dossiers .ligne-dossier {
-  min-width: 0; grid-template-columns: 18px minmax(0,1fr); gap: var(--kg-esp-2);
-  border: var(--kg-trait) solid var(--kg-border); border-radius: 6px; background: var(--kg-surface-2);
-}
-.kg-dossiers .ligne-dossier > :not(.kg-icone-dossier,[data-colonne="titre"]) { display: none; }
-.kg-dossiers .ligne-dossier [data-colonne="titre"] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.kg-dossiers .ligne-dossier:hover { background-color: var(--kg-accent-soft); }
+.ligne-dossier .dossier-nom { display: flex; align-items: baseline; gap: var(--kg-esp-2); min-width: 0; }
+.ligne-dossier .dossier-nom .nom-lien { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-dossier .dossier-compte { flex: none; font-size: var(--kg-fs-xs); color: var(--kg-text-2); white-space: nowrap; }
 .kg-cols-documents.k-row > :nth-child(8), .kg-cols-documents.kg-liste-entete > :nth-child(8) {
   white-space: nowrap; padding-right: var(--kg-esp-4);
 }
@@ -2262,7 +2257,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
   [data-barre-documents] > .kg-ml-auto { margin-left: auto; }
   [data-barre-documents] [data-testid="documents-plus"] { width: var(--kg-touch); }
   [data-barre-documents] [data-testid="actions-mobile"] { display: grid; place-items: center; width: 100%; height: 100%; }
-  [data-testid="ecran-documents"] [role="grid"] > .kg-dossiers { min-width: 0; padding: var(--kg-esp-2); }
   [data-testid="ecran-documents"] [role="grid"] > .ligne-dossier { grid-template-columns: 28px 1fr; }
   .ligne-dossier > :not(.kg-icone-dossier,[data-colonne="titre"]) { display: none; }
 }
