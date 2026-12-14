@@ -159,7 +159,7 @@ final class MaquetteFournisseursResteTest extends TestCase
         }
     }
 
-    public function testLEditeurGraphiqueAnnonceLaSecondeEtape(): void
+    public function testLEditeurGraphiqueEstRenduDansLeCadreUnique(): void
     {
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $circuit = (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL);
@@ -171,10 +171,10 @@ final class MaquetteFournisseursResteTest extends TestCase
         );
         $html = (string) $reponse->getBody();
         self::assertSame(200, $reponse->getStatusCode(), $html);
-        self::assertStringContainsString('data-testid="workflows-seconde-etape"', $html);
-        self::assertStringContainsString('Éditeur graphique : seconde étape', $html);
+        self::assertStringContainsString('data-testid="workflows-editeur"', $html);
+        self::assertStringContainsString('data-testid="ecran-workflows-editeur"', $html);
+        self::assertStringNotContainsString('seconde étape', $html);
         self::assertStringNotContainsString('data-testid="ecran-concepteur"', $html);
-        self::assertStringNotContainsString('data-testid="ecran-workflows-editeur"', $html);
     }
 
     public function testLesScriptsDesEcransSontLivresEtBranches(): void

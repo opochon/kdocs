@@ -117,9 +117,8 @@ async function ouvrirGabarit(page: Page): Promise<number> {
   expect(circuitId).toBeGreaterThan(0);
 
   await page.getByTestId(`editer-circuit-${circuitId}`).click();
-  // L’éditeur graphique est explicitement repoussé : la route explique la seconde étape.
   await expect(page).toHaveURL(new RegExp(`/workflows/circuits/${circuitId}/editeur`));
-  await expect(page.getByTestId('workflows-seconde-etape')).toBeVisible();
+  await expect(page.getByTestId('workflows-editeur')).toBeVisible();
   return circuitId;
 }
 
@@ -142,11 +141,11 @@ test.beforeEach(() => {
   prep = preparer();
 });
 
-test('workflows : la route de l’éditeur annonce la seconde étape', async ({ browser }) => {
+test('workflows : la route de l’éditeur affiche le schéma des nœuds', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
     await ouvrirGabarit(page);
-    await expect(page.getByTestId('workflows-seconde-etape-message')).toContainText('seconde étape');
+    await expect(page.getByTestId('editeur-canevas')).toBeVisible();
   } finally {
     await fermer();
   }

@@ -163,7 +163,41 @@ final class ModuleTest extends TestCase
 
         [$code, $html] = $this->requete('GET', '/workflows/circuits/' . $circuitId . '/editeur?essai=' . $id . '&declencheur=document_depose');
         self::assertSame(200, $code);
-        self::assertStringContainsString('data-testid="workflows-seconde-etape"', $html);
+        self::assertStringContainsString('data-testid="workflows-editeur"', $html);
+    }
+
+    public function testChargerEtModifierUneRegleViaLaRouteEtRelireLeModele(): void
+    {
+        Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
+        $circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
+
+        // Sans droit workflow.gerer, l'éditeur s'affiche en lecture seule.
+        [$codeGet, $htmlLecture] = $this->requete('GET', '/workflows/circuits/' . $circuitId . '/editeur');
+        self::assertSame(200, $codeGet);
+        self::assertStringContainsString('data-testid="workflows-editeur"', $htmlLecture);
+        self::assertStringContainsString('data-testid="editeur-lecture-seule"', $htmlLecture);
+
+        // Charger le graphe existant, modifier la destination / valeur d'une règle et ajouter une règle proposée.
+        $editeur = new Editeur($this->pdo);
+        $graphe = $editeur->graphe($circuitId);
+        self::assertNotNull($graphe);
+        $modifie = false;
+        foreach ($graphe['noeuds'] as $i => $noeud) {
+            if (($noeud['genre'] ?? '') === 'action' && ($noeud['config']['type'] ?? '') === 'demander_validation') {
+                $graphe['noeuds'][$i]['config']['assigne'] = 'Direction Générale';
+                $modifie = true;
+            }
+        }
+        self::assertTrue($modifie);
+
+        [$codePost, $json] = $this->requete('POST', '/workflows/circuits/' . $circuitId, ['graphe' => $graphe]);
+        self::assertSame(200, $codePost, $json);
+        self::assertStringContainsString('"ok":true', $json);
+
+        // Relire le modèle depuis la base : la modification est persistée.
+        $reglesRelues = $editeur->reglesAssociees((new Circuits($this->pdo))->parId($circuitId));
+        $roles = array_map(static fn (array $r): string => (string) ($r['actions'][0]['assigne'] ?? ''), $reglesRelues);
+        self::assertContains('Direction Générale', $roles);
     }
 
     public function testEnregistrerLeDessinParRoute(): void
