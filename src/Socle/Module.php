@@ -288,6 +288,42 @@ final class Module
             }
         });
 
+        // Fusion d'émetteurs en double : l'administrateur choisit le canonique et les alias ; toutes
+        // les pièces des alias passent au canonique, l'alias est mémorisé et la fusion est journalisée.
+        $app->post('/metadonnees/emetteur', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $action = (string) ($corps['action'] ?? 'fusionner');
+            if ($action !== 'fusionner') {
+                return self::nommer($vue, $rep, 'POST /metadonnees/emetteur', 'action inconnue (fusionner)');
+            }
+            $canonique = trim((string) ($corps['canonique'] ?? ''));
+            $bruts = is_array($corps['membres'] ?? null) ? $corps['membres'] : [];
+            $membres = [];
+            foreach ($bruts as $brut) {
+                if (is_scalar($brut)) {
+                    $membre = trim((string) $brut);
+                    if ($membre !== '' && !in_array($membre, $membres, true)) {
+                        $membres[] = $membre;
+                    }
+                }
+            }
+            $aliases = array_values(array_filter($membres, static fn (string $m): bool => $m !== $canonique));
+            if ($canonique === '' || $aliases === []) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/emetteur',
+                    'fusion : choisissez un émetteur canonique et au moins un alias');
+            }
+            try {
+                $resultat = (new Emetteurs($config))->fusionner($canonique, $aliases, self::auteur($req));
+                $message = sprintf('Émetteur « %s » : %d pièce(s) fusionnée(s), %d alias mémorisé(s)',
+                    $resultat['canonique'], $resultat['pieces'], count($resultat['aliases']));
+
+                return $rep->withHeader('Location', '/metadonnees?onglet=emetteurs&fusion=' . rawurlencode($message))
+                    ->withStatus(303);
+            } catch (\Throwable $e) {
+                return self::nommer($vue, $rep, 'POST /metadonnees/emetteur', $e->getMessage());
+            }
+        });
+
         // Listes de valeurs nommées (famille M-Files nº 1) : créer, renommer, activer/désactiver une
         // liste. Une liste n'est jamais supprimée : des propriétés et des documents la référencent.
         $app->post('/metadonnees/liste', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {

@@ -87,6 +87,13 @@ final class FournisseurMetadonnees implements Fournisseur
                 'test_regle' => (string) ($donnees['testRegle'] ?? ''),
                 'test_pieces' => (int) ($donnees['testPieces'] ?? 0),
                 'regle_modifiee' => (string) ($donnees['regleModifiee'] ?? ''),
+                // Émetteurs : registre canonique avec ses alias, doublons probables proposés à
+                // l'administrateur, et message de confirmation après une fusion.
+                'emetteurs' => is_array($donnees['emetteurs'] ?? null)
+                    ? array_values(array_filter($donnees['emetteurs'], 'is_array')) : [],
+                'doublons_emetteurs' => is_array($donnees['doublonsEmetteurs'] ?? null)
+                    ? array_values(array_filter($donnees['doublonsEmetteurs'], 'is_array')) : [],
+                'fusion_emetteur' => (string) ($donnees['fusionEmetteur'] ?? ''),
                 // Étiquettes RÉELLES (actives et en veille) et leur parenté : l'onglet « Étiquettes »
                 // garde son administration dans le cadre unique (création, couleur, parent, veille).
                 'etiquettes' => is_array($donnees['etiquettes'] ?? null)

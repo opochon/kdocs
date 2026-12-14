@@ -797,6 +797,27 @@ final class Catalogue
     }
 
     /**
+     * Libellés équivalents d'un émetteur (canonique + alias) pour que le filtre API retrouve les
+     * pièces quel que soit le nom saisi.
+     *
+     * @return list<string>
+     */
+    private function emetteursEquivalents(string $nom): array
+    {
+        try {
+            $noms = (new \Ged\Socle\Emetteurs($this->config))->nomsEquivalents($nom);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 api] alias d’émetteur indisponibles : ' . $e->getMessage());
+            $noms = [];
+        }
+        if ($noms === []) {
+            $noms = [$nom];
+        }
+
+        return array_values(array_unique($noms));
+    }
+
+    /**
      * Clause WHERE commune à la liste, à la recherche et aux référentiels. Aucune valeur n'est
      * concaténée : tout passe par des marqueurs `?` et des paramètres liés.
      *
@@ -816,11 +837,17 @@ final class Catalogue
             $clauses[] = 'd.id IN (' . implode(', ', array_fill(0, count($filtres['ids']), '?')) . ')';
             $params = [...$params, ...$filtres['ids']];
         }
-        foreach (['type' => 'BINARY d.type = ?', 'emetteur' => 'BINARY d.emetteur = ?'] as $cle => $operateur) {
-            if (($filtres[$cle] ?? null) !== null) {
-                $clauses[] = $operateur;
-                $params[] = $filtres[$cle];
+        if (($filtres['type'] ?? null) !== null) {
+            $clauses[] = 'BINARY d.type = ?';
+            $params[] = $filtres['type'];
+        }
+        if (($filtres['emetteur'] ?? null) !== null) {
+            $morceaux = [];
+            foreach ($this->emetteursEquivalents((string) $filtres['emetteur']) as $equivalent) {
+                $morceaux[] = 'BINARY d.emetteur = ?';
+                $params[] = $equivalent;
             }
+            $clauses[] = '(' . implode(' OR ', $morceaux) . ')';
         }
         if (($filtres['date_debut'] ?? null) !== null) {
             $clauses[] = 'd.date_document >= ?';

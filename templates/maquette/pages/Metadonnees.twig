@@ -8,9 +8,9 @@
 <div class="kg-meta-entete kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
 <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap"><h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Métadonnées</h1><button class="k-btn" data-icone="telecharger" data-testid="{{ gestes['metadonnees.exporter-la-definition'].testid|default('exporter-la-definition') }}">Exporter la définition</button><button class="k-btn" data-testid="{{ gestes['metadonnees.importer'].testid|default('importer') }}" data-icone="deposer">Importer</button></div>
 {% set onglet = _meta.onglet|default('types') %}
-{% set cible = {'types': 'types-de-document-12', 'listes': 'listes-de-valeurs-6', 'etiquettes': 'etiquettes-24', 'regles': 'regles-de-rangement', 'correspondances': 'onglet-correspondances', 'regles-classement': 'onglet-regles-classement'}[onglet]|default('types-de-document-12') %}
+{% set cible = {'types': 'types-de-document-12', 'listes': 'listes-de-valeurs-6', 'etiquettes': 'etiquettes-24', 'emetteurs': 'onglet-emetteurs', 'regles': 'regles-de-rangement', 'correspondances': 'onglet-correspondances', 'regles-classement': 'onglet-regles-classement'}[onglet]|default('types-de-document-12') %}
 {% set actifClasse = ' kg-c-var-kg-text kg-fw-600 kg-border-bc-var-kg-accent' %}
-<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab{{ cible == 'types-de-document-12' ? actifClasse : '' }}"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}"{% if cible == 'types-de-document-12' %} aria-current="page"{% endif %}>Types de document ({{ types|length }})</button><button class="k-tab{{ cible == 'listes-de-valeurs-6' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}"{% if cible == 'listes-de-valeurs-6' %} aria-current="page"{% endif %}>Listes de valeurs ({{ _meta.listes|default([])|length }})</button><button class="k-tab{{ cible == 'etiquettes-24' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}"{% if cible == 'etiquettes-24' %} aria-current="page"{% endif %}>Étiquettes ({{ _meta.etiquettes|default([])|length }})</button><button class="k-tab{{ cible == 'regles-de-rangement' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}"{% if cible == 'regles-de-rangement' %} aria-current="page"{% endif %}>Règles de rangement</button><button class="k-tab{{ cible == 'onglet-correspondances' ? actifClasse : '' }}" data-testid="onglet-correspondances"{% if cible == 'onglet-correspondances' %} aria-current="page"{% endif %}>Correspondances</button><button class="k-tab{{ cible == 'onglet-regles-classement' ? actifClasse : '' }}" data-testid="onglet-regles-classement"{% if cible == 'onglet-regles-classement' %} aria-current="page"{% endif %}>Règles de classement</button></div>
+<div role="tablist" class="kg-d-flex kg-gap-20px kg-mt-8px"><button class="k-tab{{ cible == 'types-de-document-12' ? actifClasse : '' }}"  data-testid="{{ gestes['metadonnees.types-de-document-12'].testid|default('types-de-document-12') }}"{% if cible == 'types-de-document-12' %} aria-current="page"{% endif %}>Types de document ({{ types|length }})</button><button class="k-tab{{ cible == 'listes-de-valeurs-6' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.listes-de-valeurs-6'].testid|default('listes-de-valeurs-6') }}"{% if cible == 'listes-de-valeurs-6' %} aria-current="page"{% endif %}>Listes de valeurs ({{ _meta.listes|default([])|length }})</button><button class="k-tab{{ cible == 'etiquettes-24' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.etiquettes-24'].testid|default('etiquettes-24') }}"{% if cible == 'etiquettes-24' %} aria-current="page"{% endif %}>Étiquettes ({{ _meta.etiquettes|default([])|length }})</button><button class="k-tab{{ cible == 'onglet-emetteurs' ? actifClasse : '' }}" data-testid="onglet-emetteurs"{% if cible == 'onglet-emetteurs' %} aria-current="page"{% endif %}>Émetteurs ({{ _meta.emetteurs|default([])|length }})</button><button class="k-tab{{ cible == 'regles-de-rangement' ? actifClasse : '' }}" data-testid="{{ gestes['metadonnees.regles-de-rangement'].testid|default('regles-de-rangement') }}"{% if cible == 'regles-de-rangement' %} aria-current="page"{% endif %}>Règles de rangement</button><button class="k-tab{{ cible == 'onglet-correspondances' ? actifClasse : '' }}" data-testid="onglet-correspondances"{% if cible == 'onglet-correspondances' %} aria-current="page"{% endif %}>Correspondances</button><button class="k-tab{{ cible == 'onglet-regles-classement' ? actifClasse : '' }}" data-testid="onglet-regles-classement"{% if cible == 'onglet-regles-classement' %} aria-current="page"{% endif %}>Règles de classement</button></div>
 </div>
 {% if _meta.onglet|default('types') == 'regles-classement' %}
 {# Règles de classement RÉELLES (`Ged\Classement\ReglesClassement`) : condition, résultat, auteur,
@@ -93,6 +93,51 @@
 <button class="k-btn k-pri" type="submit" data-testid="etiquette-ajouter">Ajouter l'étiquette</button>
 </form>
 </section>
+{% elseif _meta.onglet|default('types') == 'emetteurs' %}
+<section data-testid="emetteurs-admin" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
+<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Émetteurs</h2>
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Un émetteur canonique porte ses alias. La fusion fait passer toutes les pièces des alias vers l’émetteur choisi et mémorise l’alias pour le classement futur ; rien n’est supprimé, et l’opération est journalisée.</p>
+{% if _meta.fusion_emetteur|default('') != '' %}<div class="kg-fs-13px kg-bg-var-kg-success-soft kg-r-4px kg-p-8px-10px" role="status" data-testid="emetteur-fusionne">{{ _meta.fusion_emetteur }}</div>{% endif %}
+<h3 class="kg-m-0 kg-fs-15px kg-fw-600">Doublons probables</h3>
+{% if _meta.doublons_emetteurs|default([])|length == 0 %}
+<p class="kg-m-0 kg-fs-13px" data-testid="emetteurs-doublons-vide">Aucun doublon probable détecté.</p>
+{% else %}
+<div class="kg-d-flex kg-dir-column kg-gap-8px" data-testid="emetteurs-doublons">
+{% for groupe in _meta.doublons_emetteurs %}
+<form method="post" action="/metadonnees/emetteur" class="kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-d-flex kg-dir-column kg-gap-8px" data-testid="emetteur-doublon-{{ loop.index0 }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="fusionner">
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap"><strong>{{ groupe.raison|default('') }}</strong><span class="kg-fs-12px kg-c-var-kg-text-2">{{ groupe.membres|length }} libellés pour le même émetteur</span></div>
+<div class="kg-d-flex kg-dir-column kg-gap-4px">
+{% for membre in groupe.membres %}
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px">
+<input type="radio" name="canonique" value="{{ membre }}"{% if membre == groupe.canonique %} checked{% endif %}>
+<input type="hidden" name="membres[]" value="{{ membre }}">
+<span class="kg-fw-600">{{ membre }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ groupe.usages[membre]|default(0) }} pièce(s)</span>
+</label>
+{% endfor %}
+</div>
+<button class="k-btn k-pri kg-self-flex-start" type="submit" data-testid="emetteur-fusionner-{{ loop.index0 }}">Fusionner dans l’émetteur coché</button>
+</form>
+{% endfor %}
+</div>
+{% endif %}
+<h3 class="kg-m-0 kg-fs-15px kg-fw-600">Émetteurs canoniques et alias</h3>
+{% if _meta.emetteurs|default([])|length == 0 %}
+<p class="kg-m-0 kg-fs-13px" data-testid="emetteurs-vide">Aucun émetteur dans le registre.</p>
+{% else %}
+<div class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="emetteurs-liste">
+{% for e in _meta.emetteurs %}
+<div class="kg-d-flex kg-gap-12px kg-items-center kg-wrap-wrap kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px" data-testid="emetteur-{{ e.id }}">
+<span class="kg-fw-600">{{ e.nom }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ e.documents|default(0) }} pièce(s)</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-flex-1">alias : {{ e.variantes|default([])|length > 0 ? e.variantes|join(', ') : 'aucun' }}</span>
+<span class="k-chip {{ e.actif|default(true) ? '' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ e.actif|default(true) ? 'actif' : 'en veille' }}</span>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</section>
 {% elseif _meta.onglet|default('types') == 'listes' %}
 <section data-testid="listes-admin" class="kg-flex-1 kg-overflow-auto kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-12px">
 <h2 class="kg-m-0 kg-fs-18px kg-fw-600">Listes de valeurs</h2>
@@ -127,7 +172,7 @@
 </div>
 {% else %}<p class="kg-m-0 kg-fs-13px" data-testid="listes-vide">Aucune liste de valeurs enregistrée.</p>{% endfor %}
 </section>{% endif %}
-{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes', 'listes'] %}
+{% if _meta.onglet|default('types') not in ['regles-classement', 'correspondances', 'etiquettes', 'emetteurs', 'listes'] %}
 <div class="kg-meta-types kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-w-320px kg-flex-none kg-border-r-1px-solid-var-kg-border kg-d-flex kg-dir-column">
 <div class="kg-d-flex kg-gap-6px kg-p-10px-12px kg-border-b-1px-solid-var-kg-surface-4"><button class="k-btn k-pri" data-testid="{{ gestes['metadonnees.type'].testid|default('type') }}" aria-controls="creation-type" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>Nouveau type</button>

@@ -85,8 +85,18 @@ final class EcranMetadonnees
         // Deux onglets voisins portent les mêmes règles du fonds : « correspondances » (lot
         // v5-traiter-import : motif → valeur, ajout et retrait) et « regles-classement » (lot
         // v5-suggestion-regles : condition, résultat, auteur, pièces touchées, essai à blanc).
-        $onglets = ['types', 'listes', 'etiquettes', 'regles', 'correspondances', 'regles-classement'];
+        $onglets = ['types', 'listes', 'etiquettes', 'emetteurs', 'regles', 'correspondances', 'regles-classement'];
         $onglet = in_array($ongletDemande, $onglets, true) ? $ongletDemande : 'types';
+        // Émetteurs : le registre porte les noms canoniques et leurs alias ; les doublons probables
+        // sont proposés à l'administrateur (casse, accents, ponctuation, forme juridique, inclusion).
+        $emetteurs = new Emetteurs($this->config);
+        $comptesEmetteurs = $this->documentsParEmetteur();
+        $emetteursRegistre = [];
+        foreach ($emetteurs->lister(false) as $emetteur) {
+            $emetteur['documents'] = $comptesEmetteurs[$emetteur['nom']] ?? 0;
+            $emetteursRegistre[] = $emetteur;
+        }
+        $doublonsEmetteurs = $emetteurs->doublons($comptesEmetteurs);
         // Règles de CLASSEMENT explicites (lot v5-suggestion-regles) : liste, compteurs de pièces
         // touchées et essai à blanc. Une base indisponible laisse une liste vide nommée à l'écran.
         // Une seule lecture sert le tableau des correspondances, le compteur et la liste détaillée.
@@ -115,6 +125,8 @@ final class EcranMetadonnees
                 'regles' => count($this->reglesRangement()),
                 'correspondances' => $nombreRegles,
                 'regles_classement' => $nombreRegles,
+                'emetteurs' => count($emetteursRegistre),
+                'doublons_emetteurs' => count($doublonsEmetteurs),
             ],
             'graineAPoser' => $types === [],
             'typeChoisi' => $choisiComplet,
@@ -127,6 +139,9 @@ final class EcranMetadonnees
             'carteApercu' => $choisi === null ? null : $this->carte->pourClasse($choisi['nom']),
             'etiquettes' => $etiquettes,
             'parentsEtiquettePossibles' => $etiquettes,
+            'emetteurs' => $emetteursRegistre,
+            'doublonsEmetteurs' => $doublonsEmetteurs,
+            'fusionEmetteur' => (string) ($parametres['fusion'] ?? ''),
             'couleurEtiquetteDefaut' => Etiquettes::COULEUR_DEFAUT,
             'correspondances' => $reglesCorrespondances,
             'champsCorrespondance' => Correspondances::CHAMPS,
@@ -156,6 +171,29 @@ final class EcranMetadonnees
         $compte = [];
         foreach ($lignes as $ligne) {
             $compte[(string) $ligne['type']] = (int) $ligne['n'];
+        }
+
+        return $compte;
+    }
+
+    /**
+     * Nombre de pièces VIVANTES par libellé d'émetteur (l'index seul ; base muette = zéro).
+     *
+     * @return array<string, int>
+     */
+    private function documentsParEmetteur(): array
+    {
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            $lignes = $pdo->query("SELECT emetteur, COUNT(*) AS n FROM documents
+                WHERE supprime_le IS NULL AND absent_depuis IS NULL
+                  AND emetteur IS NOT NULL AND emetteur <> '' GROUP BY emetteur")->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+        $compte = [];
+        foreach ($lignes as $ligne) {
+            $compte[(string) $ligne['emetteur']] = (int) $ligne['n'];
         }
 
         return $compte;

@@ -56,6 +56,7 @@
     ['Types de document', '/metadonnees?onglet=types'],
     ['Listes de valeurs', '/metadonnees?onglet=listes'],
     ['Étiquettes', '/metadonnees?onglet=etiquettes'],
+    ['Émetteurs', '/metadonnees?onglet=emetteurs'],
     ['Règles de rangement', '/metadonnees?onglet=regles'],
     ['Correspondances', '/metadonnees?onglet=correspondances'],
     ['Règles de classement', '/metadonnees?onglet=regles-classement'],
@@ -66,6 +67,7 @@
     if (onglet && libelle === 'Types de document') onglet.textContent = 'Types de document (' + typesReels + ')';
     const id = libelle.startsWith('Types') ? 'onglet-types' : libelle.startsWith('Listes') ? 'onglet-listes'
       : libelle.startsWith('Étiquettes') ? 'onglet-etiquettes'
+      : libelle.startsWith('Émetteurs') ? 'onglet-emetteurs'
       : libelle.startsWith('Correspondances') ? 'onglet-correspondances'
       : libelle.startsWith('Règles de classement') ? 'onglet-regles-classement' : 'onglet-regles';
     testid(onglet, id);

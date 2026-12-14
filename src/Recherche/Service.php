@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Ged\Recherche;
 
+use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Securite\DroitsDossiers;
+use Ged\Socle\Emetteurs;
 use PDO;
 
 /**
@@ -46,7 +48,18 @@ final class Service implements Moteur
             $champs = Champs::depuis($requete->texte);
             $requete = self::avecChamps($requete, $champs);
             $texteDemande = $requete->texte;
-            $termes = Termes::depuis($texteDemande);
+            // « la dernière facture de Bricodepot » : un émetteur connu du registre (canonique ou
+            // alias) devient un filtre par émetteur canonique, et la partie du nom sort du texte
+            // cherché — sinon l'alias ne retrouverait pas les pièces rangées sous le canonique.
+            $expansion = $requete->emetteur === null
+                ? $this->expansionEmetteur($texteDemande)
+                : ['texte' => $texteDemande, 'emetteur' => null];
+            if ($requete->emetteur === null && $expansion['emetteur'] !== null) {
+                $requete = new Requete($requete->texte, $requete->type, $expansion['emetteur'],
+                    $requete->dateDebut, $requete->dateFin, $requete->montantMin, $requete->montantMax,
+                    $requete->limite, $requete->dossier, $requete->etiquette, $requete->statut);
+            }
+            $termes = Termes::depuis($expansion['texte']);
             // « la dernière facture de Hornbach » : les mots de liaison sont écartés par `Termes`, et
             // l'intention de récence fait classer par DATE plutôt que par pertinence du mot.
             $plusRecent = Termes::demandeLaPlusRecente($texteDemande);
@@ -218,8 +231,12 @@ final class Service implements Moteur
             $parametres['filtre_type'] = $requete->type;
         }
         if ($requete->emetteur !== null) {
-            $morceaux[] = 't.emetteur LIKE :filtre_emetteur';
-            $parametres['filtre_emetteur'] = '%' . self::echapperLike($requete->emetteur) . '%';
+            $fragments = [];
+            foreach ($this->emetteursEquivalents($requete->emetteur) as $i => $equivalent) {
+                $fragments[] = 't.emetteur LIKE :filtre_emetteur_' . $i;
+                $parametres['filtre_emetteur_' . $i] = '%' . self::echapperLike($equivalent) . '%';
+            }
+            $morceaux[] = '(' . implode(' OR ', $fragments) . ')';
         }
         if ($requete->dateDebut !== null) {
             $morceaux[] = 't.date_document >= :filtre_date_debut';
@@ -366,6 +383,108 @@ final class Service implements Moteur
             'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o',
             'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'œ' => 'oe',
         ]));
+    }
+
+    /**
+     * Repère dans la demande un émetteur connu du registre (canonique ou alias) et retire ses mots du
+     * texte cherché. « la dernière facture de Bricodepot » devient : texte « dernière facture de » +
+     * filtre sur l'émetteur canonique « Brico Dépôt ».
+     *
+     * @return array{texte:string, emetteur:?string}
+     */
+    private function expansionEmetteur(string $texte): array
+    {
+        if ($this->config === null || trim($texte) === '') {
+            return ['texte' => $texte, 'emetteur' => null];
+        }
+        try {
+            $entrees = (new Emetteurs($this->config))->lister();
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 recherche] registre des émetteurs indisponible : ' . $e->getMessage());
+
+            return ['texte' => $texte, 'emetteur' => null];
+        }
+        /** @var array<string, string> $candidats normalisé => canonique */
+        $candidats = [];
+        /** @var array<string, string> $compacts compact => canonique */
+        $compacts = [];
+        foreach ($entrees as $entree) {
+            foreach (array_merge([$entree['nom']], $entree['variantes']) as $nom) {
+                $normalise = Regles::normaliser($nom);
+                $compact = str_replace(' ', '', $normalise);
+                if ($normalise === '' || mb_strlen($compact) < 3) {
+                    continue;
+                }
+                $candidats[$normalise] = $entree['nom'];
+                $compacts[$compact] = $entree['nom'];
+            }
+        }
+        if ($candidats === []) {
+            return ['texte' => $texte, 'emetteur' => null];
+        }
+        $normaliseTexte = Regles::normaliser($texte);
+        $entoure = ' ' . $normaliseTexte . ' ';
+        $mots = preg_split('/\s+/u', trim($texte)) ?: [];
+        uksort($candidats, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        foreach ($candidats as $normalise => $canonique) {
+            if (str_contains($entoure, ' ' . $normalise . ' ')) {
+                $jetons = explode(' ', $normalise);
+                $restants = [];
+                foreach ($mots as $mot) {
+                    $motNormalise = Regles::normaliser($mot);
+                    if ($motNormalise !== '' && array_diff(explode(' ', $motNormalise), $jetons) === []) {
+                        continue;
+                    }
+                    $restants[] = $mot;
+                }
+
+                return ['texte' => implode(' ', $restants), 'emetteur' => $canonique];
+            }
+        }
+        // Casse/accents/ponctuation/espaces oubliés dans la demande : « Bricodepot » retrouve
+        // « Brico Dépôt » quand l'alias n'a pas encore été mémorisé.
+        uksort($compacts, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        $compactTexte = str_replace(' ', '', $normaliseTexte);
+        foreach ($compacts as $compact => $canonique) {
+            if (!str_contains($compactTexte, $compact)) {
+                continue;
+            }
+            $restants = [];
+            $consomme = 0;
+            foreach ($mots as $mot) {
+                $compactMot = str_replace(' ', '', Regles::normaliser($mot));
+                if ($compactMot !== '' && $consomme < strlen($compact)
+                    && str_starts_with(substr($compact, $consomme), $compactMot)) {
+                    $consomme += strlen($compactMot);
+                    continue;
+                }
+                $restants[] = $mot;
+            }
+            if ($consomme === strlen($compact)) {
+                return ['texte' => implode(' ', $restants), 'emetteur' => $canonique];
+            }
+        }
+
+        return ['texte' => $texte, 'emetteur' => null];
+    }
+
+    /** @return list<string> */
+    private function emetteursEquivalents(string $nom): array
+    {
+        if ($this->config === null) {
+            return [$nom];
+        }
+        try {
+            $noms = (new Emetteurs($this->config))->nomsEquivalents($nom);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 recherche] alias d’émetteur indisponibles : ' . $e->getMessage());
+            $noms = [];
+        }
+        if ($noms === []) {
+            $noms = [$nom];
+        }
+
+        return array_values(array_unique($noms));
     }
 
     /** Applique les champs explicites à la requête, sans écraser un filtre déjà posé par le formulaire. */

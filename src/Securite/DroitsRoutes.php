@@ -285,6 +285,7 @@ final class DroitsRoutes
         'POST /metadonnees/type' => 'application:administrer',
         'POST /metadonnees/champ' => 'application:administrer',
         'POST /metadonnees/etiquette' => 'application:administrer',
+        'POST /metadonnees/emetteur' => 'application:administrer',
         // Lot v5-suggestion-regles : règles de classement explicites (Classement, écran Métadonnées).
         'POST /metadonnees/regle-classement' => 'application:administrer',
         // Lot ged-mfiles-classes-1 (famille M-Files nº 1) : listes de valeurs nommées et définition

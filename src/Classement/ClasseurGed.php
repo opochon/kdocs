@@ -32,6 +32,7 @@ final class ClasseurGed implements Classeur
     private readonly Apprentissage $apprentissage;
     private readonly Correspondances $correspondances;
     private readonly EnteteDocument $entete;
+    private readonly Emetteurs $emetteurs;
     private readonly float $seuil;
 
     public function __construct(
@@ -55,6 +56,7 @@ final class ClasseurGed implements Classeur
         $this->apprentissage = $apprentissage ?? new Apprentissage($config, $pdo);
         $this->correspondances = $correspondances ?? new Correspondances($config);
         $this->entete = $entete ?? new EnteteDocument();
+        $this->emetteurs = new Emetteurs($config);
         $this->seuil = Seuil::depuis($config);
     }
 
@@ -109,6 +111,11 @@ final class ClasseurGed implements Classeur
         $emetteurAppris = $emetteurCorrespondant
             ?? ($emetteurRegle === null ? ($emetteurIdentifie ?? $emetteurApprisChamp) : null);
         $emetteurAvantIa = $emetteurAppris ?? $emetteurRegle;
+        // Un alias fusionné par l'administrateur se résout vers son émetteur canonique, pour que
+        // l'habitude et le rangement restent sous le même correspondant.
+        if ($emetteurAvantIa !== null) {
+            $emetteurAvantIa = $this->emetteurs->resoudre($emetteurAvantIa);
+        }
         $habitude = $emetteurAvantIa !== null
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
         $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
@@ -170,6 +177,11 @@ final class ClasseurGed implements Classeur
             $emetteur = $enteteLecture['emetteur'];
             $emetteurSource = 'entete';
             $emetteurCorrobore = true;
+        }
+        // Résolution canonique : la source (règle, IA, en-tête, correspondance) peut avoir lu un alias
+        // mémorisé à la fusion ; la pièce passe sous l'émetteur canonique.
+        if ($emetteur !== null) {
+            $emetteur = $this->emetteurs->resoudre($emetteur);
         }
         // Garde de SORTIE, quelle que soit la source : une règle peut encore rendre une ligne de pied
         // de page (« Bien cordialement ») ou une consigne (« Contactez notre service client… »). Une
@@ -842,7 +854,7 @@ final class ClasseurGed implements Classeur
     {
         $connus = $this->habitudes->emetteursConnus();
         try {
-            foreach ((new Emetteurs($this->config))->lister() as $emetteur) {
+            foreach ($this->emetteurs->lister() as $emetteur) {
                 $connus[] = $emetteur['nom'];
                 foreach ($emetteur['variantes'] as $variante) {
                     $connus[] = $variante;

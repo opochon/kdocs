@@ -38,6 +38,27 @@ final class Liste
     }
 
     /**
+     * Tous les libellés qui désignent l'émetteur demandé (canonique et alias mémorisés). Un filtre
+     * posé sur un alias retrouve ainsi les pièces rangées sous le canonique, et inversement.
+     *
+     * @return list<string>
+     */
+    private function emetteursEquivalents(string $nom): array
+    {
+        try {
+            $noms = (new \Ged\Socle\Emetteurs($this->config))->nomsEquivalents($nom);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 explorateur] alias d’émetteur indisponibles : ' . $e->getMessage());
+            $noms = [];
+        }
+        if ($noms === []) {
+            $noms = [$nom];
+        }
+
+        return array_values(array_unique($noms));
+    }
+
+    /**
      * @param array<string, mixed> $parametres query string de `/explorateur/liste`
      * @return array<string, mixed>
      */
@@ -250,8 +271,12 @@ final class Liste
             $params['tmp_type'] = $requete->type;
         }
         if (!$tous && $sauf !== 'emetteur' && $requete->emetteur !== null) {
-            $clauses[] = 'BINARY s.emetteur = :tmp_emetteur';
-            $params['tmp_emetteur'] = $requete->emetteur;
+            $morceaux = [];
+            foreach ($this->emetteursEquivalents($requete->emetteur) as $i => $equivalent) {
+                $morceaux[] = 'BINARY s.emetteur = :tmp_emetteur_' . $i;
+                $params['tmp_emetteur_' . $i] = $equivalent;
+            }
+            $clauses[] = '(' . implode(' OR ', $morceaux) . ')';
         }
         if (!$tous && $sauf !== 'annee' && $requete->annee !== null) {
             $clauses[] = 'YEAR(s.date_document) = :tmp_annee';
@@ -386,8 +411,12 @@ final class Liste
             $params['filtre_type'] = $requete->type;
         }
         if (!$tous && $sauf !== 'emetteur' && $requete->emetteur !== null) {
-            $clauses[] = 'BINARY d.emetteur = :filtre_emetteur';
-            $params['filtre_emetteur'] = $requete->emetteur;
+            $morceaux = [];
+            foreach ($this->emetteursEquivalents($requete->emetteur) as $i => $equivalent) {
+                $morceaux[] = 'BINARY d.emetteur = :filtre_emetteur_' . $i;
+                $params['filtre_emetteur_' . $i] = $equivalent;
+            }
+            $clauses[] = '(' . implode(' OR ', $morceaux) . ')';
         }
         if (!$tous && $sauf !== 'annee' && $requete->annee !== null) {
             $clauses[] = 'd.date_document >= :annee_debut AND d.date_document < :annee_fin';
