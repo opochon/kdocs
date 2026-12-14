@@ -747,3 +747,39 @@ test('bibliothèque : « + » réel, icônes, actions de sélection contextuelle
   }
   rmSync(dossierMenu, { recursive: true, force: true });
 });
+
+test('documents : une ligne par document sur poste, montants au format suisse 1\'243.15 (avis 14.12)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/documents?recursif=1');
+  const lignes = page.locator('[role="grid"] .kg-cols-documents.k-row:has([data-testid^="explorateur-document-"])');
+  await expect(lignes.first()).toBeVisible();
+  const mesures = await lignes.evaluateAll((els) => els.slice(0, 20).map((l) => {
+    const cellules = [...l.children].filter((c) => c.tagName === 'SPAN' && !c.classList.contains('kg-badge'));
+    return {
+      enLigne: cellules.every((c) => getComputedStyle(c).whiteSpace === 'nowrap'),
+      titreUneLigne: (() => { const t = l.querySelector('[data-colonne="titre"] a span'); return !t || t.getBoundingClientRect().height <= 22; })(),
+      typeInfobulle: (() => { const t = l.children[6] as HTMLElement | undefined; return !t || t.textContent === '' || t.title === t.textContent; })(),
+      montant: (l.children[7]?.textContent || '').trim(),
+    };
+  }));
+  for (const m of mesures) {
+    expect(m.enLigne, 'aucune cellule ne passe à la ligne').toBe(true);
+    expect(m.titreUneLigne, 'le nom tient sur une ligne').toBe(true);
+    expect(m.typeInfobulle, 'le type tronqué garde son infobulle').toBe(true);
+    if (m.montant !== '') expect(m.montant).toMatch(/^-?\d{1,3}('\d{3})*\.\d{2}( [A-Z]{3})?$/);
+  }
+});
+
+test('documents : le compteur nomme dossiers et documents, sans « 0 document » devant des dossiers', async ({ page }) => {
+  await page.goto('/documents');
+  const sousTitre = page.locator('main h1').locator('xpath=following-sibling::*[1]');
+  await expect(sousTitre).toBeVisible();
+  const texte = (await sousTitre.innerText()).trim();
+  const dossiers = await page.locator('[role="grid"] .ligne-dossier').count();
+  if (dossiers > 0) {
+    expect(texte).toContain(`${dossiers} dossier`);
+    expect(texte).not.toMatch(/^0 document/);
+  } else {
+    expect(texte).toMatch(/^\d+ documents?$/);
+  }
+});

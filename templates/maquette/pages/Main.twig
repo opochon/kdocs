@@ -73,7 +73,7 @@
 <span class="kg-icone-type" data-testid="{{ r.iconeTestid }}" data-type="{{ r.icone.court }}" title="Type de fichier : {{ r.icone.court }}" data-couleur="{{ r.icone.couleur }}">{{ r.icone.court }}</span>
 <span class="kg-minw-0 kg-d-flex kg-dir-column"><span class="kg-fs-13px kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.titre}}">{{r.titre}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{% if r.num %}n° {{ r.num }}{% endif %}</span></span>
 <span class="kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.emetteur}}">{{r.emetteur}}</span>
-<span>{{r.date}}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{r.type}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span class="{{ r.badgeStyle|classes }}">{{r.statut}}</span>
+<span>{{r.date}}</span><span class="kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{r.type}}">{{r.type}}</span><span class="kg-text-right kg-pr-14px kg-font-variant-numeric-tabular-nums">{{r.montant}}</span><span class="{{ r.badgeStyle|classes }}">{{r.statut}}</span>
 <button class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions"  data-testid="{{ gestes['main.plus-d-actions'].testid|default('plus-d-actions') }}" data-icone="plus">⋯</button>
 </div>
 {% endfor %}

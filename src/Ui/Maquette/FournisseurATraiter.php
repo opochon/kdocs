@@ -165,7 +165,7 @@ final class FournisseurATraiter implements Fournisseur
         $date = self::dateCourte((string) ($courant['date'] ?? ''));
         $confiance = $courant['confiance'] ?? null;
         $montant = $courant['montant'] ?? null;
-        $montantNu = is_numeric($montant) ? number_format((float) $montant, 2, '.', ' ') : '—';
+        $montantNu = is_numeric($montant) ? \Ged\Ui\Format::montant((float) $montant) : '—';
         $devise = strtoupper(trim((string) ($courant['devise'] ?? '')));
         $montantAffiche = $montantNu !== '—' ? $montantNu . ($devise !== '' ? ' ' . $devise : '') : '—';
         $montantSaisie = is_numeric($montant) ? number_format((float) $montant, 2, '.', '') : '';

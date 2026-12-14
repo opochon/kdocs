@@ -183,9 +183,9 @@ final class Ecran
         if ($brut === '') {
             $brut = '0.00';
         }
-        $montant = (float) str_replace(' ', '', $brut);
+        $montant = \Ged\Ui\Format::lireMontant($brut);
         $ht = $montant / 1.081;
-        $format = static fn (float $valeur): string => number_format($valeur, 2, '.', ' ');
+        $format = static fn (float $valeur): string => \Ged\Ui\Format::montant($valeur);
         $facture = $kind === 'facture' || $kind === 'scan';
         $intitule = (string) ($props['intitule'] ?? '');
 

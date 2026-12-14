@@ -895,7 +895,7 @@ final class FournisseurMain implements Fournisseur
         if ($valeur === null || $valeur === '' || !is_numeric($valeur)) {
             return '';
         }
-        $nombre = number_format((float) $valeur, 2, '.', ' ');
+        $nombre = \Ged\Ui\Format::montant((float) $valeur);
         $devise = strtoupper(trim((string) $devise));
 
         // La devise vient du document ; sans elle, l'écran n'écrit pas « CHF » à la place d'un EUR.

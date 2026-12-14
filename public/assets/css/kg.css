@@ -2303,6 +2303,16 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
   white-space: nowrap; padding-right: var(--kg-esp-4);
 }
 .kg-cols-documents.k-row > :nth-child(9) { font-size: var(--kg-fs-sm); }
+/* Poste de travail : UNE ligne par document, comme l'Explorateur — le texte trop long s'arrête sur
+   « … » et l'infobulle (title) le donne en entier. Le téléphone garde le retour à la ligne. */
+@media (min-width: 901px) {
+  .kg-cols-documents.k-row > span,
+  .kg-cols-documents.k-row > span > span,
+  .kg-cols-documents.k-row [data-colonne="titre"] a span {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0;
+  }
+  .kg-cols-documents.k-row > .kg-badge { justify-self: start; max-width: 100%; }
+}
 @media (min-width: 1201px) {
   .kg-cols-documents { grid-template-columns: 28px minmax(86px,.7fr) 28px minmax(150px,1.4fr) minmax(136px,1.2fr) 92px 92px 124px 104px 36px; }
   .kg-liste--sans-dossier .kg-cols-documents { grid-template-columns: 28px 28px minmax(150px,1.4fr) minmax(136px,1fr) 92px 92px 124px 104px 36px; }

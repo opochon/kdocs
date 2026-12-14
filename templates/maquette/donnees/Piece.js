@@ -2,8 +2,8 @@
 class Component extends DCLogic {
   renderVals() {
     const p = this.props, k = p.kind || 'facture', e = parseFloat(p.echelle || '1');
-    const mt = String(p.montant || '0.00').replace(/\s*CHF\s*/, ''), m = parseFloat(mt.replace(/\s/g, '')) || 0, ht = m / 1.081;
-    const f = (x) => x.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const mt = String(p.montant || '0.00').replace(/\s*CHF\s*/, ''), m = parseFloat(mt.replace(/[\s'\u2019]/g, '')) || 0, ht = m / 1.081;
+    const f = (x) => x.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
     let seed = 0; for (const c of String(p.num || 'x')) seed = (seed * 31 + c.charCodeAt(0)) % 9973;
     const rnd = () => (seed = (seed * 4057 + 7) % 9973) / 9973;
     let qr = '';

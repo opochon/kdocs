@@ -240,7 +240,7 @@ final class FournisseurFiche implements Fournisseur
             'date' => self::dateCourte($date),
             'emetteur' => (string) ($document['emetteur'] ?? ''),
             'montant' => is_numeric($montant)
-                ? number_format((float) $montant, 2, '.', '\'')
+                ? \Ged\Ui\Format::montant((float) $montant)
                     . (strtoupper(trim((string) ($document['devise'] ?? ''))) !== ''
                         ? ' ' . strtoupper(trim((string) $document['devise'])) : '')
                 : '—',

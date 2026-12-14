@@ -916,7 +916,7 @@ final class ATraiter
         return match ($champ) {
             'date' => $this->dateIso($meta['date'] ?? null) === null ? '' : (new \DateTimeImmutable((string) $meta['date']))->format('d.m.Y'),
             'montant' => isset($meta['montant']) && is_numeric($meta['montant'])
-                ? number_format((float) $meta['montant'], 2, '.', ' ') . ' CHF' : '',
+                ? \Ged\Ui\Format::montant((float) $meta['montant']) . ' CHF' : '',
             default => isset($meta[$champ]) && is_scalar($meta[$champ]) ? trim((string) $meta[$champ]) : '',
         };
     }

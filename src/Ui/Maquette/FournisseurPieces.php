@@ -168,7 +168,7 @@ final class FournisseurPieces implements Fournisseur
         if ($valeur === null || $valeur === '' || !is_numeric($valeur)) {
             return '';
         }
-        $nombre = number_format((float) $valeur, 2, '.', ' ');
+        $nombre = \Ged\Ui\Format::montant((float) $valeur);
         $devise = strtoupper(trim((string) $devise));
 
         return $devise !== '' ? $nombre . ' ' . $devise : $nombre;
