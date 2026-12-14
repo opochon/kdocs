@@ -2589,18 +2589,23 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-meta-entete .k-tab { height: auto; min-height: 40px; }
 .kg-meta-choix { display: none; }
 .kg-meta-fiche { overflow-wrap: anywhere; container-type: inline-size; }
-.kg-meta-fiche > [data-testid="metadonnees-administration"] { padding: 16px 0 0; }
+.kg-meta-fiche > [data-testid="metadonnees-administration"] { padding: 16px 0 0; gap: 0; }
 .kg-meta-fiche .k-card, .kg-meta-panneau .k-card,
 [data-testid="ecran-metadonnees"] [data-testid="formulaire-correspondance"] { padding: 16px; min-width: 0; }
-.kg-meta-fiche [data-testid="metadonnees-administration"] > div { grid-template-columns: repeat(auto-fit,minmax(min(245px,100%),1fr)); }
+.kg-meta-fiche [data-testid="metadonnees-administration"] > div { display: block; }
 .kg-meta-fiche .k-card .k-btn { max-width: 100%; white-space: normal; height: auto; min-height: 34px; }
 .kg-meta-champs { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .kg-meta-champs > button { margin-left: auto; }
 /* La fiche du type ne reprend pas les commandes des deux autres onglets. */
 .kg-meta-fiche form[action="/metadonnees/etiquette"],
 .kg-meta-fiche form[action="/metadonnees/correspondance"] { display: none; }
-.kg-meta-fiche [data-testid="formule-graine"] { grid-column: 1 / -1; }
-@container (min-width: 611px) {
+.kg-meta-fiche [data-testid="formule-graine"] {
+  padding: 16px 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+@container (min-width: 520px) {
   .kg-meta-fiche [data-testid="formule-graine"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
