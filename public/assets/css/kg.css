@@ -2596,7 +2596,21 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-meta-fiche .k-card .k-btn { max-width: 100%; white-space: normal; height: auto; min-height: 34px; }
 .kg-meta-champs { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .kg-meta-champs > button { margin-left: auto; }
-.kg-meta-fiche .k-card > button { margin-top: auto; }
+/* La fiche du type ne reprend pas les commandes des deux autres onglets. */
+.kg-meta-fiche form[action="/metadonnees/etiquette"],
+.kg-meta-fiche form[action="/metadonnees/correspondance"] { display: none; }
+.kg-meta-fiche [data-testid="formule-graine"] { grid-column: 1 / -1; }
+@container (min-width: 611px) {
+  .kg-meta-fiche [data-testid="formule-graine"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 16px;
+  }
+  .kg-meta-fiche [data-testid="formule-graine"] > button {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+}
 .kg-meta-champs [data-testid="champs-vides"] { padding: 0; background: transparent; text-align: left; }
 .kg-meta-champs [data-testid="champs-vides"]::before { content: none; }
 .kg-meta-table { flex: 0 0 100%; }
