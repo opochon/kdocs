@@ -56,71 +56,79 @@ final class Mutations
         }
         $this->exigerDroit($cible, 'modifier');
 
-        $deplaces = 0;
-        foreach ($ids as $id) {
-            $fiche = $depot->fiche($id);
-            if ($fiche === null) {
-                throw new ErreurExplorateur(404, 'déplacement', "document $id introuvable");
-            }
-            if ($fiche['supprime_le'] !== null) {
-                throw new ErreurExplorateur(409, 'déplacement', "le document $id est à la corbeille");
-            }
-            $ancien = (string) $fiche['chemin_relatif'];
-            $dossierSource = dirname($ancien) === '.' ? '' : dirname($ancien);
-            if ($dossierSource === $cible) {
-                continue;
-            }
-            $this->exigerDroit($ancien, 'modifier');
-
-            $absolu = $depot->cheminAbsolu($ancien);
-            if (class_exists(\Ged\Archivage\Garde::class)) {
-                \Ged\Archivage\Garde::interdireMutation($absolu, 'déplacement', $id);
-            }
-
-            $apres = Fichiers::deplacerAvecAnnexes($absolu, $racine . ($cible === '' ? '' : '/' . $cible) . '/' . basename($absolu));
-            $nouveau = substr(str_replace('\\', '/', $apres), strlen($racine) + 1);
-            $nom = \Ged\Socle\MultiFichiers::estDossier($apres)
-                ? (\Ged\Socle\MultiFichiers::principal($apres) ?? basename($apres))
-                : basename($apres);
-
-            $etape = 'index';
-            $transaction = false;
-            try {
-                $this->pdo->beginTransaction();
-                $transaction = true;
-                $maj = $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ? AND chemin_relatif = ?');
-                $maj->execute([$nouveau, $nom, $id, $ancien]);
-                if ($maj->rowCount() !== 1) {
-                    throw new \RuntimeException('Document absent ou déjà déplacé');
+        // L'index et le journal sont validés ensemble, une fois tout le lot déplacé.
+        $retours = [];
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($ids as $id) {
+                $fiche = $depot->fiche($id);
+                if ($fiche === null) {
+                    throw new ErreurExplorateur(404, 'déplacement', "document $id introuvable");
                 }
-                $etape = 'journal';
-                $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
-                    . ' VALUES (?, ?, ?, ?, ?)')
-                    ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
-                $this->pdo->commit();
-            } catch (\Throwable $erreur) {
-                $message = "déplacement de $ancien : échec du traitement ($etape)";
+                if ($fiche['supprime_le'] !== null) {
+                    throw new ErreurExplorateur(409, 'déplacement', "le document $id est à la corbeille");
+                }
+                $ancien = (string) $fiche['chemin_relatif'];
+                $dossierSource = dirname($ancien) === '.' ? '' : dirname($ancien);
+                if ($dossierSource === $cible) {
+                    continue;
+                }
+                $this->exigerDroit($ancien, 'modifier');
+
+                $absolu = $depot->cheminAbsolu($ancien);
+                if (class_exists(\Ged\Archivage\Garde::class)) {
+                    \Ged\Archivage\Garde::interdireMutation($absolu, 'déplacement', $id);
+                }
+
+                $apres = Fichiers::deplacerAvecAnnexes($absolu, $racine . ($cible === '' ? '' : '/' . $cible) . '/' . basename($absolu));
+                $retours[] = [$apres, $absolu];
+                $nouveau = substr(str_replace('\\', '/', $apres), strlen($racine) + 1);
+                $nom = \Ged\Socle\MultiFichiers::estDossier($apres)
+                    ? (\Ged\Socle\MultiFichiers::principal($apres) ?? basename($apres))
+                    : basename($apres);
+
+                $etape = 'index';
                 try {
-                    if ($transaction && $this->pdo->inTransaction()) {
-                        $this->pdo->rollBack();
+                    $maj = $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ? AND chemin_relatif = ?');
+                    $maj->execute([$nouveau, $nom, $id, $ancien]);
+                    if ($maj->rowCount() !== 1) {
+                        throw new \RuntimeException('Document absent ou déjà déplacé');
                     }
-                } catch (\Throwable $annulation) {
-                    $message .= ' ; annulation SQL impossible : ' . $annulation->getMessage();
+                    $etape = 'journal';
+                    $this->pdo->prepare('INSERT INTO document_deplacements (document_id, chemin_avant, chemin_apres, cause, auteur)'
+                        . ' VALUES (?, ?, ?, ?, ?)')
+                        ->execute([$id, $ancien, $nouveau, 'deplacement', $this->auteur()]);
+                } catch (\Throwable $erreur) {
+                    throw new \RuntimeException("déplacement de $ancien : échec du traitement ($etape)", 0, $erreur);
                 }
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $erreur) {
+            $message = $erreur->getMessage();
+            try {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+            } catch (\Throwable $annulation) {
+                $message .= ' ; annulation SQL impossible : ' . $annulation->getMessage();
+            }
+            foreach (array_reverse($retours) as [$apres, $absolu]) {
                 try {
                     $retour = Fichiers::deplacerAvecAnnexes($apres, $absolu);
                     if ($retour !== $absolu) {
                         $message .= " ; emplacement initial occupé, document remis en $retour";
                     }
                 } catch (\Throwable $retourErreur) {
-                    $message .= ' ; retour impossible : ' . $retourErreur->getMessage();
+                    $message .= " ; retour impossible de $apres vers $absolu : " . $retourErreur->getMessage();
                 }
+            }
+            if ($message !== $erreur->getMessage()) {
                 throw new \RuntimeException($message, 0, $erreur);
             }
-            ++$deplaces;
+            throw $erreur;
         }
 
-        return $deplaces;
+        return count($retours);
     }
 
     /**

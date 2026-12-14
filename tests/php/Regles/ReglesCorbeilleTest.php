@@ -78,8 +78,19 @@ final class ReglesCorbeilleTest extends TestCase
     public function testD4_PurgeRefuseeSansAlteration(string $cas, string $motif): void
     {
         putenv($cas === 'défaut' ? 'DESTRUCTION_ACTIVE' : 'DESTRUCTION_ACTIVE=1');
-        $id = $this->jeter('original', $cas === 'gel');
+        $id = $this->depot->deposer($this->pieceADeposer('rapport.pdf', 'ancienne version'), [
+            'titre' => 'Rapport', 'gel_juridique' => $cas === 'gel',
+        ]);
+        $this->depot->remplacerContenu($id, $this->pieceADeposer('suite.pdf', 'original'), 'test');
+        $this->depot->miseALaCorbeille($id, 'test');
         $chemin = $this->enCorbeille($id);
+        $dossier = dirname($chemin) . '/.versions/' . basename($chemin);
+        $archives = $this->versions('.corbeille/' . $this->depot->fiche($id)['chemin_corbeille']);
+        self::assertCount(2, $archives);
+        $contenus = ['ancienne version', 'original'];
+        foreach ($archives as $i => $nom) {
+            self::assertStringEqualsFile("$dossier/$nom", $contenus[$i]);
+        }
         if ($cas === 'scellé') {
             // Un scellé déjà actif avant la mise en corbeille bloquerait ce premier geste.
             Scellement::ecrire($chemin, ['document_id' => $id], 'jeton de test');
@@ -92,14 +103,26 @@ final class ReglesCorbeilleTest extends TestCase
             self::assertStringContainsString($motif, $e->getMessage());
         }
         self::assertStringEqualsFile($this->enCorbeille($id), 'original');
+        foreach ($archives as $i => $nom) {
+            self::assertStringEqualsFile("$dossier/$nom", $contenus[$i]);
+        }
         self::assertFileExists($chemin . '.meta.json');
     }
 
     public function testD4_PurgeMarqueLeDocumentEtConserveLesVersionsIndexees(): void
     {
         putenv('DESTRUCTION_ACTIVE=1');
-        $id = $this->jeter('original');
-        $this->enCorbeille($id);
+        $id = $this->depot->deposer($this->pieceADeposer('rapport.pdf', 'original'), ['titre' => 'Rapport']);
+        $app = \Ged\Kernel::creer(dirname(__DIR__, 3));
+        $factory = new \Slim\Psr7\Factory\ServerRequestFactory();
+        $urls = ["/documents/$id/fichier", "/documents/$id/versions/1/fichier"];
+        foreach ($urls as $url) {
+            $reponse = $app->handle($factory->createServerRequest('GET', $url));
+            self::assertSame(200, $reponse->getStatusCode(), $url);
+            self::assertSame('original', (string) $reponse->getBody());
+        }
+        $this->depot->miseALaCorbeille($id, 'test');
+        $chemin = $this->enCorbeille($id);
         $versions = $this->pdo->prepare('SELECT * FROM document_versions WHERE document_id = ?');
         $versions->execute([$id]);
         $avant = $versions->fetchAll();
@@ -107,6 +130,12 @@ final class ReglesCorbeilleTest extends TestCase
 
         $this->depot->purger($id, 'test');
 
+        self::assertFileDoesNotExist($chemin);
+        foreach ($urls as $url) {
+            $reponse = $app->handle($factory->createServerRequest('GET', $url));
+            self::assertSame(404, $reponse->getStatusCode(), $url);
+            self::assertNotSame('original', (string) $reponse->getBody());
+        }
         $ligne = $this->depot->fiche($id);
         self::assertNotNull($ligne);
         self::assertNotEmpty($ligne['absent_depuis']);

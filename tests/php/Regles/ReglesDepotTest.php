@@ -76,6 +76,35 @@ final class ReglesDepotTest extends TestCase
         self::assertDirectoryDoesNotExist(dirname($avant) . '/.versions/Rapport.pdf');
     }
 
+    public function testD2_EchecDuDeuxiemeDocumentAnnuleToutLeLot(): void
+    {
+        $premier = $this->deposer('premier');
+        $second = $this->deposer('second');
+        $origines = [$premier => $this->chemin($premier), $second => $this->chemin($second)];
+        $cible = $this->racine . '/fonds/Arrivee';
+        mkdir($cible);
+        $obstacle = $cible . '/' . basename($origines[$second]) . '.meta.json';
+        mkdir($obstacle);
+
+        try {
+            $this->explorateur->deplacer([$premier, $second], 'Arrivee');
+            self::fail('Le deuxième déplacement devait échouer');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('.meta.json', $e->getMessage());
+        }
+        self::assertDirectoryExists($obstacle);
+        foreach ($origines as $id => $origine) {
+            self::assertSame($origine, $this->chemin($id));
+            $this->verifier($id, $id === $premier ? 'premier' : 'second');
+            self::assertFileDoesNotExist($cible . '/' . basename($origine));
+            self::assertDirectoryDoesNotExist($cible . '/.versions/' . basename($origine));
+        }
+        self::assertFileDoesNotExist("$cible/Rapport.pdf.meta.json");
+        $journal = $this->pdo->prepare('SELECT COUNT(*) FROM document_deplacements WHERE document_id IN (?, ?) AND cause = ?');
+        $journal->execute([$premier, $second, 'deplacement']);
+        self::assertSame(0, (int) $journal->fetchColumn());
+    }
+
     #[TestWith(['.meta.json'])]
     #[TestWith(['.versions'])]
     public function testD2_EchecNommeEtRetourIntegralALOrigine(string $etape): void
