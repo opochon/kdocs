@@ -76,6 +76,14 @@ final class Sauvegarde
      */
     public function lancer(string $auteur = 'systeme'): array
     {
+        return $this->executer($auteur, false);
+    }
+
+    /**
+     * @return ($siDue is true ? array<string, mixed>|null : array<string, mixed>)
+     */
+    private function executer(string $auteur, bool $siDue): ?array
+    {
         $travail = rtrim($this->destination, '/\\') . '/.travail-' . bin2hex(random_bytes(6));
         try {
             $this->assurerDossier($this->destination);
@@ -85,6 +93,10 @@ final class Sauvegarde
             }
             $this->reprendre();
             $reglages = (new Reglages($this->config))->lire();
+            // Décider sous le même verrou que la publication de la réussite du jour.
+            if ($siDue && !$this->estDue((int) $reglages['heure'])) {
+                return null;
+            }
             $garde = new GardeDisque((float) $reglages['seuil_disque']);
             $garde->verifier($this->destination, $this->tailleFonds() + 10 * 1024 * 1024);
             if (!mkdir($travail, 0700)) {
@@ -201,11 +213,15 @@ final class Sauvegarde
      */
     public function lancerSiDue(string $auteur = 'planificateur'): ?array
     {
-        $reglages = (new Reglages($this->config))->lire();
+        return $this->executer($auteur, true);
+    }
+
+    private function estDue(int $heure): bool
+    {
         $fuseau = new DateTimeZone('Europe/Zurich');
         $maintenant = $this->maintenant()->setTimezone($fuseau);
-        if ((int) $maintenant->format('G') < (int) $reglages['heure']) {
-            return null;
+        if ((int) $maintenant->format('G') < $heure) {
+            return false;
         }
         $derniere = $this->registre->derniereReussite();
         if ($derniere !== null) {
@@ -213,12 +229,12 @@ final class Sauvegarde
             if ($date !== false) {
                 $jour = (new DateTimeImmutable('@' . $date))->setTimezone($fuseau)->format('Y-m-d');
                 if ($jour === $maintenant->format('Y-m-d')) {
-                    return null;
+                    return false;
                 }
             }
         }
 
-        return $this->lancer($auteur);
+        return true;
     }
 
     /**

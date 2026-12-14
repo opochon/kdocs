@@ -39,6 +39,13 @@ final class Pilote
     /** @return array{recus:int, doublons:int, decoupes:int, ranges:int, erreurs:int, alertes:list<string>} */
     public function tic(int $budgetS = 20): array
     {
+        return \Ged\Socle\VerrouTache::executer('ingestion', $this->zoneTravail . '/ingestion.lock',
+            fn () => $this->traiter($budgetS), $this->travaux->reprendreReservations(...));
+    }
+
+    /** @return array{recus:int, doublons:int, decoupes:int, ranges:int, erreurs:int, alertes:list<string>} */
+    private function traiter(int $budgetS): array
+    {
         $fin = microtime(true) + $budgetS;
         $compte = ['recus' => 0, 'doublons' => 0, 'decoupes' => 0, 'ranges' => 0, 'erreurs' => 0, 'alertes' => []];
 
@@ -53,6 +60,9 @@ final class Pilote
             foreach ($entrees as $entree) {
                 if ($this->travaux->recevoir($entree) !== null) {
                     $compte['recus']++;
+                } elseif ($source instanceof SourceDossier && $this->travaux->dejaEnregistre($entree)) {
+                    // Coupure après l'INSERT : ce chemin appartient déjà à un travail en cours.
+                    continue;
                 } else {
                     // Déjà reçu : on garde le fichier de côté (jamais supprimé), on ne le traite pas deux fois.
                     if (!$this->mettreDeCote($entree->chemin, 'doublons')) {
@@ -63,6 +73,9 @@ final class Pilote
                     }
                     $compte['doublons']++;
                 }
+            }
+            if ($source instanceof SourceDossier) {
+                $source->confirmerReleve();
             }
         }
 

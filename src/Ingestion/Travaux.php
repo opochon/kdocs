@@ -23,10 +23,18 @@ final class Travaux
     /** @return int|null id créé, ou null si ce fichier a déjà été reçu (doublon) */
     public function recevoir(Entree $e): ?int
     {
-        $creees = $this->db->createCommand('INSERT IGNORE INTO ingestion_travaux (empreinte, source, nom_origine, chemin) VALUES (?, ?, ?, ?)',
-            [1 => $e->empreinte, $e->source, $e->nomOrigine, $e->chemin])->execute();
+        $insertion = $this->pdo->prepare('INSERT IGNORE INTO ingestion_travaux (empreinte, source, nom_origine, chemin) VALUES (?, ?, ?, ?)');
+        $insertion->execute([$e->empreinte, $e->source, $e->nomOrigine, $e->chemin]);
 
-        return $creees === 1 ? (int) $this->db->getLastInsertId() : null;
+        return $insertion->rowCount() === 1 ? (int) $this->pdo->lastInsertId() : null;
+    }
+
+    public function dejaEnregistre(Entree $entree): bool
+    {
+        $lecture = $this->pdo->prepare('SELECT chemin FROM ingestion_travaux WHERE empreinte = ? AND parent_id = 0');
+        $lecture->execute([$entree->empreinte]);
+
+        return $lecture->fetchColumn() === $entree->chemin;
     }
 
     /**
@@ -41,6 +49,13 @@ final class Travaux
             json_encode(['texte' => $texte] + $analyse, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)])->execute();
 
         return $creees === 1 ? (int) $this->db->getLastInsertId() : null;
+    }
+
+    /** Uniquement sous le verrou du pilote, après une interruption du passage précédent. */
+    public function reprendreReservations(): void
+    {
+        $this->db->createCommand("UPDATE ingestion_travaux SET reserve_jusqua = NULL
+            WHERE reserve_jusqua IS NOT NULL AND etat IN ('recu', 'pret')")->execute();
     }
 
     /**

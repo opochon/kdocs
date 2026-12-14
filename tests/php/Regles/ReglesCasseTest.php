@@ -66,6 +66,168 @@ final class ReglesCasseTest extends TestCase
         $this->tearDownCorpus();
     }
 
+    #[TestWith(['indexation'])]
+    #[TestWith(['veille'])]
+    #[TestWith(['ingestion'])]
+    #[TestWith(['sauvegarde'])]
+    public function testR13_CoupureEtPassageConcurrent(string $tache): void
+    {
+        $fonds = "$this->racine/fonds";
+        foreach (['a', 'b'] as $nom) {
+            file_put_contents("$fonds/$nom.txt", "contenu $nom");
+            file_put_contents("$fonds/$nom.txt.meta.json", '{}');
+        }
+        file_put_contents("$this->racine/.env", "SAUVEGARDE_HEURE=0\n");
+        if ($tache === 'ingestion') {
+            file_put_contents("$this->racine/entree/scan.png", 'scan');
+            self::assertSame(0, $this->pilote->tic()['recus']);
+        }
+        $code = <<<'FILS'
+            require $argv[1] . '/vendor/autoload.php';
+            $pause = static function (): void {
+                echo "pause\n";
+                fgets(STDIN);
+            };
+            $config = new Ged\Config($argv[2]);
+            if ($argv[3] === 'veille') {
+                (new Ged\DepotFileserver\Veille($argv[2] . '/fonds',
+                    new Ged\DepotFileserver\DepotSepare($argv[2] . '/garantie'),
+                    new Ged\DepotFileserver\HorlogeSysteme()))->passer($pause);
+            } elseif ($argv[3] === 'ingestion') {
+                $base = new Ged\Config($argv[1]);
+                if ($base->get('DB_NAME') !== 'gedv2_test') {
+                    exit(1);
+                }
+                $source = new Ged\Ingestion\SourceDossier("$argv[2]/entree", "$argv[2]/recus", "$argv[2]/etat.json");
+                $decoupeur = new class implements Ged\Ingestion\Decoupeur {
+                    public function decouper(string $fichier, string $dossierSortie): array
+                    {
+                        echo "pause\n";
+                        fgets(STDIN);
+                        return [];
+                    }
+                };
+                (new Ged\Ingestion\Pilote(new Ged\Ingestion\Travaux(Ged\Base::pdo($base)),
+                    [$source], $decoupeur, null, null, $argv[2]))->tic();
+            } elseif ($argv[3] === 'indexation') {
+                $base = new Ged\Config($argv[1]);
+                if ($base->get('DB_NAME') !== 'gedv2_test') {
+                    exit(1);
+                }
+                Ged\Recherche\IndexPleinTexte::depuis($base, Ged\Base::pdo($base))->synchroniser(null, $pause);
+            } else {
+                $dump = new class implements Ged\Sauvegarde\Dumper {
+                    public function produire(Ged\Config $config, string $fichier): void
+                    {
+                        file_put_contents($fichier, '-- test');
+                    }
+                };
+                (new Ged\Sauvegarde\Sauvegarde($config, $dump, apresCompression: $pause))->lancerSiDue();
+            }
+            FILS;
+        $index = \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo);
+        $veille = new \Ged\DepotFileserver\Veille($fonds, new \Ged\DepotFileserver\DepotSepare("$this->racine/garantie"),
+            new \Ged\DepotFileserver\HorlogeSysteme());
+        $sauvegarde = $this->sauvegardeD12();
+        $passage = fn () => match ($tache) {
+            'veille' => $veille->passer(),
+            'ingestion' => $this->pilote->tic(),
+            'indexation' => $index->synchroniser(),
+            'sauvegarde' => $sauvegarde->lancerSiDue(),
+        };
+        $fils = proc_open([PHP_BINARY, '-r', $code, dirname(__DIR__, 3), $this->racine, $tache],
+            [['pipe', 'r'], ['pipe', 'w']], $flux);
+        self::assertIsResource($fils);
+        $journal = "$this->racine/erreurs.log";
+        $avant = ini_set('error_log', $journal);
+        try {
+            try {
+                stream_set_timeout($flux[1], 15);
+                self::assertSame("pause\n", fgets($flux[1]));
+                try {
+                    $passage();
+                    self::fail('Second passage accepté');
+                } catch (\RuntimeException $e) {
+                    self::assertStringContainsString('déjà en cours', $e->getMessage());
+                }
+            } finally {
+                proc_terminate($fils, 9);
+                proc_close($fils);
+            }
+            $reprise = $passage();
+            $suivant = $passage();
+        } finally {
+            ini_set('error_log', (string) $avant);
+        }
+        foreach (['a', 'b'] as $nom) {
+            self::assertStringEqualsFile("$fonds/$nom.txt", "contenu $nom");
+        }
+        if ($tache === 'indexation') {
+            self::assertSame(1, $reprise);
+            self::assertSame(0, $suivant);
+            self::assertSame(['contenu a', 'contenu b'], $this->pdo->query(
+                'SELECT contenu FROM recherche_textes WHERE absent_le IS NULL ORDER BY chemin')->fetchAll(\PDO::FETCH_COLUMN));
+        } elseif ($tache === 'ingestion') {
+            self::assertSame(1, $reprise['decoupes']);
+            self::assertSame(1, $suivant['ranges']);
+            self::assertSame(0, $passage()['ranges']);
+            $this->verifier('scan');
+        } elseif ($tache === 'veille') {
+            self::assertSame(0, $suivant['versions']);
+            $etat = (new \Ged\DepotFileserver\Manifeste($fonds))->lire()['fichiers'];
+            foreach (['a', 'b'] as $nom) {
+                $empreinte = hash('sha256', "contenu $nom");
+                self::assertSame($empreinte, $etat["$nom.txt"]['empreinte']);
+                self::assertTrue($veille->depotSepare()->aCopie($empreinte));
+                self::assertCount(1, (new \Ged\DepotFileserver\Versions())->lister("$fonds/$nom.txt"));
+            }
+        } else {
+            self::assertSame('reussie', $reprise['etat']);
+            self::assertNull($suivant);
+            $archive = $sauvegarde->destination() . '/' . $reprise['fichier'];
+            self::assertSame([$archive], glob($sauvegarde->destination() . '/*.tar.gz'));
+            self::assertSame($reprise['archive_sha256'], hash_file('sha256', $archive));
+            $journal = "$this->racine/var/securite/audit.ndjson";
+        }
+        self::assertStringContainsString("$tache interrompue", file_get_contents($journal));
+    }
+
+    public function testR13_CoupureApresDeplacementAvantReception(): void
+    {
+        file_put_contents("$this->racine/entree/scan.txt", 'scan');
+        self::assertSame(0, $this->pilote->tic()['recus']);
+        $this->pdo->exec("CREATE TRIGGER coupure_r13 BEFORE INSERT ON ingestion_travaux FOR EACH ROW
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'coupure R13'");
+        try {
+            $this->pilote->tic();
+            self::fail('Coupure non déclenchée');
+        } catch (\Throwable $e) {
+            self::assertStringContainsString('coupure R13', (string) $e);
+        } finally {
+            $this->pdo->exec('DROP TRIGGER coupure_r13');
+        }
+        self::assertFileDoesNotExist("$this->racine/entree/scan.txt");
+        self::assertSame(1, $this->pilote->tic()['recus']);
+        self::assertSame(1, $this->pilote->tic()['ranges']);
+        self::assertSame(0, $this->pilote->tic()['doublons']);
+        $this->verifier('scan');
+    }
+
+    public function testR13_CoupureApresInsertionAvantConfirmationDuReleve(): void
+    {
+        file_put_contents("$this->racine/entree/scan.txt", 'scan');
+        $source = new SourceDossier("$this->racine/entree", "$this->racine/recus", "$this->racine/etat.json");
+        self::assertSame([], $source->relever());
+        [$entree] = $source->relever();
+        self::assertNotNull((new Travaux($this->pdo))->recevoir($entree));
+        // Le passage s'arrête sans confirmer le relevé. La copie réservée doit rester en place.
+        $reprise = $this->pilote->tic();
+        self::assertSame(0, $reprise['doublons']);
+        self::assertSame(1, $reprise['decoupes']);
+        self::assertSame(1, $this->pilote->tic()['ranges']);
+        $this->verifier('scan');
+    }
+
     private function fichier(string $texte, string $nom = 'rapport.txt'): UploadedFile
     {
         return new UploadedFile($this->pieceADeposer($nom, $texte), $nom, 'text/plain', strlen($texte));

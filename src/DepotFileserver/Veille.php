@@ -176,6 +176,25 @@ final class Veille
             // disparaîtrait avec le disque du fonds. `veille --etat` montre la même cause.
             throw new \RuntimeException('veille refusée : ' . $gardeFou);
         }
+        if (!is_dir($this->racine())) {
+            throw new \RuntimeException('dépôt absent : ' . $this->racine());
+        }
+        $dossier = $this->racine() . '/' . Arborescence::INTERNE;
+
+        return \Ged\Socle\VerrouTache::executer('veille', $dossier . '/veille.lock',
+            fn () => $this->relever($progression));
+    }
+
+    /**
+     * Relevé sous verrou.
+     *
+     * @param null|\Closure(int, int):void $progression appelé après chaque fichier examiné
+     * @return array{fichiers:int, parcourus:int, nouveaux:int, modifies:int, deplaces:int,
+     *               supprimes:int, restaures:int, versions:int, garantis:int, erreurs:list<string>,
+     *               debut:string, fin:string, instant:string, duree_ms:int, evenements:int}
+     */
+    private function relever(?\Closure $progression): array
+    {
         $debut = $this->horloge->maintenant();
         $chrono = hrtime(true);
         $manifeste = new Manifeste($this->racine());

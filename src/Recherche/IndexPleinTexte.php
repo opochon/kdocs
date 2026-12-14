@@ -46,9 +46,36 @@ final class IndexPleinTexte
 
     /**
      * @param int|null $limite nombre maximal de documents (re)indexés par appel ; null = tout
+     * @param null|\Closure(int):void $progression
      * @return int nombre de documents (re)posés
      */
-    public function synchroniser(?int $limite = null): int
+    public function synchroniser(?int $limite = null, ?\Closure $progression = null, bool $vider = false): int
+    {
+        return $this->sousVerrou(function () use ($limite, $progression, $vider): int {
+            if ($vider) {
+                $this->vider();
+            }
+
+            return $this->synchroniserLot($limite, $progression);
+        });
+    }
+
+    /**
+     * @template T
+     * @param \Closure():T $passage
+     * @return T
+     */
+    private function sousVerrou(\Closure $passage): mixed
+    {
+        $base = (string) $this->pdo->query('SELECT DATABASE()')->fetchColumn();
+        $dossier = dirname(__DIR__, 2) . '/var';
+        $chemin = $dossier . '/indexation-' . hash('sha256', $base) . '.lock';
+
+        return \Ged\Socle\VerrouTache::executer('indexation', $chemin, $passage);
+    }
+
+    /** @param null|\Closure(int):void $progression */
+    private function synchroniserLot(?int $limite, ?\Closure $progression): int
     {
         $documents = $this->aRelire();
         $signatures = $this->signatures();
@@ -85,6 +112,9 @@ final class IndexPleinTexte
             }
             $this->poser($cle, $document, $identifiants[$document->chemin] ?? $document->documentId);
             $faits++;
+            if ($progression !== null) {
+                $progression($faits);
+            }
         }
 
         if ($signatures !== []) {
@@ -124,6 +154,12 @@ final class IndexPleinTexte
      * @return array{documents:int, indexes:int, absents:int, erreurs:int, duree_ms:float}
      */
     public function reconstruire(): array
+    {
+        return $this->sousVerrou(fn () => $this->reconstruireSousVerrou());
+    }
+
+    /** @return array{documents:int, indexes:int, absents:int, erreurs:int, duree_ms:float} */
+    private function reconstruireSousVerrou(): array
     {
         $debut = microtime(true);
         $documents = $this->aRelire();

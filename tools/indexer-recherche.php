@@ -41,11 +41,10 @@ try {
     $pdo = Base::pdo($config);
     Schema::installer($pdo);
     $index = IndexPleinTexte::depuis($config, $pdo);
+    $poses = $index->synchroniser($tout ? null : ($limite ?? 200), vider: $vider);
     if ($vider) {
-        $index->vider();
         echo "Index vidé (reconstruction depuis le dossier).\n";
     }
-    $poses = $index->synchroniser($tout ? null : ($limite ?? 200));
     $total = (int) $pdo->query('SELECT COUNT(*) FROM ' . Schema::TABLE)->fetchColumn();
 
     echo "Base « $nomBase » — documents (re)indexés : $poses ; lignes d'index : $total.\n";

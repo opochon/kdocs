@@ -34,6 +34,7 @@ Emplacement des tests : `tests/php/Regles/` (PHPUnit, base gedv2_test) et `tests
 - **R10 Concurrence** : deux modifications simultanées du même document (métadonnées, déplacement, nouvelle version) entraînent un refus ou une fusion explicite et journalisée. Aucun écrasement silencieux, le `.meta.json` reste conforme à l’index.
 - **R11 Double envoi et session** : un même jeton ne permet qu’une exécution du formulaire. Si la session expire en cours de requête, retour à la connexion sans écriture métier. Un jeton CSRF d’une autre session est refusé. Chaque refus est journalisé.
 - **R12 API dans le désordre** : version d’un document en corbeille, déplacement vers un dossier supprimé, métadonnées sur un document inexistant ou JSON tronqué donnent un refus 4xx nommé et journalisé. Le fonds et l’index restent inchangés.
+- **R13 Tâches de fond** : un verrou interdit deux passages simultanés de la même tâche (indexation, dépôt surveillé, sauvegarde). Après une coupure, le passage suivant journalise l’interruption et reprend sans doublon ni perte.
 
 ## Lecture par le juge
 Le juge à froid ne cherche plus au hasard : il vérifie que chaque règle a son test, que le test teste vraiment
