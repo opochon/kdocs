@@ -53,6 +53,36 @@ final class AccesTest extends TestCase
         self::assertFalse($ligne['autorise'], 'le refus explicite de lecture est rendu');
     }
 
+    public function testArretBloqueUnDroitAjouteEnsuiteAuParent(): void
+    {
+        $this->semerCorpusDeBase();
+        $chemin = $this->prefixe() . '/2026';
+        $acces = new Acces($this->config(), null, true, true);
+        self::assertTrue($acces->changer(['action' => 'arreter', 'dossier' => $chemin])['ok']);
+
+        // Ce nouveau groupe reçoit la lecture sur la racine après l'arrêt.
+        $compte = $this->compteAvecRefusContrat()['compte'];
+        $droits = new DroitsDossiers($this->pdo());
+        $parent = (int) $droits->dossierPourChemin($this->prefixe());
+        $dossier = (int) $droits->dossierPourChemin($chemin);
+        $enfant = (int) $droits->dossierPourChemin($chemin . '/Facture');
+        self::assertTrue($droits->autorise($compte, $parent, 'lire'));
+        [$sql, $params] = DroitsDossiers::predicatLecture('cible', $compte);
+        $lecture = $this->pdo()->prepare("SELECT ($sql) FROM securite_dossiers cible WHERE cible.id = ?");
+        foreach ([$dossier, $enfant] as $id) {
+            $lecture->execute([...$params, $id]);
+            self::assertSame([false, 0], [$droits->autorise($compte, $id, 'lire'), (int) $lecture->fetchColumn()]);
+        }
+        self::assertFalse($droits->lisibles($compte)[$chemin]);
+
+        $acces->changer(['action' => 'retablir', 'dossier' => $chemin]);
+        self::assertTrue($droits->autorise($compte, $enfant, 'lire'));
+        [$sql, $params] = DroitsDossiers::predicatLecture('cible', $compte);
+        $lecture = $this->pdo()->prepare("SELECT ($sql) FROM securite_dossiers cible WHERE cible.id = ?");
+        $lecture->execute([...$params, $enfant]);
+        self::assertSame(1, (int) $lecture->fetchColumn());
+    }
+
     public function testArreterPuisRetablirLHéritageNeToucheQueLaCopie(): void
     {
         $this->semerCorpusDeBase();

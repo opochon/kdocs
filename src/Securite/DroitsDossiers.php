@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Config;
 use Ged\Socle\BaseYii;
+use Ged\Socle\Registre;
 use PDO;
 use Yiisoft\Db\Connection\ConnectionInterface;
 
@@ -98,6 +100,18 @@ final class DroitsDossiers
         return true;
     }
 
+    /** @return array<int, true> Identifiants des dossiers où la remontée s'arrête après les règles locales. */
+    private static function arretsHeritage(): array
+    {
+        $etat = (new Registre(new Config(dirname(__DIR__, 2))))->lire('acces');
+        $arrets = [];
+        foreach (array_keys($etat['heritage_arrete'] ?? []) as $id) {
+            $arrets[(int) $id] = true;
+        }
+
+        return $arrets;
+    }
+
     /**
      * Fragment SQL (EXISTS) qui applique la MÊME décision que `autorise($compte, $dossier, 'lire')` :
      * le dossier ACL le plus précis du compte décide, un refus explicite de lecture l’emporte, et sans
@@ -105,14 +119,27 @@ final class DroitsDossiers
      * (V2-13, point B3), jamais un filtrage après coup : l’appelant qualifie la colonne de chemin du
      * document par `$aliasDocument` (alias interne au code, jamais une entrée utilisateur).
      *
-     * Le fragment porte TROIS marqueurs positionnels, tous à lier à l’identifiant du compte, dans cet
-     * ordre : la règle candidate, le refus explicite, le dossier plus proche.
-     *
-     * @return array{0:string, 1:list<int>} fragment SQL et les trois valeurs à lier
+     * @return array{0:string, 1:list<int>} fragment SQL et valeurs à lier (compte puis arrêts éventuels)
      */
     public static function predicatLecture(string $aliasDocument, int $compte): array
     {
+        return self::lectureAvecArrets($aliasDocument, $compte, array_keys(self::arretsHeritage()));
+    }
+
+    /**
+     * @param list<int> $arrets
+     * @return array{0:string, 1:list<int>}
+     */
+    private static function lectureAvecArrets(string $aliasDocument, int $compte, array $arrets): array
+    {
         $chemin = $aliasDocument . '.chemin_relatif';
+        $limite = '';
+        if ($arrets !== []) {
+            $marques = implode(',', array_fill(0, count($arrets), '?'));
+            $limite = "    AND NOT EXISTS (SELECT 1 FROM securite_dossiers arret WHERE arret.id IN ($marques)\n"
+                . "      AND CHAR_LENGTH(arret.chemin_relatif) > CHAR_LENGTH(dossier.chemin_relatif)\n"
+                . "      AND ($chemin = arret.chemin_relatif OR LEFT($chemin, CHAR_LENGTH(arret.chemin_relatif) + 1) = CONCAT(arret.chemin_relatif, '/')))\n";
+        }
         $sql = 'EXISTS (' . "\n"
             . '  SELECT 1 FROM securite_dossiers_droits droit' . "\n"
             . '  INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = droit.groupe_id AND membre.actif = 1' . "\n"
@@ -133,9 +160,10 @@ final class DroitsDossiers
             . "        AND ($chemin = dossier_proche.chemin_relatif OR LEFT($chemin, CHAR_LENGTH(dossier_proche.chemin_relatif) + 1) = CONCAT(dossier_proche.chemin_relatif, '/'))\n"
             . "        AND (plus_proche.autorise = 1 OR plus_proche.action_code = 'lire')\n"
             . '        AND CHAR_LENGTH(dossier_proche.chemin_relatif) > CHAR_LENGTH(dossier.chemin_relatif))' . "\n"
+            . $limite
             . ')';
 
-        return [$sql, [$compte, $compte, $compte]];
+        return [$sql, [$compte, $compte, $compte, ...$arrets]];
     }
 
     /**
@@ -163,30 +191,27 @@ final class DroitsDossiers
     }
 
     /**
-     * Dossiers ACL qui portent au moins une règle pour les groupes du compte, avec la décision de
-     * lecture, en UNE requête.
-     *
-     * Sert aux écrans qui parcourent le disque (arbre, sélecteur de destination) : appeler
-     * `dossierPourChemin()` puis `autorise()` par dossier faisait deux requêtes — ou plus avec
-     * l'héritage — PAR DOSSIER. La carte ne contient QUE les dossiers qui décident pour ce compte :
-     * un dossier ACL sans règle pour ses groupes est absent, donc la lecture continue vers le parent
-     * (c'est l'héritage, et non un refus).
+     * Carte de lecture pour l'arbre et le sélecteur de destination. Un arrêt sans règle
+     * applicable doit y figurer comme refus pour empêcher le repli sur un ancêtre.
      *
      * @return array<string, bool> chemin ACL normalisé => lecture autorisée
      */
     public function lisibles(int $compte): array
     {
-        [$predicat, $valeurs] = self::predicatLecture('candidat', $compte);
+        $arrets = array_keys(self::arretsHeritage());
+        [$predicat, $valeurs] = self::lectureAvecArrets('candidat', $compte, $arrets);
+        $limite = $arrets === [] ? '' : ' OR candidat.id IN (' . implode(',', array_fill(0, count($arrets), '?')) . ')';
         // `sprintf` : le fragment ACL est composé, jamais une valeur concaténée.
         $lignes = $this->db->createCommand(
             sprintf(
                 'SELECT candidat.chemin_relatif, (%s) AS lisible FROM securite_dossiers candidat'
                 . ' WHERE EXISTS (SELECT 1 FROM securite_dossiers_droits regle'
                 . ' INNER JOIN securite_groupes_comptes membre ON membre.groupe_id = regle.groupe_id AND membre.actif = 1'
-                . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)',
+                . ' WHERE regle.dossier_id = candidat.id AND membre.compte_id = ?)%s',
                 $predicat,
+                $limite,
             ),
-            BaseYii::lies([...$valeurs, $compte]),
+            BaseYii::lies([...$valeurs, $compte, ...$arrets]),
         )->queryAll();
         $carte = [];
         foreach ($lignes as $ligne) {
@@ -266,12 +291,13 @@ final class DroitsDossiers
     /** @param list<int> $groupes null signifie héritage ; une permission haute inclut les niveaux précédents. */
     private function decisionHeritee(int $dossier, array $groupes, string $action): ?bool
     {
+        $arrets = self::arretsHeritage();
         $vus = [];
         $courant = $dossier;
         while ($courant > 0 && !isset($vus[$courant])) {
             $vus[$courant] = true;
             $regle = $this->regleDuDossier($courant, $groupes, $action);
-            if ($regle !== null) {
+            if ($regle !== null || isset($arrets[$courant])) {
                 return $regle;
             }
             $parent = $this->parentDuDossier($courant);
