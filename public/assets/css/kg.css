@@ -2224,7 +2224,56 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 [data-testid="ecran-documents"] [data-fil] .actuel { display: none; }
 [data-testid="ecran-documents"] h1 { overflow-wrap: anywhere; }
 @media (min-width: 901px) {
-  .kg-documents-cote { max-height: calc(100dvh - 48px); overflow-y: auto; }
+  /* Écran Documents sur ordinateur : hauteur pleine (100dvh). L'en-tête, le titre, la barre de
+     commandes et la ligne des colonnes restent fixes ; l'arbre, la liste et le volet de détails
+     défilent chacun dans leur propre zone, sans faire défiler la page. */
+  [data-testid="ecran-documents"] {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  [data-testid="ecran-documents"] > .kg-documents-corps {
+    min-height: 0;
+    overflow: hidden;
+  }
+  [data-testid="ecran-documents"] .kg-documents-cote {
+    max-height: none;
+    min-height: 0;
+    overflow: hidden;
+  }
+  [data-testid="ecran-documents"] .kg-documents-cote .rail-biblio,
+  [data-testid="ecran-documents"] .kg-documents-cote [data-testid="explorateur-arbre"] {
+    min-height: 0;
+  }
+  [data-testid="ecran-documents"] main {
+    min-height: 0;
+    overflow: hidden;
+  }
+  [data-testid="ecran-documents"] main > div:first-child,
+  [data-testid="ecran-documents"] main > [data-testid="acces-reserve-dossier"],
+  [data-testid="ecran-documents"] [data-barre-documents],
+  [data-testid="ecran-documents"] #actions-mobile,
+  [data-testid="ecran-documents"] [data-testid="commandes-lot"],
+  [data-testid="ecran-documents"] [data-testid="masse-bilan"] {
+    flex: none;
+  }
+  [data-testid="ecran-documents"] main > .kg-flex-1.kg-overflow-auto,
+  [data-testid="ecran-documents"] .kg-tiles-grid {
+    min-height: 0;
+  }
+  [data-testid="ecran-documents"] aside[aria-label="Détails"] {
+    min-height: 0;
+    overflow: hidden;
+  }
+  [data-testid="ecran-documents"] aside[aria-label="Détails"] > :not([data-details-panneau]):not([data-testid="apercu-meta"]) {
+    flex: none;
+  }
+  [data-testid="ecran-documents"] [data-details-panneau] {
+    min-height: 0;
+  }
+  [data-testid="ecran-documents"] [data-details-panneau] > * {
+    flex-shrink: 0;
+  }
 }
 [data-barre-documents] [data-testid="ouvrir-par-defaut"] {
   border: var(--kg-trait) solid var(--kg-border); gap: var(--kg-esp-2);
