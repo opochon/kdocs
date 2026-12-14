@@ -123,7 +123,11 @@ final class BibliothequeBorneeTest extends TestCase
      */
     private function main(): array
     {
-        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents')
+        // Cas le plus lourd : la racine en vue « toute la sous-arborescence ». Sans demande, la racine ne
+        // montre plus que son propre contenu (vue directe, comme l'Explorateur) et ce fonds de 10 000 pièces,
+        // rangé en sous-dossiers, n'y apparaîtrait pas : la borne ne prouverait plus rien.
+        $requete = (new ServerRequestFactory())->createServerRequest('GET', '/documents?recursif=1')
+            ->withQueryParams(['recursif' => '1'])
             ->withAttribute('ged.session', [
                 'utilisateur' => 'testeur@gedv2.test',
                 'compte' => null,
