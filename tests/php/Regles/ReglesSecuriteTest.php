@@ -10,6 +10,7 @@ use Ged\Annuaire\SynchronisationGroupes;
 use Ged\Explorateur\Arbre;
 use Ged\Kernel;
 use Ged\Permissions\Regles;
+use Ged\Securite\Authentification;
 use Ged\Securite\Droits;
 use Ged\Securite\DroitsDossiers;
 use Ged\Securite\RbacSchema;
@@ -157,6 +158,86 @@ final class ReglesSecuriteTest extends TestCase
         self::assertFalse($this->acl->autorise($id, $adSeul, 'lire'));
         self::assertFalse($this->acl->lisibles($id)[$this->code] ?? false);
         self::assertTrue($this->acl->autorise($id, $ged, 'lire'));
+    }
+
+    public function testR7_LAnnuaireInjoignableNAEmpechePasUnUtilisateurConnuDeTravailler(): void
+    {
+        RbacSchema::installer(BaseYii::connexion($this->config));
+        $sam = $this->code;
+        $config = new Configuration($this->config);
+        $config->enregistrer([
+            'actif' => true, 'serveur' => 'ldaps://dc.gedtest.lan:636', 'base_dn' => 'DC=GEDTEST,DC=LAN',
+            'compte_service' => 'svc-ged@GEDTEST.LAN', 'secret' => 'Svc-Ged-2026!',
+            'verifier_certificat' => false,
+            'correspondances' => [['ad' => 'GG-GED-Direction', 'ged' => $this->code]],
+        ]);
+        $dn = 'CN=' . $sam . ',CN=Users,DC=GEDTEST,DC=LAN';
+        $client = new ClientLdapFactice([
+            $sam => ['mdp' => 'Alice-2026!', 'dn' => $dn, 'sam' => $sam, 'uac' => 512, 'groupes' => []],
+        ], [$dn => ['GG-GED-Direction']]);
+        $this->acl->creerGroupe($this->code, 'manager');
+        $authentification = new Authentification(
+            $this->config,
+            $this->pdo,
+            new Droits($this->config, $this->pdo),
+            new Annuaire($config, $client),
+        );
+
+        $identifiant = $sam . '@GEDTEST.LAN';
+        $enLigne = $authentification->verifier($identifiant, 'Alice-2026!');
+        try {
+            self::assertNotNull($enLigne);
+            self::assertContains('sources:consulter', $this->acl->permissionsPourCompte((int) $enLigne['id']));
+
+            // Panne de l'AD : l'utilisateur déjà connu entre par le vérificateur de secours et garde
+            // ses droits (rôle du groupe AD et accès aux sources).
+            $client->injoignable = true;
+            $secours = $authentification->verifier($identifiant, 'Alice-2026!');
+
+            self::assertNotNull($secours, 'l’AD injoignable n’empêche pas un utilisateur connu de travailler');
+            self::assertTrue($authentification->enModeSecours());
+            self::assertSame((int) $enLigne['id'], (int) $secours['id']);
+            self::assertContains('sources:consulter', $this->acl->permissionsPourCompte((int) $secours['id']));
+            self::assertContains('documents:traiter', $this->acl->permissionsPourCompte((int) $secours['id']));
+        } finally {
+            if ($enLigne !== null) {
+                $id = (int) $enLigne['id'];
+                $this->pdo->prepare('DELETE FROM securite_groupes_comptes WHERE compte_id = ?')->execute([$id]);
+                $this->pdo->prepare('DELETE FROM yii_rbac_assignment WHERE user_id = ?')->execute([(string) $id]);
+                $this->pdo->prepare('DELETE FROM comptes WHERE id = ?')->execute([$id]);
+            }
+        }
+    }
+
+    public function testR7_UnEnTeteRemoteUserForgeNAuthentifiePersonne(): void
+    {
+        $forgees = [
+            ['REMOTE_USER' => 'alice@GEDTEST.LAN'],
+            ['REMOTE_USER' => 'alice@GEDTEST.LAN', 'X-Remote-User' => 'alice@GEDTEST.LAN', 'GED_SSO_MODULE' => 'auth_gssapi'],
+        ];
+        foreach ($forgees as $enTetes) {
+            $requete = (new ServerRequestFactory())->createServerRequest('GET', '/connexion/sso')
+                ->withHeader('X-GED-Teste-Garde', '1');
+            foreach ($enTetes as $nom => $valeur) {
+                $requete = $requete->withHeader($nom, $valeur);
+            }
+            $reponse = $this->app->handle($requete);
+            self::assertSame(204, $reponse->getStatusCode());
+            self::assertStringNotContainsString('gedv2_session=', $reponse->getHeaderLine('Set-Cookie'));
+            self::assertStringNotContainsString('Set-Cookie', $reponse->getHeaderLine('Set-Cookie'));
+
+            // Aucune session n'a été ouverte : la page protégée renvoie vers la connexion.
+            $protegee = $this->app->handle(
+                (new ServerRequestFactory())->createServerRequest('GET', '/a-traiter')
+                    ->withHeader('X-GED-Teste-Garde', '1')
+                    ->withHeader('REMOTE_USER', 'alice@GEDTEST.LAN')
+                    ->withHeader('GED_SSO_MODULE', 'auth_gssapi'),
+            );
+            self::assertSame(303, $protegee->getStatusCode());
+            self::assertStringStartsWith('/connexion?', $protegee->getHeaderLine('Location'));
+        }
+        $audit = (string) @file_get_contents($this->racine . '/audit.ndjson');
+        self::assertStringContainsString('sans le module GSSAPI', $audit);
     }
 
     /** @param array<string,string> $corps */

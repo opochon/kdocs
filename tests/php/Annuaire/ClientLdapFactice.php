@@ -55,6 +55,16 @@ final class ClientLdapFactice implements ClientLdap
         $this->groupes = $groupes;
     }
 
+    /** Change le drapeau userAccountControl (512 actif, 514 = ACCOUNTDISABLE). */
+    public function setUac(string $sam, int $uac): void
+    {
+        foreach ($this->utilisateurs as $cle => $utilisateur) {
+            if (strcasecmp($utilisateur['sam'], $sam) === 0) {
+                $this->utilisateurs[$cle]['uac'] = $uac;
+            }
+        }
+    }
+
     public function connecter(string $uri, bool $verifierCertificat): bool
     {
         $this->tentatives[] = ['uri' => $uri, 'verifier' => $verifierCertificat];

@@ -17,7 +17,10 @@ et la base MariaDB n'est qu'un index reconstructible.
   PyMuPDF ; MariaDB 10.11 et Apache 2.4 viennent des dépôts Ubuntu ;
 - un nom DNS ou une entrée `/etc/hosts` pour le domaine choisi (défaut : `kged.localhost`) ;
 - pour le SMB : un partage `//serveur/partage` joignable et un compte de service ;
-- pour l'annuaire : un serveur LDAP/AD joignable et un compte de service (facultatif).
+- pour l'annuaire : un serveur LDAP/AD joignable et un compte de service (facultatif) ;
+- pour le SSO Windows (Kerberos/SPNEGO) : le domaine Active Directory (realm), le nom DNS de la GED
+  (`--domaine`, qui forme le SPN `HTTP/<domaine>`) et un keytab du compte de service à déposer en
+  `/etc/kged/kged.keytab` (**0600**, propriétaire `www-data`).
 
 ## 2. Commande et paramètres
 
@@ -111,8 +114,8 @@ les valeurs à enregistrer.
    (`pdo_mysql`, `mbstring`, `xml`, `gd`, `intl`, `zip`, `curl`, `ldap`, `sodium`, `opcache`, `fileinfo`),
    MariaDB 10.11, `poppler-utils`, `tesseract-ocr` + `fra`/`deu`, LibreOffice sans interface
    (`libreoffice-core-nogui`, `writer-nogui`, `calc-nogui`, `impress-nogui`) pour l'aperçu Office,
-   `cifs-utils`, `wireguard-tools`, `cron`, Python 3 et les outils de construction.
-   PHP 8.4 est installé depuis `ppa:ondrej/php` (absent des dépôts Ubuntu 24.04).
+   `cifs-utils`, `wireguard-tools`, `cron`, `libapache2-mod-auth-gssapi`, Python 3 et les outils de
+   construction. PHP 8.4 est installé depuis `ppa:ondrej/php` (absent des dépôts Ubuntu 24.04).
 2. **Moteur PDF** : environnement Python `/opt/kged/venv` avec PyMuPDF, référencé par `CMD4_PYTHON`.
 3. **Composer** : `/opt/kged/composer.phar` (installateur officiel vérifié SHA-384), puis
    `composer install --no-dev --optimize-autoloader` dans le dossier de version.
@@ -168,6 +171,10 @@ les valeurs à enregistrer.
     `/etc/kged/instance.env` 0600, ou fichier local 0600 hors public) et n'est jamais réaffiché ni
     journalisé. Une correspondance peut viser un groupe ou un rôle GED. Sans paramètres AD, aucun
     annuaire n'est activé ; l'écran web effectue la détection au premier accès.
+    Avec `--ad`, l'installateur prépare aussi le **SSO Windows** (voir section 3 bis) : paquet
+    `libapache2-mod-auth-gssapi`, module Apache `auth_gssapi`, `krb5.conf` détecté depuis le domaine
+    (`--ad-base-dn` ou `krb5.conf`/`smb.conf` existant), Location Apache `/connexion/sso`, et
+    vérification du mode **0600** du keytab `/etc/kged/kged.keytab`.
 13. **Compte administrateur initial** : créé par `tools/installer.php` sur base neuve. Le mot de passe
     est aléatoire (20 caractères hexadécimaux) s'il n'est pas fourni ; il est affiché **une seule fois**
     sur la console et n'est jamais écrit dans le journal. Si une exécution précédente a posé le schéma
@@ -182,7 +189,63 @@ les valeurs à enregistrer.
       par `tools/installer/controler.php sauvegarde <archive>` ;
     - planification de sauvegarde posée, binaires `mariadb-dump`/`mariadb` présents, lignes cron
       veille/sauvegarde/ingestion présentes ;
-    - récapitulatif final (URL, compte admin, chemins, base, TLS, annuaire, SMB).
+    - avec `--ad` : module Apache `auth_gssapi` chargé, `krb5.conf` avec `default_realm`, keytab
+      `/etc/kged/kged.keytab` en `0600` s'il est présent (sinon la commande à suivre est rappelée) ;
+    - récapitulatif final (URL, compte admin, chemins, base, TLS, annuaire, SSO, SMB).
+
+## 3 bis. Active Directory : SSO Windows (Kerberos/SPNEGO) et repli hors ligne
+
+Avec `--ad`, les utilisateurs AD se connectent avec leur compte Windows :
+
+- **Bind LDAP** : la GED cherche l'utilisateur avec le compte de service (LDAPS ou StartTLS), puis
+  fait le bind de l'utilisateur ; un compte désactivé (`userAccountControl` bit 2) est refusé même
+  avec le bon mot de passe. Les groupes AD (imbriqués compris, règle `LDAP_MATCHING_RULE_IN_CHAIN`)
+  donnent les rôles et les accès aux dossiers/sources par la table de correspondance de l'écran
+  Administration › Personnes et groupes › Annuaire.
+- **SSO depuis la session Windows** : Apache `mod_auth_gssapi` protège la seule Location
+  `/connexion/sso` (paquet `libapache2-mod-auth-gssapi`).
+  - keytab du compte de service : `/etc/kged/kged.keytab`, mode **0600**, propriétaire `www-data` ;
+  - SPN attendu : `HTTP/<domaine>` où `<domaine>` est le nom DNS de la GED (`--domaine`, ex.
+    `ged.exemple.lan`), et non le nom du contrôleur de domaine ;
+  - `krb5.conf` : realm détecté depuis `--ad-base-dn` (ou `default_realm` déjà présent, ou
+    `realm` de `smb.conf`) ; KDC renseigné depuis l'hôte de `--ad-serveur` ;
+  - `GssapiBasicAuth Off` et `GssapiNegotiateOnce On` : aucun dialogue mot de passe navigateur. Si le
+    navigateur n'offre pas de ticket, la sonde `/connexion/sso` reçoit un 401 qu'elle ignore : la page
+    reste sur le formulaire de connexion, sans erreur ;
+  - la GED ne fait confiance à `REMOTE_USER` que si Apache a posé en plus la variable serveur
+    `GED_SSO_MODULE=auth_gssapi` dans cette Location ; un en-tête HTTP `REMOTE_USER` (qui devient
+    `HTTP_REMOTE_USER`) est ignoré et journalisé comme refus.
+- **Deux commandes à passer côté AD (Windows), une seule fois**, sur le contrôleur de domaine, avec
+  un compte disposant des droits de modification du compte de service (ex. `svc-ged` dans le domaine
+  `EXEMPLE.LAN`, pour une GED publiée sous `https://ged.exemple.lan`) :
+
+  ```bat
+  setspn -A HTTP/ged.exemple.lan svc-ged
+  ktpass -princ HTTP/ged.exemple.lan@EXEMPLE.LAN -mapuser EXEMPLE\svc-ged -crypto AES256-SHA1 -ptype KRB5_NT_PRINCIPAL -pass * -out kged.keytab
+  ```
+
+  `-pass *` demande le mot de passe du compte de service (il devient celui du compte : gardez-le
+  identique au secret `--ad-secret`/`KGED_AD_SECRET`, ou mettez-le à jour dans l'écran Annuaire).
+  Copier ensuite `kged.keytab` sur la VM GED dans `/etc/kged/kged.keytab`, puis :
+
+  ```bash
+  sudo chown www-data:www-data /etc/kged/kged.keytab
+  sudo chmod 0600 /etc/kged/kged.keytab
+  ```
+
+  Le SPN doit correspondre EXACTEMENT au nom utilisé dans l'URL du navigateur (pas d'alias/CNAME
+  non déclaré). Vérification utile sur un poste Windows joint au domaine : `klist` puis
+  `kvno HTTP/ged.exemple.lan`.
+- **Repli si l'AD est injoignable** : chaque connexion AD par mot de passe réussie met à jour un
+  vérificateur local **argon2id** (`comptes.repli_empreinte`, instant `repli_maj_le`, derniers groupes
+  AD dans `repli_groupes`). Si l'annuaire ne répond plus, ces utilisateurs déjà connus peuvent encore
+  se connecter pendant la durée réglée dans l'écran Annuaire (« Repli hors ligne — validité du
+  vérificateur local », **14 jours par défaut**, 90 jours maximum) ; leurs derniers groupes connus
+  restent actifs et l'écran de connexion affiche « Annuaire indisponible, connexion en mode secours ».
+  Les comptes locaux GED (administrateur de secours, comptes hors AD) restent utilisables en
+  parallèle. Dès que l'AD répond, un compte désactivé dans l'AD est refusé : aucun repli n'est
+  appliqué quand l'annuaire a répondu. Toute connexion en mode secours est journalisée
+  (`connexion_secours`) et aucun mot de passe n'est jamais journalisé.
 
 ## 4. Mise à jour et retour arrière
 

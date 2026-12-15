@@ -82,6 +82,22 @@ final class AnnuaireEcranTest extends TestCase
         self::assertStringContainsString('GG-GED-Comptabilite', $html);
     }
 
+    public function testLaValiditeDuRepliHorsLigneVautQuatorzeJoursParDefautEtSeRegleALEcran(): void
+    {
+        $configuration = new Configuration(new Config(dirname(__DIR__, 3)));
+        self::assertSame(14, $configuration->lire()['repli_jours']);
+
+        [, $html] = $this->get('/administration/annuaire');
+        self::assertStringContainsString('data-testid="annuaire-repli-jours"', $html);
+        self::assertStringContainsString('value="14"', $html);
+
+        $reponse = $this->post('/administration/annuaire', [
+            'action' => 'enregistrer', 'repli_jours' => '7',
+        ]);
+        self::assertSame(303, $reponse->getStatusCode(), (string) $reponse->getBody());
+        self::assertSame(7, $configuration->lire()['repli_jours']);
+    }
+
     public function testLAssistantDInstallationRefuseUneSecondeInstallationParLeWeb(): void
     {
         $config = new Config(dirname(__DIR__, 3));

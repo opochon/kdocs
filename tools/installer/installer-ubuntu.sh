@@ -18,7 +18,8 @@
 #   5. vhost HTTPS (certificat fourni ou autorité locale générée) avec redirection http → https ;
 #   6. sauvegarde nocturne vérifiée posée par `tools/sauvegarde.php --poser` (cron de www-data) ;
 #   7. partage SMB facultatif monté dans un dossier surveillé via /etc/fstab, identifiants en 0600 ;
-#   8. annuaire Active Directory / LDAP facultatif via le connecteur existant `src/Annuaire` ;
+#   8. annuaire Active Directory / LDAP facultatif via le connecteur existant `src/Annuaire`, avec
+#      SSO Kerberos/SPNEGO (libapache2-mod-auth-gssapi, krb5.conf, keytab 0600, SPN HTTP/<domaine>) ;
 #   9. compte administrateur initial (mot de passe aléatoire affiché une fois, jamais journalisé) ;
 #  10. contrôle complet : /sante 200, redirection http → https, écriture/lecture d'une pièce de test
 #      puis mise à la corbeille, sauvegarde réelle relue par son manifeste, récapitulatif.
@@ -34,6 +35,7 @@ OPT=/opt/kged
 COURANT="$OPT/courant"
 ETC=/etc/kged
 ENVFILE="$ETC/instance.env"
+SSO_KEYTAB="$ETC/kged.keytab"
 DATA=/srv/kged
 FONDS="$DATA/fonds"
 SAUVEGARDES="$DATA/sauvegardes"
@@ -149,6 +151,16 @@ IA locale compatible OpenAI (facultatif, niveau 1) :
   --ocr-vision-delai=<secondes>      délai d'un appel de vision (défaut : 120)
   Sans --ia-url/--ia-modele, aucun moteur de classement n'est configuré : les règles seules
   continuent de proposer les pièces, sans appel réseau.
+
+Authentification Windows (SSO Kerberos/SPNEGO, avec --ad) :
+  L'installateur pose libapache2-mod-auth-gssapi, détecte le domaine (krb5.conf) et prépare la
+  Location Apache /connexion/sso protégée par GSSAPI. Le keytab du compte de service est attendu
+  dans /etc/kged/kged.keytab (mode 0600, propriétaire www-data), avec le SPN HTTP/<domaine>.
+  Deux commandes côté AD (Windows), une seule fois :
+    setspn -A HTTP/<domaine> <compte-service>
+    ktpass -princ HTTP/<domaine>@<REALM> -mapuser <DOMAINE>\<compte-service> -crypto AES256-SHA1 -ptype KRB5_NT_PRINCIPAL -pass * -out kged.keytab
+  puis copier kged.keytab sur le serveur dans /etc/kged/kged.keytab (chmod 600). Si le navigateur
+  n'offre aucun ticket, l'écran de connexion garde le formulaire, sans erreur.
 
   --help                            affiche cette aide
 
@@ -684,7 +696,7 @@ journal "Fonds : $FONDS — sauvegardes : $SAUVEGARDES"
 # ------------------------------------------------------------------ 1. paquets
 installer_paquets() {
     local paquets=(
-        apache2 mariadb-server mariadb-client poppler-utils
+        apache2 libapache2-mod-auth-gssapi mariadb-server mariadb-client poppler-utils
         tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu
         libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
         cifs-utils wireguard-tools openssl curl ca-certificates gnupg software-properties-common
@@ -1150,10 +1162,127 @@ EOF
     journal "Pool PHP-FPM posé : $POOL_FPM."
 }
 
+# Détecte le domaine Kerberos : krb5.conf existant, base DN de l'AD, smb.conf, ou domaine fourni.
+detecter_realm_ad() {
+    local realm=""
+    if [ "$AD" -eq 1 ] && [ -n "$AD_BASE_DN" ]; then
+        realm=$(printf '%s' "$AD_BASE_DN" | tr ',' '\n' \
+            | sed -n 's/^[[:space:]]*[Dd][Cc][[:space:]]*=[[:space:]]*//p' \
+            | paste -sd. - | tr '[:lower:]' '[:upper:]')
+    fi
+    if [ -z "$realm" ] && [ -f /etc/krb5.conf ]; then
+        realm=$(sed -n 's/^[[:space:]]*default_realm[[:space:]]*=[[:space:]]*//Ip' /etc/krb5.conf | head -n 1 | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+    fi
+    if [ -z "$realm" ] && [ -f /etc/samba/smb.conf ]; then
+        realm=$(sed -n 's/^[[:space:]]*realm[[:space:]]*=[[:space:]]*//Ip' /etc/samba/smb.conf | head -n 1 | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+    fi
+    printf '%s' "$realm"
+}
+
+# Prépare le SSO Kerberos/SPNEGO : krb5.conf détecté depuis le domaine, keytab 0600, commandes AD.
+preparer_sso() {
+    local realm kdc domaine_bas compte_court domaine_court
+    realm=$(detecter_realm_ad)
+    if [ "$AD" -eq 1 ] && [ -z "$realm" ]; then
+        echec "SSO : impossible de détecter le domaine Kerberos (renseignez --ad-base-dn=DC=…)"
+    fi
+    kdc=""
+    if [ -n "$AD_SERVEUR" ]; then
+        kdc=$(printf '%s' "$AD_SERVEUR" | sed -E 's#^ldaps?://##; s#/.*$##; s#:[0-9]+$##')
+    fi
+    if [ -n "$realm" ]; then
+        domaine_bas=$(printf '%s' "$realm" | tr '[:upper:]' '[:lower:]')
+        if [ -f /etc/krb5.conf ] && grep -qE '^[[:space:]]*default_realm[[:space:]]*=' /etc/krb5.conf; then
+            journal "SSO : /etc/krb5.conf existant conservé (realm $(sed -n 's/^[[:space:]]*default_realm[[:space:]]*=[[:space:]]*//Ip' /etc/krb5.conf | head -n 1))."
+        elif [ -n "$kdc" ]; then
+            installer_fichier /etc/krb5.conf 0644 root:root <<EOF
+# K-GED — configuration Kerberos générée depuis le domaine $realm (tools/installer/installer-ubuntu.sh)
+[libdefaults]
+    default_realm = $realm
+    dns_lookup_kdc = true
+    dns_lookup_realm = false
+    rdns = false
+    ticket_lifetime = 24h
+    forwardable = true
+
+[realms]
+    $realm = {
+        kdc = $kdc
+        admin_server = $kdc
+    }
+
+[domain_realm]
+    .$domaine_bas = $realm
+    $domaine_bas = $realm
+EOF
+            journal "SSO : /etc/krb5.conf généré pour le domaine $realm (KDC $kdc)."
+        else
+            installer_fichier /etc/krb5.conf 0644 root:root <<EOF
+# K-GED — configuration Kerberos générée depuis le domaine $realm (tools/installer/installer-ubuntu.sh)
+[libdefaults]
+    default_realm = $realm
+    dns_lookup_kdc = true
+    dns_lookup_realm = false
+    rdns = false
+    ticket_lifetime = 24h
+    forwardable = true
+
+[domain_realm]
+    .$domaine_bas = $realm
+    $domaine_bas = $realm
+EOF
+            journal "SSO : /etc/krb5.conf généré pour le domaine $realm (KDC découverts par DNS)."
+        fi
+    else
+        journal "SSO : aucun domaine Kerberos détecté (annuaire non activé)."
+    fi
+
+    if [ -f "$SSO_KEYTAB" ]; then
+        chown "$WSUSER:$WSGROUP" "$SSO_KEYTAB"
+        chmod 0600 "$SSO_KEYTAB"
+        journal "SSO : keytab présent dans $SSO_KEYTAB (mode 0600, $WSUSER:$WSGROUP)."
+    else
+        journal "SSO : keytab attendu dans $SSO_KEYTAB (mode 0600, $WSUSER:$WSGROUP) — à déposer après ktpass."
+    fi
+    if [ "$AD" -eq 1 ]; then
+        compte_court="${AD_COMPTE%%@*}"
+        [ -n "$compte_court" ] || compte_court="svc-ged"
+        domaine_court="${realm%%.*}"
+        journal "SSO : deux commandes à passer côté AD (Windows), une seule fois :"
+        journal "  setspn -A HTTP/$DOMAINE $compte_court"
+        journal "  ktpass -princ HTTP/$DOMAINE@$realm -mapuser $domaine_court\\$compte_court -crypto AES256-SHA1 -ptype KRB5_NT_PRINCIPAL -pass * -out kged.keytab"
+        journal "  puis copier kged.keytab dans $SSO_KEYTAB (chmod 600, chown $WSUSER:$WSGROUP)."
+    fi
+}
+
 configurer_apache() {
     mkdir -p /etc/apache2/sites-available /etc/apache2/sites-enabled
-    a2enmod -q ssl rewrite headers proxy_fcgi setenvif >/dev/null 2>&1 \
-        || echec "activation des modules Apache requis (ssl, rewrite, headers, proxy_fcgi, setenvif) impossible"
+    local modules=(ssl rewrite headers proxy_fcgi setenvif env)
+    if [ "$AD" -eq 1 ]; then
+        modules+=(auth_gssapi)
+    fi
+    a2enmod -q "${modules[@]}" >/dev/null 2>&1 \
+        || echec "activation des modules Apache requis (${modules[*]}) impossible"
+    local sso_bloc=""
+    if [ "$AD" -eq 1 ]; then
+        sso_bloc=$(cat <<SSO
+    # SSO Windows : Kerberos/SPNEGO via mod_auth_gssapi. Seule cette Location protégée peut poser
+    # REMOTE_USER ; la GED exige en plus le marqueur GED_SSO_MODULE écrit ici par Apache.
+    <Location "/connexion/sso">
+        AuthType GSSAPI
+        AuthName "K-GED"
+        GssapiCredStore keytab:$SSO_KEYTAB
+        GssapiBasicAuth Off
+        GssapiNegotiateOnce On
+        GssapiLocalName On
+        Require valid-user
+        SetEnv GED_SSO_MODULE auth_gssapi
+        RequestHeader unset REMOTE_USER
+        RequestHeader unset X-Remote-User
+    </Location>
+SSO
+)
+    fi
     installer_fichier "$APACHE_CONF" 0644 root:root <<EOF
 # K-GED — vhost de production, généré par tools/installer/installer-ubuntu.sh
 <VirtualHost *:80>
@@ -1169,6 +1298,11 @@ configurer_apache() {
     SSLEngine on
     SSLCertificateFile $TLS_DIR/serveur.crt
     SSLCertificateKeyFile $TLS_DIR/serveur.key
+    # Jamais d'identité SSO venue d'un en-tête HTTP : seul mod_auth_gssapi pose REMOTE_USER.
+    RequestHeader unset REMOTE_USER
+    RequestHeader unset X-Remote-User
+    RequestHeader unset GED-SSO-MODULE
+$sso_bloc
     <Directory $COURANT/public>
         Options -Indexes +FollowSymLinks
         AllowOverride All
@@ -1492,6 +1626,21 @@ controle_final() {
 
     if [ "$AD" -eq 1 ]; then
         journal "Contrôle annuaire : actif sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}."
+        apache2ctl -M 2>/dev/null | grep -q 'auth_gssapi_module' \
+            || echec "contrôle SSO : le module Apache auth_gssapi n'est pas chargé"
+        if [ -f /etc/krb5.conf ] && grep -qE '^[[:space:]]*default_realm[[:space:]]*=' /etc/krb5.conf; then
+            journal "Contrôle SSO : /etc/krb5.conf présent (realm $(sed -n 's/^[[:space:]]*default_realm[[:space:]]*=[[:space:]]*//Ip' /etc/krb5.conf | head -n 1))."
+        else
+            journal "Contrôle SSO : /etc/krb5.conf sans default_realm — vérifiez le domaine Kerberos."
+        fi
+        if [ -f "$SSO_KEYTAB" ]; then
+            local mode_keytab
+            mode_keytab=$(stat -c '%a' "$SSO_KEYTAB")
+            [ "$mode_keytab" = "600" ] || echec "contrôle SSO : $SSO_KEYTAB est en mode $mode_keytab au lieu de 600"
+            journal "Contrôle SSO : keytab $SSO_KEYTAB présent en 0600 (SPN HTTP/$DOMAINE)."
+        else
+            journal "Contrôle SSO : keytab $SSO_KEYTAB absent — déposez celui produit par ktpass (chmod 600) pour activer le SSO."
+        fi
     else
         journal "Contrôle annuaire : non activé (aucun annuaire, droits gérés dans la GED)."
     fi
@@ -1553,6 +1702,7 @@ recapitulatif() {
     fi
     if [ "$AD" -eq 1 ]; then
         journal "Annuaire             : Active Directory activé sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}"
+        journal "SSO Windows          : Kerberos/SPNEGO mod_auth_gssapi, SPN HTTP/$DOMAINE, keytab $SSO_KEYTAB (0600)"
     else
         journal "Annuaire             : non activé"
     fi
@@ -1584,6 +1734,7 @@ ecrire_env
 creer_base
 preparer_certificats
 configurer_php_fpm
+preparer_sso
 configurer_apache
 demarrer_cron
 if [ -n "$SMB_PARTAGE" ]; then
