@@ -39,6 +39,7 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--motdepasse=<secret>` | aléatoire, affiché une fois | Mot de passe initial (ou variable `KGED_ADMIN_PASSWORD`). |
 | `--certificat=<fichier.pem>` | autorité locale générée | Certificat TLS fourni (chaîne PEM, peut contenir la clé). |
 | `--cle=<fichier.key>` | — | Clé privée TLS si elle n'est pas dans le fichier du certificat. |
+| `--http-clair` | désactivé | Sert aussi l'application en HTTP sur le port 80, sans redirection (accès de test sur réseau local de confiance ; HTTPS reste servi). Par défaut, le port 80 redirige en 301 vers HTTPS. |
 | `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé ou de réception. |
 | `--smb-compte=<compte>` | — | Compte de service SMB (partage d'ingestion et dossiers sources ; ou variable `KGED_SMB_COMPTE`). |
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
@@ -135,7 +136,9 @@ les valeurs à enregistrer.
 7. **HTTPS** : vhost Apache `kged` (port 443, PHP-FPM pool `kged`) et redirection 301 http → https.
    Si `--certificat` est fourni, il est installé sous `/etc/ssl/kged/serveur.crt` (clé en `0600`).
    Sinon une **autorité locale** est générée sous `/etc/ssl/kged/autorite-locale.crt` (à installer sur
-   les postes pour supprimer l'avertissement de navigateur).
+   les postes pour supprimer l'avertissement de navigateur). Avec `--http-clair`, le port 80 sert
+   directement l'application (sans redirection) en plus du HTTPS, pour un accès de test sur réseau
+   local de confiance.
 8. **Données** : `/srv/kged/fonds` (fonds documentaire), `/srv/kged/sauvegardes` (archives), plus
    `/srv/kged/{securite,instantanes,depot-separe,export-depot-fileserver,secours,travail,cache,mails}`.
    Tous appartiennent à `www-data` (mode `0750`).
@@ -189,7 +192,8 @@ les valeurs à enregistrer.
     sans créer le compte, la relance le crée via `tools/installer/creer-admin.php` sans écraser de compte.
 14. **Contrôle final** :
     - `GET https://<domaine>/sante` → HTTP 200, JSON `app=gedv2`, aucun niveau `indisponible` ;
-    - redirection `http://` → `https://` en 301/302/308 ;
+    - redirection `http://` → `https://` en 301/302/308 (ou `GET http://<domaine>/sante` → HTTP 200
+      avec `--http-clair`) ;
     - `/etc/kged/instance.env` en `0600` et absence de `.env` dans `public/` ;
     - dépôt d'une pièce de test dans le fonds, relecture depuis le disque, puis mise à la **corbeille**
       (aucune suppression : la pièce reste sous `.corbeille/`) via `tools/installer/controler.php piece` ;

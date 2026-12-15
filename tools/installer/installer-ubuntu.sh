@@ -64,6 +64,7 @@ SMB_COMPTE="${KGED_SMB_COMPTE:-}"
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
 SMB_RECEPTION=0
+HTTP_CLAIR=0
 declare -a SOURCES_CIFS=()
 AD=0
 AD_DOMAINE=""
@@ -122,6 +123,9 @@ Options principales :
   --certificat=<fichier.pem> certificat TLS fourni (chaîne PEM ; peut contenir la clé privée)
   --cle=<fichier.key>        clé privée TLS (nécessaire si le certificat ne la contient pas)
                              Sans certificat fourni : autorité locale générée sous /etc/ssl/kged.
+  --http-clair               sert aussi l'application en HTTP sur le port 80, sans redirection
+                             (accès de test sur réseau local de confiance ; HTTPS reste servi).
+                             Par défaut, le port 80 redirige en 301 vers HTTPS.
 
 Partage SMB (facultatif, dossier d'ingestion surveillé ou de réception) :
   --smb-partage=//serveur/partage   partage à monter
@@ -536,6 +540,7 @@ while [ $# -gt 0 ]; do
         --smb-secret) SMB_SECRET="$val" ;;
         --smb-point) SMB_POINT="$val" ;;
         --smb-reception) SMB_RECEPTION=1 ;;
+        --http-clair) HTTP_CLAIR=1 ;;
         --ad) AD=1 ;;
         --ad-domaine) AD_DOMAINE="$val"; AD=1 ;;
         --ad-serveur) AD_SERVEUR="$val"; AD=1 ;;
@@ -1323,13 +1328,45 @@ configurer_apache() {
 SSO
 )
     fi
-    installer_fichier "$APACHE_CONF" 0644 root:root <<EOF
-# K-GED — vhost de production, généré par tools/installer/installer-ubuntu.sh
+    local hote_http
+    if [ "$HTTP_CLAIR" -eq 1 ]; then
+        hote_http=$(cat <<HTTP80
+<VirtualHost *:80>
+    ServerName $DOMAINE
+    DocumentRoot $COURANT/public
+    DirectoryIndex index.php
+    # HTTP clair demandé par --http-clair : service direct, sans redirection vers HTTPS.
+    RequestHeader unset REMOTE_USER
+    RequestHeader unset X-Remote-User
+    RequestHeader unset GED-SSO-MODULE
+$sso_bloc
+    <Directory $COURANT/public>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+        FallbackResource /index.php
+    </Directory>
+    <FilesMatch "\\.php$">
+        SetHandler "proxy:unix:/run/php/php8.4-fpm-kged.sock|fcgi://localhost"
+    </FilesMatch>
+    ErrorLog \${APACHE_LOG_DIR}/kged-error.log
+    CustomLog \${APACHE_LOG_DIR}/kged-access.log combined
+</VirtualHost>
+HTTP80
+)
+    else
+        hote_http=$(cat <<HTTP80
 <VirtualHost *:80>
     ServerName $DOMAINE
     RewriteEngine On
     RewriteRule ^ https://$DOMAINE%{REQUEST_URI} [R=301,L,QSA]
 </VirtualHost>
+HTTP80
+)
+    fi
+    installer_fichier "$APACHE_CONF" 0644 root:root <<EOF
+# K-GED — vhost de production, généré par tools/installer/installer-ubuntu.sh
+$hote_http
 
 <VirtualHost *:443>
     ServerName $DOMAINE
@@ -1360,7 +1397,11 @@ EOF
     if [ -L /etc/apache2/sites-enabled/000-default.conf ]; then
         a2dissite -q 000-default >/dev/null 2>&1 || true
     fi
-    journal "Vhost HTTPS posé : $APACHE_CONF (redirection http → https)."
+    if [ "$HTTP_CLAIR" -eq 1 ]; then
+        journal "Vhost HTTPS posé : $APACHE_CONF (HTTP clair sur le port 80, sans redirection)."
+    else
+        journal "Vhost HTTPS posé : $APACHE_CONF (redirection http → https)."
+    fi
 }
 
 # ------------------------------------------------------------------ 10. partages SMB et dossiers sources
@@ -1575,13 +1616,23 @@ controle_final() {
     fi
     journal "Contrôle /sante : 200 (application gedv2, niveaux valides)."
 
-    local redirection
-    redirection=$(curl -sS --max-time 10 --resolve "$DOMAINE:80:127.0.0.1" \
-        -o /dev/null -w '%{http_code} %{redirect_url}' "http://$DOMAINE/sante" 2>/dev/null || printf '000 ')
-    if ! printf '%s' "$redirection" | grep -Eq '^30[128] https://'"${DOMAINE//./\\.}"'/'; then
-        echec "contrôle final : la redirection http → https ne répond pas comme attendu ($redirection)"
+    if [ "$HTTP_CLAIR" -eq 1 ]; then
+        local sante_http_clair
+        sante_http_clair=$(curl -sS --max-time 10 --resolve "$DOMAINE:80:127.0.0.1" \
+            -o /dev/null -w '%{http_code}' "http://$DOMAINE/sante" 2>/dev/null || printf '000')
+        if [ "$sante_http_clair" != "200" ]; then
+            echec "contrôle final : /sante en HTTP clair ne répond pas 200 ($sante_http_clair)"
+        fi
+        journal "Contrôle HTTP clair : /sante 200 sur le port 80, sans redirection."
+    else
+        local redirection
+        redirection=$(curl -sS --max-time 10 --resolve "$DOMAINE:80:127.0.0.1" \
+            -o /dev/null -w '%{http_code} %{redirect_url}' "http://$DOMAINE/sante" 2>/dev/null || printf '000 ')
+        if ! printf '%s' "$redirection" | grep -Eq '^30[128] https://'"${DOMAINE//./\\.}"'/'; then
+            echec "contrôle final : la redirection http → https ne répond pas comme attendu ($redirection)"
+        fi
+        journal "Contrôle redirection http → https : $redirection"
     fi
-    journal "Contrôle redirection http → https : $redirection"
 
     local mode
     mode=$(stat -c '%a' "$ENVFILE")
@@ -1717,6 +1768,9 @@ recapitulatif() {
     journal "════════════════════ RÉCAPITULATIF ════════════════════"
     journal "Version déployée     : $VERSION ($version_courante)"
     journal "URL                  : https://$DOMAINE"
+    if [ "$HTTP_CLAIR" -eq 1 ]; then
+        journal "HTTP clair           : http://$DOMAINE (port 80, sans redirection)"
+    fi
     journal "Compte administrateur: $ADMIN"
     journal "Base MariaDB         : $BASE ($tables tables), utilisateur kged"
     journal "Configuration        : $ENVFILE (0600, hors public)"
