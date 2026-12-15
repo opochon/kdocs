@@ -58,10 +58,14 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--ia-modele=<modele>` | — | Modèle de classement (exige `--ia-url`). |
 | `--ia-cle=<secret>` | — | Clé éventuelle du serveur de classement (ou variable `KGED_IA_CLE`). |
 | `--ia-delai=<secondes>` | `180` | Délai maximal d'un appel de classement (adapté à un modèle local raisonneur). |
+| `--ia-raisonnement=auto\|on\|off` | `auto` | `chat_template_kwargs.enable_thinking` du classement : `auto` laisse le serveur décider, `on` active le raisonnement, `off` le coupe. |
+| `--ia-max-tokens=<jetons>` | `3000` | Jetons générés au plus par classement (raisonnement compris). |
 | `--ocr-vision-url=http://hote:port/v1` | — | Serveur compatible OpenAI pour l'OCR vision (niveau 1, facultatif). |
 | `--ocr-vision-modele=<modele>` | — | Modèle de vision (exige `--ocr-vision-url`). |
 | `--ocr-vision-cle=<secret>` | — | Clé éventuelle du moteur de vision (ou variable `KGED_OCR_VISION_CLE`). |
 | `--ocr-vision-delai=<secondes>` | `120` | Délai maximal d'un appel de vision. |
+| `--ocr-vision-raisonnement=auto\|on\|off` | `off` | Raisonnement du moteur OCR : coupé par défaut (transcription fidèle, réponse dans `content`). |
+| `--ocr-vision-max-tokens=<jetons>` | `2048` | Jetons générés au plus par page OCR. |
 | `--help` | — | Affiche l'aide. |
 
 Exemple minimal (autorité TLS locale, base `kged_prod`, compte `admin@kged.localhost`) :
@@ -158,9 +162,11 @@ les valeurs à enregistrer.
       Dossiers sources** (nom affiché, chemin monté, lecture seule, groupes AD/GED).
     Tous les montages utilisent `nofail,_netdev,iocharset=utf8`, `uid=www-data,gid=www-data`.
 11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
-    écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` (180 s par défaut, adapté à
-    un modèle local raisonneur) dans `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele`
-    font de même pour `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE` et `OCR_VISION_DELAI_S`.
+    écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie), `IA_DELAI` (180 s par défaut, adapté à
+    un modèle local raisonneur), `IA_RAISONNEMENT` (`auto` par défaut) et `IA_MAX_TOKENS` (3000 par
+    défaut) dans `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele` font de même
+    pour `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE`, `OCR_VISION_DELAI_S`,
+    `OCR_VISION_RAISONNEMENT` (`off` par défaut) et `OCR_VISION_MAX_TOKENS` (2048 par défaut).
     Sans ces options, aucun appel réseau n'est fait : les règles seules proposent les pièces.
 12. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
     (`Annuaire`, `Configuration`, `DetecteurAd`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Installation;
 
+use Ged\Classement\ConfigurationIa;
+use Ged\Ingestion\Ocr\VisionCompatibleOpenAi;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,5 +46,21 @@ final class InstallateurUbuntuIngestionTest extends TestCase
         $code = 0;
         exec('bash -n ' . escapeshellarg($script) . ' 2>&1', $sortie, $code);
         self::assertSame(0, $code, 'syntaxe Bash invalide : ' . implode("\n", $sortie));
+    }
+
+    public function testLInstallateurEcritLesReglagesDeRaisonnementEtDeJetonsIA(): void
+    {
+        $source = (string) file_get_contents($this->racine() . '/tools/installer/installer-ubuntu.sh');
+
+        self::assertStringContainsString('--ia-raisonnement) IA_RAISONNEMENT="$val" ;;', $source);
+        self::assertStringContainsString('managed[IA_RAISONNEMENT]="${IA_RAISONNEMENT:-'
+            . ConfigurationIa::RAISONNEMENT_AUTO . '}"', $source);
+        self::assertStringContainsString('managed[IA_MAX_TOKENS]="${IA_MAX_TOKENS:-'
+            . ConfigurationIa::MAX_TOKENS_DEFAUT . '}"', $source);
+        self::assertStringContainsString('--ocr-vision-raisonnement) OCR_VISION_RAISONNEMENT="$val" ;;', $source);
+        self::assertStringContainsString('managed[OCR_VISION_RAISONNEMENT]="${OCR_VISION_RAISONNEMENT:-'
+            . VisionCompatibleOpenAi::RAISONNEMENT_DEFAUT . '}"', $source);
+        self::assertStringContainsString('managed[OCR_VISION_MAX_TOKENS]="${OCR_VISION_MAX_TOKENS:-'
+            . VisionCompatibleOpenAi::MAX_TOKENS_DEFAUT . '}"', $source);
     }
 }

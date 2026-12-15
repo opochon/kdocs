@@ -83,12 +83,16 @@ IA_CLE="${KGED_IA_CLE:-}"
 IA_CLE_FOURNIE=0
 [ -n "$IA_CLE" ] && IA_CLE_FOURNIE=1
 IA_DELAI=""
+IA_RAISONNEMENT=""
+IA_MAX_TOKENS=""
 OCR_VISION_URL=""
 OCR_VISION_MODELE=""
 OCR_VISION_CLE="${KGED_OCR_VISION_CLE:-}"
 OCR_VISION_CLE_FOURNIE=0
 [ -n "$OCR_VISION_CLE" ] && OCR_VISION_CLE_FOURNIE=1
 OCR_VISION_DELAI=""
+OCR_VISION_RAISONNEMENT=""
+OCR_VISION_MAX_TOKENS=""
 
 TLS_CA=""
 PREVIOUS=""
@@ -145,10 +149,14 @@ IA locale compatible OpenAI (facultatif, niveau 1) :
   --ia-modele=<modele>               modèle de classement (exige --ia-url)
   --ia-cle=<secret>                  clé éventuelle (ou variable KGED_IA_CLE)
   --ia-delai=<secondes>              délai d'un appel de classement (défaut : 180)
+  --ia-raisonnement=auto|on|off      chat_template_kwargs.enable_thinking (défaut : auto)
+  --ia-max-tokens=<jetons>           jetons générés max par classement (défaut : 3000)
   --ocr-vision-url=http://hote:port/v1  point d'entrée du moteur de vision (OCR niveau 1)
   --ocr-vision-modele=<modele>       modèle de vision (exige --ocr-vision-url)
   --ocr-vision-cle=<secret>          clé éventuelle (ou variable KGED_OCR_VISION_CLE)
   --ocr-vision-delai=<secondes>      délai d'un appel de vision (défaut : 120)
+  --ocr-vision-raisonnement=auto|on|off  raisonnement du modèle OCR (défaut : off)
+  --ocr-vision-max-tokens=<jetons>   jetons générés max par page (défaut : 2048)
   Sans --ia-url/--ia-modele, aucun moteur de classement n'est configuré : les règles seules
   continuent de proposer les pièces, sans appel réseau.
 
@@ -501,7 +509,9 @@ while [ $# -gt 0 ]; do
         || "$opt" == "--ad-secret-fichier" || "$opt" == "--ad-secret" \
         || "$opt" == "--ad-tls" || "$opt" == "--ad-certificat" || "$opt" == "--ad-droits-max" || "$opt" == "--ad-correspondance" \
         || "$opt" == "--ia-url" || "$opt" == "--ia-modele" || "$opt" == "--ia-cle" || "$opt" == "--ia-delai" \
-        || "$opt" == "--ocr-vision-url" || "$opt" == "--ocr-vision-modele" || "$opt" == "--ocr-vision-cle" || "$opt" == "--ocr-vision-delai" ]]; then
+        || "$opt" == "--ia-raisonnement" || "$opt" == "--ia-max-tokens" \
+        || "$opt" == "--ocr-vision-url" || "$opt" == "--ocr-vision-modele" || "$opt" == "--ocr-vision-cle" || "$opt" == "--ocr-vision-delai" \
+        || "$opt" == "--ocr-vision-raisonnement" || "$opt" == "--ocr-vision-max-tokens" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
         shift
@@ -543,10 +553,14 @@ while [ $# -gt 0 ]; do
         --ia-modele) IA_MODELE="$val" ;;
         --ia-cle) IA_CLE="$val"; IA_CLE_FOURNIE=1 ;;
         --ia-delai) IA_DELAI="$val" ;;
+        --ia-raisonnement) IA_RAISONNEMENT="$val" ;;
+        --ia-max-tokens) IA_MAX_TOKENS="$val" ;;
         --ocr-vision-url) OCR_VISION_URL="$val" ;;
         --ocr-vision-modele) OCR_VISION_MODELE="$val" ;;
         --ocr-vision-cle) OCR_VISION_CLE="$val"; OCR_VISION_CLE_FOURNIE=1 ;;
         --ocr-vision-delai) OCR_VISION_DELAI="$val" ;;
+        --ocr-vision-raisonnement) OCR_VISION_RAISONNEMENT="$val" ;;
+        --ocr-vision-max-tokens) OCR_VISION_MAX_TOKENS="$val" ;;
         --help|-h) usage; exit 0 ;;
         *) echo "installateur : option inconnue « $opt » (voir --help)" >&2; exit 1 ;;
     esac
@@ -670,7 +684,8 @@ if [ "$AD" -eq 1 ]; then
     [[ "$AD_CERTIFICAT" == "0" || "$AD_CERTIFICAT" == "1" ]] || echec "--ad-certificat attend 0 ou 1"
     [[ "$AD_DROITS_MAX" == "0" || "$AD_DROITS_MAX" == "1" ]] || echec "--ad-droits-max attend 0 ou 1"
 fi
-if [ -n "$IA_URL" ] || [ -n "$IA_MODELE" ] || [ "$IA_CLE_FOURNIE" -eq 1 ] || [ -n "$IA_DELAI" ]; then
+if [ -n "$IA_URL" ] || [ -n "$IA_MODELE" ] || [ "$IA_CLE_FOURNIE" -eq 1 ] || [ -n "$IA_DELAI" ] \
+    || [ -n "$IA_RAISONNEMENT" ] || [ -n "$IA_MAX_TOKENS" ]; then
     [ -n "$IA_URL" ] && [ -n "$IA_MODELE" ] \
         || echec "IA : --ia-url et --ia-modele sont exigés ensemble"
     [[ "$IA_URL" =~ ^https?://[^[:space:]]+$ ]] || echec "IA : URL invalide « $IA_URL » (http:// ou https:// attendu)"
@@ -678,14 +693,31 @@ if [ -n "$IA_URL" ] || [ -n "$IA_MODELE" ] || [ "$IA_CLE_FOURNIE" -eq 1 ] || [ -
     if [ -n "$IA_DELAI" ]; then
         [[ "$IA_DELAI" =~ ^[0-9]+$ ]] && [ "$IA_DELAI" -ge 5 ] || echec "IA : --ia-delai attend un entier ≥ 5 secondes"
     fi
+    if [ -n "$IA_RAISONNEMENT" ]; then
+        [[ "$IA_RAISONNEMENT" == "auto" || "$IA_RAISONNEMENT" == "on" || "$IA_RAISONNEMENT" == "off" ]] \
+            || echec "IA : --ia-raisonnement attend auto, on ou off"
+    fi
+    if [ -n "$IA_MAX_TOKENS" ]; then
+        [[ "$IA_MAX_TOKENS" =~ ^[0-9]+$ ]] && [ "$IA_MAX_TOKENS" -ge 64 ] \
+            || echec "IA : --ia-max-tokens attend un entier ≥ 64"
+    fi
 fi
-if [ -n "$OCR_VISION_URL" ] || [ -n "$OCR_VISION_MODELE" ] || [ "$OCR_VISION_CLE_FOURNIE" -eq 1 ] || [ -n "$OCR_VISION_DELAI" ]; then
+if [ -n "$OCR_VISION_URL" ] || [ -n "$OCR_VISION_MODELE" ] || [ "$OCR_VISION_CLE_FOURNIE" -eq 1 ] || [ -n "$OCR_VISION_DELAI" ] \
+    || [ -n "$OCR_VISION_RAISONNEMENT" ] || [ -n "$OCR_VISION_MAX_TOKENS" ]; then
     [ -n "$OCR_VISION_URL" ] && [ -n "$OCR_VISION_MODELE" ] \
         || echec "OCR vision : --ocr-vision-url et --ocr-vision-modele sont exigés ensemble"
     [[ "$OCR_VISION_URL" =~ ^https?://[^[:space:]]+$ ]] || echec "OCR vision : URL invalide « $OCR_VISION_URL » (http:// ou https:// attendu)"
     [[ "$OCR_VISION_MODELE" != *$'\n'* && "$OCR_VISION_MODELE" != *$'\r'* ]] || echec "OCR vision : nom de modèle sur plusieurs lignes interdit"
     if [ -n "$OCR_VISION_DELAI" ]; then
         [[ "$OCR_VISION_DELAI" =~ ^[0-9]+$ ]] && [ "$OCR_VISION_DELAI" -ge 5 ] || echec "OCR vision : --ocr-vision-delai attend un entier ≥ 5 secondes"
+    fi
+    if [ -n "$OCR_VISION_RAISONNEMENT" ]; then
+        [[ "$OCR_VISION_RAISONNEMENT" == "auto" || "$OCR_VISION_RAISONNEMENT" == "on" || "$OCR_VISION_RAISONNEMENT" == "off" ]] \
+            || echec "OCR vision : --ocr-vision-raisonnement attend auto, on ou off"
+    fi
+    if [ -n "$OCR_VISION_MAX_TOKENS" ]; then
+        [[ "$OCR_VISION_MAX_TOKENS" =~ ^[0-9]+$ ]] && [ "$OCR_VISION_MAX_TOKENS" -ge 64 ] \
+            || echec "OCR vision : --ocr-vision-max-tokens attend un entier ≥ 64"
     fi
 fi
 
@@ -903,6 +935,10 @@ EOF
         fi
         managed[IA_DELAI]="${IA_DELAI:-180}"
         ordre+=(IA_DELAI)
+        managed[IA_RAISONNEMENT]="${IA_RAISONNEMENT:-auto}"
+        ordre+=(IA_RAISONNEMENT)
+        managed[IA_MAX_TOKENS]="${IA_MAX_TOKENS:-3000}"
+        ordre+=(IA_MAX_TOKENS)
     fi
     if [ -n "$OCR_VISION_URL" ]; then
         managed[OCR_VISION_URL]="$OCR_VISION_URL"
@@ -914,6 +950,10 @@ EOF
         fi
         managed[OCR_VISION_DELAI_S]="${OCR_VISION_DELAI:-120}"
         ordre+=(OCR_VISION_DELAI_S)
+        managed[OCR_VISION_RAISONNEMENT]="${OCR_VISION_RAISONNEMENT:-off}"
+        ordre+=(OCR_VISION_RAISONNEMENT)
+        managed[OCR_VISION_MAX_TOKENS]="${OCR_VISION_MAX_TOKENS:-2048}"
+        ordre+=(OCR_VISION_MAX_TOKENS)
     fi
 
     declare -A vu=()
@@ -1710,12 +1750,12 @@ recapitulatif() {
         journal "Annuaire             : non activé"
     fi
     if [ -n "$IA_URL" ]; then
-        journal "IA classement         : $IA_URL (modèle $IA_MODELE, délai ${IA_DELAI:-180} s)"
+        journal "IA classement         : $IA_URL (modèle $IA_MODELE, délai ${IA_DELAI:-180} s, raisonnement ${IA_RAISONNEMENT:-auto}, max_tokens ${IA_MAX_TOKENS:-3000})"
     else
         journal "IA classement         : non configurée (règles seules)"
     fi
     if [ -n "$OCR_VISION_URL" ]; then
-        journal "IA vision (OCR)       : $OCR_VISION_URL (modèle $OCR_VISION_MODELE, délai ${OCR_VISION_DELAI:-120} s)"
+        journal "IA vision (OCR)       : $OCR_VISION_URL (modèle $OCR_VISION_MODELE, délai ${OCR_VISION_DELAI:-120} s, raisonnement ${OCR_VISION_RAISONNEMENT:-off}, max_tokens ${OCR_VISION_MAX_TOKENS:-2048})"
     else
         journal "IA vision (OCR)       : non configurée (texte natif + Tesseract)"
     fi
