@@ -192,8 +192,12 @@ final class Pilote
         if ($id === null || $this->amelioration === null || $this->ocr === null || !$this->ocr->visionConfiguree()) {
             return;
         }
-        if (($ocr['moteur'] ?? '') === 'texte du PDF') {
-            return;   // un texte natif est déjà de bonne qualité : la vision ne remplacerait rien
+        // `$ocr` n'est renseigné que lorsque le découpeur n'a rendu aucun texte et que le niveau 0
+        // a dû prendre le relais. Un PDF texte ou un document bureautique arrive ici avec `$ocr`
+        // à null : sa lecture est déjà fiable, la vision le relirait pour rien (et déclencherait
+        // un second appel de classement sur un texte dégradé).
+        if ($ocr === null || ($ocr['moteur'] ?? '') === 'texte du PDF') {
+            return;
         }
         try {
             $fiche = $this->depot?->fiche($id);
