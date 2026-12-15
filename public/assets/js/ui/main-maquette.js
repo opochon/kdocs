@@ -1151,7 +1151,10 @@
     message.className = 'kg-c-var-kg-text-2';
     message.textContent = rechercheActive
       ? 'Aucun document ne correspond à cette recherche.'
-      : 'Ce dossier ne contient aucun document.';
+      : (meta.dossier_refuse === true
+        ? 'Vous n’avez pas accès à ce dossier. Demandez les droits à un administrateur.'
+        : 'Ce dossier ne contient aucun document.');
+    if (meta.dossier_refuse === true) message.setAttribute('data-acces-refuse', '');
     vide.insertBefore(message, vide.querySelector('.ligne-dossier'));
   }
 

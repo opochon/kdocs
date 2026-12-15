@@ -81,8 +81,7 @@ final class GardeCentrale implements MiddlewareInterface
         if (!$this->sourceAutorisee($requete, $session)) {
             return $this->refuser($requete, 'source non autorisée', $nonceCsp, $session['utilisateur']);
         }
-        if (!$this->documentAutorise($chemin, $methode, $session)
-            || !$this->dossierDemandeAutorise($requete, $chemin, $session)) {
+        if (!$this->documentAutorise($chemin, $methode, $session)) {
             return $this->refuser($requete, 'droit de dossier insuffisant', $nonceCsp, $session['utilisateur']);
         }
         if (!in_array($methode, ['GET', 'HEAD', 'OPTIONS'], true)) {
@@ -303,37 +302,6 @@ final class GardeCentrale implements MiddlewareInterface
             $dossier = $this->droitsDossiers->dossierPourDocument((int) $trouve[1]);
 
             return $dossier !== null && $this->droitsDossiers->autorise($compte, $dossier, $action);
-        } catch (\PDOException|\Yiisoft\Db\Exception\Exception|\RuntimeException) {
-            return false;
-        }
-    }
-
-    /**
-     * La bibliothèque ouverte sur un dossier (`/documents?dossier=…`) : un dossier dont le compte n'a pas la
-     * lecture se REFUSE par un 403 nommé. Sans cela, l'écran rendait un dossier « vide » (« Ce dossier ne
-     * contient aucun document »), c'est-à-dire un refus muet. Le dossier racine (paramètre absent) reste
-     * ouvert à tout compte ayant `documents:lire` : la liste est filtrée par ses droits.
-     *
-     * @param array<string, mixed> $session
-     */
-    private function dossierDemandeAutorise(ServerRequestInterface $requete, string $chemin, array $session): bool
-    {
-        if (!in_array($chemin, ['/documents', '/explorateur'], true)) {
-            return true;
-        }
-        $dossier = $requete->getQueryParams()['dossier'] ?? '';
-        $dossier = is_string($dossier) ? trim(str_replace('\\', '/', $dossier), '/') : '';
-        $compte = $session['compte'] ?? null;
-        if ($dossier === '' || !is_int($compte) || $compte < 1) {
-            return true;
-        }
-        try {
-            if ($this->administrateurCourant($compte)) {
-                return true;
-            }
-            $acl = $this->droitsDossiers->dossierPourChemin($dossier);
-
-            return $acl !== null && $this->droitsDossiers->autorise($compte, $acl, 'lire');
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception|\RuntimeException) {
             return false;
         }

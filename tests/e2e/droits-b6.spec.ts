@@ -48,10 +48,12 @@ test('B6 : trois comptes réels respectent les droits sur les dossiers A et B', 
     await expect(utilisateur.page.getByTestId(`ligne-${prep.documents.B}`)).toHaveCount(0);
     expect((await utilisateur.page.goto(`/dossiers/${prep.dossiers.A}/droits`))?.status()).toBe(403);
     expect((await utilisateur.page.goto('/administration/comptes'))?.status()).toBe(403);
-    // Persona : ouvrir un dossier refusé se REFUSE (403 nommé), il ne s'affiche pas comme un dossier vide.
-    expect((await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.B)}`))?.status()).toBe(403);
-    await expect(utilisateur.page.getByText('Accès refusé')).toBeVisible();
-    expect((await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.A)}`))?.status()).toBe(200);
+    // Persona : un dossier refusé ne se montre pas comme un dossier « vide » — l'écran dit pourquoi.
+    await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.B)}`);
+    await expect(utilisateur.page.locator('[data-acces-refuse]')).toContainText('Vous n’avez pas accès à ce dossier');
+    await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.A)}`);
+    await expect(utilisateur.page.getByTestId('explorateur-liste')).toBeVisible();
+    await expect(utilisateur.page.locator('[data-acces-refuse]')).toHaveCount(0);
   } finally { await utilisateur.fermer(); }
 
   const manager = await connecter(browser, 'manager');

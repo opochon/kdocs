@@ -353,6 +353,18 @@ final class FournisseurMain implements Fournisseur
                 error_log('[GEDv2 maquette Main] droits du dossier indisponibles : ' . $e->getMessage());
             }
         }
+        // Dossier que ce compte n'a pas le droit de lire : l'écran le DIT (« Vous n'avez pas accès à ce
+        // dossier »), au lieu de montrer un dossier « vide » — un refus muet ressemble à une perte de fichiers.
+        $this->meta['dossier_refuse'] = false;
+        if ($dossier !== '' && !$administrateur && $compte !== null) {
+            try {
+                $acl = new \Ged\Securite\DroitsDossiers(\Ged\Base::pdo($config));
+                $idAcl = $acl->dossierPourChemin($dossier);
+                $this->meta['dossier_refuse'] = $idAcl === null || !$acl->autorise($compte, $idAcl, 'lire');
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 maquette Main] lecture du dossier non vérifiable : ' . $e->getMessage());
+            }
+        }
         // Bilan de la dernière modification en masse (retour `/documents?masse=<id>`).
         $masse = (int) ($parametres['masse'] ?? 0);
         $this->meta['masse'] = null;
