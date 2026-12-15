@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-type Preparation = { mot_de_passe: string; comptes: Record<string, { id: number; identifiant: string }>; dossiers: Record<string, number>; documents: Record<string, number>; groupe_utilisateurs: number };
+type Preparation = { mot_de_passe: string; comptes: Record<string, { id: number; identifiant: string }>; dossiers: Record<string, number>; chemins: Record<string, string>; documents: Record<string, number>; groupe_utilisateurs: number };
 let prep: Preparation;
 
 function preparer(): Preparation {
@@ -48,6 +48,10 @@ test('B6 : trois comptes réels respectent les droits sur les dossiers A et B', 
     await expect(utilisateur.page.getByTestId(`ligne-${prep.documents.B}`)).toHaveCount(0);
     expect((await utilisateur.page.goto(`/dossiers/${prep.dossiers.A}/droits`))?.status()).toBe(403);
     expect((await utilisateur.page.goto('/administration/comptes'))?.status()).toBe(403);
+    // Persona : ouvrir un dossier refusé se REFUSE (403 nommé), il ne s'affiche pas comme un dossier vide.
+    expect((await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.B)}`))?.status()).toBe(403);
+    await expect(utilisateur.page.getByText('Accès refusé')).toBeVisible();
+    expect((await utilisateur.page.goto(`/documents?dossier=${encodeURIComponent(prep.chemins.A)}`))?.status()).toBe(200);
   } finally { await utilisateur.fermer(); }
 
   const manager = await connecter(browser, 'manager');

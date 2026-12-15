@@ -24,7 +24,7 @@
 <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
 <label class="k-f">Courriel<input type="email" name="identifiant" data-testid="compte-identifiant" required></label>
 <label class="k-f">Mot de passe (12 caractères min.)<input type="password" name="mot_de_passe" minlength="12" data-testid="compte-mot-de-passe" required></label>
-<label class="k-f">Rôle<select name="role" data-testid="compte-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}">{{ r.libelle }}</option>{% endfor %}</select></label>
+<label class="k-f">Rôle<select name="role" data-testid="compte-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}"{% if r.code == 'utilisateur' %} selected{% endif %}>{{ r.libelle }}</option>{% endfor %}</select></label>
 <button class="k-btn k-pri" type="submit" data-testid="action-creer-compte">Créer le compte</button>
 </form>
 </details>
@@ -49,7 +49,7 @@
 <form method="post" action="/administration/groupes" data-testid="formulaire-groupe" class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-flex-end kg-mt-8px">
 <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
 <label class="k-f">Nom du groupe<input name="nom" data-testid="groupe-nom" required maxlength="128"></label>
-<label class="k-f">Rôle<select name="role" data-testid="groupe-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}">{{ r.libelle }}</option>{% endfor %}</select></label>
+<label class="k-f">Rôle<select name="role" data-testid="groupe-role">{% for r in _meta.roles|default([]) %}<option value="{{ r.code }}"{% if r.code == 'utilisateur' %} selected{% endif %}>{{ r.libelle }}</option>{% endfor %}</select></label>
 <button class="k-btn k-pri" type="submit" data-testid="action-creer-groupe">Créer le groupe</button>
 </form>
 </details>

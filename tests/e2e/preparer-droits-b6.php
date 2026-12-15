@@ -86,6 +86,7 @@ try {
     $droits->poserRegle($dossierA, $groupeUtilisateurs, 'deposer', true);
     $droits->poserRegle($dossierA, $groupeManagers, 'gerer', true);
     echo json_encode(['mot_de_passe' => $motDePasse, 'comptes' => $comptes, 'dossiers' => ['A' => $dossierA, 'B' => $dossierB],
+        'chemins' => ['A' => "b6-$suffixe/A", 'B' => "b6-$suffixe/B"],
         'documents' => $documents, 'groupe_utilisateurs' => $groupeUtilisateurs], JSON_THROW_ON_ERROR), PHP_EOL;
 } finally {
     flock($verrou, LOCK_UN);

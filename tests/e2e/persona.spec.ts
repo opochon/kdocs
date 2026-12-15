@@ -62,3 +62,10 @@ test('À traiter — les boutons de tri sont en haut et gardent le choix', async
   await page.getByTestId('filtre-a-traiter-2').click();
   await expect(page).toHaveURL(/filtre=Factures.*tri=recents|tri=recents.*filtre=Factures/);
 });
+
+test('Personnes — inviter une personne propose le rôle le plus restreint, jamais Administrateur', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/administration/comptes');
+  await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
+  await expect(page.getByTestId('compte-role')).toHaveValue('utilisateur');
+});
