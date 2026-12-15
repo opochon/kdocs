@@ -86,6 +86,23 @@ final class DossiersReception
      *
      * @return array{0:?string, 1:array<string, string>}
      */
+    /**
+     * Nombre de documents de la bibliothèque, hors dossiers de réception. La clause ne contient que des
+     * marqueurs liés : aucune valeur n'entre dans le texte SQL.
+     */
+    public function compterDocumentsVisibles(\PDO $pdo): int
+    {
+        [$clause, $params] = $this->clauseSql('d');
+        $morceaux = ['SELECT COUNT(*) FROM documents d'];
+        if ($clause !== null) {
+            array_push($morceaux, 'WHERE', $clause);
+        }
+        $requete = $pdo->prepare(implode(' ', $morceaux));
+        $requete->execute($params);
+
+        return (int) $requete->fetchColumn();
+    }
+
     public function clauseSql(string $alias, string $prefixe = 'reception_'): array
     {
         return $this->clauseSqlChemin($alias, 'chemin_relatif', $prefixe);

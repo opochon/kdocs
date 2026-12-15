@@ -360,12 +360,7 @@ final class Application
             return 0;
         }
         try {
-            [$reception, $params] = (new \Ged\DepotFileserver\DossiersReception($this->config))->clauseSql('d');
-            $sql = 'SELECT COUNT(*) FROM documents d' . ($reception !== null ? ' WHERE ' . $reception : '');
-            $requete = $this->pdo->prepare($sql);
-            $requete->execute($params);
-
-            return (int) $requete->fetchColumn();
+            return (new \Ged\DepotFileserver\DossiersReception($this->config))->compterDocumentsVisibles($this->pdo);
         } catch (Throwable) {
             return 0;
         }
