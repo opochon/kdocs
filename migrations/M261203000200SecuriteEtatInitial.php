@@ -37,6 +37,10 @@ final class M261203000200SecuriteEtatInitial extends MigrationGed
             $this->colonneManquante($db, 'comptes', 'annuaire_dn'),
             $this->colonneManquante($db, 'securite_groupes_comptes', 'source'),
             $this->colonneManquante($db, 'securite_groupes_comptes', 'actif'),
+            // Repli hors ligne de l'annuaire : vérificateur argon2id et derniers groupes connus.
+            $this->colonneManquante($db, 'comptes', 'repli_empreinte'),
+            $this->colonneManquante($db, 'comptes', 'repli_maj_le'),
+            $this->colonneManquante($db, 'comptes', 'repli_groupes'),
         ]));
     }
 
@@ -118,6 +122,8 @@ final class M261203000200SecuriteEtatInitial extends MigrationGed
         // R7 : colonnes d'origine et de révocation de l'annuaire facultatif. Aucune table nouvelle,
         // donc une installation sans AD garde exactement le même nombre de tables.
         M261213000100AnnuaireAd::installer($pdo);
+        // Repli hors ligne : trois colonnes sur `comptes`, toujours aucune table nouvelle.
+        M261215000200RepliAnnuaire::installer($pdo);
         // L'audit reste le journal NDJSON en ajout seul (V2-07a) : aucune table supplémentaire.
         $audit ??= new JournalAudit((getenv('SECURITE_DOSSIER') ?: dirname(__DIR__) . '/var/securite') . '/audit.ndjson');
         self::migrerRolesHistoriques($pdo, $audit);

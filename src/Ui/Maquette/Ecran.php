@@ -362,6 +362,13 @@ final class Ecran
             $page = self::insererDansFiche($page, $apres);
             $apres = '';
         }
+        // Connexion de secours : l'utilisateur AD connecté hors ligne arrive avec ce marqueur ; le
+        // bandeau est inséré dans le cadre de la page, jamais dans l'en-tête ni dans le rail (R10).
+        if ($requete !== null && (string) ($requete->getQueryParams()['mode_secours'] ?? '') === '1') {
+            $bandeau = '<div class="kg-alerte kg-alerte--info kg-m-12px-20px-0" role="status"'
+                . ' data-testid="mode-secours">Annuaire indisponible, connexion en mode secours.</div>';
+            $page = (string) preg_replace('/(<main\b[^>]*>)/', '$1' . $bandeau, $page, 1);
+        }
         $cadre = new \Ged\Ui\Cadre($this->racine);
         $cadre->definirRequete($requete);
         $html = $cadre->tete($titreBrut, [

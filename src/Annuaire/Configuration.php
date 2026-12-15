@@ -20,6 +20,9 @@ use RuntimeException;
  */
 final class Configuration
 {
+    /** Durée par défaut du vérificateur de secours hors ligne (jours). */
+    private const JOURS_REPLI_DEFAUT = 14;
+
     /** @var array<string, mixed> */
     private const DEFAUT = [
         'actif' => false,
@@ -33,6 +36,7 @@ final class Configuration
         'tls' => 'ldaps',
         'verifier_certificat' => true,
         'droits_max' => false,
+        'repli_jours' => self::JOURS_REPLI_DEFAUT,
         'correspondances' => [],
     ];
 
@@ -56,7 +60,7 @@ final class Configuration
     /**
      * @return array{actif:bool,domaine:string,controleurs:list<string>,serveur:string,port:int,
      *               base_dn:string,compte_service:string,secret_chiffre:string,
-     *               tls:string,verifier_certificat:bool,droits_max:bool,
+     *               tls:string,verifier_certificat:bool,droits_max:bool,repli_jours:int,
      *               correspondances:list<array{ad:string,ged:string}>}
      */
     public function lire(): array
@@ -87,6 +91,7 @@ final class Configuration
             'tls' => (string) ($reglages['tls'] ?? 'ldaps') === 'starttls' ? 'starttls' : 'ldaps',
             'verifier_certificat' => (bool) ($reglages['verifier_certificat'] ?? true),
             'droits_max' => (bool) ($reglages['droits_max'] ?? false),
+            'repli_jours' => self::jours((string) ($reglages['repli_jours'] ?? self::JOURS_REPLI_DEFAUT)),
             'correspondances' => $correspondances,
         ];
     }
@@ -145,6 +150,9 @@ final class Configuration
         }
         if (array_key_exists('compte_service', $modifications)) {
             $actuel['compte_service'] = self::texte($modifications['compte_service'], 255);
+        }
+        if (array_key_exists('repli_jours', $modifications)) {
+            $actuel['repli_jours'] = self::jours((string) $modifications['repli_jours']);
         }
         if (array_key_exists('tls', $modifications)) {
             $actuel['tls'] = (string) $modifications['tls'] === 'starttls' ? 'starttls' : 'ldaps';
@@ -231,6 +239,18 @@ final class Configuration
             throw new RuntimeException('annuaire : remplacement de la configuration impossible');
         }
         @chmod($this->fichier, 0600);
+    }
+
+    /** Nombre de jours du vérificateur de secours, borné à [1, 90], 14 par défaut. */
+    private static function jours(string $valeur): int
+    {
+        $valeur = trim($valeur);
+        if (preg_match('/^[0-9]{1,3}$/', $valeur) !== 1) {
+            return self::JOURS_REPLI_DEFAUT;
+        }
+        $jours = (int) $valeur;
+
+        return $jours < 1 ? self::JOURS_REPLI_DEFAUT : min(RepliHorsLigne::JOURS_MAX, $jours);
     }
 
     private static function texte(mixed $valeur, int $maximum): string

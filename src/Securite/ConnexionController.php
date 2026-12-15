@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ged\Securite;
 
+use Ged\Annuaire\EtatDisponibilite;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -30,7 +31,7 @@ final class ConnexionController
         $next = $this->destinationLocale($requete->getQueryParams()['next'] ?? null) ?? '';
 
         return $this->vue->rendre($reponse, 'connexion/connexion.twig',
-            ['erreur' => null, 'csrf' => $csrf, 'next' => $next])
+            ['erreur' => null, 'csrf' => $csrf, 'next' => $next, 'mode_secours' => $this->modeSecoursActif()])
             ->withAddedHeader('Set-Cookie', $this->cookieCsrf($csrf, $this->https($requete)));
     }
 
@@ -71,8 +72,9 @@ final class ConnexionController
                 return $this->formulaireErreur(
                     $requete,
                     $reponse,
-                    'L’annuaire Active Directory est momentanément injoignable. Réessayez plus tard, ou connectez-vous avec le compte administrateur local de la GED.',
+                    'Annuaire indisponible, connexion en mode secours impossible pour ces identifiants. Réessayez plus tard, ou connectez-vous avec le compte administrateur local de la GED.',
                     'annuaire Active Directory injoignable — repli sur le compte administrateur local',
+                    true,
                 );
             }
             $this->audit->ajouter('echec_connexion', $identifiant !== '' ? $identifiant : JournalAudit::ACTEUR_ANONYME, ['attente_secondes' => $attente, 'objet' => 'compte:' . $identifiant, 'ip' => self::adresseIp($requete)]);
@@ -118,13 +120,81 @@ final class ConnexionController
         $this->protection->succes($identifiant);
         // Un nouvel identifiant cryptographiquement aléatoire neutralise toute fixation de session.
         $session = $this->sessions->ouvrir($utilisateur['identifiant'], $utilisateur['permissions'], null, $utilisateur['id']);
-        $this->audit->ajouter('connexion', $utilisateur['identifiant'], ['objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete)]);
+        $secours = $this->authentification->enModeSecours();
+        $contexteAudit = ['objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete)];
+        if ($secours) {
+            $contexteAudit['mode_secours'] = true;
+            $contexteAudit['cause'] = 'annuaire injoignable';
+        }
+        $this->audit->ajouter($secours ? 'connexion_secours' : 'connexion', $utilisateur['identifiant'], $contexteAudit);
 
         // Retour à la page demandée par le visiteur (point 13 de la checklist), jamais une adresse
         // externe : seule une destination locale est acceptée, sinon /a-traiter comme avant.
         $destination = $this->destination($corps['next'] ?? null, $utilisateur['identifiant']);
+        if ($secours) {
+            $destination = $this->avecModeSecours($destination);
+        }
 
         return $reponse->withHeader('Location', $destination)->withStatus(303)
+            ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($session['id'], $this->https($requete)));
+    }
+
+    /**
+     * Connexion SSO Windows (Kerberos/SPNEGO via Apache mod_auth_gssapi).
+     *
+     * La sonde du formulaire appelle cette route en arrière-plan : si le navigateur n'offre pas de
+     * ticket, le module Apache répond 401 et la page reste sur le formulaire, sans erreur. Si le
+     * module a authentifié l'utilisateur, `REMOTE_USER` est posé par Apache avec le marqueur
+     * `GED_SSO_MODULE` : la GED crée la session et rend la destination en JSON. Tout en-tête HTTP
+     * `REMOTE_USER` forgé est ignoré et journalisé.
+     */
+    public function sso(Requete $requete, Reponse $reponse): Reponse
+    {
+        $identifiant = Sso::identifiant($requete);
+        if ($identifiant === null) {
+            if (Sso::tentativeForgee($requete)) {
+                $this->audit->ajouter('refus', JournalAudit::ACTEUR_ANONYME, [
+                    'methode' => $requete->getMethod(), 'chemin' => '/connexion/sso',
+                    'cause' => 'REMOTE_USER ou marqueur SSO fourni sans le module GSSAPI',
+                    'objet' => 'route:/connexion/sso', 'ip' => self::adresseIp($requete),
+                ]);
+            }
+
+            return $reponse->withStatus(204);
+        }
+        $utilisateur = $this->authentification->connecterSso($identifiant);
+        if ($utilisateur === null) {
+            $indisponible = $this->authentification->derniereCause() === 'annuaire_indisponible';
+            $this->audit->ajouter('echec_connexion', $identifiant, [
+                'cause' => $indisponible ? 'annuaire injoignable (SSO)' : 'SSO refusé (compte inconnu ou désactivé)',
+                'objet' => 'compte:' . $identifiant, 'ip' => self::adresseIp($requete), 'mode' => 'sso',
+            ]);
+
+            return $this->reponseJson($reponse, ['ok' => false, 'mode_secours' => $indisponible],
+                $indisponible ? 200 : 403);
+        }
+        // La double authentification n'est jamais contournée par le SSO : le compte repasse par le
+        // formulaire avec son code à usage unique.
+        if ($this->totp !== null && $utilisateur['id'] !== null) {
+            $etat = $this->totp->etat($utilisateur['id']);
+            if ($etat !== null && $etat['actif']) {
+                $this->audit->ajouter('echec_connexion', $utilisateur['identifiant'], [
+                    'cause' => 'code MFA requis (SSO)', 'objet' => 'compte:' . $utilisateur['identifiant'],
+                    'ip' => self::adresseIp($requete), 'mode' => 'sso',
+                ]);
+
+                return $this->reponseJson($reponse, ['ok' => false, 'mode_secours' => false, 'mfa' => true], 403);
+            }
+        }
+        $this->protection->succes($utilisateur['identifiant']);
+        $session = $this->sessions->ouvrir($utilisateur['identifiant'], $utilisateur['permissions'], null, $utilisateur['id']);
+        $this->audit->ajouter('connexion', $utilisateur['identifiant'], [
+            'objet' => 'compte:' . $utilisateur['identifiant'], 'ip' => self::adresseIp($requete),
+            'mode' => 'sso', 'source' => 'annuaire',
+        ]);
+        $destination = $this->destination($requete->getQueryParams()['next'] ?? null, $utilisateur['identifiant']);
+
+        return $this->reponseJson($reponse, ['ok' => true, 'destination' => $destination], 200)
             ->withAddedHeader('Set-Cookie', $this->sessions->enteteCookie($session['id'], $this->https($requete)));
     }
 
@@ -140,7 +210,7 @@ final class ConnexionController
                 . ($this->https($requete) ? '; Secure' : ''));
     }
 
-    private function formulaireErreur(Requete $requete, Reponse $reponse, string $erreur, string $cause): Reponse
+    private function formulaireErreur(Requete $requete, Reponse $reponse, string $erreur, string $cause, bool $modeSecours = false): Reponse
     {
         $csrf = $this->sessions->ouvrirJetonConnexion();
         $corps = is_array($requete->getParsedBody()) ? $requete->getParsedBody() : [];
@@ -151,8 +221,38 @@ final class ConnexionController
             'cause' => $cause,
             'csrf' => $csrf,
             'next' => $next,
+            'mode_secours' => $modeSecours || $this->modeSecoursActif(),
         ], 403)
             ->withAddedHeader('Set-Cookie', $this->cookieCsrf($csrf, $this->https($requete)));
+    }
+
+    private function modeSecoursActif(): bool
+    {
+        if ($this->config === null) {
+            return false;
+        }
+        try {
+            return (new EtatDisponibilite($this->config))->indisponibleRecemment();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function avecModeSecours(string $destination): string
+    {
+        if (preg_match('/(?:[?&])mode_secours=1(?:&|$)/', $destination) === 1) {
+            return $destination;
+        }
+
+        return $destination . (str_contains($destination, '?') ? '&' : '?') . 'mode_secours=1';
+    }
+
+    /** @param array<string, mixed> $donnees */
+    private function reponseJson(Reponse $reponse, array $donnees, int $code): Reponse
+    {
+        $reponse->getBody()->write((string) json_encode($donnees, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+
+        return $reponse->withHeader('Content-Type', 'application/json')->withStatus($code);
     }
 
     /**

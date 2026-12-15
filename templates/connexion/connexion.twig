@@ -5,12 +5,14 @@
   <title>Connexion · {{ produit.nom }}</title>
   <link rel="stylesheet" href="{{ asset('/assets/css/kg.css') }}">
   <script src="{{ asset('/assets/js/ui/theme.js') }}"></script>
+  <script src="{{ asset('/assets/js/ui/connexion-sso.js') }}" defer></script>
 </head>
 <body class="kg-bg-var-kg-surface-3">
 <main class="kg-d-flex kg-items-center kg-justify-center kg-minh-100vh kg-p-16px" data-testid="ecran-connexion">
   <section class="kg-card kg-card--pad kg-w-420px kg-maxw-100p kg-d-flex kg-dir-column kg-gap-12px" aria-labelledby="titre-connexion">
     <div class="kg-fs-20px kg-fw-600 kg-c-var-kg-accent">{{ produit.nom }}</div>
     <div><h1 id="titre-connexion" class="kg-m-0 kg-fs-22px">Connexion</h1><p class="kg-muted kg-m-0">Accédez à votre espace documentaire sécurisé.</p></div>
+    <div class="kg-alerte kg-alerte--info" role="status" data-testid="connexion-mode-secours"{% if not mode_secours|default(false) %} hidden{% endif %}>Annuaire indisponible, connexion en mode secours.</div>
     {% if erreur %}
     <div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="erreur-connexion">{{ erreur }}</div>
     <dl class="kg-m-0" data-testid="refus-nomme">

@@ -440,6 +440,9 @@ final class DroitsRoutes
         'GET /sante' => 'publique:sante',
         'GET /connexion' => 'publique:connexion',
         'POST /connexion' => 'publique:connexion',
+        // SSO Windows (Kerberos/SPNEGO) : la route est publique côté GED car la porte réelle est
+        // Apache mod_auth_gssapi ; sans marqueur serveur posé par le module, REMOTE_USER est ignoré.
+        'GET /connexion/sso' => 'publique:connexion',
         // Assistant d'installation web : public UNIQUEMENT tant qu'aucune installation n'existe.
         // Le contrôleur refuse ensuite (403 nommé) ; l'AD s'active ensuite dans l'administration.
         'GET /installation' => 'publique:installation',

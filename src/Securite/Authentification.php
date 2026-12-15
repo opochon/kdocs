@@ -6,7 +6,10 @@ namespace Ged\Securite;
 
 use Ged\Annuaire\Annuaire;
 use Ged\Annuaire\AnnuaireIndisponible;
+use Ged\Annuaire\ClientLdapSimule;
 use Ged\Annuaire\Configuration as ConfigurationAnnuaire;
+use Ged\Annuaire\EtatDisponibilite;
+use Ged\Annuaire\RepliHorsLigne;
 use Ged\Annuaire\SynchronisationGroupes;
 use Ged\Base;
 use Ged\Config;
@@ -19,17 +22,21 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  *
  * Ordre voulu par Olivier : le compte LOCAL est essayé d'abord, l'annuaire ensuite SEULEMENT s'il est
  * activé. Une installation sans AD ne traverse donc aucun code d'annuaire. Si l'AD est configuré mais
- * injoignable, `derniereCause()` vaut `annuaire_indisponible` : l'écran propose le compte
- * administrateur local avec un message clair, sans trace technique.
+ * injoignable, un utilisateur AD DÉJÀ CONNU peut encore se connecter par le vérificateur de secours
+ * local (argon2id, validité configurable, 14 jours par défaut) : ses derniers groupes connus restent
+ * actifs et `enModeSecours()` vaut vrai. Le compte administrateur local reste la porte de secours
+ * parallèle. Aucune trace technique n'est rendue à l'écran.
  *
- * Le mot de passe d'un utilisateur AD n'est jamais stocké : le compte miroir reçoit une empreinte
- * aléatoire inutilisable, et seul le DN du compte est conservé.
+ * Le mot de passe d'un utilisateur AD n'est jamais conservé en clair : le compte miroir porte une
+ * empreinte aléatoire inutilisable, et seul le vérificateur de secours argon2id (pour le hors-ligne)
+ * est mis à jour à chaque connexion AD réussie.
  */
 final class Authentification
 {
     private readonly PDO $pdo;
     private readonly ConnectionInterface $db;
     private ?string $derniereCause = null;
+    private bool $modeSecours = false;
 
     public function __construct(
         private readonly Config $config,
@@ -52,6 +59,7 @@ final class Authentification
     public function verifier(string $identifiant, string $motDePasse): ?array
     {
         $this->derniereCause = null;
+        $this->modeSecours = false;
         $identifiant = mb_strtolower(trim($identifiant));
         // Le compte synthétique est un raccourci de TEST ; un compte RÉEL en base (créé par
         // l'installateur ou l'écran Utilisateurs) reste vérifiable sous APP_ENV=test, sinon aucune
@@ -84,27 +92,102 @@ final class Authentification
         try {
             $profil = $this->annuaire->authentifier($identifiant, $motDePasse);
         } catch (AnnuaireIndisponible) {
-            // Repli explicite : le compte local de l'administrateur reste utilisable, et l'écran
-            // reçoit une cause lisible plutôt qu'une exception technique.
+            return $this->repliHorsLigne($identifiant, $motDePasse);
+        } catch (\Throwable) {
+            return $this->repliHorsLigne($identifiant, $motDePasse);
+        }
+        if ($profil === null) {
+            // L'annuaire a RÉPONDU : compte inconnu ou désactivé. Aucun repli n'est permis, sinon un
+            // compte désactivé dans l'AD garderait l'accès par son ancien vérificateur hors ligne.
+            $this->etatDisponibilite()->signalerDisponible();
+
+            return null;
+        }
+        $this->etatDisponibilite()->signalerDisponible();
+
+        return $this->compteMiroir($profil, $motDePasse);
+    }
+
+    /**
+     * Connexion SSO (Kerberos/SPNEGO) : le mot de passe n'existe pas dans la requête. L'annuaire est
+     * interrogé avec le compte de service pour retrouver le profil et ses groupes ; un compte
+     * désactivé ou inconnu est refusé. Le vérificateur hors ligne n'est pas modifié (aucun mot de
+     * passe fourni), mais les groupes déjà connus restent conservés.
+     *
+     * @return array{id:int|null,identifiant:string,permissions:list<string>,source:string}|null
+     */
+    public function connecterSso(string $identifiant): ?array
+    {
+        $this->derniereCause = null;
+        $this->modeSecours = false;
+        if ($this->annuaire === null || !$this->annuaire->actif()) {
+            return null;
+        }
+        try {
+            $profil = $this->annuaire->profilParIdentifiant($identifiant);
+        } catch (AnnuaireIndisponible) {
             $this->derniereCause = 'annuaire_indisponible';
+            $this->etatDisponibilite()->signalerIndisponible();
 
             return null;
         } catch (\Throwable) {
             $this->derniereCause = 'annuaire_indisponible';
+            $this->etatDisponibilite()->signalerIndisponible();
 
             return null;
         }
+        $this->etatDisponibilite()->signalerDisponible();
         if ($profil === null) {
             return null;
         }
 
-        return $this->compteMiroir($profil);
+        return $this->compteMiroir($profil, null);
+    }
+
+    /** Vrai quand la dernière connexion réussie a utilisé le vérificateur local de secours. */
+    public function enModeSecours(): bool
+    {
+        return $this->modeSecours;
     }
 
     /** Indique pourquoi la dernière vérification a échoué, sans jamais porter de secret. */
     public function derniereCause(): ?string
     {
         return $this->derniereCause;
+    }
+
+    /**
+     * Repli hors ligne : l'annuaire est injoignable, le compte AD déjà connu peut se connecter si son
+     * vérificateur argon2id est valide et non expiré. Ses appartenances actives ne sont pas touchées,
+     * donc ses derniers groupes connus continuent de donner les mêmes droits.
+     *
+     * @return array{id:int|null,identifiant:string,permissions:list<string>,source:string}|null
+     */
+    private function repliHorsLigne(string $identifiant, string $motDePasse): ?array
+    {
+        $this->derniereCause = 'annuaire_indisponible';
+        $this->etatDisponibilite()->signalerIndisponible();
+        if ($this->annuaire === null) {
+            return null;
+        }
+        $repli = (new RepliHorsLigne($this->pdo, $this->annuaire->configuration()))
+            ->verifier($identifiant, $motDePasse);
+        if ($repli === null) {
+            return null;
+        }
+        $this->modeSecours = true;
+
+        return [
+            'id' => $repli['id'],
+            'identifiant' => $repli['identifiant'],
+            'source' => 'annuaire',
+            'permissions' => $this->permissions($repli['id']),
+        ];
+    }
+
+    private function etatDisponibilite(): EtatDisponibilite
+    {
+        return new EtatDisponibilite($this->config);
     }
 
     /** @return array{id:int|null,identifiant:string,permissions:list<string>,source:string}|null */
@@ -143,7 +226,7 @@ final class Authentification
      * @param array{identifiant:string,dn:string,nom:string,mail:string,groupes:list<string>} $profil
      * @return array{id:int|null,identifiant:string,permissions:list<string>,source:string}|null
      */
-    private function compteMiroir(array $profil): ?array
+    private function compteMiroir(array $profil, ?string $motDePasse): ?array
     {
         $identifiant = mb_strtolower(trim($profil['identifiant']));
         if ($identifiant === '') {
@@ -174,6 +257,13 @@ final class Authentification
         (new SynchronisationGroupes($this->pdo, $this->annuaire->configuration(), $this->droits))
             ->synchroniser($id, $profil['groupes']);
 
+        // Vérificateur de secours : mis à jour UNIQUEMENT après une connexion AD par mot de passe
+        // réussie (le SSO Kerberos n'a pas de mot de passe à hacher).
+        if ($motDePasse !== null && $motDePasse !== '') {
+            (new RepliHorsLigne($this->pdo, $this->annuaire->configuration()))
+                ->enregistrer($id, $motDePasse, $profil['groupes']);
+        }
+
         return ['id' => $id, 'identifiant' => $identifiant, 'source' => 'annuaire', 'permissions' => $this->permissions($id)];
     }
 
@@ -188,6 +278,14 @@ final class Authentification
     /** Fabrique de production : l'annuaire n'est construit que si l'application le demande. */
     public static function avecAnnuaire(Config $config, PDO $pdo, ?Droits $droits = null): self
     {
-        return new self($config, $pdo, $droits, new Annuaire(new ConfigurationAnnuaire($config)));
+        $client = null;
+        // Simulation d'annuaire réservée aux tests navigateur et HTTP (APP_ENV=test uniquement) :
+        // en production, le client réel LDAPS/StartTLS est toujours celui de l'extension PHP LDAP.
+        $simulation = $config->get('ANNUAIRE_SIMULATION', '');
+        if ($config->get('APP_ENV') === 'test' && $simulation !== '' && is_file($simulation)) {
+            $client = new ClientLdapSimule($simulation);
+        }
+
+        return new self($config, $pdo, $droits, new Annuaire(new ConfigurationAnnuaire($config), $client));
     }
 }

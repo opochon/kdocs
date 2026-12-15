@@ -108,6 +108,7 @@ final class Module
             'tls' => (string) ($corps['tls'] ?? 'ldaps') === 'starttls' ? 'starttls' : 'ldaps',
             'verifier_certificat' => self::booleen($corps['verifier_certificat'] ?? false),
             'droits_max' => self::booleen($corps['droits_max'] ?? false),
+            'repli_jours' => trim((string) ($corps['repli_jours'] ?? '14')),
         ];
         if ($avecCorrespondances) {
             $paires = [];

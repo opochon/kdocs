@@ -37,6 +37,7 @@
 <label class="k-f">{{ 'Sécurité' }}<select name="tls" data-testid="annuaire-tls"><option value="ldaps"{% if a.reglages.tls|default('ldaps') == 'ldaps' %} selected{% endif %}>LDAPS (636)</option><option value="starttls"{% if a.reglages.tls|default('ldaps') == 'starttls' %} selected{% endif %}>StartTLS (389)</option></select></label>
 </div>
 <label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="verifier_certificat" value="1" data-testid="annuaire-verifier-certificat"{% if a.reglages.verifier_certificat|default(true) %} checked{% endif %}> {{ 'Vérifier le certificat du contrôleur de domaine (recommandé ; décocher seulement pour un banc de test)' }}</label>
+<label class="k-f">{{ 'Repli hors ligne — validité du vérificateur local (jours, 14 par défaut)' }}<input type="number" name="repli_jours" min="1" max="90" value="{{ a.reglages.repli_jours|default(14) }}" data-testid="annuaire-repli-jours" class="kg-w-120px"></label>
 <label class="kg-d-flex kg-gap-8px kg-items-start kg-fs-13px"><input type="checkbox" name="droits_max" value="1" data-testid="annuaire-droits-max"{% if a.reglages.droits_max|default(false) %} checked{% endif %}> <span>{{ 'Le compte de service doit-il avoir les droits les plus élevés sur les partages pour servir tous les fichiers ?' }}<span class="kg-d-block kg-fs-12px kg-c-var-kg-text-2">{{ 'Oui implique que le service peut parcourir tous les dossiers du serveur de fichiers. Les droits fins restent ceux de la GED ; un dossier inaccessible au compte du service sera affiché « Accès réservé » et ne s’ouvrira pas.' }}</span></span></label>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
 <button type="submit" name="action" value="detecter" class="k-btn" data-testid="annuaire-detecter">{{ 'Détecter automatiquement' }}</button>
@@ -72,6 +73,7 @@
 <input type="hidden" name="tls" value="{{ a.reglages.tls|default('ldaps') }}">
 <input type="hidden" name="verifier_certificat" value="{{ a.reglages.verifier_certificat|default(true) ? '1' : '' }}">
 <input type="hidden" name="droits_max" value="{{ a.reglages.droits_max|default(false) ? '1' : '' }}">
+<input type="hidden" name="repli_jours" value="{{ a.reglages.repli_jours|default(14) }}">
 <datalist id="cibles-ged">{% for cible in a.cibles_ged|default(a.groupes_ged|default([])) %}<option value="{{ cible }}">{% endfor %}</datalist>
 <div class="kg-row kg-d-flex kg-gap-8px kg-items-center kg-fs-12px kg-fw-600"><span class="kg-w-320px">{{ 'Groupe AD' }}</span><span class="kg-w-260px">{{ 'Rôle / groupe K-GED' }}</span></div>
 {% for paire in a.reglages.correspondances|default([]) %}

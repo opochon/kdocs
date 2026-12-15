@@ -39,6 +39,9 @@ final class Module
 
         $app->get('/connexion', [$controleur, 'formulaire']);
         $app->post('/connexion', [$controleur, 'connecter']);
+        // SSO Windows : route protégée par Apache mod_auth_gssapi (Location /connexion/sso). Sans
+        // ticket, Apache répond 401 et la sonde du formulaire reste silencieuse.
+        $app->get('/connexion/sso', [$controleur, 'sso']);
         $app->post('/deconnexion', [$controleur, 'deconnecter']);
         // Composition « Personnes et groupes » (SharePoint / M-Files) : la même route sert la liste,
         // son volet de détails et les formulaires déplacés dans le volet. Les adresses courtes du lot

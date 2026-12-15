@@ -103,6 +103,51 @@ final class Annuaire
     }
 
     /**
+     * Profil d'un utilisateur déjà authentifié par Kerberos/SPNEGO (SSO) : aucun mot de passe n'est
+     * reçu. Le compte de service recherche l'utilisateur, refuse un compte désactivé, puis lit ses
+     * groupes en UNE requête. Le DN et les groupes viennent de l'annuaire ; un compte inconnu ou
+     * désactivé rend null, une panne réseau lève AnnuaireIndisponible.
+     *
+     * @return array{identifiant:string,dn:string,nom:string,mail:string,groupes:list<string>}|null
+     * @throws AnnuaireIndisponible
+     */
+    public function profilParIdentifiant(string $identifiant): ?array
+    {
+        $identifiant = trim($identifiant);
+        if ($identifiant === '' || !$this->configuration->actif()) {
+            return null;
+        }
+        $reglages = $this->configuration->lire();
+        $client = $this->client ?? new LdapPhp();
+        try {
+            $this->ouvrir($client, $reglages);
+            $service = trim($reglages['compte_service']) !== '';
+            if ($service && !$this->binderService($client, $reglages)) {
+                throw new AnnuaireIndisponible('annuaire : le compte de service est refusé');
+            }
+            $entree = $this->chercherUtilisateur($client, $reglages['base_dn'], $identifiant);
+            if ($entree === null) {
+                return null;
+            }
+            $uac = (int) self::premier($entree['attributs'], 'useraccountcontrol');
+            if (($uac & 2) === 2) {
+                return null;   // ACCOUNTDISABLE : le ticket Kerberos ne suffit pas
+            }
+            $groupes = $this->groupes($client, $reglages['base_dn'], $entree['dn'], $entree['attributs']);
+
+            return [
+                'identifiant' => self::identifiantLocal($entree, $identifiant),
+                'dn' => $entree['dn'],
+                'nom' => self::nomLisible($entree),
+                'mail' => (string) self::premier($entree['attributs'], 'mail'),
+                'groupes' => $groupes,
+            ];
+        } finally {
+            $client->fermer();
+        }
+    }
+
+    /**
      * Test de connexion lisible par un administrateur : bind du compte de service puis lecture d'un
      * échantillon d'utilisateurs et de groupes. Ne reçoit AUCUN mot de passe utilisateur.
      *
