@@ -24,6 +24,9 @@ final class Sources
 {
     private ?PDO $pdo = null;
 
+    /** @var array<string, bool> mémoire du processus : « fonds déjà vu » par source et chemin */
+    private static array $vus = [];
+
     public function __construct(private readonly Config $config, ?PDO $pdo = null)
     {
         $this->pdo = $pdo;
@@ -115,6 +118,12 @@ final class Sources
      */
     public function fondsDejaVu(int $sourceId, string $racine): bool
     {
+        // Mémoire du processus : la question se pose à chaque normalisation d'une source quand le dossier
+        // manque, et ne doit coûter qu'UNE requête par processus (plafond de requêtes de l'arbre).
+        $cle = $sourceId . '|' . $racine;
+        if (isset(self::$vus[$cle])) {
+            return self::$vus[$cle];
+        }
         $pdo = $this->pdo();
         if ($pdo === null) {
             return false;
@@ -123,7 +132,7 @@ final class Sources
             $requete = $pdo->prepare('SELECT valeur FROM installation WHERE cle = ?');
             $requete->execute(['fonds_vu:' . $sourceId]);
 
-            return $requete->fetchColumn() === $racine;
+            return self::$vus[$cle] = ($requete->fetchColumn() === $racine);
         } catch (Throwable) {
             return false;   // schéma pas encore posé : installation neuve
         }
@@ -148,6 +157,7 @@ final class Sources
             $pdo->prepare('INSERT INTO installation (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
                 ->execute(['fonds_vu:' . $sourceId, $racine]);
             $notes[$sourceId] = $racine;
+            self::$vus[$sourceId . '|' . $racine] = true;
         } catch (Throwable) {
             // Schéma pas encore posé : la mémoire sera prise au prochain geste.
         }
