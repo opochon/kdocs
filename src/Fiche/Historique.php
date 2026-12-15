@@ -52,6 +52,9 @@ final class Historique
             foreach ($this->versions($pdo, $idDocument) as $version) {
                 $lignes[] = $version;
             }
+            foreach ($this->gestes($idDocument) as $geste) {
+                $lignes[] = $geste;
+            }
             usort($lignes, static fn (array $a, array $b): int => strcmp($b['quand'], $a['quand']));
         } catch (Throwable $e) {
             error_log(sprintf('[GEDv2 fiche] historique illisible pour le document %d : %s', $idDocument, $e->getMessage()));
@@ -101,6 +104,60 @@ final class Historique
                 'nature' => 'deplacement',
             ];
         }, $requete->fetchAll());
+    }
+
+    /**
+     * Gestes humains du journal d'audit : qui a déposé, classé ou corrigé la pièce, et quand. Les versions
+     * et les déplacements ont déjà leur ligne ; les connexions et les accès ne regardent pas la fiche.
+     *
+     * @return list<array{quand:string, quoi:string, nature:string}>
+     */
+    private function gestes(int $idDocument): array
+    {
+        $lignes = [];
+        try {
+            $entrees = (new \Ged\Ui\Journaux($this->config))->activiteDuDocument($idDocument);
+        } catch (Throwable $e) {
+            error_log(sprintf('[GEDv2 fiche] journal d’audit illisible pour le document %d : %s', $idDocument, $e->getMessage()));
+
+            return [];
+        }
+        foreach ($entrees as $entree) {
+            $contexte = $entree['contexte'];
+            $par = self::par(self::auteurLisible($entree['auteur']));
+            $classement = trim(implode(' · ', array_filter([
+                trim((string) ($contexte['type'] ?? '')), trim((string) ($contexte['emetteur'] ?? '')),
+            ], static fn (string $v): bool => $v !== '')));
+            $quoi = match ($entree['action']) {
+                'depot_document' => 'Déposé' . $par,
+                'classement_document' => ($contexte['deplace'] ?? false) === true
+                    ? ''
+                    : (($contexte['initial'] ?? false) === true
+                        ? 'Classé' . ((string) ($contexte['source_classement'] ?? '') === 'humain' ? $par : ' automatiquement')
+                        : 'Classement ' . ((string) ($contexte['source_classement'] ?? '') === 'humain' ? 'corrigé ou confirmé' : 'validé') . $par)
+                        . ($classement !== '' ? ' : ' . $classement : ''),
+                'changement_metadonnees' => 'Informations modifiées' . $par,
+                'note_ajoutee' => 'Note ajoutée' . $par,
+                'note_modifiee' => 'Note modifiée' . $par,
+                'note_retiree' => 'Note retirée' . $par,
+                'lien_ajoute' => 'Lien ajouté' . $par,
+                'lien_retire' => 'Lien retiré' . $par,
+                'partage_externe_cree', 'partage_interne_cree' => 'Partagé' . $par,
+                'partage_revoque' => 'Partage révoqué' . $par,
+                default => '',
+            };
+            if ($quoi === '') {
+                continue;
+            }
+            $quand = strtotime($entree['quand']);
+            $lignes[] = [
+                'quand' => $quand === false ? $entree['quand'] : gmdate('Y-m-d H:i:s', $quand),
+                'quoi' => $quoi,
+                'nature' => 'geste',
+            ];
+        }
+
+        return $lignes;
     }
 
     /**

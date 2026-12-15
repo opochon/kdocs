@@ -844,6 +844,48 @@ final class Journaux
     }
 
     /**
+     * Gestes du journal d'audit qui concernent UN document (dépôt, classement, métadonnées, notes…), du plus
+     * récent au plus ancien : de quoi dire « qui a fait quoi » sur la fiche. Lecture seule ; une ligne ne
+     * coûte un décodage JSON que si elle nomme ce document.
+     *
+     * @return list<array{quand:string, auteur:string, action:string, contexte:array<string,mixed>}>
+     */
+    public function activiteDuDocument(int $document, int $maximum = 40): array
+    {
+        $aiguille = '"document":' . $document . ',';
+        $aiguilleFin = '"document":' . $document . '}';
+        $trouvees = [];
+        foreach ($this->sources() as $source) {
+            if (!$source['existe'] || !str_starts_with($source['nom'], 'audit')) {
+                continue;
+            }
+            try {
+                foreach ($this->lignesDeFichier($source['fichier']) as $ligne) {
+                    if (!str_contains($ligne, $aiguille) && !str_contains($ligne, $aiguilleFin)) {
+                        continue;
+                    }
+                    $decode = json_decode($ligne, true);
+                    $contexte = is_array($decode) && is_array($decode['contexte'] ?? null) ? $decode['contexte'] : [];
+                    if (!is_array($decode) || (int) ($contexte['document'] ?? 0) !== $document) {
+                        continue;
+                    }
+                    $trouvees[] = [
+                        'quand' => (string) ($decode['horodatage'] ?? ''),
+                        'auteur' => (string) ($decode['utilisateur'] ?? ''),
+                        'action' => (string) ($decode['action'] ?? ''),
+                        'contexte' => $contexte,
+                    ];
+                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 journaux] activité du document ' . $document . ' illisible : ' . $e->getMessage());
+            }
+        }
+        usort($trouvees, static fn (array $a, array $b): int => strcmp($b['quand'], $a['quand']));
+
+        return array_slice($trouvees, 0, $maximum);
+    }
+
+    /**
      * Lignes d'un journal, gzip ou non, sans charger le fichier entier.
      *
      * @return \Generator<int,string>

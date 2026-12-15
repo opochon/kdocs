@@ -109,6 +109,16 @@ final class FournisseurJournaux implements Fournisseur
         foreach (['objet', 'chemin', 'cible', 'titre'] as $cle) {
             $valeur = $contexte[$cle] ?? null;
             if (is_scalar($valeur) && trim((string) $valeur) !== '') {
+                // « document:143 » ne dit rien à une personne : on nomme la pièce (titre, sinon nom du fichier).
+                if (preg_match('~^document:\d+$~', (string) $valeur) === 1) {
+                    $nom = trim((string) ($contexte['titre'] ?? ''));
+                    foreach (['nouveau_chemin', 'chemin'] as $chemin) {
+                        if ($nom === '' && is_string($contexte[$chemin] ?? null) && $contexte[$chemin] !== '') {
+                            $nom = (string) pathinfo((string) $contexte[$chemin], PATHINFO_FILENAME);
+                        }
+                    }
+                    return $nom !== '' ? $nom : 'Document n° ' . substr((string) $valeur, strlen('document:'));
+                }
                 return (string) preg_replace(['~^route:/journaux$~', '~^route:/administration/comptes$~', '~^compte:~'], ['Journaux', 'Comptes', 'Compte · '], (string) $valeur);
             }
         }
