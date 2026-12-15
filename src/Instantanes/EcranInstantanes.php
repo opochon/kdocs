@@ -48,24 +48,35 @@ final class EcranInstantanes
         $depot = new DepotInstantanes($this->config, $this->executeur, $this->horloge);
         $audit = new AuditQui($this->config, $this->executeur);
         $surveillance = new Surveillance($this->config, $this->executeur, $this->horloge, $audit);
-        $fusion = new Fusion($this->config, $surveillance, $depot);
+        $fusion = new Fusion($this->config, $surveillance, $depot, $audit);
         $ongletDemande = (string) ($query['onglet'] ?? 'activite');
         $onglet = in_array($ongletDemande, ['activite', 'restaurer', 'instantanes'], true) ? $ongletDemande : 'activite';
         $actions = $this->liste($query['action'] ?? []);
+        // Période par défaut : les 30 derniers jours (ou les 30 jours précédant la date de fin
+        // demandée). Une frise calée sur autre chose que les données induisait en erreur.
+        $debut = $this->jourNormalise((string) ($query['debut'] ?? ''));
+        $fin = $this->jourNormalise((string) ($query['fin'] ?? ''));
+        $aujourdHui = Dates::jour(Dates::iso($this->horloge->maintenant())) ?: gmdate('Y-m-d');
+        if ($debut === '') {
+            $debut = $this->jourMoins($fin !== '' ? $fin : $aujourdHui, 30);
+        }
         $filtres = [
             'actions' => $actions,
             'qui' => trim((string) ($query['qui'] ?? '')),
             'par' => trim((string) ($query['par'] ?? '')),
             'texte' => trim((string) ($query['texte'] ?? '')),
-            'debut' => $this->jourNormalise((string) ($query['debut'] ?? '')),
-            'fin' => $this->jourNormalise((string) ($query['fin'] ?? '')),
+            'debut' => $debut,
+            'fin' => $fin,
         ];
         $tous = $fusion->evenements($filtres, 10_000);
         $evenements = array_slice($tous, 0, 300);
         $resume = $fusion->resume($filtres);
         $selection = $this->evenementSelectionne($query, $evenements);
         $instantanes = $depot->registre();
-        $instantaneChoisi = $this->instantaneChoisi($query, $instantanes);
+        $instantaneChoisi = null;
+        if ($onglet !== 'activite' || trim((string) ($query['instantane'] ?? '')) !== '') {
+            $instantaneChoisi = $this->instantaneChoisi($query, $instantanes);
+        }
         $parcours = ['fichiers' => [], 'erreur' => '', 'instantane' => null, 'dossiers' => []];
         if ($instantaneChoisi !== null) {
             try {
@@ -119,8 +130,8 @@ final class EcranInstantanes
             'sources_filtre' => $this->sourcesFiltre($filtres['par'], $query),
             'personnes' => $this->personnes($tous, $filtres['qui'], $query),
             'recherche_texte' => $filtres['texte'],
-            'periode' => $this->periode($tous, $filtres),
-            'frise' => $this->frise($tous, $filtres),
+            'periode' => $this->periode($filtres),
+            'frise' => $this->frise($instantanes, $filtres, $this->horloge->maintenant()),
             'evenements' => $evenements,
             'evenement' => $selection,
             'copies' => $selection !== null ? $fusion->copies($selection) : [],
@@ -268,45 +279,129 @@ final class EcranInstantanes
     }
 
     /**
-     * @param list<array<string,mixed>> $evenements
      * @param array{debut:string,fin:string} $filtres
      * @return array{debut:string,fin:string,libelle:string}
      */
-    private function periode(array $evenements, array $filtres): array
+    private function periode(array $filtres): array
     {
         $debut = $filtres['debut'];
         $fin = $filtres['fin'];
-        if ($debut === '' && $evenements !== []) {
-            $dernier = end($evenements);
-            $debut = Dates::jour((string) ($dernier['quand_iso'] ?? '')) ?: '';
+        if ($debut !== '' && $fin !== '') {
+            $libelle = 'du ' . Dates::jourAffiche($debut) . ' au ' . Dates::jourAffiche($fin);
+        } elseif ($debut !== '') {
+            $libelle = 'du ' . Dates::jourAffiche($debut) . ' à maintenant';
+        } elseif ($fin !== '') {
+            $libelle = 'jusqu’au ' . Dates::jourAffiche($fin);
+        } else {
+            $libelle = 'toutes les dates';
         }
-        $libelle = $debut !== '' ? 'du ' . Dates::jourAffiche($debut) . ' à maintenant' : 'toutes les dates';
 
         return ['debut' => $debut, 'fin' => $fin, 'libelle' => $libelle];
     }
 
     /**
-     * @param list<array<string,mixed>> $evenements
+     * Frise de période : positions calculées sur l'intervalle affiché et dates RÉELLES des
+     * instantanés du dépôt (les jours sans instantané n'inventent aucun repère). Le curseur marque
+     * le dernier instantané de la période, ou la fin de période s'il n'y en a aucun.
+     *
+     * @param list<array<string,mixed>> $instantanes
      * @param array{debut:string,fin:string} $filtres
-     * @return list<array{x:int,label:string}>
+     * @return array{ticks:list<array{x:string,l:string,date:string,instantanes:int}>,curseur_x:string,curseur_titre:string}
      */
-    private function frise(array $evenements, array $filtres): array
+    private function frise(array $instantanes, array $filtres, int $maintenant): array
     {
-        $debut = $filtres['debut'] !== '' ? strtotime($filtres['debut']) : null;
-        $fin = $filtres['fin'] !== '' ? strtotime($filtres['fin'] . ' 23:59:59') : $this->horloge->maintenant();
-        if ($debut === false || $debut === null) {
-            $debut = $fin - 7 * 86400;
+        $tz = Dates::fuseau();
+        $finTs = $maintenant;
+        $debutTs = $maintenant - 30 * 86400;
+        try {
+            if ($filtres['fin'] !== '') {
+                $finTs = (new \DateTimeImmutable($filtres['fin'] . ' 23:59:59', $tz))->getTimestamp();
+            }
+            if ($filtres['debut'] !== '') {
+                $debutTs = (new \DateTimeImmutable($filtres['debut'] . ' 00:00:00', $tz))->getTimestamp();
+            }
+        } catch (\Throwable) {
+            // Bornes illisibles : on garde la fenêtre de 30 jours déjà posée.
         }
-        if ($fin === false || $fin <= $debut) {
-            $fin = $debut + 86400;
+        if ($finTs <= $debutTs) {
+            $finTs = $debutTs + 86400;
         }
-        $pas = ($fin - $debut) / 7;
-        $points = [];
-        for ($i = 0; $i <= 7; ++$i) {
-            $points[] = ['x' => (int) round($i * 100 / 7), 'label' => date('d.m', $debut + (int) ($pas * $i))];
-        }
+        $duree = max(1, $finTs - $debutTs);
+        $position = static fn (int $ts): string => (string) round(max(0.0, min(100.0, ($ts - $debutTs) / $duree * 100)), 1);
 
-        return $points;
+        /** @var array<string,array{ts:int,ts_max:int,count:int}> $jours */
+        $jours = [];
+        $dernier = null;
+        foreach ($instantanes as $entree) {
+            $iso = (string) ($entree['date'] ?? '');
+            $ts = strtotime($iso);
+            if ($ts === false || $ts < $debutTs || $ts > $finTs) {
+                continue;
+            }
+            $jour = Dates::jour($iso);
+            if ($jour === '') {
+                continue;
+            }
+            try {
+                $tsJour = (new \DateTimeImmutable($jour . ' 00:00:00', $tz))->getTimestamp();
+            } catch (\Throwable) {
+                continue;
+            }
+            if ($tsJour < $debutTs || $tsJour > $finTs) {
+                continue;
+            }
+            if (!isset($jours[$jour])) {
+                $jours[$jour] = ['ts' => $tsJour, 'ts_max' => $ts, 'count' => 0];
+            }
+            ++$jours[$jour]['count'];
+            $jours[$jour]['ts_max'] = max($jours[$jour]['ts_max'], $ts);
+            $dernier = $dernier === null ? $ts : max($dernier, $ts);
+        }
+        ksort($jours);
+        // Au plus 7 repères de jours réels : on garde le premier, le dernier et un échantillon régulier.
+        if (count($jours) > 7) {
+            $cles = array_keys($jours);
+            $choisis = [];
+            for ($i = 0; $i < 7; ++$i) {
+                $index = (int) round($i * (count($cles) - 1) / 6);
+                $choisis[$cles[$index]] = $jours[$cles[$index]];
+            }
+            $jours = $choisis;
+        }
+        $ticks = [];
+        $debutJour = Dates::jour(Dates::iso($debutTs)) ?: ($filtres['debut'] !== '' ? $filtres['debut'] : '');
+        $ticks[] = ['x' => '0', 'l' => $debutJour !== '' ? Dates::jourAffiche($debutJour) : 'début', 'date' => $debutJour, 'instantanes' => 0];
+        foreach ($jours as $jour => $info) {
+            $libelle = substr($jour, 8, 2) . '.' . substr($jour, 5, 2);
+            if ($info['count'] > 1) {
+                $libelle .= ' (' . $info['count'] . ')';
+            }
+            $ticks[] = ['x' => $position($info['ts']), 'l' => $libelle, 'date' => $jour, 'instantanes' => $info['count']];
+        }
+        $dernierTick = $ticks[count($ticks) - 1]['x'] ?? '0';
+        if ((float) $dernierTick < 98.0) {
+            $finJour = Dates::jour(Dates::iso($finTs)) ?: $filtres['fin'];
+            $ticks[] = ['x' => '100', 'l' => $filtres['fin'] !== '' ? Dates::jourAffiche($filtres['fin']) : 'maintenant', 'date' => $finJour !== '' ? $finJour : '', 'instantanes' => 0];
+        }
+        usort($ticks, static fn (array $a, array $b): int => (float) $a['x'] <=> (float) $b['x']);
+
+        $curseurTs = $dernier ?? $finTs;
+        $titre = $dernier !== null
+            ? 'Dernier instantané de la période : ' . Dates::afficher(Dates::iso($dernier))
+            : 'Aucun instantané dans la période : curseur sur la fin de période';
+
+        return ['ticks' => $ticks, 'curseur_x' => $position($curseurTs), 'curseur_titre' => $titre];
+    }
+
+    /** Jour JJ.MM.AAAA ou AAAA-MM-JJ moins N jours, dans le fuseau d'affichage. */
+    private function jourMoins(string $jour, int $jours): string
+    {
+        try {
+            return (new \DateTimeImmutable($jour . ' 12:00:00', Dates::fuseau()))
+                ->modify('-' . $jours . ' days')->format('Y-m-d');
+        } catch (\Throwable) {
+            return gmdate('Y-m-d', $this->horloge->maintenant() - $jours * 86400);
+        }
     }
 
     /**

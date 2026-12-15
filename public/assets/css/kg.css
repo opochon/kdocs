@@ -1367,10 +1367,16 @@ body[data-ecran="explorateur"] .k-tab { height: var(--kg-ligne-sm); }
 }
 .kg-btn--split-left { border-radius: var(--kg-r) 0 0 var(--kg-r); }
 .kg-btn--split-right { border-radius: 0 var(--kg-r) var(--kg-r) 0; border-left: var(--kg-trait) solid var(--kg-border-strong); }
-.kg-tick { position: absolute; top: 13px; width: 2px; height: 10px; background: var(--kg-text-2); }
+.kg-tick { position: absolute; top: 13px; width: 2px; height: 10px; background: var(--kg-text-2); left: calc(var(--kg-pos, 0) * 1%); }
 .kg-tick-label {
   position: absolute; top: var(--kg-esp-5); font-size: var(--kg-fs-xs); color: var(--kg-text-2);
-  transform: translateX(-50%);
+  transform: translateX(-50%); left: calc(var(--kg-pos, 0) * 1%);
+}
+.kg-frise-active { width: calc(var(--kg-pos, 100) * 1%); }
+.kg-frise-curseur {
+  position: absolute; top: 8px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--kg-surface); border: 2px solid var(--kg-accent);
+  transform: translateX(-50%); left: calc(var(--kg-pos, 100) * 1%);
 }
 .kg-left-55p { left: 55%; }
 

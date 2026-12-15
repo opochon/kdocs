@@ -25,6 +25,8 @@ final class Fusion
     private readonly string $securite;
     /** @var array<int, string> */
     private array $cheminsDocuments = [];
+    /** @var array<string, list<array<string,mixed>>> Mémoire d'une même requête (page + bilan). */
+    private array $cacheRetenus = [];
 
     public function __construct(
         private readonly Config $config,
@@ -75,6 +77,11 @@ final class Fusion
      */
     private function retenus(array $filtres): array
     {
+        $filtres = $this->normaliserFiltres($filtres);
+        $cleCache = json_encode($filtres) ?: '';
+        if (isset($this->cacheRetenus[$cleCache])) {
+            return $this->cacheRetenus[$cleCache];
+        }
         $disque = $this->surveillance?->evenements() ?? [];
         $application = $this->journalApplications();
         $appIndex = [];
@@ -117,7 +124,6 @@ final class Fusion
         }
         unset($connus);
         $evenements = $this->regrouper($evenements);
-        $filtres = $this->normaliserFiltres($filtres);
         $retenus = [];
         foreach ($evenements as $e) {
             if ($this->garde($e, $filtres)) {
@@ -126,7 +132,7 @@ final class Fusion
         }
         usort($retenus, static fn (array $a, array $b): int => strcmp((string) ($b['quand_iso'] ?? ''), (string) ($a['quand_iso'] ?? '')));
 
-        return $retenus;
+        return $this->cacheRetenus[$cleCache] = $retenus;
     }
 
     /**

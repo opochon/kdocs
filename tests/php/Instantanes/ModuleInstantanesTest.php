@@ -97,4 +97,18 @@ final class ModuleInstantanesTest extends TestCase
         $page = $this->lire('/instantanes');
         self::assertSame(200, $page->getStatusCode());
     }
+
+    public function testVerifierLAuditEtApercuSansSelectionRepondentParUnRetourNomme(): void
+    {
+        $verifier = $this->poster('/instantanes/audit/verifier');
+        self::assertSame(303, $verifier->getStatusCode());
+        self::assertStringContainsString('/instantanes?onglet=activite', $verifier->getHeaderLine('Location'));
+        self::assertMatchesRegularExpression('/(succes|erreur)=/', $verifier->getHeaderLine('Location'));
+
+        $apercu = $this->lire('/instantanes/apercu');
+        self::assertSame(303, $apercu->getStatusCode());
+        $location = urldecode($apercu->getHeaderLine('Location'));
+        self::assertStringContainsString('erreur=', $location);
+        self::assertStringContainsString('aucun changement', $location);
+    }
 }

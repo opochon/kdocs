@@ -119,7 +119,7 @@ final class Module
                     $executeur = new ExecuteurSysteme();
                     $audit = new AuditQui($config, $executeur);
                     $depot = new DepotInstantanes($config, $executeur, new HorlogeSysteme());
-                    $fusion = new Fusion($config, new Surveillance($config, $executeur, new HorlogeSysteme(), $audit), $depot);
+                    $fusion = new Fusion($config, new Surveillance($config, $executeur, new HorlogeSysteme(), $audit), $depot, $audit);
                     $index = [];
                     foreach ($fusion->evenements([], 10_000) as $e) {
                         $index[(string) ($e['id'] ?? '')] = $e;
@@ -199,6 +199,65 @@ final class Module
             }
         });
 
+        $app->post('/instantanes/audit/verifier', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            try {
+                $etat = (new AuditQui($config, new ExecuteurSysteme()))->etat();
+                if ($etat['actif']) {
+                    return self::rediriger($rep, 'activite', ['succes' => 'Audit « qui » vérifié et actif : ' . $etat['libelle']]);
+                }
+                $commandes = $etat['commandes'];
+                $message = 'Audit « qui » toujours inactif : ' . $etat['libelle'];
+                if ($commandes !== []) {
+                    $message .= '. Commande exacte à lancer : ' . implode(' ; ', $commandes);
+                }
+
+                return self::rediriger($rep, 'activite', ['erreur' => $message]);
+            } catch (Throwable $e) {
+                return self::rediriger($rep, 'activite', ['erreur' => 'Vérifier l’audit : ' . $e->getMessage()]);
+            }
+        });
+
+        $app->get('/instantanes/apercu', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $params = $req->getQueryParams();
+            $id = trim((string) ($params['evt'] ?? ''));
+            try {
+                if ($id === '') {
+                    throw new ErreurInstantane('aucun changement sélectionné');
+                }
+                $executeur = new ExecuteurSysteme();
+                $audit = new AuditQui($config, $executeur);
+                $surveillance = new Surveillance($config, $executeur, new HorlogeSysteme(), $audit);
+                $fusion = new Fusion($config, $surveillance, new DepotInstantanes($config, $executeur, new HorlogeSysteme()), $audit);
+                $evenement = null;
+                foreach ($fusion->evenements([], 10_000) as $candidat) {
+                    if ((string) ($candidat['id'] ?? '') === $id) {
+                        $evenement = $candidat;
+                        break;
+                    }
+                }
+                if ($evenement === null) {
+                    throw new ErreurInstantane('événement introuvable ' . $id);
+                }
+                $chemin = (string) ($evenement['chemin'] ?? '');
+                if ($chemin === '' || str_starts_with($chemin, 'document #')) {
+                    throw new ErreurInstantane('aucun fichier à prévisualiser pour ce changement');
+                }
+                foreach ($fusion->copies($evenement) as $copie) {
+                    if ((string) ($copie['type'] ?? '') === 'instantane' && (string) ($copie['instantane'] ?? '') !== '') {
+                        $url = '/instantanes/fichier?' . http_build_query([
+                            'instantane' => (string) $copie['instantane'],
+                            'chemin' => $chemin,
+                        ], '', '&', PHP_QUERY_RFC3986);
+
+                        return $rep->withHeader('Location', $url)->withStatus(302);
+                    }
+                }
+                throw new ErreurInstantane('aucune copie disponible pour l’aperçu de ' . basename($chemin));
+            } catch (Throwable $e) {
+                return self::rediriger($rep, 'activite', ['erreur' => 'Aperçu : ' . $e->getMessage(), 'evt' => $id]);
+            }
+        });
+
         $app->get('/instantanes/fichier', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $params = $req->getQueryParams();
             try {
@@ -231,7 +290,7 @@ final class Module
                 $executeur = new ExecuteurSysteme();
                 $audit = new AuditQui($config, $executeur);
                 $surveillance = new Surveillance($config, $executeur, new HorlogeSysteme(), $audit);
-                $fusion = new Fusion($config, $surveillance, new DepotInstantanes($config, $executeur, new HorlogeSysteme()));
+                $fusion = new Fusion($config, $surveillance, new DepotInstantanes($config, $executeur, new HorlogeSysteme()), $audit);
                 $csv = $fusion->exportCsv($fusion->evenements($filtres, 10_000));
                 $rep->getBody()->write($csv);
 

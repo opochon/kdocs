@@ -28,25 +28,29 @@ final class AuditQui
         $this->racine = $config->chemin('STORAGE_ROOT', 'storage/documents');
     }
 
-    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool} */
+    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool,commandes:list<string>} */
     public function etat(): array
     {
         return $this->executeur->os() === 'Windows' ? $this->etatWindows() : $this->etatLinux();
     }
 
-    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool} */
+    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool,commandes:list<string>} */
     private function etatLinux(): array
     {
+        $regle = '-w ' . $this->racine . ' -p wa -k ' . self::CLE;
         $base = [
             'actif' => false,
             'mecanisme' => 'auditd',
             'libelle' => 'Audit du système non activé sur ce dossier',
             'detail' => 'Sans règle auditd, les changements directs ne peuvent pas être attribués : l’écran affiche « ' . self::AUDIT_INACTIF . ' ». Droits nécessaires : root (CAP_AUDIT_CONTROL) pour auditctl -w ; persistance dans /etc/audit/rules.d/kged.rules avec augenrules --load.',
             'droits' => 'root (CAP_AUDIT_CONTROL)',
-            'regle' => '-w ' . $this->racine . ' -p wa -k ' . self::CLE,
+            'regle' => $regle,
             'configurable' => true,
+            'commandes' => $this->commandesLinux($regle),
         ];
         if (!$this->executeur->disponible('auditctl')) {
+            $base['detail'] .= ' auditctl est absent de ce serveur : installez auditd (paquet audit), puis lancez la commande indiquée.';
+
             return $base;
         }
         $etat = $this->executeur->executer(['auditctl', '-s']);
@@ -55,11 +59,17 @@ final class AuditQui
         }
         $regles = $this->executeur->executer(['auditctl', '-l']);
         $liste = $regles->ok() ? $regles->sortie : '';
-        if ($this->auditSupprime($liste)) {
+        $terminales = $this->reglesTerminales($liste);
+        if ($terminales !== []) {
             // auditctl -s peut afficher « enabled 1 » alors qu'une règle terminale supprime tout
-            // l'audit des appels système (livrée ainsi par certains hôtes). On le dit, sans mentir.
-            $base['libelle'] = 'Audit du système non activé sur ce dossier — règle « -a task,never »';
-            $base['detail'] = self::AUDIT_INACTIF . ' : auditd est démarré mais la règle « -a task,never » supprime l’audit des appels système ; aucun événement de fichier ne sera produit. Retirez cette règle (auditctl -d task,never) avant de poser la surveillance.';
+            // l'audit des appels système (livrée ainsi par certains hôtes, sous les deux écritures
+            // `task,never` et `never,task`). On le dit avec le jeton RÉELLEMENT présent, sans mentir.
+            $jeton = $terminales[0];
+            $base['libelle'] = 'Audit du système non activé sur ce dossier — règle « -a ' . $jeton . ' »';
+            $base['detail'] = self::AUDIT_INACTIF . ' : auditd est démarré mais la règle « -a ' . $jeton
+                . ' » supprime l’audit des appels système ; aucun événement de fichier ne sera produit. Retirez-la avec « sudo auditctl -d '
+                . $jeton . ' » avant de poser la surveillance.';
+            $base['commandes'] = $this->commandesLinux($regle, $terminales);
 
             return $base;
         }
@@ -76,12 +86,13 @@ final class AuditQui
             'libelle' => 'Audit « qui » actif (auditd)',
             'detail' => 'auditd journalise les écritures et changements d’attributs de la bibliothèque ; le rapport fusionne ses événements avec le journal applicatif.',
             'droits' => 'root (CAP_AUDIT_CONTROL) pour modifier la règle',
-            'regle' => '-w ' . $this->racine . ' -p wa -k ' . self::CLE,
+            'regle' => $regle,
             'configurable' => false,
+            'commandes' => [],
         ];
     }
 
-    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool} */
+    /** @return array{actif:bool,mecanisme:string,libelle:string,detail:string,droits:string,regle:string,configurable:bool,commandes:list<string>} */
     private function etatWindows(): array
     {
         $auditpol = $this->executeur->executer(['auditpol', '/get', '/subcategory:Système de fichiers']);
@@ -96,6 +107,7 @@ final class AuditQui
                 'droits' => 'Administrateur local pour modifier la stratégie et la SACL',
                 'regle' => 'SACL sur ' . $this->racine . ' + Audit File System (succès et échec)',
                 'configurable' => false,
+                'commandes' => [],
             ]
             : [
                 'actif' => false,
@@ -105,6 +117,10 @@ final class AuditQui
                 'droits' => 'Administrateur local + stratégie Audit File System',
                 'regle' => 'SACL sur ' . $this->racine . ' + Audit File System (succès et échec)',
                 'configurable' => true,
+                'commandes' => [
+                    'auditpol /set /subcategory:Système de fichiers /success:enable /failure:enable',
+                    $this->scriptWindows(),
+                ],
             ];
     }
 
@@ -221,12 +237,6 @@ final class AuditQui
         $temps = strtotime($valeur);
 
         return $temps === false ? $defaut : $temps;
-    }
-
-    /** « -a task,never » ou « -a never,task » supprime l'audit des appels système malgré enabled 1. */
-    private function auditSupprime(string $regles): bool
-    {
-        return preg_match('/^-a\s+(?:task,never|never,task)\b/mi', $regles) === 1;
     }
 
     /**
@@ -433,14 +443,32 @@ final class AuditQui
     /** @return array{ok:bool,message:string,commandes:list<list<string>>} */
     private function configurerLinux(): array
     {
+        $regle = '-w ' . $this->racine . ' -p wa -k ' . self::CLE;
         $commande = ['auditctl', '-w', $this->racine, '-p', 'wa', '-k', self::CLE];
-        $regles = $this->executeur->executer(['auditctl', '-l']);
-        if ($regles->ok() && $this->auditSupprime($regles->sortie)) {
+        if (!$this->executeur->disponible('auditctl')) {
             return [
                 'ok' => false,
-                'message' => 'Audit système non activé : la règle « -a task,never » de ce poste supprime l’audit des appels système. '
-                    . 'Retirez-la d’abord (auditctl -d task,never, root), puis relancez la configuration.',
-                'commandes' => [['auditctl', '-d', 'task,never'], $commande],
+                'message' => 'Audit système non configurable ici : auditctl est absent de ce serveur. Installez auditd (paquet audit), puis lancez en root : '
+                    . $this->commandeLisible($regle) . ' ; rendez la règle persistante avec '
+                    . $this->persistanceLisible($regle) . '.',
+                'commandes' => [$commande],
+            ];
+        }
+        $regles = $this->executeur->executer(['auditctl', '-l']);
+        $terminales = $regles->ok() ? $this->reglesTerminales($regles->sortie) : [];
+        if ($terminales !== []) {
+            $jeton = $terminales[0];
+            $suppressions = [];
+            foreach ($terminales as $terminal) {
+                $suppressions[] = ['auditctl', '-d', $terminal];
+            }
+            $commandes = array_merge($suppressions, [$commande]);
+
+            return [
+                'ok' => false,
+                'message' => 'Audit système non activé : la règle « -a ' . $jeton . ' » de ce poste supprime l’audit des appels système. '
+                    . 'Lancez d’abord en root : sudo auditctl -d ' . $jeton . ' (ou cliquez sur « Vérifier l’audit » après l’avoir fait), puis relancez la configuration.',
+                'commandes' => $commandes,
             ];
         }
         $resultat = $this->executeur->executer($commande);
@@ -448,7 +476,9 @@ final class AuditQui
             return [
                 'ok' => false,
                 'message' => 'Configuration auditd refusée : ' . $resultat->message()
-                    . '. Droits nécessaires : root (CAP_AUDIT_CONTROL). La règle doit être rendue persistante dans /etc/audit/rules.d/kged.rules puis augenrules --load.',
+                    . '. Droits nécessaires : root (CAP_AUDIT_CONTROL). Commande exacte à lancer en root : '
+                    . $this->commandeLisible($regle) . ' ; pour la conserver après redémarrage : '
+                    . $this->persistanceLisible($regle) . '.',
                 'commandes' => [$commande],
             ];
         }
@@ -456,15 +486,15 @@ final class AuditQui
         if (!$verification->ok() || !str_contains(str_replace('\\', '/', $verification->sortie), str_replace('\\', '/', $this->racine))) {
             return [
                 'ok' => false,
-                'message' => 'La règle auditd a été acceptée mais elle n’apparaît pas dans auditctl -l : la surveillance du dossier n’est pas active.',
+                'message' => 'La règle auditd a été acceptée mais elle n’apparaît pas dans auditctl -l : la surveillance du dossier n’est pas active. Vérifiez avec « sudo auditctl -l » puis relancez « Vérifier l’audit ».',
                 'commandes' => [$commande],
             ];
         }
 
         return [
             'ok' => true,
-            'message' => 'Règle auditd posée à chaud : ' . implode(' ', $commande)
-                . '. Pour la conserver après redémarrage, écrivez-la dans /etc/audit/rules.d/kged.rules (root) puis augenrules --load.',
+            'message' => 'Règle auditd posée à chaud et vérifiée dans auditctl -l : ' . $this->commandeLisible($regle)
+                . '. Pour la conserver après redémarrage : ' . $this->persistanceLisible($regle) . '.',
             'commandes' => [$commande],
         ];
     }
@@ -473,18 +503,15 @@ final class AuditQui
     private function configurerWindows(): array
     {
         $auditpol = ['auditpol', '/set', '/subcategory:Système de fichiers', '/success:enable', '/failure:enable'];
-        $script = "\$sid = New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0');"
-            . " \$acl = Get-Acl -LiteralPath '" . str_replace("'", "''", $this->racine) . "';"
-            . " \$regle = New-Object System.Security.AccessControl.FileSystemAuditRule(\$sid,'CreateFiles,WriteData,Delete,DeleteSubdirectoriesAndFiles','Success,Failure');"
-            . ' $acl.AddAuditRule($regle);'
-            . " Set-Acl -LiteralPath '" . str_replace("'", "''", $this->racine) . "' -AclObject \$acl";
+        $script = $this->scriptWindows();
         $powershell = ['powershell', '-NoProfile', '-NonInteractive', '-Command', $script];
         $un = $this->executeur->executer($auditpol);
         if (!$un->ok()) {
             return [
                 'ok' => false,
                 'message' => 'Configuration de l’audit Windows refusée : ' . $un->message()
-                    . '. Droits nécessaires : administrateur local et stratégie Audit File System.',
+                    . '. Droits nécessaires : administrateur local et stratégie Audit File System. Commande exacte à lancer en administrateur : '
+                    . implode(' ', $auditpol) . ' ; puis ' . implode(' ', $powershell) . '.',
                 'commandes' => [$auditpol, $powershell],
             ];
         }
@@ -493,16 +520,70 @@ final class AuditQui
             return [
                 'ok' => false,
                 'message' => 'Stratégie activée mais SACL refusée : ' . $deux->message()
-                    . '. Droits nécessaires : administrateur local (Set-Acl sur la bibliothèque).',
+                    . '. Droits nécessaires : administrateur local (Set-Acl sur la bibliothèque). Commande exacte : '
+                    . implode(' ', $powershell) . '.',
                 'commandes' => [$auditpol, $powershell],
             ];
         }
 
         return [
             'ok' => true,
-            'message' => 'Audit Windows configuré : Audit File System (succès et échec) et SACL posée sur ' . $this->racine . '.',
+            'message' => 'Audit Windows configuré et vérifié : Audit File System (succès et échec) et SACL posée sur ' . $this->racine . '.',
             'commandes' => [$auditpol, $powershell],
         ];
+    }
+
+    /**
+     * Jetons exacts des règles terminales qui suppriment l'audit des appels système.
+     *
+     * @return list<string>
+     */
+    private function reglesTerminales(string $regles): array
+    {
+        $jetons = [];
+        foreach (preg_split('/\R/', $regles) ?: [] as $ligne) {
+            if (preg_match('/^-a\s+(task,never|never,task)\b/i', trim($ligne), $trouve) === 1) {
+                $jetons[] = strtolower($trouve[1]);
+            }
+        }
+
+        return array_values(array_unique($jetons));
+    }
+
+    /**
+     * @param list<string> $terminales
+     * @return list<string>
+     */
+    private function commandesLinux(string $regle, array $terminales = []): array
+    {
+        $commandes = [];
+        foreach ($terminales as $terminal) {
+            $commandes[] = 'sudo auditctl -d ' . $terminal;
+        }
+        $commandes[] = $this->commandeLisible($regle);
+        $commandes[] = $this->persistanceLisible($regle);
+
+        return $commandes;
+    }
+
+    private function commandeLisible(string $regle): string
+    {
+        return 'sudo auditctl ' . $regle;
+    }
+
+    private function persistanceLisible(string $regle): string
+    {
+        return "printf '%s\\n' '" . str_replace("'", "'\\''", $regle)
+            . "' | sudo tee /etc/audit/rules.d/kged.rules >/dev/null puis sudo augenrules --load";
+    }
+
+    private function scriptWindows(): string
+    {
+        return "\$sid = New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0');"
+            . " \$acl = Get-Acl -LiteralPath '" . str_replace("'", "''", $this->racine) . "';"
+            . " \$regle = New-Object System.Security.AccessControl.FileSystemAuditRule(\$sid,'CreateFiles,WriteData,Delete,DeleteSubdirectoriesAndFiles','Success,Failure');"
+            . ' $acl.AddAuditRule($regle);'
+            . " Set-Acl -LiteralPath '" . str_replace("'", "''", $this->racine) . "' -AclObject \$acl";
     }
 
     /**

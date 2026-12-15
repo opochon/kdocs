@@ -59,13 +59,13 @@ final class Differences
             }
             $courant = [];
             foreach ($fichiers as $fichier) {
-                $chemin = (string) ($fichier['chemin'] ?? '');
+                $chemin = $fichier['chemin'];
                 if ($chemin === '') {
                     continue;
                 }
                 $courant[$chemin] = [
-                    'taille' => (int) ($fichier['taille'] ?? 0),
-                    'empreinte' => (string) ($fichier['empreinte'] ?? ''),
+                    'taille' => $fichier['taille'],
+                    'empreinte' => $fichier['empreinte'],
                 ];
             }
             if ($precedent !== null) {
@@ -95,21 +95,21 @@ final class Differences
         }
         try {
             $etat = $this->audit->etat();
-            $actif = (bool) ($etat['actif'] ?? false);
+            $actif = $etat['actif'];
             if (!$actif) {
                 return [false, []];
             }
             $parChemin = [];
             foreach ($this->audit->evenements(max(0, $depuis - 300)) as $evenement) {
-                $chemin = (string) ($evenement['chemin'] ?? '');
+                $chemin = $evenement['chemin'];
                 if ($chemin === '') {
                     continue;
                 }
                 $parChemin[$chemin][] = [
-                    'horodatage' => (string) ($evenement['horodatage'] ?? ''),
-                    'auteur' => (string) ($evenement['auteur'] ?? ''),
-                    'qui_complet' => (string) ($evenement['qui_complet'] ?? ''),
-                    'action' => (string) ($evenement['action'] ?? ''),
+                    'horodatage' => $evenement['horodatage'],
+                    'auteur' => $evenement['auteur'],
+                    'qui_complet' => $evenement['qui_complet'],
+                    'action' => $evenement['action'],
                 ];
             }
 

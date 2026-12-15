@@ -22,11 +22,11 @@
 </div>
 <div class="kg-p-12px-20px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-10px">
 <div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap"><span class="kg-fs-13px kg-c-var-kg-text-2 kg-w-70px">Période</span>
-<div class="kg-flex-1 kg-minw-320px kg-pos-relative kg-h-36px">
+<div class="kg-flex-1 kg-minw-320px kg-pos-relative kg-h-36px" data-testid="instantanes-frise" data-debut="{{ _meta.periode.debut|default('') }}" data-fin="{{ _meta.periode.fin|default('') }}" data-curseur="{{ _meta.frise.curseur_x|default('100') }}">
 <div class="kg-pos-absolute kg-left-0 kg-right-0 kg-top-17px kg-h-2px kg-bg-var-kg-border"></div>
-<div class="kg-pos-absolute kg-left-55p kg-right-0 kg-top-16px kg-h-4px kg-bg-var-kg-accent kg-r-2px"></div>
-{% for t in ticks %}<span class="kg-tick" data-position="{{ t.x }}"></span><span class="kg-tick-label" data-position="{{ t.x }}">{{t.l}}</span>{% endfor %}
-<span class="kg-pos-absolute kg-left-55p kg-top-8px kg-w-18px kg-h-18px kg-ml-9px kg-r-50p kg-bg-var-kg-surface kg-border-2px-solid-var-kg-accent"></span>
+<div class="kg-pos-absolute kg-top-16px kg-h-4px kg-bg-var-kg-accent kg-r-2px kg-frise-active" style="--kg-pos: {{ _meta.frise.curseur_x|default('100') }}"></div>
+{% for t in _meta.frise.ticks|default(ticks|default([])) %}<span class="kg-tick" data-position="{{ t.x }}" data-date="{{ t.date|default('') }}" data-instantanes="{{ t.instantanes|default(0) }}" style="--kg-pos: {{ t.x }}"></span><span class="kg-tick-label" data-position="{{ t.x }}" style="--kg-pos: {{ t.x }}">{{t.l}}</span>{% endfor %}
+<span class="kg-frise-curseur" data-testid="instantanes-curseur" title="{{ _meta.frise.curseur_titre|default('') }}" style="--kg-pos: {{ _meta.frise.curseur_x|default('100') }}"></span>
 </div>
 <span class="kg-fs-13px" data-periode>{{ _meta.periode.libelle|default('toutes les dates') }}</span></div>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-items-center" data-testid="instantanes-filtres" data-barre-filtres>
@@ -57,11 +57,19 @@
 </div>
 {% if not _meta.audit.actif|default(false) %}
 <div class="kg-d-flex kg-gap-10px kg-items-center kg-wrap-wrap kg-fs-13px kg-bg-var-kg-warn-soft kg-r-4px kg-p-8px-10px" data-testid="instantanes-audit">
-<span class="kg-flex-1">{{ _meta.audit.libelle|default('Audit « qui » du système non actif') }} — {{ _meta.audit.detail|default('les changements faits hors application ne sont pas tracés') }}</span>
+<span class="kg-flex-1 kg-minw-0">{{ _meta.audit.libelle|default('Audit « qui » du système non actif') }} — {{ _meta.audit.detail|default('les changements faits hors application ne sont pas tracés') }}
+{% if _meta.audit.commandes|default([])|length > 0 %}<br><span class="kg-fs-12px kg-c-var-kg-text-2">Commande exacte à lancer :</span> <code class="kg-fs-12px" data-testid="instantanes-audit-commandes">{{ _meta.audit.commandes|join(' ; ') }}</code>{% endif %}
+</span>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
 <form method="post" action="/instantanes/audit/configurer" class="kg-m-0">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<button class="k-btn" type="submit" data-testid="instantanes-audit-configurer">Configurer automatiquement</button>
+<button class="k-btn" type="submit" data-testid="instantanes-audit-configurer" title="Tente de poser la règle auditd maintenant ; sans droit root, affiche la commande exacte">Configurer automatiquement</button>
 </form>
+<form method="post" action="/instantanes/audit/verifier" class="kg-m-0">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="k-btn" type="submit" data-testid="instantanes-audit-verifier" title="Relit l’état réel de l’audit et affiche le résultat">Vérifier l’audit</button>
+</form>
+</div>
 </div>
 {% endif %}
 </div>
@@ -110,8 +118,9 @@
 <p class="kg-fs-13px" data-testid="instantanes-restaurer-vide">Aucun instantané dans le dépôt : prenez-en un avant de vouloir revenir en arrière.</p>
 {% else %}
 <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px">
-{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px"><a class="kg-fw-600" data-testid="instantanes-parcourir" href="/instantanes?onglet=restaurer&instantane={{ i.id|url_encode }}">Parcourir</a> {{ i.date_affichage|default(i.date|default('')) }} · {{ i.type|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %}</li>{% endfor %}
+{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px{% if _meta.instantane_selectionne and _meta.instantane_selectionne.id == i.id %} kg-bg-var-kg-surface-3{% endif %}"><a class="kg-fw-600" data-testid="instantanes-parcourir" href="/instantanes?onglet=restaurer&instantane={{ i.id|url_encode }}">Parcourir</a> {{ i.date_affichage|default(i.date|default('')) }} · {{ i.type|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %}</li>{% endfor %}
 </ul>
+{% include 'partiels/instantanes-contenu.twig' with {'meta': _meta} only %}
 {% endif %}
 </div>
 {% elseif _meta.onglet == 'instantanes' %}
@@ -122,8 +131,9 @@
 <p class="kg-fs-13px" data-testid="instantanes-liste-vide">Aucun instantané pris pour le moment.</p>
 {% else %}
 <ul class="kg-list-none kg-m-0 kg-p-0 kg-d-flex kg-dir-column kg-gap-6px">
-{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px"><b>{{ i.date_affichage|default(i.date|default('')) }}</b> · {{ i.type|default('') }} · {{ i.taille_affichage|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %}</li>{% endfor %}
+{% for i in _meta.instantanes %}<li class="kg-p-8px-10px kg-border-1px-solid-var-kg-border kg-r-4px{% if _meta.instantane_selectionne and _meta.instantane_selectionne.id == i.id %} kg-bg-var-kg-surface-3{% endif %}"><b>{{ i.date_affichage|default(i.date|default('')) }}</b> · {{ i.type|default('') }} · {{ i.taille_affichage|default('') }} · {{ i.fichiers|default(0) }} fichier(s){% if i.hors_retention|default(false) %} · hors rétention{% endif %} <a class="kg-fw-600" data-testid="instantanes-voir-contenu-{{ loop.index }}" href="/instantanes?onglet=instantanes&instantane={{ i.id|url_encode }}">Voir le contenu</a></li>{% endfor %}
 </ul>
+{% include 'partiels/instantanes-contenu.twig' with {'meta': _meta} only %}
 {% endif %}
 </section>
 <section data-testid="instantanes-retention" class="kg-d-flex kg-dir-column kg-gap-8px">
@@ -147,9 +157,10 @@
 <div class="kg-flex-1 kg-d-flex kg-minh-0">
 <div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="instantanes-liste">
 <div class="kg-d-grid kg-cols-24px-110px-minmax-220px-2fr-130px-150px-110px kg-gap-10px kg-p-0-20px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2 kg-pos-sticky kg-top-0"><span></span><span>Quand</span><span>Quoi</span><span>Action</span><span>Qui</span><span>Par</span></div>
-{% for e in ev %}{% set l = _meta.rows[loop.index0]|default({}) %}<div class="kg-row k-row kg-cols-instantanes {{ e.style|classes }}" data-ligne-instantane="{{ l.id|default('') }}"><input type="checkbox" aria-label="Sélectionner" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis">{{ l.libelle|default(e.f) }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.dos}}</span>{% if l.details|default([])|length > 1 %} <button class="k-btn kg-h-24px kg-p-0-8px kg-fs-12px" type="button" aria-expanded="false" data-testid="instantanes-deplier-{{ loop.index }}" data-cible="instantanes-detail-groupe-{{ loop.index }}">Détail ({{ l.details|length }})</button>{% endif %}</span><span class="kg-badge {{ e.bg|fond }} {{ e.fg|encre }}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>
+{% for e in ev %}{% set l = _meta.rows[loop.index0]|default({}) %}<div class="kg-row k-row kg-cols-instantanes {{ e.style|classes }}" data-ligne-instantane="{{ l.id|default('') }}" data-evt="{{ l.id|default('') }}" data-chemin="{{ l.chemin|default('') }}" data-dossier="{{ l.dossier|default('') }}" data-action="{{ l.action|default(e.a) }}"><input type="checkbox" aria-label="Sélectionner {{ l.libelle|default(e.f) }}" data-evt="{{ l.id|default('') }}" class="kg-m-0" {% if e.sel %}checked{% endif %}><span class="kg-c-var-kg-text-2">{{e.q}}</span><span class="kg-minw-0"><span class="kg-d-block kg-fw-600 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ l.chemin|default(e.f) }}">{{ e.f }}</span><span class="kg-d-block kg-fs-12px kg-c-var-kg-text-2 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ l.chemin|default(e.dos) }}">{{ l.libelle|default(e.dos) }}{% if l.chemin|default('') != '' %} · {{ l.chemin }}{% endif %}</span>{% if l.details|default([])|length > 1 %} <button class="k-btn kg-h-24px kg-p-0-8px kg-fs-12px" type="button" aria-expanded="false" data-testid="instantanes-deplier-{{ loop.index }}" data-cible="instantanes-detail-groupe-{{ loop.index }}">Détail ({{ l.details|length }})</button>{% endif %}</span><span class="kg-badge {{ e.bg|fond }} {{ e.fg|encre }}">{{e.a}}</span><span>{{e.qui}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{e.par}}</span></div>
 {% if l.details|default([])|length > 1 %}<div hidden class="kg-p-8px-20px kg-fs-12px kg-bg-var-kg-surface-2" data-testid="instantanes-detail-groupe-{{ loop.index }}"><div class="kg-fw-600">{{ l.details|length }} événements d’origine</div><ul class="kg-m-4px-0-0 kg-pl-18px">{% for d in l.details %}<li><b>{{ d.action }}</b> · {{ d.quand }}{% if d.qui != '' %} · {{ d.qui }}{% endif %}{% if d.chemin != '' %} · {{ d.chemin }}{% endif %}{% if d.empreinte != '' %} · empreinte {{ d.empreinte }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}{% endfor %}
-<div class="kg-p-12px-20px kg-d-flex kg-gap-8px kg-border-t-1px-solid-var-kg-border kg-pos-sticky kg-bottom-0 kg-bg-var-kg-surface"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.restaurer-la-selection-2'].testid|default('restaurer-la-selection-2') }}">↺ Restaurer la sélection{% if _meta.selection_nombre|default(0) > 0 %} ({{ _meta.selection_nombre }}){% endif %}</button><button class="k-btn" data-testid="{{ gestes['instantanes.restaurer-tout-le-dossier-au-03-12-18-00'].testid|default('restaurer-tout-le-dossier-au-03-12-18-00') }}">Restaurer tout le dossier{% set copieDate = _meta.copies[0].date_affichage|default(_meta.copies[0].libelle|default('')) %}{% if copieDate != '' %} au {{ copieDate }}{% endif %}</button><button class="k-btn" data-testid="{{ gestes['instantanes.exporter-le-rapport'].testid|default('exporter-le-rapport') }}">Exporter le rapport</button></div>
+{% set sel = _meta.selection_nombre|default(0) %}
+<div class="kg-p-12px-20px kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap kg-border-t-1px-solid-var-kg-border kg-pos-sticky kg-bottom-0 kg-bg-var-kg-surface"><button class="k-btn k-pri" type="button" data-action="restaurer-selection" data-libelle="↺ Restaurer la sélection" data-testid="{{ gestes['instantanes.restaurer-la-selection-2'].testid|default('restaurer-la-selection-2') }}"{% if sel == 0 %} disabled title="Sélectionnez au moins un changement dans le journal pour restaurer"{% endif %}>{{ '↺ Restaurer la sélection' }}{% if sel > 0 %} ({{ sel }}){% endif %}</button><button class="k-btn" type="button" data-action="restaurer-dossier" data-testid="{{ gestes['instantanes.restaurer-tout-le-dossier-au-03-12-18-00'].testid|default('restaurer-tout-le-dossier-au-03-12-18-00') }}"{% if sel == 0 %} disabled title="Sélectionnez un changement pour restaurer tout son dossier depuis l’instantané"{% endif %}>Restaurer tout le dossier{% set copieDate = _meta.copies[0].date_affichage|default(_meta.copies[0].libelle|default('')) %}{% if copieDate != '' %} au {{ copieDate }}{% endif %}</button><button class="k-btn" type="button" data-action="exporter" data-testid="{{ gestes['instantanes.exporter-le-rapport'].testid|default('exporter-le-rapport') }}">Exporter le rapport</button><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="instantanes-selection-aide">{% if sel == 0 %}Sélectionnez un changement pour activer les actions.{% else %}{{ sel }} changement{{ sel > 1 ? 's' : '' }} sélectionné{{ sel > 1 ? 's' : '' }}.{% endif %}</span></div>
 </div>
 <aside data-testid="instantanes-details" class="kg-w-350px kg-flex-none kg-border-l-1px-solid-var-kg-border kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-overflow-auto kg-fs-13px">
 {# Le volet décrit l'événement RÉELLEMENT sélectionné (`?evt=`) ; sans sélection il le dit. Aucune
@@ -174,7 +185,7 @@
 {% for c in _meta.copies|default([]) %}<label class="kg-d-flex kg-gap-8px kg-items-center"><input type="radio" name="c" value="{{ c.id|default('') }}" {% if loop.first %}checked{% endif %} class="kg-m-0">{{ c.libelle|default(c.date_affichage|default(c.id|default(''))) }}</label>{% endfor %}
 {% if _meta.copies|default([])|length == 0 %}<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2" data-testid="instantanes-copies-vide">Aucune copie disponible pour cet événement.</p>{% endif %}
 </div>
-<div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" data-testid="{{ gestes['instantanes.restaurer-a-son-emplacement'].testid|default('restaurer-a-son-emplacement') }}">↺ Restaurer à son emplacement</button><button class="k-btn" data-testid="{{ gestes['instantanes.apercu'].testid|default('apercu') }}">Aperçu</button><button class="k-btn" data-testid="{{ gestes['instantanes.historique-du-fichier'].testid|default('historique-du-fichier') }}">Historique du fichier</button></div>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">{% set selAside = _meta.selection_nombre|default(0) %}<button class="k-btn k-pri" type="button" data-action="restaurer-emplacement" data-testid="{{ gestes['instantanes.restaurer-a-son-emplacement'].testid|default('restaurer-a-son-emplacement') }}"{% if selAside == 0 %} disabled title="Sélectionnez au moins un changement pour le restaurer à son emplacement"{% endif %}>↺ Restaurer à son emplacement</button><button class="k-btn" type="button" data-action="apercu" data-testid="{{ gestes['instantanes.apercu'].testid|default('apercu') }}"{% if selAside == 0 %} disabled title="Sélectionnez un changement pour ouvrir l’aperçu de sa copie disponible"{% endif %}>Aperçu</button><button class="k-btn" type="button" data-action="historique" data-testid="{{ gestes['instantanes.historique-du-fichier'].testid|default('historique-du-fichier') }}"{% if selAside == 0 %} disabled title="Sélectionnez un changement pour filtrer l’historique de ce fichier"{% endif %}>Historique du fichier</button></div>
 <div class="kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px kg-c-var-kg-text-2 kg-fs-12px">Sur Linux, la même page s’appuie sur les instantanés du système de fichiers (Btrfs, ZFS ou LVM) et sur auditd pour le « qui ». Si l’audit n’est pas actif, K-GED le signale ici et propose de le configurer.</div>
 </aside>
 </div>

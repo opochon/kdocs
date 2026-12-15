@@ -1,0 +1,35 @@
+{# Contenu RÉEL d'un instantané du dépôt : manifeste lu par DepotInstantanes, jamais un exemple.
+   Chaque ligne permet de restaurer ce fichier ; la restauration crée une trace et ne supprime rien. #}
+{% set i = meta.instantane_selectionne|default(null) %}
+{% if i %}
+{% set parcours = meta.parcours|default({}) %}
+<section data-testid="instantanes-contenu" class="kg-d-flex kg-dir-column kg-gap-8px kg-mt-8px">
+  <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+    <h3 class="kg-m-0 kg-fs-16px kg-fw-600" data-testid="instantanes-contenu-titre">Contenu de l’instantané du {{ i.date_affichage|default(i.date|default('')) }}</h3>
+    <span class="kg-badge">{{ i.type|default('instantané') }}</span>
+    <span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="instantanes-contenu-nombre">{{ i.fichiers|default(0) }} fichier(s)</span>
+  </div>
+  {% if parcours.erreur|default('') != '' %}
+  <p role="alert" class="kg-fs-13px kg-m-0 kg-bg-var-kg-danger-soft kg-r-4px kg-p-6px-8px" data-testid="instantanes-contenu-erreur">Contenu illisible : {{ parcours.erreur }}</p>
+  {% elseif parcours.fichiers|default([])|length == 0 %}
+  <p class="kg-fs-13px kg-c-var-kg-text-2 kg-m-0" data-testid="instantanes-contenu-vide">Cet instantané ne contient aucun fichier lisible.</p>
+  {% else %}
+  <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden" data-testid="instantanes-contenu-liste">
+    {% for f in parcours.fichiers %}
+    <div class="kg-d-flex kg-items-center kg-gap-10px kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="instantanes-contenu-fichier-{{ loop.index }}">
+      <span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ f.chemin }}">{{ f.chemin }}</span>
+      <span class="kg-c-var-kg-text-2 kg-fs-12px kg-ws-nowrap">{{ f.taille_affichage|default('') }}</span>
+      <span class="kg-c-var-kg-text-2 kg-fs-12px kg-font-variant-numeric-tabular-nums" title="sha256 {{ f.empreinte|default('') }}">{{ f.premiere_empreinte|default('') }}</span>
+      <form method="post" action="/instantanes/restaurer" class="kg-m-0">
+        <input type="hidden" name="csrf" value="{{ meta.csrf|default('') }}">
+        <input type="hidden" name="origine" value="instantane">
+        <input type="hidden" name="instantane" value="{{ i.id|default('') }}">
+        <input type="hidden" name="chemin" value="{{ f.chemin }}">
+        <button class="k-btn kg-h-28px" type="submit" data-testid="instantanes-restaurer-fichier-{{ loop.index }}">Restaurer ce fichier</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}

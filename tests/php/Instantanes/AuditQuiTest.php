@@ -166,4 +166,22 @@ final class AuditQuiTest extends TestCase
         self::assertStringContainsString('task,never', $resultat['message']);
         self::assertStringContainsString('auditctl -d', implode(' ', $resultat['commandes'][0]));
     }
+
+    /** La règle réelle de certains hôtes s'écrit `-a never,task` : la commande de retrait doit être exacte. */
+    public function testLEtatNommeEtDonneLaCommandeExactePourNeverTask(): void
+    {
+        $executeur = new ExecuteurFactice('Linux');
+        $executeur->repondreMotif('auditctl -s', new Resultat(0, "enabled 1\n"))
+            ->repondreMotif('auditctl -l', new Resultat(0, "-a never,task\n"));
+        $audit = new AuditQui($this->config(), $executeur);
+
+        $etat = $audit->etat();
+        $resultat = $audit->configurer();
+
+        self::assertFalse($etat['actif']);
+        self::assertStringContainsString('never,task', (string) $etat['libelle']);
+        self::assertContains('sudo auditctl -d never,task', $etat['commandes']);
+        self::assertStringContainsString('sudo auditctl -d never,task', $resultat['message']);
+        self::assertSame(['auditctl', '-d', 'never,task'], $resultat['commandes'][0]);
+    }
 }

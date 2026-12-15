@@ -1,8 +1,7 @@
 /* Lot v5-brancher-reste — gestes réels de l'écran Instantanés.
-   Le gabarit de la maquette reste la référence visuelle ; ce script remplace les
-   valeurs d'exemple par la frise, les événements et le détail réels, et branche
-   les onglets, filtres, prises d'instantané et restaurations sur les routes
-   existantes (POST CSRF). Aucun secret n'est lu ni affiché. */
+   Le gabarit de la maquette reste la référence visuelle ; ce script branche les onglets, filtres,
+   prises d'instantané, restauration et aperçu sur les routes existantes (POST CSRF). Les actions de
+   restauration ne s'activent qu'avec une sélection réelle de changements ; aucun secret n'est lu. */
 (function () {
   'use strict';
   const data = JSON.parse(document.getElementById('ged-maquette-valeurs')?.textContent || '{}');
@@ -11,6 +10,7 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const texte = (el, valeur) => { if (el) el.textContent = valeur == null ? '' : String(valeur); };
+  const parTestId = (id) => $(`[data-testid="${id}"]`);
 
   document.documentElement.dataset.maquetteInstantanes = 'reel';
 
@@ -18,8 +18,7 @@
   document.querySelectorAll('nav.rail a > span:last-child').forEach((badge) => { if ((badge.textContent || '').trim() !== '') badge.classList.add('compte'); });
 
   // Onglets réels : chaque bouton porte SON URL (calculée par le service, filtres conservés).
-  const onglets = $$('[role="tablist"] button');
-  onglets.forEach((bouton) => {
+  $$('[role="tablist"] button').forEach((bouton) => {
     const url = bouton.dataset.url || '';
     if (url !== '') bouton.addEventListener('click', () => { location.href = url; });
   });
@@ -37,45 +36,141 @@
   });
 
   // Puces de filtre d'ACTION : le serveur a déjà posé les libellés et les URL réels.
-  // Les deux menus (Personne, Par) ne sont pas des filtres de source : ils gardent
-  // leur libellé et ne sont jamais remplacés par une puce « Application ».
   $$('.k-chip[data-filtre-action]').forEach((puce) => {
     const url = puce.getAttribute('data-url') || '';
     puce.style.cursor = 'pointer';
     if (url !== '') puce.addEventListener('click', () => { location.href = url; });
   });
 
-  // Boutons de la barre et du pied.
-  const parTestId = (id) => $(`[data-testid="${id}"]`);
+  /** Soumission POST réelle avec jeton CSRF (aucune action silencieuse). */
+  function poster(action, champs) {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = action;
+    const ajouter = (nom, valeur) => {
+      const champ = document.createElement('input');
+      champ.type = 'hidden';
+      champ.name = nom;
+      champ.value = valeur == null ? '' : String(valeur);
+      form.appendChild(champ);
+    };
+    ajouter('csrf', csrf);
+    Object.entries(champs || {}).forEach(([nom, valeur]) => {
+      if (Array.isArray(valeur)) valeur.forEach((v) => ajouter(nom + '[]', v));
+      else ajouter(nom, valeur);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  // Boutons permanents.
   const prendre = parTestId('prendre-un-instantane');
   if (prendre) prendre.addEventListener('click', () => {
-    const form = document.createElement('form');
-    form.method = 'post'; form.action = meta.prendre_url || '/instantanes/prendre';
-    const jeton = document.createElement('input'); jeton.type = 'hidden'; jeton.name = 'csrf'; jeton.value = csrf;
-    form.appendChild(jeton); document.body.appendChild(form); form.submit();
+    poster(meta.prendre_url || '/instantanes/prendre', {});
   });
   const reglages = parTestId('reglages');
   if (reglages) reglages.addEventListener('click', () => { location.href = meta.url_instantanes || '/instantanes?onglet=instantanes'; });
-  const exporter = parTestId('exporter-le-rapport');
-  if (exporter) exporter.addEventListener('click', () => { location.href = meta.export_url || '/instantanes/rapport.csv'; });
 
-  // Restauration : un POST par sélection, jeton CSRF, aucun écrasement silencieux.
-  const selection = $$('.k-row input[type="checkbox"]:checked');
-  const restaurer = parTestId('restaurer-la-selection-2');
-  if (restaurer) restaurer.addEventListener('click', () => {
-    const evenement = meta.evenement || {};
-    if (!evenement.id) { location.href = meta.url_restaurer || '/instantanes?onglet=restaurer'; return; }
-    const form = document.createElement('form');
-    form.method = 'post'; form.action = meta.restaurer_url || '/instantanes/restaurer';
-    const champs = { csrf, evt: evenement.id, copie: (meta.copies || [])[0]?.id || '' };
-    Object.entries(champs).forEach(([nom, valeur]) => {
-      const champ = document.createElement('input'); champ.type = 'hidden'; champ.name = nom; champ.value = valeur;
-      form.appendChild(champ);
+  // Sélection des changements : seules les cases cochent (une ligne consultée ne sélectionne pas).
+  const cases = $$('.k-row input[type="checkbox"][data-evt]');
+  const boutonsActions = $$('[data-action]');
+  const parAction = {};
+  boutonsActions.forEach((bouton) => { parAction[bouton.dataset.action || ''] = bouton; });
+
+  function selection() {
+    return cases.filter((c) => c.checked).map((c) => {
+      const ligne = c.closest('[data-ligne-instantane]');
+      return {
+        id: c.dataset.evt || '',
+        chemin: ligne?.dataset.chemin || '',
+        dossier: ligne?.dataset.dossier || '',
+        action: ligne?.dataset.action || '',
+      };
+    }).filter((s) => s.id !== '');
+  }
+
+  function majSelection() {
+    const lignes = selection();
+    const nombre = lignes.length;
+    const restauSel = parAction['restaurer-selection'];
+    if (restauSel) {
+      restauSel.disabled = nombre === 0;
+      restauSel.title = nombre === 0 ? 'Sélectionnez au moins un changement dans le journal pour restaurer' : '';
+      const base = restauSel.dataset.libelle || '↺ Restaurer la sélection';
+      texte(restauSel, base + (nombre > 0 ? ` (${nombre})` : ''));
+    }
+    const raisons = {
+      'restaurer-dossier': 'Sélectionnez un changement pour restaurer tout son dossier depuis l’instantané',
+      'restaurer-emplacement': 'Sélectionnez au moins un changement pour le restaurer à son emplacement',
+      'apercu': 'Sélectionnez un changement pour ouvrir l’aperçu de sa copie disponible',
+      'historique': 'Sélectionnez un changement pour filtrer l’historique de ce fichier',
+    };
+    Object.entries(raisons).forEach(([action, raison]) => {
+      const bouton = parAction[action];
+      if (!bouton) return;
+      bouton.disabled = nombre === 0;
+      bouton.title = nombre === 0 ? raison : '';
     });
-    document.body.appendChild(form); form.submit();
+    const aide = parTestId('instantanes-selection-aide');
+    if (aide) {
+      texte(aide, nombre === 0
+        ? 'Sélectionnez un changement pour activer les actions.'
+        : `${nombre} changement${nombre > 1 ? 's' : ''} sélectionné${nombre > 1 ? 's' : ''}.`);
+    }
+  }
+  cases.forEach((c) => c.addEventListener('change', majSelection));
+  majSelection();
+
+  boutonsActions.forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const action = bouton.dataset.action || '';
+      if (action === 'exporter') {
+        location.href = meta.export_url || '/instantanes/rapport.csv';
+        return;
+      }
+      const lignes = selection();
+      if (lignes.length === 0) return;
+      if (action === 'restaurer-selection' || action === 'restaurer-emplacement') {
+        poster(meta.restaurer_url || '/instantanes/restaurer', {
+          origine: 'evenements',
+          evenements: lignes.map((ligne) => ligne.id),
+        });
+        return;
+      }
+      if (action === 'restaurer-dossier') {
+        const dossier = lignes[0].dossier;
+        if (dossier === '') {
+          location.href = (meta.historique_url || '/instantanes')
+            + '?onglet=activite&erreur=' + encodeURIComponent('Ce fichier est à la racine : sélectionnez un fichier dans un dossier pour restaurer tout son dossier.');
+          return;
+        }
+        const copieInstantane = (meta.copies || [])[0]?.instantane
+          || (meta.instantanes || [])[0]?.id || '';
+        if (copieInstantane === '') {
+          location.href = (meta.historique_url || '/instantanes')
+            + '?onglet=activite&erreur=' + encodeURIComponent('Aucun instantané disponible pour restaurer ce dossier.');
+          return;
+        }
+        poster(meta.restaurer_url || '/instantanes/restaurer', {
+          origine: 'instantane',
+          instantane: copieInstantane,
+          dossier: dossier,
+        });
+        return;
+      }
+      if (action === 'apercu') {
+        const url = (meta.apercu_url || '/instantanes/apercu') + '?evt=' + encodeURIComponent(lignes[0].id);
+        window.open(url, '_blank', 'noopener');
+        return;
+      }
+      if (action === 'historique') {
+        const terme = lignes[0].chemin || lignes[0].id;
+        location.href = (meta.historique_url || '/instantanes') + '?onglet=activite&texte=' + encodeURIComponent(terme);
+      }
+    });
   });
 
-  // Volet de droite : l'événement sélectionné et ses copies réelles.
+  // Volet de droite : l'événement sélectionné (via ?evt=) et ses copies réelles.
   const volet = $('[data-testid="ecran-instantanes"] aside');
   if (volet) {
     const evenement = meta.evenement;
@@ -95,7 +190,6 @@
       const champ = $('input', label);
       if (!copie) { label.style.display = 'none'; return; }
       if (champ) champ.value = copie.id || '';
-      // Le libellé de la copie est le dernier nœud texte du label.
       const noeuds = Array.from(label.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '');
       if (noeuds[0]) noeuds[0].textContent = copie.libelle || copie.date_affichage || copie.id || 'Copie';
     });

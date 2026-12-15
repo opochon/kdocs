@@ -23,6 +23,7 @@ final class DroitsRoutes
         'GET /coffre' => 'application:administrer',
         'POST /coffre/monter' => 'application:administrer',
         'POST /coffre/demonter' => 'application:administrer',
+        'POST /coffre/configuration' => 'application:administrer',
         'GET /instantanes' => 'application:administrer',
         // Lot v5-instantanes (secteur Instantanes) : gestes d'administration de la bibliothèque.
         // Lignes hors secteur (Securite), signalées dans docs/secteurs/instantanes.md.
@@ -32,6 +33,8 @@ final class DroitsRoutes
         'POST /instantanes/planifier' => 'application:administrer',
         'POST /instantanes/restaurer' => 'application:administrer',
         'POST /instantanes/audit/configurer' => 'application:administrer',
+        'POST /instantanes/audit/verifier' => 'application:administrer',
+        'GET /instantanes/apercu' => 'application:administrer',
         'GET /instantanes/fichier' => 'application:administrer',
         'GET /instantanes/rapport.csv' => 'application:administrer',
         'GET /modeles' => 'documents:lire',

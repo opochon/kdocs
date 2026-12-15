@@ -79,14 +79,29 @@ final class FournisseurInstantanes implements Fournisseur
             }
         }
 
-        $frise = (array) ($donnees['frise'] ?? []);
+        $frise = is_array($donnees['frise'] ?? null) ? $donnees['frise'] : [];
+        $pointsFrise = is_array($frise['ticks'] ?? null) ? $frise['ticks'] : [];
         $ticks = [];
-        foreach ($frise as $point) {
-            $ticks[] = ['x' => (string) (int) ($point['x'] ?? 0), 'l' => (string) ($point['label'] ?? '')];
+        $ticksComplets = [];
+        foreach ($pointsFrise as $point) {
+            if (!is_array($point)) {
+                continue;
+            }
+            $ticks[] = ['x' => (string) ($point['x'] ?? '0'), 'l' => (string) ($point['l'] ?? '')];
+            $ticksComplets[] = [
+                'x' => (string) ($point['x'] ?? '0'),
+                'l' => (string) ($point['l'] ?? ''),
+                'date' => (string) ($point['date'] ?? ''),
+                'instantanes' => (int) ($point['instantanes'] ?? 0),
+            ];
         }
         // Frise minimale seulement quand la source est muette : aucune date inventée.
         if ($ticks === []) {
             $ticks = [['x' => '0', 'l' => 'début'], ['x' => '100', 'l' => 'maintenant']];
+            $ticksComplets = [
+                ['x' => '0', 'l' => 'début', 'date' => '', 'instantanes' => 0],
+                ['x' => '100', 'l' => 'maintenant', 'date' => '', 'instantanes' => 0],
+            ];
         }
 
         $evenements = (array) ($donnees['evenements'] ?? []);
@@ -130,6 +145,9 @@ final class FournisseurInstantanes implements Fournisseur
                 'phrase' => (string) ($evenement['phrase'] ?? ''),
                 'regroupes' => (int) ($evenement['regroupes'] ?? 1),
                 'details' => $details,
+                'chemin' => $chemin,
+                'dossier' => (string) ($evenement['dossier'] ?? ''),
+                'action' => $action,
             ];
             $ev[] = [
                 'q' => (string) ($evenement['quand_court'] ?? $evenement['quand'] ?? ''),
@@ -165,6 +183,11 @@ final class FournisseurInstantanes implements Fournisseur
                 'personnes' => (array) ($donnees['personnes'] ?? []),
                 'recherche_texte' => (string) ($donnees['recherche_texte'] ?? ''),
                 'periode' => (array) ($donnees['periode'] ?? []),
+                'frise' => [
+                    'ticks' => $ticksComplets,
+                    'curseur_x' => (string) ($frise['curseur_x'] ?? '100'),
+                    'curseur_titre' => (string) ($frise['curseur_titre'] ?? ''),
+                ],
                 'resume' => (array) ($donnees['resume'] ?? []),
                 'instantanes' => array_values(array_filter((array) ($donnees['instantanes'] ?? []), 'is_array')),
                 'instantane_selectionne' => is_array($donnees['instantane_selectionne'] ?? null)
@@ -191,6 +214,8 @@ final class FournisseurInstantanes implements Fournisseur
                 'instantanes_nombre' => count((array) ($donnees['instantanes'] ?? [])),
                 'copies' => (array) ($donnees['copies'] ?? []),
                 'export_url' => (string) ($donnees['export_url'] ?? '/instantanes/rapport.csv'),
+                'apercu_url' => '/instantanes/apercu',
+                'historique_url' => '/instantanes',
                 'url_activite' => (string) ($donnees['url_activite'] ?? '/instantanes'),
                 'url_restaurer' => (string) ($donnees['url_restaurer'] ?? '/instantanes?onglet=restaurer'),
                 'url_instantanes' => (string) ($donnees['url_instantanes'] ?? '/instantanes?onglet=instantanes'),

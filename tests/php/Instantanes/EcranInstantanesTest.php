@@ -170,4 +170,47 @@ final class EcranInstantanesTest extends TestCase
         }
         self::assertCount(3, file($this->bac . '/securite/audit.ndjson', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
     }
+
+    public function testLaPeriodeParDefautCouvreTrenteJoursEtLaFriseSuitLesDatesReelles(): void
+    {
+        $this->deposerUnInstantane();
+
+        $html = $this->rendre();
+
+        $attendu = (new \DateTimeImmutable('now', \Ged\Instantanes\Dates::fuseau()))->modify('-30 days')->format('Y-m-d');
+        self::assertStringContainsString('data-debut="' . $attendu . '"', $html);
+        self::assertStringContainsString('data-testid="instantanes-frise"', $html);
+        self::assertStringContainsString('data-date="2026-12-04"', $html,
+            'la frise porte la date réelle de l’instantané, pas une date décorative');
+        self::assertStringContainsString('data-testid="instantanes-curseur"', $html);
+    }
+
+    public function testLesActionsSontDesactiveesAvecLeurRaisonSansSelection(): void
+    {
+        $this->journalDepot();
+
+        $html = $this->rendre();
+
+        self::assertMatchesRegularExpression('/data-testid="restaurer-la-selection-2"[^>]*disabled title="[^"]+"/', $html);
+        self::assertMatchesRegularExpression('/data-testid="restaurer-a-son-emplacement"[^>]*disabled title="[^"]+"/', $html);
+        self::assertMatchesRegularExpression('/data-testid="apercu"[^>]*disabled title="[^"]+"/', $html);
+        self::assertMatchesRegularExpression('/data-testid="historique-du-fichier"[^>]*disabled title="[^"]+"/', $html);
+        self::assertStringContainsString('data-testid="instantanes-selection-aide"', $html);
+    }
+
+    public function testLeContenuReelDUnInstantaneEstRenduSurLesOnglets(): void
+    {
+        $this->ecrire('2026/Facture/contrat.txt', 'contenu de test');
+        $depot = new \Ged\Instantanes\DepotInstantanes($this->config(), new ExecuteurFactice('Linux'),
+            new \Ged\Instantanes\HorlogeSysteme(), new \Ged\Securite\JournalAudit($this->depotRoot() . '/audit.ndjson'));
+        $instantane = $depot->creer('testeur', 'applicatif');
+
+        foreach (['restaurer', 'instantanes'] as $onglet) {
+            $html = $this->rendre(['onglet' => $onglet]);
+            self::assertStringContainsString('data-testid="instantanes-contenu"', $html, $onglet);
+            self::assertStringContainsString('2026/Facture/contrat.txt', $html, $onglet);
+            self::assertStringContainsString((string) $instantane['id'], $html, $onglet);
+            self::assertStringContainsString('data-testid="instantanes-restaurer-fichier-1"', $html, $onglet);
+        }
+    }
 }
