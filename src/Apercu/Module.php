@@ -30,7 +30,8 @@ final class Module
 
         // Écran d'aperçu : le vrai document remplace la page de papier des maquettes quand un fichier existe.
         $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($config, $source, $cache, $vue): Reponse {
-            $piece = self::piece($req, $source, $args);
+            $piece = self::piece($req, $source, $args, $config);
+            $cachePiece = self::cachePiece($piece, $cache);
             // Cadre unique : la page autonome écrit le MÊME <head> (kg.css empreintée, thème, nonce,
             // attributs du <body>) et le MÊME pied que les autres écrans. Elle demandait encore
             // bootstrap.min.css, ged.css et bootstrap-ged.css, retirées du produit avec l'ancien
@@ -43,7 +44,7 @@ final class Module
             return $vue->rendre($rep, 'partiels/visionneuse.twig', [
                 'autonome' => true,
                 'piece' => self::vuePiece($piece),
-                'rendu' => self::rendu($piece, $cache),
+                'rendu' => self::rendu($piece, $cachePiece),
                 'cadre_tete' => $cadre->tete(rtrim($piece->titre) . ' · Aperçu', [
                     'ecran' => 'apercu',
                     'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
@@ -56,13 +57,15 @@ final class Module
         })->add(new Permission());
 
         // Contenu affichable par la visionneuse : le PDF, l'image, ou leur conversion hors requête.
-        $app->get('/documents/{id:[0-9]+}/apercu/fichier', function (Requete $req, Reponse $rep, array $args) use ($source, $cache): Reponse {
-            return self::contenu($rep, self::piece($req, $source, $args), $cache);
+        $app->get('/documents/{id:[0-9]+}/apercu/fichier', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $config): Reponse {
+            $piece = self::piece($req, $source, $args, $config);
+
+            return self::contenu($rep, $piece, self::cachePiece($piece, $cache));
         })->add(new Permission());
 
         // Téléchargement du fichier original, jamais transformé.
-        $app->get('/documents/{id:[0-9]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($source): Reponse {
-            $piece = self::piece($req, $source, $args);
+        $app->get('/documents/{id:[0-9]+}/fichier', function (Requete $req, Reponse $rep, array $args) use ($source, $config): Reponse {
+            $piece = self::piece($req, $source, $args, $config);
 
             return self::servir($rep, $piece->chemin, self::mime($piece), \Ged\Socle\ReponseFlux::disposition($piece->nom()));
         })->add(new Permission());
@@ -70,7 +73,7 @@ final class Module
         // Copie d'archivage PDF/A-2b (lot ged-pdfa-1) : la copie normalisée pour la consultation longue
         // durée, jamais l'original. Un document sans copie prête le dit en 404 nommé, pas un 500.
         $app->get('/documents/{id:[0-9]+}/pdfa', function (Requete $req, Reponse $rep, array $args) use ($source, $config): Reponse {
-            $piece = self::piece($req, $source, $args);
+            $piece = self::piece($req, $source, $args, $config);
             $copie = null;
             try {
                 $copie = \Ged\Ingestion\CopieArchivage::depuis($config)->telechargeable($piece->chemin, $piece->id);
@@ -85,9 +88,9 @@ final class Module
         })->add(new Permission());
 
         // Vignette de première page : servie telle quelle, jamais générée dans la requête.
-        $app->get('/documents/{id:[0-9]+}/miniature', function (Requete $req, Reponse $rep, array $args) use ($source, $cache): Reponse {
-            $piece = self::piece($req, $source, $args);
-            $vignette = Miniature::cheminVignette($piece, $cache);
+        $app->get('/documents/{id:[0-9]+}/miniature', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $config): Reponse {
+            $piece = self::piece($req, $source, $args, $config);
+            $vignette = Miniature::cheminVignette($piece, self::cachePiece($piece, $cache));
             if (!is_file($vignette)) {
                 return self::erreur($rep, 404, Outils::MSG_VIGNETTE);
             }
@@ -106,14 +109,48 @@ final class Module
     }
 
     /** @param array<string, string> $args */
-    private static function piece(Requete $req, Source $source, array $args): Piece
+    private static function piece(Requete $req, Source $source, array $args, Config $config): Piece
     {
-        $piece = $source->parId((int) ($args['id'] ?? 0));
+        $id = (int) ($args['id'] ?? 0);
+        // Contrôle de source AVANT toute lecture de fichier : une source non autorisée est un 403
+        // nommé et journalisé ; une source hors ligne est un 503 nommé, jamais un 500 muet.
+        $session = $req->getAttribute('ged.session');
+        $compte = is_array($session) && is_int($session['compte'] ?? null) && $session['compte'] > 0
+            ? (int) $session['compte'] : null;
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+        $administrateur = in_array('*', $permissions, true);
+        $acteur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+        $sourceId = 1;
+        try {
+            $requete = \Ged\Base::pdo($config)->prepare('SELECT source_id FROM documents WHERE id = ? LIMIT 1');
+            $requete->execute([$id]);
+            $trouve = $requete->fetchColumn();
+            if ($trouve !== false && $trouve !== null && (int) $trouve > 0) {
+                $sourceId = (int) $trouve;
+            }
+        } catch (\Throwable) {
+            // Base indisponible : la résolution disque reste bornée à la source par défaut.
+        }
+        $infoSource = (new \Ged\Sources\Sources($config))->exigerAcces($sourceId, $compte, $administrateur, 'aperçu', $acteur);
+        if (!$infoSource['disponible']) {
+            throw new \Ged\Sources\ErreurSource(503, 'aperçu',
+                'source « ' . $infoSource['nom'] . ' » indisponible : le montage est absent');
+        }
+
+        $piece = $source->parId($id);
         if ($piece === null || !$piece->existe()) {
             throw new HttpNotFoundException($req, 'Aperçu : document ' . (string) ($args['id'] ?? '?') . ' introuvable.');
         }
 
         return $piece;
+    }
+
+    /** Cache d'aperçu de la source de la pièce (séparé par source, jamais partagé entre deux fonds). */
+    private static function cachePiece(Piece $piece, string $cacheDefaut): string
+    {
+        return $piece->racineSource !== null
+            ? Miniature::dossierDepuisRacine($piece->racineSource)
+            : $cacheDefaut;
     }
 
     /**

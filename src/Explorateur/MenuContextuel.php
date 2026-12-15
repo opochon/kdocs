@@ -74,8 +74,10 @@ final class MenuContextuel
         $dossier = str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '';
 
         $modifier = $this->capaciteModifierDocument($id, (string) ($document['chemin_relatif'] ?? ''));
-        $copiable = $this->permission('documents:modifier');
-        $raisonCopie = $copiable ? '' : 'Permission « documents:modifier » requise';
+        $sourceInfo = $this->sourceDocument($document);
+        $copiable = $this->permission('documents:modifier') && $sourceInfo['disponible'];
+        $raisonCopie = !$this->permission('documents:modifier') ? 'Permission « documents:modifier » requise'
+            : ($sourceInfo['disponible'] ? '' : 'Source « ' . $sourceInfo['nom'] . ' » indisponible : le montage est absent');
 
         $entrees = [];
         $entrees[] = self::entree('ouvrir', 'Ouvrir', 'menu-contextuel-ouvrir', true, '', '/documents/' . $id);
@@ -106,6 +108,9 @@ final class MenuContextuel
             'contexte' => $contexte,
             'titreMenu' => $titre,
             'dossier' => $dossier,
+            'source_id' => (int) ($document['source_id'] ?? 1),
+            'source_indisponible' => !$sourceInfo['disponible'],
+            'source_lecture_seule' => $sourceInfo['lecture_seule'],
             'objets' => [self::objet($document)],
             'entrees' => $entrees,
         ];
@@ -133,9 +138,14 @@ final class MenuContextuel
             }
         }
         $copiable = $this->permission('documents:modifier');
-        $raisonCopie = $copiable
-            ? ($tousModifiables ? '' : 'Droits insuffisants sur au moins un document sélectionné')
-            : 'Permission « documents:modifier » requise';
+        $raisonCopie = $copiable ? '' : 'Permission « documents:modifier » requise';
+        foreach ($documents as $document) {
+            $info = $this->sourceDocument($document);
+            if (!$info['disponible'] && $copiable) {
+                $copiable = false;
+                $raisonCopie = 'Source « ' . $info['nom'] . ' » indisponible : le montage est absent';
+            }
+        }
 
         $entrees = [
             self::entree('deplacer', 'Déplacer vers…', 'menu-contextuel-deplacer', $tousModifiables, $raison),
@@ -161,17 +171,25 @@ final class MenuContextuel
      */
     private function menuDossier(array $parametres, string $contexte): array
     {
-        $dossier = $this->dossierExistant($parametres);
+        $sourceId = $this->sourceDemandee($parametres);
+        $sourceInfo = $this->sourceParId($sourceId, 'menu dossier');
+        // La racine d'une source est un dossier comme un autre : son menu propose « Nouveau dossier ».
+        $dossier = $this->dossierExistant($parametres, true, $sourceId);
         $modifier = $this->capaciteDossier($dossier, 'modifier');
         $deposer = $this->capaciteDossier($dossier, 'deposer');
-        $copiable = $this->permission('documents:modifier') && $this->capaciteDossier($dossier, 'lire')[0];
-        $raisonCopie = $copiable ? '' : ($this->permission('documents:modifier')
-            ? 'Droit « lire » requis sur ce dossier' : 'Permission « documents:modifier » requise');
+        [$modifier, $deposer] = $this->capaciteSource($sourceInfo, $modifier, $deposer);
+        $copiable = $this->permission('documents:modifier') && $sourceInfo['disponible']
+            && $this->capaciteDossier($dossier, 'lire')[0];
+        $raisonCopie = $copiable ? '' : (!$sourceInfo['disponible']
+            ? 'Source « ' . $sourceInfo['nom'] . ' » indisponible : le montage est absent'
+            : ($this->permission('documents:modifier')
+                ? 'Droit « lire » requis sur ce dossier' : 'Permission « documents:modifier » requise'));
         [$droitsHref, $raisonDroits] = $this->droitsLien($dossier, null);
 
         $entrees = [
             self::entree('ouvrir_dossier', 'Ouvrir', 'menu-contextuel-ouvrir-dossier', true, '',
-                '/documents?dossier=' . rawurlencode($dossier)),
+                '/documents?' . ($sourceId > 1 ? 'source=' . $sourceId . '&' : '')
+                . 'dossier=' . rawurlencode($dossier)),
             self::entree('nouveau_dossier', 'Nouveau dossier', 'menu-contextuel-nouveau-dossier', $modifier[0], $modifier[1]),
             self::entree('importer_ici', 'Importer ici', 'menu-contextuel-importer-ici', $deposer[0], $deposer[1]),
             self::entree('renommer_dossier', 'Renommer', 'menu-contextuel-renommer-dossier', $modifier[0], $modifier[1]),
@@ -187,7 +205,10 @@ final class MenuContextuel
             'contexte' => $contexte,
             'titreMenu' => self::libelleDossier($dossier),
             'dossier' => $dossier,
-            'objets' => [['chemin' => $dossier]],
+            'source_id' => $sourceId,
+            'source_indisponible' => !$sourceInfo['disponible'],
+            'source_lecture_seule' => $sourceInfo['lecture_seule'],
+            'objets' => [['chemin' => $dossier, 'source_id' => $sourceId]],
             'entrees' => $entrees,
         ];
     }
@@ -198,9 +219,12 @@ final class MenuContextuel
      */
     private function menuFond(array $parametres, string $contexte): array
     {
-        $dossier = $this->dossierExistant($parametres, true);
+        $sourceId = $this->sourceDemandee($parametres);
+        $sourceInfo = $this->sourceParId($sourceId, 'menu fond');
+        $dossier = $this->dossierExistant($parametres, true, $sourceId);
         $modifier = $this->capaciteDossier($dossier, 'modifier');
         $deposer = $this->capaciteDossier($dossier, 'deposer');
+        [$modifier, $deposer] = $this->capaciteSource($sourceInfo, $modifier, $deposer);
         $entrees = [
             self::entree('nouveau_dossier', 'Nouveau dossier', 'menu-contextuel-nouveau-dossier', $modifier[0], $modifier[1]),
             self::entree('importer', 'Importer', 'menu-contextuel-importer', $deposer[0], $deposer[1]),
@@ -213,6 +237,9 @@ final class MenuContextuel
             'contexte' => $contexte,
             'titreMenu' => self::libelleDossier($dossier),
             'dossier' => $dossier,
+            'source_id' => $sourceId,
+            'source_indisponible' => !$sourceInfo['disponible'],
+            'source_lecture_seule' => $sourceInfo['lecture_seule'],
             'objets' => [],
             'entrees' => $entrees,
         ];
@@ -231,8 +258,10 @@ final class MenuContextuel
         $document = $documents[0];
         $id = (int) $document['id'];
         $titre = (string) ($document['titre'] ?? '');
+        $sourceInfo = $this->sourceDocument($document);
+        $capacite = $this->capaciteSource($sourceInfo, [true, ''], [true, '']);
         $entrees = [
-            self::entree('restaurer', 'Restaurer', 'menu-contextuel-restaurer'),
+            self::entree('restaurer', 'Restaurer', 'menu-contextuel-restaurer', $capacite[0][0], $capacite[0][1]),
             self::entree('proprietes', 'Propriétés', 'menu-contextuel-proprietes'),
             self::entree('copier_lien', 'Copier le lien', 'menu-contextuel-copier'),
         ];
@@ -242,6 +271,9 @@ final class MenuContextuel
             'contexte' => $contexte,
             'titreMenu' => $titre,
             'dossier' => '',
+            'source_id' => (int) ($document['source_id'] ?? 1),
+            'source_indisponible' => !$sourceInfo['disponible'],
+            'source_lecture_seule' => $sourceInfo['lecture_seule'],
             'objets' => [self::objet($document) + ['corbeille' => true]],
             'entrees' => $entrees,
         ];
@@ -250,7 +282,7 @@ final class MenuContextuel
     /**
      * @param array<string, mixed> $parametres
      */
-    private function dossierExistant(array $parametres, bool $racineAutorisee = false): string
+    private function dossierExistant(array $parametres, bool $racineAutorisee = false, int $sourceId = 1): string
     {
         $dossier = Chemin::normaliser($parametres['dossier'] ?? '');
         if ($dossier === '' && !$racineAutorisee) {
@@ -259,7 +291,7 @@ final class MenuContextuel
         if (preg_match('~(^|/)\.~', $dossier) === 1) {
             throw new ErreurExplorateur(400, 'menu contextuel', 'chemin de dossier invalide');
         }
-        $racine = rtrim(str_replace('\\', '/', (new \Ged\Socle\DepotFichiers($this->config))->racine()), '/');
+        $racine = $this->sourceParId($sourceId, 'menu contextuel')['racine'];
         if (!is_dir($racine . ($dossier === '' ? '' : '/' . $dossier))) {
             throw new ErreurExplorateur(404, 'menu contextuel', 'dossier introuvable');
         }
@@ -281,14 +313,14 @@ final class MenuContextuel
             $params[$nom] = $id;
         }
         if ($corbeille) {
-            $sql = 'SELECT d.id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut, d.mime, d.taille,'
+            $sql = 'SELECT d.id, d.source_id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut, d.mime, d.taille,'
                 . ' d.empreinte, d.date_document, d.cree_le, d.maj_le, d.meta, d.supprime_le, d.supprime_par'
                 . ' FROM documents d WHERE d.id IN (' . implode(', ', $placeholders) . ') AND d.supprime_le IS NOT NULL';
         } else {
             $portee = new Portee($this->pdo, $this->compte, $this->administrateur, $this->config);
             [$clauses, $porteeParams] = $portee->clauses('d');
             $params = $params + $porteeParams;
-            $sql = 'SELECT d.id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut, d.mime, d.taille,'
+            $sql = 'SELECT d.id, d.source_id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut, d.mime, d.taille,'
                 . ' d.empreinte, d.date_document, d.cree_le, d.maj_le, d.meta, d.supprime_le, d.supprime_par'
                 . ' FROM documents d WHERE d.id IN (' . implode(', ', $placeholders) . ') AND '
                 . implode(' AND ', $clauses);
@@ -351,6 +383,27 @@ final class MenuContextuel
         if (!$this->permission('documents:modifier')) {
             return [false, 'Permission « documents:modifier » requise'];
         }
+        // Source fermée, hors ligne ou lecture seule : l'entrée est désactivée AVEC sa raison.
+        try {
+            $requete = $this->pdo->prepare('SELECT source_id FROM documents WHERE id = ? LIMIT 1');
+            $requete->execute([$id]);
+            $sourceId = $requete->fetchColumn();
+            if ($sourceId !== false && $sourceId !== null) {
+                $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
+                $source = $sources->parId((int) $sourceId);
+                if ($source === null || !$sources->autorise((int) $sourceId, $this->compte, $this->administrateur)) {
+                    return [false, 'Source non autorisée'];
+                }
+                if (!$source['disponible']) {
+                    return [false, 'Source « ' . $source['nom'] . ' » indisponible : le montage est absent'];
+                }
+                if ($source['lecture_seule']) {
+                    return [false, 'Source « ' . $source['nom'] . ' » en lecture seule : modification désactivée'];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[GEDv2 menu contextuel] source du document ' . $id . ' illisible : ' . $e->getMessage());
+        }
         if ($this->compte === null || $this->administrateur) {
             return [true, ''];
         }
@@ -367,6 +420,61 @@ final class MenuContextuel
         }
 
         return [false, 'Droit « modifier » requis sur le dossier de ce document'];
+    }
+
+    /** @return array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} */
+    private function sourceParId(int $sourceId, string $etape): array
+    {
+        return (new \Ged\Sources\Sources($this->config, $this->pdo))
+            ->exigerAcces($sourceId, $this->compte, $this->administrateur, $etape, $this->auteur);
+    }
+
+    /** @param array<string, mixed> $parametres */
+    private function sourceDemandee(array $parametres): int
+    {
+        $brut = $parametres['source'] ?? 1;
+
+        return is_scalar($brut) && (int) $brut > 0 ? (int) $brut : 1;
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     * @return array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}
+     */
+    private function sourceDocument(array $document): array
+    {
+        $sourceId = (int) ($document['source_id'] ?? 1);
+        $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
+        $source = $sources->parId($sourceId);
+
+        return $source ?? $sources->defaut();
+    }
+
+    /**
+     * Applique l'état de la source aux capacités d'écriture d'un dossier.
+     *
+     * @param array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} $source
+     * @param array{0:bool, 1:string} $modifier
+     * @param array{0:bool, 1:string} $deposer
+     * @return array{0:array{0:bool,1:string}, 1:array{0:bool,1:string}}
+     */
+    private function capaciteSource(array $source, array $modifier, array $deposer): array
+    {
+        if (!$source['disponible']) {
+            $raison = 'Source « ' . $source['nom'] . ' » indisponible : le montage est absent';
+
+            return [[false, $raison], [false, $raison]];
+        }
+        if ($source['lecture_seule']) {
+            $raison = 'Source « ' . $source['nom'] . ' » en lecture seule : modifications désactivées';
+
+            return [[false, $raison], [false, $raison]];
+        }
+
+        return [$modifier, $deposer];
     }
 
     /** @return array{0:bool, 1:string} */

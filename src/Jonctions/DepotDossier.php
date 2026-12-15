@@ -25,6 +25,7 @@ final class DepotDossier
         private readonly Depot $depot,
         private readonly string $zoneTravail,
         private readonly PDO $pdo,
+        private readonly int $sourceId = 1,
     ) {
     }
 
@@ -68,8 +69,8 @@ final class DepotDossier
     private function documentParEmpreinte(string $empreinte): ?int
     {
         try {
-            $requete = $this->pdo->prepare('SELECT id FROM documents WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
-            $requete->execute([$empreinte]);
+            $requete = $this->pdo->prepare('SELECT id FROM documents WHERE empreinte = ? AND source_id = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+            $requete->execute([$empreinte, $this->sourceId]);
             $id = $requete->fetchColumn();
 
             return $id === false ? null : (int) $id;

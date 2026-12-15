@@ -22,18 +22,39 @@ final class IndexPleinTexte
     public function __construct(
         private readonly PDO $pdo,
         private readonly SourceRecherche $source,
+        private readonly int $sourceId = 1,
     ) {
         $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
-    public static function depuis(Config $config, PDO $pdo): self
+    public static function depuis(Config $config, PDO $pdo, ?int $sourceId = null): self
     {
         $exclus = (new \Ged\DepotFileserver\DossiersReception($config))->chemins();
+        $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
+        $racine = $sourceId === 1
+            ? $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')
+            : (new \Ged\Sources\Sources($config, $pdo))->racine($sourceId);
 
-        return new self($pdo, new SourceRecherche(
-            $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'),
-            $exclus,
-        ));
+        return new self($pdo, new SourceRecherche($racine, $exclus), $sourceId);
+    }
+
+    /**
+     * Clé d'index par source : la source par défaut garde la clé historique
+     * `sha256(chemin)` (compatibilité des index existants) ; les autres sources sont
+     * préfixées de leur identifiant pour que deux chemins relatifs identiques ne
+     * s'écrasent jamais.
+     */
+    private function cle(string $chemin): string
+    {
+        return hash('sha256', ($this->sourceId > 1 ? $this->sourceId . '|' : '') . $chemin);
+    }
+
+    /** Condition SQL (paramétrée) bornant les lignes de recherche à CETTE source. */
+    private function conditionSource(string $alias = 'recherche_textes'): string
+    {
+        return '((' . $alias . '.document_id IS NULL AND ' . ($this->sourceId === 1 ? '1 = 1' : '1 = 0') . ')'
+            . ' OR EXISTS (SELECT 1 FROM documents d_src WHERE d_src.id = ' . $alias . '.document_id'
+            . ' AND d_src.source_id = ' . $this->sourceId . '))';
     }
 
     /**
@@ -90,13 +111,13 @@ final class IndexPleinTexte
         // dont le fichier a disparu (défaut du 09.12 : `/recherche` proposait une miniature en 404).
         $presents = [];
         foreach ($documents as $document) {
-            $presents[hash('sha256', $document->chemin)] = true;
+            $presents[$this->cle($document->chemin)] = true;
         }
         $vus = [];
         $faits = 0;
 
         foreach ($documents as $document) {
-            $cle = hash('sha256', $document->chemin);
+            $cle = $this->cle($document->chemin);
             $vus[$cle] = true;
             $existante = $signatures[$cle] ?? null;
             if ($existante !== null && $existante['signature'] === $document->signature) {
@@ -145,7 +166,7 @@ final class IndexPleinTexte
         if ($document === null) {
             return false;
         }
-        $cle = hash('sha256', $document->chemin);
+        $cle = $this->cle($document->chemin);
         $this->poser($cle, $document, $this->identifiantPour($document->chemin) ?? $document->documentId);
 
         return true;
@@ -173,7 +194,7 @@ final class IndexPleinTexte
         $erreurs = 0;
         foreach ($documents as $document) {
             try {
-                $this->poser(hash('sha256', $document->chemin), $document,
+                $this->poser($this->cle($document->chemin), $document,
                     $identifiants[$document->chemin] ?? $document->documentId);
             } catch (\PDOException|\Yiisoft\Db\Exception\Exception $erreur) {
                 ++$erreurs;
@@ -182,8 +203,9 @@ final class IndexPleinTexte
                     $document->chemin, $erreur->getMessage()));
             }
         }
-        $indexes = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL')->queryScalar();
-        $absents = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL')->queryScalar();
+        $sourceCondition = $this->conditionSource('recherche_textes');
+        $indexes = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL AND ' . $sourceCondition)->queryScalar();
+        $absents = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL AND ' . $sourceCondition)->queryScalar();
 
         return [
             'documents' => count($documents),
@@ -198,7 +220,8 @@ final class IndexPleinTexte
     private function identifiantPour(string $chemin): ?int
     {
         try {
-            $id = $this->db->createCommand('SELECT id FROM documents WHERE chemin_relatif = ? LIMIT 1', [1 => $chemin])->queryScalar();
+            $id = $this->db->createCommand('SELECT id FROM documents WHERE chemin_relatif = ? AND source_id = ? LIMIT 1',
+                [1 => $chemin, 2 => $this->sourceId])->queryScalar();
 
             return $id === false || $id === null ? null : (int) $id;
         } catch (\PDOException|\Yiisoft\Db\Exception\Exception) {
@@ -209,13 +232,15 @@ final class IndexPleinTexte
     /** Marque tout l'index absent : la prochaine synchronisation le reconstruit depuis le dossier. */
     public function vider(): void
     {
-        $this->db->createCommand('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL')->execute();
+        $this->db->createCommand('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL AND '
+            . $this->conditionSource('recherche_textes'))->execute();
     }
 
     /** @return array<string, array{signature:string, absent:bool}> cle => état de la ligne */
     private function signatures(): array
     {
-        $lignes = $this->db->createCommand('SELECT cle, signature, absent_le FROM recherche_textes')->queryAll();
+        $lignes = $this->db->createCommand('SELECT cle, signature, absent_le FROM recherche_textes WHERE '
+            . $this->conditionSource())->queryAll();
         $etats = [];
         foreach ($lignes as $ligne) {
             $etats[(string) $ligne['cle']] = [
@@ -232,7 +257,8 @@ final class IndexPleinTexte
     {
         try {
             $paires = [];
-            foreach ($this->db->createCommand('SELECT chemin_relatif, id FROM documents')->queryAll() as $ligne) {
+            foreach ($this->db->createCommand('SELECT chemin_relatif, id FROM documents WHERE source_id = ?',
+                [1 => $this->sourceId])->queryAll() as $ligne) {
                 $paires[(string) $ligne['chemin_relatif']] = (int) $ligne['id'];
             }
 

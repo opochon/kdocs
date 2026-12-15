@@ -53,14 +53,19 @@ final class Catalogue
     /** @var array<int, ?string> Nom d'identifiant d'un compte propriétaire, mémorisé le temps de la requête. */
     private array $proprietaires = [];
 
+    private readonly \Ged\Sources\Sources $sources;
+
     public function __construct(Config $config, private readonly int $compte, private readonly bool $administrateur = false)
     {
         $this->pdo = Base::pdo($config);
+        $this->config = $config;
+        $this->sources = new \Ged\Sources\Sources($config, $this->pdo);
+        // Les dépôts/lectures de fichiers de l'API suivent la source du document (la source 1 reste
+        // STORAGE_ROOT) ; les emprunts de document passent tous par `cheminAbsoluDocument()`.
         $this->depot = new DepotFichiers($config);
         $this->droits = new DroitsDossiers($this->pdo);
         $this->nomenclature = new Nomenclature($config);
         $this->vues = new Vues($config);
-        $this->config = $config;
     }
 
     /**
@@ -145,7 +150,10 @@ final class Catalogue
      */
     private function cheminContenu(array $ligne): string
     {
-        $absolu = $this->depot->cheminAbsolu((string) $ligne['chemin_relatif']);
+        $id = (int) ($ligne['id'] ?? 0);
+        $absolu = $id > 0
+            ? $this->depot->cheminAbsoluDocument($id, (string) $ligne['chemin_relatif'])
+            : $this->depot->cheminAbsolu((string) $ligne['chemin_relatif']);
         if (is_dir($absolu) && \Ged\Socle\MultiFichiers::estDossier($absolu)) {
             return \Ged\Socle\MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
         }
@@ -968,6 +976,14 @@ final class Catalogue
             [$acl, $aclParams] = DroitsDossiers::predicatLecture('d', $this->compte);
             $clauses[] = $acl;
             $params = [...$params, ...$aclParams];
+            // Périmètre multi-sources : un compte ne voit dans l'API que les sources de ses groupes.
+            $idsSources = $this->sources->idsAccessibles($this->compte, false);
+            if ($idsSources === []) {
+                $clauses[] = '1 = 0';
+            } else {
+                $clauses[] = 'd.source_id IN (' . implode(', ', array_fill(0, count($idsSources), '?')) . ')';
+                $params = [...$params, ...$idsSources];
+            }
         }
 
         return [implode(' AND ', $clauses), $params];
@@ -1305,9 +1321,33 @@ final class Catalogue
         return $this->proprietaires[$id] = is_string($identifiant) ? $identifiant : null;
     }
 
+    /**
+     * @return array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}
+     * @throws ErreurApi
+     */
+    private function exigerSourceDocument(int $id, string $etape): array
+    {
+        try {
+            $source = $this->sources->exigerAccesDocument($id, $this->compte, $this->administrateur,
+                $etape, 'compte:' . $this->compte);
+        } catch (\Ged\Sources\ErreurSource $e) {
+            throw new ErreurApi($e->statut, $e->cause, $etape, $e);
+        }
+        if ($source === null) {
+            throw new ErreurApi(404, "document introuvable : $id", $etape);
+        }
+        if (!$source['disponible']) {
+            throw new ErreurApi(503, 'source « ' . $source['nom'] . ' » indisponible : le montage est absent', $etape);
+        }
+
+        return $source;
+    }
+
     /** @throws ErreurApi */
     private function exigerDroitLecture(int $id, string $etape): void
     {
+        $this->exigerSourceDocument($id, $etape);
         if ($this->administrateur) {
             return;
         }
@@ -1320,6 +1360,12 @@ final class Catalogue
     /** @throws ErreurApi */
     private function exigerDroitModification(int $id, string $etape): void
     {
+        $source = $this->exigerSourceDocument($id, $etape);
+        try {
+            $this->sources->verifierEcriture((int) $source['id'], 'modification', $etape);
+        } catch (\Ged\Sources\ErreurSource $e) {
+            throw new ErreurApi($e->statut, $e->cause, $etape, $e);
+        }
         if ($this->administrateur) {
             return;
         }

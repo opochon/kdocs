@@ -6,6 +6,7 @@ namespace Ged\Socle;
 
 use Ged\Migrations\M261203000100SocleEtatInitial;
 use Ged\Migrations\M261213000200CheminCorbeille;
+use Ged\Migrations\M261215000200SourcesDossiers;
 use PDO;
 
 /**
@@ -25,6 +26,7 @@ final class Schema
     {
         M261203000100SocleEtatInitial::installer($pdo);
         M261213000200CheminCorbeille::installer($pdo);
+        M261215000200SourcesDossiers::installer($pdo);
     }
 
     public static function tableExiste(PDO $pdo, string $table): bool

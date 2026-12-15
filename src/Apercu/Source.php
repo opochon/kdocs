@@ -34,6 +34,7 @@ final class Source
     public function __construct(
         private readonly string $racine,
         private readonly ?PDO $pdo = null,
+        private readonly ?Config $config = null,
         private readonly array $exclus = [],
     ) {
     }
@@ -50,8 +51,22 @@ final class Source
         return new self(
             $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'),
             $pdo,
+            $config,
             (new \Ged\DepotFileserver\DossiersReception($config))->chemins(),
         );
+    }
+
+    /** Racine de la source d'un document (STORAGE_ROOT pour la source par défaut). */
+    private function racinePourSource(int $sourceId): string
+    {
+        if ($sourceId < 2 || $this->config === null) {
+            return $this->racine;
+        }
+        try {
+            return rtrim(str_replace('\\', '/', (new \Ged\Sources\Sources($this->config, $this->pdo))->racine($sourceId)), '/');
+        } catch (Throwable) {
+            return $this->racine;
+        }
     }
 
     public function racine(): string
@@ -125,7 +140,7 @@ final class Source
         }
         try {
             $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
-            $ligne = $db->createCommand('SELECT chemin_relatif, empreinte FROM documents'
+            $ligne = $db->createCommand('SELECT chemin_relatif, empreinte, source_id FROM documents'
                 . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryOne();
         } catch (Throwable) {
             return ['piece' => null, 'repliDisque' => true];
@@ -137,9 +152,11 @@ final class Source
         if (\Ged\DepotFileserver\DossiersReception::estSousChemin($relatif, $this->exclus)) {
             return ['piece' => null, 'repliDisque' => false];
         }
+        $sourceId = isset($ligne['source_id']) && is_numeric($ligne['source_id']) ? (int) $ligne['source_id'] : 1;
+        $racineSource = $this->racinePourSource($sourceId);
         // UNE seule décision de confinement, liens symboliques compris : le chemin construit depuis
-        // l'index doit rester sous la racine résolue du fonds.
-        $absolu = Fichiers::cheminConfine($this->racine, $relatif);
+        // l'index doit rester sous la racine résolue de SA source.
+        $absolu = Fichiers::cheminConfine($racineSource, $relatif);
         if ($absolu === null) {
             return ['piece' => null, 'repliDisque' => false];
         }
@@ -151,7 +168,7 @@ final class Source
                 return ['piece' => null, 'repliDisque' => false];
             }
             // La pièce principale elle-même peut être un lien symbolique : elle est reconfinée.
-            $chemin = Fichiers::cheminConfine($this->racine, rtrim($relatif, '/') . '/' . $principal);
+            $chemin = Fichiers::cheminConfine($racineSource, rtrim($relatif, '/') . '/' . $principal);
             if ($chemin === null || !is_file($chemin)) {
                 return ['piece' => null, 'repliDisque' => false];
             }
@@ -166,13 +183,14 @@ final class Source
                 $extension,
                 max(1, (int) ($meta['pages'] ?? 1)),
                 (is_string($ligne['empreinte'] ?? null) && $ligne['empreinte'] !== '') ? (string) $ligne['empreinte'] : null,
+                $racineSource,
             ), 'repliDisque' => false];
         }
         $metaFichier = $absolu . '.meta.json';
         if (!is_file($absolu) || !is_file($metaFichier)) {
             return ['piece' => null, 'repliDisque' => false];
         }
-        $piece = $this->lireMeta($metaFichier, $id, (string) ($ligne['empreinte'] ?? ''));
+        $piece = $this->lireMeta($metaFichier, $id, (string) ($ligne['empreinte'] ?? ''), $racineSource);
 
         return ['piece' => $piece !== null && $piece->id === $id ? $piece : null, 'repliDisque' => false];
     }
@@ -254,12 +272,13 @@ final class Source
      * Lit une fiche. L'`id` vient du `.meta.json` ; à défaut (document déposé par l'application, dont
      * l'identifiant vit dans l'index) il est fourni par l'appelant qui l'a résolu.
      */
-    private function lireMeta(string $metaFichier, ?int $idIndex = null, ?string $empreinteIndex = null): ?Piece
+    private function lireMeta(string $metaFichier, ?int $idIndex = null, ?string $empreinteIndex = null, ?string $racine = null): ?Piece
     {
+        $racine = $racine ?? $this->racine;
         // Le `.meta.json` vient d'un parcours du fonds : il est reconfiné AVANT d'être lu, pour
         // qu'un lien symbolique ne fasse pas lire (ni servir) un fichier hors de la racine.
-        $relatifMeta = $this->relatifDepuisRacine($metaFichier);
-        $metaConfine = $relatifMeta === null ? null : Fichiers::cheminConfine($this->racine, $relatifMeta);
+        $relatifMeta = $this->relatifDepuisRacine($metaFichier, $racine);
+        $metaConfine = $relatifMeta === null ? null : Fichiers::cheminConfine($racine, $relatifMeta);
         if ($metaConfine === null || !is_file($metaConfine)) {
             return null;
         }
@@ -275,7 +294,7 @@ final class Source
         }
         $dossierRelatif = dirname($relatifMeta);
         $relatifPiece = ($dossierRelatif === '.' || $dossierRelatif === '' ? '' : $dossierRelatif . '/') . $fichier;
-        $chemin = Fichiers::cheminConfine($this->racine, $relatifPiece);
+        $chemin = Fichiers::cheminConfine($racine, $relatifPiece);
         if ($chemin === null || !is_file($chemin)) {
             return null;
         }
@@ -295,13 +314,14 @@ final class Source
             $empreinteIndex !== null && $empreinteIndex !== ''
                 ? $empreinteIndex
                 : (isset($donnees['empreinte']) ? (string) $donnees['empreinte'] : null),
+            $racine,
         );
     }
 
     /** Chemin relatif d'un fichier du fonds, ou null s'il n'est pas sous la racine configurée. */
-    private function relatifDepuisRacine(string $absolu): ?string
+    private function relatifDepuisRacine(string $absolu, ?string $racine = null): ?string
     {
-        $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
+        $racine = rtrim(str_replace('\\', '/', $racine ?? $this->racine), '/');
         $absolu = str_replace('\\', '/', $absolu);
         if ($absolu === $racine) {
             return '';

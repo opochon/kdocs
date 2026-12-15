@@ -189,6 +189,30 @@ final class Service implements Moteur
             }
         }
 
+        // UNE SOURCE NON AUTORISÉE EST INVISIBLE, dans l'index de recherche comme dans la liste :
+        // la source d'un résultat est résolue par son document d'index (ligne historique sans
+        // document = source par défaut). L'administrateur voit toutes les sources.
+        if (!$this->administrateur) {
+            if ($this->compte === null || $this->config === null) {
+                $idsSources = [1];
+            } else {
+                $idsSources = (new \Ged\Sources\Sources($this->config, $this->pdo))
+                    ->idsAccessibles($this->compte, false);
+            }
+            if ($idsSources === []) {
+                $morceaux[] = '1 = 0';
+            } else {
+                $marques = [];
+                foreach ($idsSources as $i => $idSource) {
+                    $cle = 'source_' . $i;
+                    $marques[] = ':' . $cle;
+                    $parametres[$cle] = $idSource;
+                }
+                $morceaux[] = 'COALESCE((SELECT d_src.source_id FROM documents d_src WHERE d_src.id = t.document_id), 1)'
+                    . ' IN (' . implode(', ', $marques) . ')';
+            }
+        }
+
         // Le périmètre ACL appartient à la requête elle-même : l'index ne livre jamais au PHP un
         // document que le compte ne peut lire. Le fragment est CELUI de l'explorateur
         // (`DroitsDossiers::predicatLectureNomme`) : une seule règle, y compris le cas d'un

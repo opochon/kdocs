@@ -168,6 +168,7 @@ final class DroitsRoutes
         // modifiables depuis l'écran Application (même droit que les autres réglages d'installation).
         'POST /application/emetteur' => 'application:administrer',
         'POST /application/emplacement' => 'application:administrer',
+        'POST /application/sources' => 'application:administrer',
         'POST /application/configuration' => 'application:administrer',
         // Archivage V2-09b : lecture séparée, scellement irréversible et vérification du fonds.
         'POST /documents/{id:[0-9]+}/sceller' => 'archivage:sceller',

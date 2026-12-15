@@ -22,6 +22,8 @@ final class Piece
          * une nouvelle version du document obtient une nouvelle clé, l'ancienne n'est jamais servie.
          */
         public readonly ?string $empreinte = null,
+        /** Racine de la source documentaire d'où vient la pièce (cache d'aperçu séparé par source). */
+        public readonly ?string $racineSource = null,
     ) {
     }
 

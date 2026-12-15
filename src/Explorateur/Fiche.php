@@ -34,7 +34,7 @@ final class Fiche
         $clauses[] = 'd.id = :document_id';
         $params['document_id'] = $id;
 
-        $requete = $pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
+        $requete = $pdo->prepare('SELECT d.id, d.source_id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
             . ' d.date_document, d.montant, d.devise, d.etiquettes, d.statut, d.mime, d.taille, d.meta'
             . ' FROM documents d WHERE ' . implode(' AND ', $clauses) . ' LIMIT 1');
         $requete->execute($params);
@@ -55,6 +55,7 @@ final class Fiche
 
         return [
             'id' => (int) $ligne['id'],
+            'source_id' => (int) ($ligne['source_id'] ?? 1),
             'titre' => (string) ($meta['titre'] ?? $ligne['titre'] ?? ''),
             'nom' => $nom,
             'chemin' => $chemin,
@@ -154,7 +155,18 @@ final class Fiche
 
             return $indexe;
         }
+        $sourceId = (int) ($ligne['source_id'] ?? 1);
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+        if ($sourceId > 1) {
+            try {
+                $racine = rtrim(str_replace('\\', '/', (new \Ged\Sources\Sources($this->config))->racine($sourceId)), '/');
+            } catch (\Throwable) {
+                // Source illisible : on reste sur la copie indexée, jamais une lecture hors source.
+                $this->metaSource = 'index';
+
+                return $indexe;
+            }
+        }
         $fichier = $racine . '/' . $chemin . '.meta.json';
         if (!is_file($fichier)) {
             $this->metaSource = 'index';

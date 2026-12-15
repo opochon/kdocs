@@ -117,8 +117,9 @@ final class Corbeille
      */
     private function gelJuridique(int $idDocument, string $cheminRelatif): bool
     {
-        $absolu = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/')
-            . '/.corbeille/' . $cheminRelatif;
+        $source = (new \Ged\Sources\Sources($this->config, $this->pdo))->sourceDeDocument($idDocument);
+        $racine = $source['racine'] ?? $this->config->chemin('STORAGE_ROOT', 'storage/documents');
+        $absolu = rtrim(str_replace('\\', '/', $racine), '/') . '/.corbeille/' . $cheminRelatif;
         try {
             $meta = Fichiers::lireMeta($absolu);
             if (is_array($meta) && (bool) ($meta['gel_juridique'] ?? false)) {

@@ -1229,6 +1229,19 @@ final class RessourcesApi
                 [$acl, $aclParams] = DroitsDossiers::predicatLecture('d', $session['compte']);
                 $where[] = $acl;
                 $params = $aclParams;
+                $idsSources = (new \Ged\Sources\Sources($this->config, $this->pdo))
+                    ->idsAccessibles((int) $session['compte'], false);
+                if ($idsSources === []) {
+                    $where[] = '1 = 0';
+                } else {
+                    $marques = [];
+                    foreach ($idsSources as $index => $sourceId) {
+                        $cle = 'source_corbeille_' . $index;
+                        $marques[] = ':' . $cle;
+                        $params[$cle] = $sourceId;
+                    }
+                    $where[] = 'd.source_id IN (' . implode(', ', $marques) . ')';
+                }
             }
             $requete = $this->pdo->prepare('SELECT d.id, d.titre, d.chemin_relatif, d.supprime_le, d.supprime_par'
                 . ' FROM documents d WHERE ' . implode(' AND ', $where) . ' ORDER BY d.supprime_le DESC, d.id DESC LIMIT 200');
@@ -1262,11 +1275,23 @@ final class RessourcesApi
             $depot = new DepotFichiers($this->config);
             $restaures = [];
             foreach ($ids as $id) {
+                try {
+                    (new \Ged\Sources\Sources($this->config, $this->pdo))->exigerAccesDocument(
+                        $id, (int) $session['compte'], (bool) $session['administrateur'], $etape,
+                        (string) $session['identifiant'],
+                    );
+                } catch (\Ged\Sources\ErreurSource $e) {
+                    throw new ErreurApi($e->statut, $e->cause, $etape, $e);
+                }
                 $cause = $this->documentEnCorbeille($id, $session);
                 if ($cause !== 200) {
                     throw new ErreurApi($cause, "document $id : " . ($cause === 404 ? 'introuvable' : ($cause === 400 ? 'n’est pas à la corbeille' : 'droit modifier insuffisant')), $etape);
                 }
-                $depot->restaurer($id);
+                try {
+                    $depot->restaurer($id);
+                } catch (\Ged\Sources\ErreurSource $e) {
+                    throw new ErreurApi($e->statut, $e->cause, $etape, $e);
+                }
                 $restaures[] = $id;
             }
 

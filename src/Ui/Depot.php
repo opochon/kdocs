@@ -101,23 +101,41 @@ final class Depot
      * Destination proposée par l'écran courant, et si elle est autorisée pour CE compte.
      *
      * @param list<string> $permissions permissions de session
-     * @return array{type:string, dossier:string, document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, autorise:bool, libelle:string, cause:string}
+     * @return array{type:string, dossier:string, document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, autorise:bool, libelle:string, cause:string, source_id:int}
      * @throws ErreurDepot
      */
-    public function contexte(?int $compte, array $permissions, string $dossier, int $document): array
+    public function contexte(?int $compte, array $permissions, string $dossier, int $document, ?int $sourceId = null): array
     {
         $dossier = self::normaliserDossier($dossier);
         $peutDeposer = self::permission($permissions, 'documents:deposer');
         $peutModifier = self::permission($permissions, 'documents:modifier');
         $administrateur = self::permission($permissions, '*');
+        $gestionSources = new \Ged\Sources\Sources($this->config, Base::pdo($this->config));
 
         if ($document > 0) {
             $fiche = (new DepotFichiers($this->config))->fiche($document);
             if ($fiche === null || $fiche['supprime_le'] !== null) {
                 throw new ErreurDepot(404, sprintf('document %d introuvable ou à la corbeille', $document));
             }
+            $sourceDocument = (int) ($fiche['source_id'] ?? 1);
+            try {
+                $source = $gestionSources->exigerAcces($sourceDocument, $compte, $administrateur, 'dépôt version',
+                    $compte !== null ? 'compte:' . $compte : '');
+            } catch (\Ged\Sources\ErreurSource $e) {
+                throw new ErreurDepot($e->statut, $e->cause);
+            }
             $titre = (string) ($fiche['titre'] ?? $fiche['nom'] ?? 'document');
+            $cause = '';
             $autorise = $peutModifier;
+            if (!$autorise) {
+                $cause = 'permission « documents:modifier » absente';
+            } elseif (!$source['disponible']) {
+                $autorise = false;
+                $cause = 'source « ' . $source['nom'] . ' » indisponible : le montage est absent';
+            } elseif ($source['lecture_seule']) {
+                $autorise = false;
+                $cause = 'source « ' . $source['nom'] . ' » en lecture seule : dépôt de version désactivé';
+            }
 
             return [
                 'type' => 'version',
@@ -125,16 +143,30 @@ final class Depot
                 'document' => ['id' => $document, 'titre' => $titre],
                 'autorise' => $autorise,
                 'libelle' => sprintf('Déposer comme nouvelle version de « %s »', $titre),
-                'cause' => $autorise ? '' : 'permission « documents:modifier » absente',
+                'cause' => $cause,
+                'source_id' => $sourceDocument,
             ];
         }
 
         if ($dossier !== '') {
+            $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
+            try {
+                $source = $gestionSources->exigerAcces($sourceId, $compte, $administrateur, 'dépôt',
+                    $compte !== null ? 'compte:' . $compte : '');
+            } catch (\Ged\Sources\ErreurSource $e) {
+                throw new ErreurDepot($e->statut, $e->cause);
+            }
             $cause = '';
             $autorise = $peutDeposer;
             if (!$autorise) {
                 $cause = 'permission « documents:deposer » absente';
-            } elseif (!is_dir((new DepotFichiers($this->config))->cheminAbsolu($dossier))) {
+            } elseif (!$source['disponible']) {
+                $autorise = false;
+                $cause = 'source « ' . $source['nom'] . ' » indisponible : le montage est absent';
+            } elseif ($source['lecture_seule']) {
+                $autorise = false;
+                $cause = 'source « ' . $source['nom'] . ' » en lecture seule : dépôt désactivé';
+            } elseif (!is_dir((new DepotFichiers($this->config, null, $sourceId))->cheminAbsolu($dossier))) {
                 $autorise = false;
                 $cause = sprintf('dossier « %s » introuvable', $dossier);
             } elseif (!$administrateur && !$this->ecritureDossierAutorisee($compte, $dossier)) {
@@ -149,6 +181,7 @@ final class Depot
                 'autorise' => $autorise,
                 'libelle' => sprintf('Déposer dans « %s »', $dossier),
                 'cause' => $cause,
+                'source_id' => $sourceId,
             ];
         }
 
@@ -159,6 +192,7 @@ final class Depot
             'autorise' => $peutDeposer,
             'libelle' => 'Ajouter à la file « À classer »',
             'cause' => $peutDeposer ? '' : 'permission « documents:deposer » absente',
+            'source_id' => 1,
         ];
     }
 
@@ -167,14 +201,14 @@ final class Depot
      *
      * @return array{empreinte:string, doublon:bool, document:?array{id:int,titre:string,dossier?:string,chemin?:string,meme_dossier?:bool}, travail:?int, nom:string}
      */
-    public function verifier(string $empreinte): array
+    public function verifier(string $empreinte, ?int $sourceId = null): array
     {
         $empreinte = strtolower(preg_replace('/[^0-9a-f]/i', '', $empreinte) ?? '');
         if (strlen($empreinte) !== 64) {
             throw new ErreurDepot(400, 'empreinte sha256 invalide (64 caractères hexadécimaux attendus)');
         }
         $pdo = Base::pdo($this->config);
-        [$document, $nom] = $this->documentParEmpreinte($pdo, $empreinte);
+        [$document, $nom] = $this->documentParEmpreinte($pdo, $empreinte, $sourceId);
         $travail = $this->travailParEmpreinte($pdo, $empreinte);
         if ($document === null && $travail !== null && $travail['document'] !== null) {
             $document = $travail['document'];
@@ -213,6 +247,7 @@ final class Depot
         string $doublon,
         array $chemins = [],
         ?int $importId = null,
+        ?int $sourceId = null,
     ): array {
         $destination = $destination === '' ? 'ingestion' : $destination;
         if (!in_array($destination, ['ingestion', 'dossier'], true)) {
@@ -222,8 +257,12 @@ final class Depot
             throw new ErreurDepot(400, sprintf('choix de doublon inconnu : « %s » (refuser | garder)', $doublon));
         }
         $dossier = self::normaliserDossier($dossier);
+        $sourceId = $destination === 'dossier' && $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
         // Le contexte est revalidé ICI : un client ne décide jamais seul d'une destination autorisée.
-        $contexte = $this->contexte($compte, $permissions, $destination === 'dossier' ? $dossier : '', 0);
+        $contexte = $this->contexte(
+            $compte, $permissions, $destination === 'dossier' ? $dossier : '', 0,
+            $destination === 'dossier' ? $sourceId : null,
+        );
         if (!$contexte['autorise']) {
             throw new ErreurDepot(403, $contexte['cause'] !== '' ? $contexte['cause'] : 'dépôt non autorisé ici');
         }
@@ -232,8 +271,8 @@ final class Depot
         }
 
         $pdo = Base::pdo($this->config);
-        $fonds = new DepotFichiers($this->config);
-        $depotDossier = new DepotDossier($fonds, Fabrique::zoneTravail($this->config) . '/api', $pdo);
+        $fonds = new DepotFichiers($this->config, null, $sourceId);
+        $depotDossier = new DepotDossier($fonds, Fabrique::zoneTravail($this->config) . '/api', $pdo, $sourceId);
         $source = new SourceApi(Fabrique::zoneTravail($this->config) . '/api', new Travaux($pdo), $pdo);
 
         $resultats = [];
@@ -263,7 +302,7 @@ final class Depot
                     throw new \RuntimeException('empreinte du fichier illisible');
                 }
 
-                $connu = $this->verifier((string) $empreinte);
+                $connu = $this->verifier((string) $empreinte, $destination === 'dossier' ? $sourceId : null);
                 // 11.12 : un original que CE compte ne peut pas lire n'est jamais révélé (ni titre, ni dossier,
                 // ni existence) : le dépôt suit son cours comme un fichier nouveau pour lui.
                 $masque = $connu['document'] !== null && !self::permission($permissions, '*')
@@ -297,7 +336,7 @@ final class Depot
                 // l'écran demande « Nouvelle version / Garder les deux / Annuler ». Aucune écriture ici.
                 if ($destination === 'dossier' && $doublon !== 'garder') {
                     $cible = self::sousDossier($dossier, $sousChemin);
-                    $homonyme = $this->documentHomonyme($pdo, $cible, $nom);
+                    $homonyme = $this->documentHomonyme($pdo, $cible, $nom, $sourceId);
                     $visible = $homonyme !== null && ($compte === null || $compte < 1
                         || self::permission($permissions, '*')
                         || $this->lectureCheminAutorisee($compte, (string) $homonyme['chemin']));
@@ -433,13 +472,15 @@ final class Depot
      *
      * @return array{id:int,titre:string,dossier:string,chemin:string}|null
      */
-    private function documentHomonyme(PDO $pdo, string $dossier, string $nom): ?array
+    private function documentHomonyme(PDO $pdo, string $dossier, string $nom, ?int $sourceId = null): ?array
     {
         $nomRange = Fichiers::nomRangé(pathinfo($nom, PATHINFO_FILENAME), (string) pathinfo($nom, PATHINFO_EXTENSION));
         $cheminRelatif = ($dossier === '' ? '' : $dossier . '/') . $nomRange;
+        $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
         try {
-            $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents WHERE chemin_relatif = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
-            $requete->execute([$cheminRelatif]);
+            $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents'
+                . ' WHERE chemin_relatif = ? AND source_id = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+            $requete->execute([$cheminRelatif, $sourceId]);
             $ligne = $requete->fetch(PDO::FETCH_ASSOC);
         } catch (\PDOException) {
             return null;   // index absent : le dossier fait foi, le dépôt continue
@@ -448,7 +489,7 @@ final class Depot
             return null;
         }
         $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
-        if ($chemin === '' || !is_file((new DepotFichiers($this->config))->cheminAbsolu($chemin))) {
+        if ($chemin === '' || !is_file((new DepotFichiers($this->config, null, $sourceId))->cheminAbsolu($chemin))) {
             return null;
         }
         $titre = trim((string) ($ligne['titre'] ?? '')) ?: (string) ($ligne['nom'] ?? '');
@@ -458,11 +499,18 @@ final class Depot
     }
 
     /** @return array{0:?array{id:int,titre:string}, 1:string} */
-    private function documentParEmpreinte(PDO $pdo, string $empreinte): array
+    private function documentParEmpreinte(PDO $pdo, string $empreinte, ?int $sourceId = null): array
     {
+        $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : null;
         try {
-            $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
-            $requete->execute([$empreinte]);
+            $sql = 'SELECT id, titre, nom, chemin_relatif FROM documents WHERE empreinte = ? AND supprime_le IS NULL';
+            $parametres = [$empreinte];
+            if ($sourceId !== null) {
+                $sql .= ' AND source_id = ?';
+                $parametres[] = $sourceId;
+            }
+            $requete = $pdo->prepare($sql . ' ORDER BY id DESC LIMIT 1');
+            $requete->execute($parametres);
             $ligne = $requete->fetch(PDO::FETCH_ASSOC);
         } catch (\PDOException) {
             return [null, ''];   // index absent : le dossier fait foi

@@ -34,7 +34,8 @@ final class Kernel
         // Une erreur se NOMME (étape, cause, référence transmissible), jamais un 500 muet.
         $erreurs = $app->addErrorMiddleware($config->get('APP_ENV', 'dev') === 'dev', true, true);
         $erreurs->setDefaultErrorHandler(function (Requete $req, Throwable $e, bool $details) use ($app, $vue): Reponse {
-            $code = $e instanceof \Slim\Exception\HttpException ? $e->getCode() : 500;
+            $code = $e instanceof \Ged\Sources\ErreurSource ? $e->statut
+                : ($e instanceof \Slim\Exception\HttpException ? $e->getCode() : 500);
             $reference = substr(hash('sha256', $e::class . $e->getMessage() . microtime()), 0, 10);
             error_log(sprintf('[GEDv2 %s] %s %s : %s (%s:%d)', $reference, $req->getMethod(), $req->getUri()->getPath(),
                 $e->getMessage(), $e->getFile(), $e->getLine()));
@@ -59,7 +60,7 @@ final class Kernel
         // signalée dans docs/secteurs/permissions.md.
         // « Fiche » (famille fiche & rendu, lot ged-mfiles-fiche-1) : une ligne, signalée dans
         // docs/secteurs/fiche-rendu.md (titre, nom de fichier, verrouillage / check-out).
-        foreach (['Securite', 'Annuaire', 'Installation', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'SourcesDistantes', 'Sauvegarde', 'Coffre', 'DepotTemporaire'] as $secteur) {
+        foreach (['Securite', 'Annuaire', 'Installation', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'Sources', 'SourcesDistantes', 'Sauvegarde', 'Coffre', 'DepotTemporaire'] as $secteur) {
             $module = 'Ged\\' . $secteur . '\\Module';
             if (class_exists($module)) {
                 $module::enregistrer($app, $config, $vue);

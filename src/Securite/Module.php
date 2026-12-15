@@ -204,7 +204,7 @@ final class Module
         // route connue dont la permission manque (403 journalisé), elle interroge le résolveur de routes.
         $routeExiste = static fn (string $methode, string $chemin): bool => $app->getRouteResolver()
             ->computeRoutingResults($chemin, $methode)->getRouteStatus() === \Slim\Routing\RoutingResults::FOUND;
-        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits));
+        $app->add(new GardeCentrale($sessions, $audit, $vue, new DroitsDossiers($pdo), $routeExiste, $droits, $config));
         // Transport ajouté APRÈS la garde : il devient le middleware le plus externe (Slim empile en
         // LIFO), donc la redirection HTTPS et HSTS s'appliquent avant toute lecture de session, y
         // compris aux refus et aux pages d'erreur.

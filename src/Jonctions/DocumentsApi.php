@@ -162,7 +162,22 @@ final class DocumentsApi
                 if (str_contains($dossier, '..') || $idDossier === null || !$this->droits->autorise($session['compte'], $idDossier, 'deposer')) {
                     throw new ErreurApi(403, sprintf('droit d’écriture insuffisant sur le dossier « %s »', $dossier), $etape);
                 }
-                $resultat = $this->depotDossier->deposer($fichier, $nom, $metadonnees, $dossier, $etape);
+                $gestionSources = new \Ged\Sources\Sources($this->config, \Ged\Base::pdo($this->config));
+                try {
+                    $sourceId = $gestionSources->sourceDemandee($corps) ?? 1;
+                    $source = $gestionSources->exigerAcces($sourceId, (int) $session['compte'],
+                        (bool) $session['administrateur'], $etape, (string) $session['identifiant']);
+                    $gestionSources->verifierEcriture($source, 'dépôt', $etape);
+                } catch (\Ged\Sources\ErreurSource $e) {
+                    throw new ErreurApi($e->statut, $e->cause, $etape, $e);
+                }
+                $depotSource = $sourceId === 1 ? $this->depotDossier : new DepotDossier(
+                    new \Ged\Socle\DepotFichiers($this->config, null, $sourceId),
+                    \Ged\Ingestion\Fabrique::zoneTravail($this->config) . '/api',
+                    \Ged\Base::pdo($this->config),
+                    $sourceId,
+                );
+                $resultat = $depotSource->deposer($fichier, $nom, $metadonnees, $dossier, $etape);
 
                 return $this->json($reponse, 202, ['document' => $resultat['document'], 'empreinte' => $resultat['empreinte'], 'etat' => 'a_controler']);
             }

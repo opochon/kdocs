@@ -18,7 +18,8 @@ use PDO;
  */
 final class Arbre
 {
-    private readonly Portee $portee;
+    /** Source courante pendant une construction (racine du disque et état d'accès). */
+    private ?string $racineCourante = null;
 
     /**
      * Mémoire de l'instance : une même requête peut demander l'arbre deux fois (composition de la
@@ -38,18 +39,20 @@ final class Arbre
         private readonly Config $config,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        /** Source explicitement demandée, ou null = toutes les sources accessibles au lecteur. */
+        private readonly ?int $sourceId = null,
     ) {
-        $this->portee = new Portee(\Ged\Base::pdo($config), $compte, $administrateur, $config);
     }
 
     /**
      * Arbre ENTIER (dossiers seuls, compte de documents par sous-arbre) en une lecture.
+     * `sources` liste les sources visibles (racines de premier niveau de la Bibliothèque).
      *
      * Le cache vit sous `var/cache/arbre/`, par fonds ET par périmètre de droits. Sa signature est
      * `COUNT(*) + MAX(maj_le)` : un dépôt, une veille ou une mise à la corbeille la font changer, donc
      * le cache ne peut pas servir un arbre périmé. Un cache illisible se comporte comme un cache vide.
      *
-     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, cache:bool}
+     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, cache:bool, sources:list<array<string,mixed>>}
      */
     public function complet(): array
     {
@@ -59,12 +62,14 @@ final class Arbre
             && $this->memoGeneration === self::$generation) {
             $donnees = $this->memoDonnees;
             $donnees['cache'] = true;
+            $donnees['sources'] = $this->sourcesAffichees();
 
             return $donnees;
         }
         $lu = $this->lireCache($fichier, $signature);
         if ($lu !== null) {
             $lu['cache'] = true;
+            $lu['sources'] = $this->sourcesAffichees();
             $this->memoriser($signature, $lu);
 
             return $lu;
@@ -72,10 +77,27 @@ final class Arbre
 
         $donnees = $this->construireComplet();
         $donnees['cache'] = false;
+        $donnees['sources'] = $this->sourcesAffichees();
         $this->ecrireCache($fichier, $signature, $donnees);
         $this->memoriser($signature, $donnees);
 
         return $donnees;
+    }
+
+    /**
+     * Sources visibles par ce lecteur : la Bibliothèque les montre comme racines de premier niveau.
+     * Une source hors ligne est signalée `indisponible` sans effacer son index.
+     *
+     * @return list<array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}>
+     */
+    private function sourcesAffichees(): array
+    {
+        $sources = new \Ged\Sources\Sources($this->config, $this->pdo());
+        return $this->sourceId !== null
+            ? [$sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'arbre',
+                $this->compte !== null ? 'compte:' . $this->compte : '')]
+            : $sources->accessibles($this->compte, $this->administrateur);
     }
 
     /** @param array<string,mixed> $donnees */
@@ -96,8 +118,46 @@ final class Arbre
     private function construireComplet(): array
     {
         $plats = [];
+        $arbre = [];
+        foreach ($this->sourcesAffichees() as $source) {
+            $resultat = $this->construireCompletSource($source);
+            foreach ($resultat['plats'] as $chemin => $noeud) {
+                $plats[$source['id'] . '|' . $chemin] = $noeud;
+            }
+            foreach ($resultat['arbre'] as $branche) {
+                $arbre[] = $branche;
+            }
+        }
+        // Une seule source : ordre naturel historique. Plusieurs sources : l'ordre des sources
+        // (source par défaut en tête) est conservé, chaque arbre étant déjà trié.
+        if (count($this->sourcesAffichees()) === 1) {
+            usort($arbre, static fn (array $a, array $b): int => strnatcasecmp($a['nom'], $b['nom']));
+        }
 
-        [$clauses, $params] = $this->portee->clauses('d');
+        return [
+            'dossier' => '',
+            'arbre' => $arbre,
+            'enfants' => $arbre,
+            'total' => count($plats),
+            'dossiers' => array_values($plats),
+        ];
+    }
+
+    /**
+     * Arbre d'UNE source : index filtré par source, disque de la source, comptes par sous-arbre.
+     * Les nœuds portent `source_id`, `source_nom`, `lecture_seule` et `source_indisponible`.
+     *
+     * @param array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} $source
+     * @return array{plats:array<string,array<string,mixed>>, arbre:list<array<string,mixed>>}
+     */
+    private function construireCompletSource(array $source): array
+    {
+        $plats = [];
+        $this->racineCourante = $source['racine'];
+        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id']);
+
+        [$clauses, $params] = $portee->clauses('d');
         $sql = 'SELECT d.chemin_relatif, d.date_document FROM documents d WHERE ' . implode(' AND ', $clauses);
         Portee::verifier($sql);
         $requete = $this->pdo()->prepare($sql);
@@ -128,23 +188,34 @@ final class Arbre
 
         // LE DOSSIER FAIT FOI, mais un répertoire vide résiduel (ex. année 2016 avec 0 pièce) n'est
         // pas un dossier de la bibliothèque : il n'apparaît que s'il a été créé par un humain ou
-        // s'il contient réellement quelque chose (fichier non caché, même non indexé).
-        try {
-            $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
-            $crees = $dossiers->cheminsCrees();
-            $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config);
-            $disque = $dossiers->dossiersDisque('');
-            foreach (array_slice($disque, 0, 5_000) as $chemin) {
-                if ($reception->estMasque($chemin)) {
-                    continue;
+        // s'il contient réellement quelque chose (fichier non caché, même non indexé). Une source
+        // hors ligne (montage absent) n'est pas parcourue : son index reste affiché tel quel.
+        if ($source['disponible']) {
+            try {
+                $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur, $source['id']);
+                $crees = $dossiers->cheminsCrees();
+                $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config);
+                $disque = $dossiers->dossiersDisque('');
+                foreach (array_slice($disque, 0, 5_000) as $chemin) {
+                    if ($reception->estMasque($chemin)) {
+                        continue;
+                    }
+                    if (!isset($plats[$chemin]) && !$dossiers->estAnneeResiduelle($chemin, $crees)) {
+                        $plats[$chemin] = $this->noeudVide($chemin);
+                    }
                 }
-                if (!isset($plats[$chemin]) && !$dossiers->estAnneeResiduelle($chemin, $crees)) {
-                    $plats[$chemin] = $this->noeudVide($chemin);
-                }
+            } catch (\Throwable $e) {
+                error_log('[GEDv2 explorateur] dossiers disque de l’arbre indisponibles : ' . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            error_log('[GEDv2 explorateur] dossiers disque de l’arbre indisponibles : ' . $e->getMessage());
         }
+
+        foreach ($plats as &$noeud) {
+            $noeud['source_id'] = $source['id'];
+            $noeud['source_nom'] = $source['nom'];
+            $noeud['lecture_seule'] = $source['lecture_seule'];
+            $noeud['source_indisponible'] = !$source['disponible'];
+        }
+        unset($noeud);
 
         // Deux dossiers dont le NOM ne diffère que par les espaces/underscores et la casse (constat
         // 15:10 : « Police d’assurance » et « Police_d’assurance » sous 2010) : si l'un est vide et
@@ -162,13 +233,7 @@ final class Arbre
         $arbre = $this->branches($plats, $enfants, '');
         usort($arbre, static fn (array $a, array $b): int => strnatcasecmp($a['nom'], $b['nom']));
 
-        return [
-            'dossier' => '',
-            'arbre' => $arbre,
-            'enfants' => $arbre,
-            'total' => count($plats),
-            'dossiers' => array_values($plats),
-        ];
+        return ['plats' => $plats, 'arbre' => $arbre];
     }
 
     /**
@@ -259,7 +324,7 @@ final class Arbre
     /** Le compte du service peut-il parcourir ce chemin relatif du fonds ? */
     private function verrouille(string $chemin): bool
     {
-        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $racine = $this->racineCourante ?? rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
 
         return \Ged\Socle\AccesFichiers::verrouille($racine . ($chemin === '' ? '' : '/' . $chemin));
     }
@@ -294,11 +359,22 @@ final class Arbre
             sort($dossiersTete, SORT_STRING);
         }
 
+        // Les sources (nom, chemin, groupes, lecture seule) font partie du périmètre : changer une
+        // source invalide l'arbre, y compris si l'index des documents n'a pas bougé.
+        $empreinteSources = '';
+        try {
+            $lignes = $this->pdo()->query('SELECT id, nom, chemin, lecture_seule, groupes, est_defaut FROM sources_dossiers ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+            $empreinteSources = hash('sha256', (string) json_encode($lignes, JSON_UNESCAPED_UNICODE));
+        } catch (\Throwable) {
+            $empreinteSources = '';
+        }
+
         // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides.
         $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->chemins();
-        return hash('sha256', 'arbre-v2|' . $racine . '|' . ($this->compte ?? 0) . '|'
-            . ($this->administrateur ? '1' : '0') . '|' . $n . '|' . $m
+        return hash('sha256', 'arbre-v4|' . $racine . '|' . ($this->compte ?? 0) . '|'
+            . ($this->administrateur ? '1' : '0') . '|' . ($this->sourceId ?? 0) . '|' . $n . '|' . $m
             . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch()
+            . '|' . $empreinteSources
             . '|' . hash('sha256', implode("\0", $dossiersTete))
             . '|' . hash('sha256', implode("\0", $reception)));
     }
@@ -347,7 +423,8 @@ final class Arbre
     private function fichierCache(): string
     {
         $fonds = $this->empreinteFonds();
-        $portee = hash('sha256', ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0'));
+        $portee = hash('sha256', ($this->compte ?? 0) . '|' . ($this->administrateur ? '1' : '0')
+            . '|' . ($this->sourceId ?? 0));
 
         return $this->config->racine() . '/var/cache/arbre/' . $fonds . '-' . $portee . '.json';
     }
@@ -536,8 +613,15 @@ final class Arbre
     {
         $dossier = Chemin::normaliser($dossier);
         $debut = $dossier === '' ? 1 : mb_strlen($dossier) + 2;
+        $sources = new \Ged\Sources\Sources($this->config, $this->pdo());
+        $source = $this->sourceId !== null
+            ? $sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'arbre',
+                $this->compte !== null ? 'compte:' . $this->compte : '')
+            : $sources->defaut();
+        $this->racineCourante = $source['racine'];
+        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id']);
 
-        [$clauses, $params] = $this->portee->clauses('d');
+        [$clauses, $params] = $portee->clauses('d');
         if ($dossier !== '') {
             $clauses[] = "d.chemin_relatif LIKE :prefixe ESCAPE '\\\\'";
             $params['prefixe'] = Chemin::motifLike($dossier) . '/%';
@@ -587,13 +671,14 @@ final class Arbre
 
         // LE DOSSIER FAIT FOI, sauf un répertoire vide résiduel : il n'apparaît que s'il a été créé
         // par un humain ou contient réellement quelque chose. Les droits de lecture filtrent ce
-        // qu'un compte non administrateur peut voir.
-        $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        // qu'un compte non administrateur peut voir. Une source hors ligne n'est pas parcourue :
+        // son index reste la seule lecture, sans rien effacer.
+        $racine = $source['racine'];
         $base = $racine . ($dossier === '' ? '' : '/' . $dossier);
-        $repertoires = is_dir($base) ? @scandir($base) : false;
+        $repertoires = $source['disponible'] && is_dir($base) ? @scandir($base) : false;
         $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config);
         if ($repertoires !== false) {
-            $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
+            $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur, $source['id']);
             $crees = $dossiers->cheminsCrees();
             $droits = null;
             if ($this->compte !== null && !$this->administrateur) {
@@ -646,7 +731,13 @@ final class Arbre
     public function categories(mixed $dossier = ''): array
     {
         $dossier = Chemin::normaliser($dossier);
-        [$clauses, $params] = $this->portee->clauses('d');
+        $sources = new \Ged\Sources\Sources($this->config, $this->pdo());
+        $source = $this->sourceId !== null
+            ? $sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'arbre',
+                $this->compte !== null ? 'compte:' . $this->compte : '')
+            : $sources->defaut();
+        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id']);
+        [$clauses, $params] = $portee->clauses('d');
         if ($dossier !== '') {
             $clauses[] = "d.chemin_relatif LIKE :prefixe ESCAPE '\\\\'";
             $params['prefixe'] = Chemin::motifLike($dossier) . '/%';

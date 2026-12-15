@@ -8,18 +8,19 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 39 tables
+ * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 40 tables
  * refuse une base peuplée sans --remplacer, et fait alors un dump AVANT de remplacer.
  * La commande réelle est exécutée comme le juge la rejouera.
  */
 #[Group('lent')]
 final class InstallateurTest extends TestCase
 {
-    /** Plafond explicite de 39 : 25 tables métier (dont les trois files du moteur à niveaux et la
+    /** Plafond explicite de 40 : 25 tables métier (dont les trois files du moteur à niveaux et la
      * disposition des widgets d'accueil) + `ingestion_imports` (bilan d'import persistant, migration
      * M261205000100IngestionImports) + les six tables des sources distantes (migration
      * M261205000100SourcesDistantes) + les deux tables des recherches personnelles (migration
-     * M261215000100RecherchesUtilisateur) + la table TOTP (migration, plus de DDL HTTP) + 3 tables rbac
+     * M261215000100RecherchesUtilisateur) + `sources_dossiers` (dossiers sources locaux,
+     * M261215000200SourcesDossiers) + la table TOTP (migration, plus de DDL HTTP) + 3 tables rbac
      * officielles + l'historique de migration. */
     private const TABLES_ATTENDUES = [
     'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
@@ -27,7 +28,7 @@ final class InstallateurTest extends TestCase
     'recherches_enregistrees', 'recherches_recentes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',
     'securite_groupes_comptes', 'securite_permissions', 'securite_roles', 'securite_roles_permissions',
-    'securite_totp', 'sources_cache', 'sources_distantes', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
+    'securite_totp', 'sources_cache', 'sources_distantes', 'sources_dossiers', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
     'ui_dispositions', 'workflow_definitions', 'workflow_instances', 'workflow_journal',
     'yii_rbac_assignment', 'yii_rbac_item', 'yii_rbac_item_child',
     ];
@@ -140,7 +141,7 @@ final class InstallateurTest extends TestCase
         [$code, $sortie] = $this->installer('--admin=admin@gedv2.test');
 
         self::assertSame(0, $code, $sortie);
-        self::assertCount(39, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(40, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertSame(self::TABLES_ATTENDUES, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
     }
 }

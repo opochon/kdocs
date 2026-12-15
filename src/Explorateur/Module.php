@@ -100,7 +100,7 @@ final class Module
             return self::executer($rep, $req, 'GET /explorateur/arbre', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $dossier = (string) ($req->getQueryParams()['dossier'] ?? '');
-                $donnees = (new Arbre($config, $compte, $administrateur))->enfants($dossier);
+                $donnees = (new Arbre($config, $compte, $administrateur, self::sourceDemandee($req)))->enfants($dossier);
                 // Le lien « droits du dossier » voyage avec l'arbre DÉJÀ demandé : la navigation
                 // client n'ajoute pas une requête (le serveur reste mono-processus, et les vignettes
                 // d'un dossier de 100 pièces ne doivent pas faire la queue derrière elle).
@@ -116,7 +116,7 @@ final class Module
             return self::executer($rep, $req, 'GET /explorateur/arbre-complet', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
 
-                return (new Arbre($config, $compte, $administrateur))->complet();
+                return (new Arbre($config, $compte, $administrateur, self::sourceDemandee($req)))->complet();
             });
         });
 
@@ -153,7 +153,8 @@ final class Module
             return self::executer($rep, $req, 'GET /explorateur/categories', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
 
-                return (new Arbre($config, $compte, $administrateur))->categories($req->getQueryParams()['dossier'] ?? '');
+                return (new Arbre($config, $compte, $administrateur, self::sourceDemandee($req)))
+                    ->categories($req->getQueryParams()['dossier'] ?? '');
             });
         });
 
@@ -161,7 +162,8 @@ final class Module
             return self::executer($rep, $req, 'GET /explorateur/liste', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
 
-                return (new Liste($config, $compte, $administrateur))->donnees($req->getQueryParams());
+                return (new Liste($config, $compte, $administrateur, self::sourceDemandee($req)))
+                    ->donnees($req->getQueryParams());
             });
         });
 
@@ -237,7 +239,8 @@ final class Module
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
 
-                return (new Dossiers($config, $compte, $administrateur))->creer($corps['dossier'] ?? '', $corps['nom'] ?? '');
+                return (new Dossiers($config, $compte, $administrateur, self::sourceDans($req, $corps) ?? 1))
+                    ->creer($corps['dossier'] ?? '', $corps['nom'] ?? '');
             });
         });
 
@@ -266,13 +269,15 @@ final class Module
                         throw new ErreurExplorateur(403, 'propriétés', 'les propriétés d’un document en corbeille exigent « application:administrer »');
                     }
 
-                    return (new Proprietes($config, $compte, $administrateur))->document($document, $corbeille);
+                    return (new Proprietes($config, $compte, $administrateur, (int) ($parametres['source'] ?? 1)))
+                        ->document($document, $corbeille);
                 }
                 if (!array_key_exists('dossier', $parametres)) {
                     throw new ErreurExplorateur(400, 'propriétés', 'document ou dossier non désigné');
                 }
 
-                return (new Proprietes($config, $compte, $administrateur))->dossier($parametres['dossier']);
+                return (new Proprietes($config, $compte, $administrateur, (int) ($parametres['source'] ?? 1)))
+                    ->dossier($parametres['dossier']);
             });
         });
 
@@ -280,7 +285,9 @@ final class Module
             return self::executer($rep, $req, 'POST /explorateur/copier', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
-                $mutations = new Mutations($config, $compte, $administrateur);
+                $source = self::sourceDans($req, $corps) ?? 1;
+                $sourceCible = self::sourceCible($corps);
+                $mutations = new Mutations($config, $compte, $administrateur, $source);
                 if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
                     if (!is_string($corps['dossier'])) {
                         throw new ErreurExplorateur(400, 'copie', 'dossier à copier invalide');
@@ -290,7 +297,7 @@ final class Module
                     return ['dossier' => $chemin, 'copies' => [['dossier' => $chemin]]];
                 }
 
-                return ['copies' => $mutations->copier(self::ids($corps), $corps['cible'] ?? '', self::auteur($req))];
+                return ['copies' => $mutations->copier(self::ids($corps), $corps['cible'] ?? '', self::auteur($req), $sourceCible)];
             });
         });
 
@@ -299,7 +306,7 @@ final class Module
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
 
-                return ['clones' => (new Mutations($config, $compte, $administrateur))
+                return ['clones' => (new Mutations($config, $compte, $administrateur, self::sourceDans($req, $corps) ?? 1))
                     ->cloner(self::ids($corps), self::auteur($req))];
             });
         });
@@ -308,7 +315,8 @@ final class Module
             return self::executer($rep, $req, 'POST /explorateur/deplacer', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
-                $mutations = new Mutations($config, $compte, $administrateur);
+                $source = self::sourceDans($req, $corps) ?? 1;
+                $mutations = new Mutations($config, $compte, $administrateur, $source);
                 if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
                     if (!is_string($corps['dossier'])) {
                         throw new ErreurExplorateur(400, 'déplacement', 'dossier à déplacer invalide');
@@ -318,7 +326,7 @@ final class Module
                     return ['dossiers' => 1, 'chemin' => $chemin];
                 }
 
-                return ['deplaces' => $mutations->deplacer(self::ids($corps), $corps['cible'] ?? '')];
+                return ['deplaces' => $mutations->deplacer(self::ids($corps), $corps['cible'] ?? '', self::sourceCible($corps))];
             });
         });
 
@@ -327,7 +335,7 @@ final class Module
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
 
-                $mutations = new Mutations($config, $compte, $administrateur);
+                $mutations = new Mutations($config, $compte, $administrateur, self::sourceDans($req, $corps) ?? 1);
                 if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
                     if (!is_string($corps['dossier'])) {
                         throw new ErreurExplorateur(400, 'suppression', 'dossier à supprimer invalide');
@@ -344,7 +352,7 @@ final class Module
             return self::executer($rep, $req, 'POST /explorateur/renommer', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
-                $mutations = new Mutations($config, $compte, $administrateur);
+                $mutations = new Mutations($config, $compte, $administrateur, self::sourceDans($req, $corps) ?? 1);
                 if ((string) ($corps['type'] ?? '') === 'dossier'
                     || (isset($corps['dossier']) && !isset($corps['id']))) {
                     if (!is_string($corps['dossier'] ?? null)) {
@@ -421,6 +429,8 @@ final class Module
             return self::json($rep, $action());
         } catch (ErreurExplorateur $e) {
             return self::erreur($rep, $e->statut, $e->etape, $e->cause);
+        } catch (\Ged\Sources\ErreurSource $e) {
+            return self::erreur($rep, $e->statut, $e->etape, $e->cause);
         } catch (\PDOException $e) {
             $reference = self::reference($etape);
             error_log(sprintf('[GEDv2 explorateur %s] %s %s : %s', $reference, $req->getMethod(),
@@ -435,6 +445,42 @@ final class Module
 
             return self::erreur($rep, 500, $etape, 'erreur interne', $reference);
         }
+    }
+
+    /** Source explicitement demandée en query string (`?source=2`), ou null (toutes accessibles). */
+    private static function sourceDemandee(Requete $req): ?int
+    {
+        $brut = $req->getQueryParams()['source'] ?? null;
+        if (!is_scalar($brut) || preg_match('/^[0-9]+$/', trim((string) $brut)) !== 1) {
+            return null;
+        }
+        $sourceId = (int) $brut;
+
+        return $sourceId > 0 ? $sourceId : null;
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function sourceDans(Requete $req, array $corps): ?int
+    {
+        $brut = $corps['source'] ?? self::sourceDemandee($req);
+        if (!is_scalar($brut) || preg_match('/^[0-9]+$/', trim((string) $brut)) !== 1) {
+            return null;
+        }
+        $sourceId = (int) $brut;
+
+        return $sourceId > 0 ? $sourceId : null;
+    }
+
+    /** @param array<string, mixed> $corps */
+    private static function sourceCible(array $corps): ?int
+    {
+        $brut = $corps['source_cible'] ?? null;
+        if (!is_scalar($brut) || preg_match('/^[0-9]+$/', trim((string) $brut)) !== 1) {
+            return null;
+        }
+        $sourceId = (int) $brut;
+
+        return $sourceId > 0 ? $sourceId : null;
     }
 
     /** @return array<string, mixed> */

@@ -38,6 +38,8 @@ final class Dossiers
         private readonly Config $config,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        /** Source ciblée, ou null = source par défaut pour les gestes, toutes accessibles pour la liste. */
+        private readonly ?int $sourceId = null,
     ) {
         $this->pdo = \Ged\Base::pdo($config);
     }
@@ -70,6 +72,11 @@ final class Dossiers
             throw new ErreurExplorateur(400, 'création de dossier', 'nom de dossier trop long');
         }
 
+        // Une source en lecture seule ou hors ligne n'accepte aucun nouveau dossier ; une source
+        // non autorisée est refusée et journalisée par la porte unique `Sources`.
+        (new \Ged\Sources\Sources($this->config, $this->pdo))->exigerEcriture(
+            $this->sourceId ?? 1, 'création de dossier', $this->compte, $this->administrateur, 'création de dossier',
+        );
         $racine = $this->racine();
         if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($parent)) {
             throw new ErreurExplorateur(403, 'création de dossier', 'ce dossier est un dossier de réception masqué');
@@ -137,16 +144,27 @@ final class Dossiers
     public function tous(): array
     {
         $chemins = [];
+        $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
+        $listeSources = $this->sourceId !== null
+            ? [$sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'dossiers',
+                $this->compte !== null ? 'compte:' . $this->compte : '')]
+            : $sources->accessibles($this->compte, $this->administrateur);
 
-        $portee = new Portee($this->pdo, $this->compte, $this->administrateur, $this->config);
+        $portee = new Portee($this->pdo, $this->compte, $this->administrateur, $this->config, $this->sourceId);
         [$clauses, $params] = $portee->clauses('d');
-        $sql = 'SELECT DISTINCT d.chemin_relatif FROM documents d WHERE ' . implode(' AND ', $clauses)
+        $sql = 'SELECT DISTINCT d.chemin_relatif, d.source_id FROM documents d WHERE ' . implode(' AND ', $clauses)
             . ' ORDER BY d.chemin_relatif LIMIT ' . self::MAX_DOSSIERS;
         Portee::verifier($sql);
         $requete = $this->pdo->prepare($sql);
         $requete->execute($params);
-        foreach ($requete->fetchAll(PDO::FETCH_COLUMN) as $relatif) {
-            $repertoire = dirname(str_replace('\\', '/', (string) $relatif));
+        $nomsSources = [];
+        foreach ($listeSources as $source) {
+            $nomsSources[$source['id']] = $source;
+        }
+        foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            $relatif = (string) $ligne['chemin_relatif'];
+            $sourceId = (int) ($ligne['source_id'] ?? 1);
+            $repertoire = dirname(str_replace('\\', '/', $relatif));
             if ($repertoire === '.') {
                 continue;
             }
@@ -156,7 +174,7 @@ final class Dossiers
                     continue;
                 }
                 $prefixe = $prefixe === '' ? $segment : $prefixe . '/' . $segment;
-                $chemins[$prefixe] = true;
+                $chemins[$sourceId . '|' . $prefixe] = ['chemin' => $prefixe, 'source_id' => $sourceId];
                 if (count($chemins) >= self::MAX_DOSSIERS) {
                     break 2;
                 }
@@ -166,22 +184,38 @@ final class Dossiers
         // Les répertoires vides résiduels (ex. une année 2016 avec 0 pièce) ne sont pas proposés :
         // seuls ceux créés par un humain ou contenant réellement quelque chose restent visibles.
         $crees = $this->cheminsCrees();
-        foreach ($this->dossiersDisque('') as $disque) {
-            if (count($chemins) < self::MAX_DOSSIERS && !$this->estAnneeResiduelle($disque, $crees)) {
-                $chemins[$disque] = true;
+        foreach ($listeSources as $source) {
+            if (!$source['disponible']) {
+                continue;
+            }
+            $dossiersSource = new self($this->config, $this->compte, $this->administrateur, $source['id']);
+            foreach ($dossiersSource->dossiersDisque('') as $disque) {
+                $cle = $source['id'] . '|' . $disque;
+                if (count($chemins) < self::MAX_DOSSIERS && !isset($chemins[$cle])
+                    && !$dossiersSource->estAnneeResiduelle($disque, $crees)) {
+                    $chemins[$cle] = ['chemin' => $disque, 'source_id' => $source['id']];
+                }
             }
         }
 
         $liste = [];
-        foreach (array_keys($chemins) as $chemin) {
-            $segments = explode('/', (string) $chemin);
+        foreach ($chemins as $entree) {
+            $chemin = (string) $entree['chemin'];
+            $sourceId = (int) $entree['source_id'];
+            $segments = explode('/', $chemin);
+            $source = $nomsSources[$sourceId] ?? null;
             $liste[] = [
-                'chemin' => (string) $chemin,
+                'chemin' => $chemin,
                 'libelle' => self::libelle((string) end($segments)),
                 'profondeur' => count($segments),
+                'source_id' => $sourceId,
+                'source_nom' => $source['nom'] ?? 'Documents',
+                'lecture_seule' => $source['lecture_seule'] ?? false,
+                'source_indisponible' => $source !== null && !$source['disponible'],
             ];
         }
-        usort($liste, static fn (array $a, array $b): int => strnatcasecmp($a['chemin'], $b['chemin']));
+        usort($liste, static fn (array $a, array $b): int => [$a['source_id'], strtolower($a['chemin'])]
+            <=> [$b['source_id'], strtolower($b['chemin'])]);
 
         return $liste;
     }
@@ -386,7 +420,11 @@ final class Dossiers
 
     private function racine(): string
     {
-        return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        if ($this->sourceId === null || $this->sourceId === 1) {
+            return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        }
+
+        return (new \Ged\Sources\Sources($this->config, $this->pdo))->racine($this->sourceId);
     }
 
     /** Refus nommé si le compte n'a pas le niveau demandé sur le dossier (administrateur : passe). */

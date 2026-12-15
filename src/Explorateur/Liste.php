@@ -30,11 +30,25 @@ final class Liste
         private readonly Config $config,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        private readonly ?int $sourceId = null,
     ) {
         $this->pdo = \Ged\Base::pdo($config);
-        $this->portee = new Portee($this->pdo, $compte, $administrateur, $config);
+        $this->portee = new Portee($this->pdo, $compte, $administrateur, $config, $sourceId);
         $this->dossierVignettes = rtrim(str_replace('\\', '/',
             $config->chemin('STORAGE_ROOT', 'storage/documents')), '/') . '/.apercu';
+    }
+
+    /** Dossier `.apercu/` de la source d'une ligne (cache de vignettes séparé par source). */
+    private function vignettesPourSource(int $sourceId): string
+    {
+        if ($sourceId <= 1) {
+            return $this->dossierVignettes;
+        }
+        try {
+            return (new \Ged\Sources\Sources($this->config, $this->pdo))->racine($sourceId) . '/.apercu';
+        } catch (\Throwable) {
+            return $this->dossierVignettes;
+        }
     }
 
     /**
@@ -66,6 +80,12 @@ final class Liste
     {
         $debut = microtime(true);
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        if ($this->sourceId !== null) {
+            $source = (new \Ged\Sources\Sources($this->config, $this->pdo))
+                ->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'liste',
+                    $this->compte !== null ? 'compte:' . $this->compte : '');
+            $racine = $source['racine'];
+        }
         $dossier = trim(str_replace('\\', '/', (string) ($parametres['dossier'] ?? '')), '/');
         if ($dossier !== '') {
             // Seul un dossier EXISTANT mais illisible est refusé. Un chemin seulement indexé (dossier
@@ -336,7 +356,7 @@ final class Liste
             'id_desc' => 'd.id DESC',
             default => 'd.date_document IS NULL, d.date_document DESC, d.id DESC',
         };
-        $requeteSql = $this->pdo->prepare('SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
+        $requeteSql = $this->pdo->prepare('SELECT d.id, d.source_id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur,'
             . ' d.date_document, d.montant, d.devise, d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source'
             . ' FROM `' . $tmp . '` s INNER JOIN documents d ON d.id = s.id'
             . ' WHERE ' . $filtres . ' ORDER BY ' . $ordre
@@ -595,7 +615,7 @@ final class Liste
     private function page(array $conditions, RequeteListe $requete, int $page): array
     {
         $offset = ($page - 1) * $requete->taille;
-        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
+        $colonnes = 'd.id, d.source_id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
             . ' d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source';
         $params = $conditions['params'];
         if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
@@ -622,7 +642,7 @@ final class Liste
     private function pageEtTotal(array $conditions, RequeteListe $requete, int $page): array
     {
         $offset = ($page - 1) * $requete->taille;
-        $colonnes = 'd.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
+        $colonnes = 'd.id, d.source_id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.devise,'
             . ' d.etiquettes, d.statut, d.mime, d.taille, d.meta, d.source, COUNT(*) OVER() AS total_perimetre';
         $params = $conditions['params'];
         if ($conditions['fulltext'] && $requete->tri === 'pertinence') {
@@ -710,13 +730,14 @@ final class Liste
             'etiquettes' => is_array($etiquettes) ? array_values(array_map('strval', $etiquettes)) : [],
             'statut' => (string) ($ligne['statut'] ?? ''),
             'source' => (string) ($ligne['source'] ?? ''),
+            'source_id' => (int) ($ligne['source_id'] ?? 1),
             'modifie_par' => $modifiePar,
             'mime' => (string) ($ligne['mime'] ?? ''),
             'taille' => (int) ($ligne['taille'] ?? 0),
             'miniature' => '/documents/' . $id . '/miniature',
             // L'écran n'affiche l'icône de repli QUE si la vignette manque : il n'a pas à provoquer
             // un 404 pour le découvrir. Le fichier est un simple stat, jamais une conversion.
-            'miniature_disponible' => is_file($this->dossierVignettes . '/' . $id . '.vignette.png'),
+            'miniature_disponible' => is_file($this->vignettesPourSource((int) ($ligne['source_id'] ?? 1)) . '/' . $id . '.vignette.png'),
             'apercu' => '/documents/' . $id . '/apercu',
         ];
     }

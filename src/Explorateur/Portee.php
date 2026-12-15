@@ -30,6 +30,8 @@ final class Portee
         private readonly ?int $compte,
         private readonly bool $administrateur,
         private readonly ?Config $config,
+        /** Source explicitement demandée (déjà validée par l'appelant), ou null = toutes celles du lecteur. */
+        private readonly ?int $sourceId = null,
     ) {
     }
 
@@ -40,6 +42,13 @@ final class Portee
     {
         $clauses = ["$alias.supprime_le IS NULL", "$alias.absent_depuis IS NULL"];
         $params = [];
+
+        // UNE SOURCE NON AUTORISÉE EST INVISIBLE : le filtre est posé DANS la requête, comme l'ACL.
+        [$sourceClause, $sourceParams] = $this->clauseSource($alias);
+        if ($sourceClause !== null) {
+            $clauses[] = $sourceClause;
+            $params = [...$params, ...$sourceParams];
+        }
 
         if ($this->compte !== null && !$this->administrateur) {
             [$acl, $nommes] = DroitsDossiers::predicatLectureNomme($alias, $this->compte, 'portee_acl_');
@@ -62,6 +71,54 @@ final class Portee
         }
 
         return [$clauses, $params];
+    }
+
+    /**
+     * Filtre par source documentaire : soit la source DEMANDÉE (accès vérifié, refus 403 journalisé),
+     * soit les sources auxquelles le lecteur a droit. Un compte réel ne voit jamais les documents
+     * d'une source dont il n'est pas membre.
+     *
+     * @return array{0:?string, 1:array<string, mixed>}
+     */
+    private function clauseSource(string $alias): array
+    {
+        if ($this->sourceId !== null) {
+            if ($this->config !== null) {
+                $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
+                $sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'source',
+                    $this->compte !== null ? 'compte:' . $this->compte : '');
+            }
+
+            return ["$alias.source_id = :portee_source", ['portee_source' => $this->sourceId]];
+        }
+        if ($this->administrateur) {
+            $ids = [];
+            try {
+                $ids = array_map('intval', $this->pdo->query('SELECT id FROM sources_dossiers ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+            } catch (\Throwable) {
+                $ids = [];
+            }
+            if ($ids === []) {
+                $ids = [1];
+            }
+        } elseif ($this->compte === null || $this->config === null) {
+            // Compte synthétique des oracles / sans compte : la source par défaut seulement.
+            $ids = [1];
+        } else {
+            $ids = (new \Ged\Sources\Sources($this->config, $this->pdo))->idsAccessibles($this->compte, false);
+        }
+        if ($ids === []) {
+            return ['1 = 0', []];
+        }
+        $morceaux = [];
+        $params = [];
+        foreach (array_values($ids) as $i => $id) {
+            $cle = 'portee_source_' . $i;
+            $morceaux[] = ':' . $cle;
+            $params[$cle] = $id;
+        }
+
+        return ["$alias.source_id IN (" . implode(', ', $morceaux) . ')', $params];
     }
 
     /**

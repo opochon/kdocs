@@ -30,9 +30,11 @@ final class DepotFichiers implements Depot
     private const CLES_CONNUES = ['titre', 'type', 'emetteur', 'date', 'montant', 'etiquettes', 'statut', 'source'];
 
     private readonly string $racine;
+    private readonly int $sourceId;
     private readonly PDO $pdo;
     private readonly ConnectionInterface $db;
     private readonly JournalAudit $audit;
+    private readonly \Ged\Sources\Sources $sources;
 
     /** `RANGEMENT=sur_place` : une mise à jour de métadonnées ne déplace jamais le fichier. */
     private readonly bool $surPlace;
@@ -45,9 +47,16 @@ final class DepotFichiers implements Depot
      */
     private ?bool $accesDisponibles = null;
 
-    public function __construct(private readonly Config $config, ?JournalAudit $audit = null)
+    public function __construct(private readonly Config $config, ?JournalAudit $audit = null, ?int $sourceId = null)
     {
-        $this->racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $this->sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
+        $this->sources = new \Ged\Sources\Sources($config);
+        // Source par défaut : chemin historique `STORAGE_ROOT`, inchangé. Les autres sources sont
+        // résolues par leur ligne `sources_dossiers` (chemin monté).
+        $racine = $this->sourceId === 1
+            ? $config->chemin('STORAGE_ROOT', 'storage/documents')
+            : $this->sources->racine($this->sourceId);
+        $this->racine = rtrim(str_replace('\\', '/', $racine), '/');
         $this->db = BaseYii::connexion($config);
         // Même connexion : le PDO n'est gardé que pour les services qui le prennent encore
         // (DroitsDossiers, IndexPleinTexte). Les requêtes de cette classe passent par $this->db.
@@ -60,6 +69,49 @@ final class DepotFichiers implements Depot
     public function racine(): string
     {
         return $this->racine;
+    }
+
+    /** Identifiant de la source servie par cette instance (1 = « Documents », STORAGE_ROOT). */
+    public function sourceId(): int
+    {
+        return $this->sourceId;
+    }
+
+    /**
+     * Racine d'une ligne d'index : le document appartient à sa source, pas au fonds courant.
+     *
+     * @param array<string, mixed> $ligne
+     */
+    private function racineDeLigne(array $ligne): string
+    {
+        $sourceId = isset($ligne['source_id']) && is_numeric($ligne['source_id']) ? (int) $ligne['source_id'] : $this->sourceId;
+        if ($sourceId < 1 || $sourceId === $this->sourceId) {
+            return $this->racine;
+        }
+        $racine = $this->sources->racine($sourceId);
+
+        return rtrim(str_replace('\\', '/', $racine), '/');
+    }
+
+    /**
+     * Chemin absolu confiné d'un document, dans la racine de SA source.
+     *
+     * @param array<string, mixed> $ligne
+     */
+    private function cheminDeLigne(array $ligne, string $cheminRelatif): string
+    {
+        $racine = $this->racineDeLigne($ligne);
+
+        return Fichiers::cheminConfine($racine, $cheminRelatif)
+            ?? throw new \InvalidArgumentException("chemin hors du fonds : $cheminRelatif");
+    }
+
+    /** Chemin absolu d'un document désigné par son identifiant (source résolue par l'index). */
+    public function cheminAbsoluDocument(int $idDocument, string $cheminRelatif): string
+    {
+        $ligne = $this->fiche($idDocument);
+
+        return $ligne === null ? $this->cheminAbsolu($cheminRelatif) : $this->cheminDeLigne($ligne, $cheminRelatif);
     }
 
     /**
@@ -78,6 +130,8 @@ final class DepotFichiers implements Depot
         if (!is_file($cheminFichier)) {
             throw new \RuntimeException("dépôt : fichier source introuvable ($cheminFichier)");
         }
+        // Une source en lecture seule ou hors ligne n'accepte AUCUN dépôt.
+        $this->sources->verifierEcriture($this->sourceId, 'dépôt', 'dépôt');
         $meta = $this->metaDeDepot($metadonnees, $cheminFichier);
         $nom = Fichiers::nomRangé((string) $meta['titre'], pathinfo($cheminFichier, PATHINFO_EXTENSION));
         $relatif = $this->cheminRangement($meta) . '/' . $nom;
@@ -160,14 +214,14 @@ final class DepotFichiers implements Depot
         }
         [$entetes, $valeurs] = Fichiers::colonnesIndex($meta);
         $parametres = [
-            ':id' => $idReconstruit, ':chemin' => $cheminRelatif, ':nom' => $nom,
+            ':id' => $idReconstruit, ':source_id' => $this->sourceId, ':chemin' => $cheminRelatif, ':nom' => $nom,
             ':empreinte' => Fichiers::empreinte($source), ':taille' => (int) filesize($source),
             ':mime' => Fichiers::mime($source), ':meta' => Fichiers::json($meta),
         ];
         foreach ($valeurs as $i => $valeur) {
             $parametres[':champ' . $i] = $valeur;
         }
-        $this->db->createCommand('INSERT INTO documents (id, chemin_relatif, nom, empreinte, taille, mime, meta, '
+        $this->db->createCommand('INSERT INTO documents (id, source_id, chemin_relatif, nom, empreinte, taille, mime, meta, '
             . implode(', ', $entetes) . ') VALUES (' . implode(', ', array_keys($parametres)) . ')', $parametres)->execute();
 
         $id = $idReconstruit ?? (int) $this->db->getLastInsertId();
@@ -238,16 +292,18 @@ final class DepotFichiers implements Depot
         if ($ligne['supprime_le'] !== null) {
             throw new \RuntimeException("mise à jour : le document $idDocument est à la corbeille, le restaurer d’abord");
         }
+        $this->sources->verifierEcriture((int) ($ligne['source_id'] ?? $this->sourceId), 'mise à jour', 'mise à jour');
 
         // Archivage légal (V2-09) : la garde vit dans le service, pas route par route. Un document scellé
         // refuse toute écriture, déplacement de rangement compris. Appel d'une ligne, signalé dans
         // docs/secteurs/archivage.md et docs/secteurs/socle.md (Demandes).
         if (class_exists(\Ged\Archivage\Garde::class)) {
-            \Ged\Archivage\Garde::interdireMutation($this->cheminAbsolu((string) $ligne['chemin_relatif']), 'mise à jour', $idDocument);
+            \Ged\Archivage\Garde::interdireMutation($this->cheminDeLigne($ligne, (string) $ligne['chemin_relatif']), 'mise à jour', $idDocument);
         }
 
         $ancienRel = (string) $ligne['chemin_relatif'];
-        $ancienAbsolu = $this->cheminAbsolu($ancienRel);
+        $racineDocument = $this->racineDeLigne($ligne);
+        $ancienAbsolu = $this->cheminDeLigne($ligne, $ancienRel);
         // Objet MULTI-FICHIERS : le dossier est le document. Il a son propre chemin d'écriture (le
         // `.meta.json` vit DEDANS, le nom reste celui de la pièce principale, le déplacement porte le
         // dossier entier), sinon la mise à jour écrivait un sidecar à côté et renommait « multi.X ».
@@ -259,7 +315,7 @@ final class DepotFichiers implements Depot
         // Sous verrou du dossier, relu depuis le DISQUE (le dossier fait foi) : une clé posée hors
         // application ou par un autre processus n'est jamais écrasée par la copie de l'index. Repli sur
         // l'index seulement si le .meta.json manque ou est illisible.
-        [$meta, $nouveauRel] = Fichiers::sousVerrouMeta($ancienAbsolu, function () use ($ligne, $metadonnees, $ancienRel, $ancienAbsolu, $idDocument, $auteur, $compte, $administrateur): array {
+        [$meta, $nouveauRel] = Fichiers::sousVerrouMeta($ancienAbsolu, function () use ($ligne, $metadonnees, $ancienRel, $ancienAbsolu, $idDocument, $auteur, $compte, $administrateur, $racineDocument): array {
             $meta = $this->fusionner(Fichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'], $metadonnees);
             // Sur un serveur existant, l'arborescence du client fait foi : le chemin ne bouge pas, même
             // si le type, l'émetteur ou la date changent. Exception : une pièce que la GED a elle-même
@@ -274,11 +330,11 @@ final class DepotFichiers implements Depot
                 // F10 : le contrôle vit ICI, dans le service, AVANT le premier octet déplacé. Un changement de
                 // chemin exige `deposer` sur le dossier de droits d'ARRIVÉE, avec le compte de l'appelant.
                 $this->exigerDroitDeDepot($nouveauRel, $compte, $administrateur);
-                $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminAbsolu($nouveauRel));
-                $nouveauRel = substr($absolu, strlen($this->racine) + 1);
+                $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminDeLigne($ligne, $nouveauRel));
+                $nouveauRel = substr($absolu, strlen($racineDocument) + 1);
                 $this->tracer($idDocument, $ancienRel, $nouveauRel, 'mise_a_jour', $auteur);
             }
-            Fichiers::ecrireMeta($this->cheminAbsolu($nouveauRel), Fichiers::json($meta, true));
+            Fichiers::ecrireMeta($this->cheminDeLigne($ligne, $nouveauRel), Fichiers::json($meta, true));
 
             return [$meta, $nouveauRel];
         });
@@ -290,8 +346,8 @@ final class DepotFichiers implements Depot
             [1 => $nouveauRel, basename($nouveauRel), Fichiers::json($meta), ...$valeurs, $idDocument])->execute();
         // Le rangement a pu changer : le nouveau chemin doit avoir son dossier de droits.
         $this->rattacherDossierDeDroits($nouveauRel);
-        // Titre, émetteur et texte modifiés : l'index de recherche suit la même écriture.
-        $this->indexerRecherche($nouveauRel);
+        // Titre, émetteur et texte modifiés : l'index de recherche suit la même écriture, dans SA source.
+        $this->indexerRecherche($nouveauRel, (int) ($ligne['source_id'] ?? $this->sourceId));
 
         $this->auditer('classement_document', $auteur, [
             'objet' => 'document:' . $idDocument, 'document' => $idDocument,
@@ -314,7 +370,8 @@ final class DepotFichiers implements Depot
     private function mettreAJourObjet(int $idDocument, array $ligne, array $metadonnees, string $auteur, ?int $compte, bool $administrateur): void
     {
         $ancienRel = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
-        $ancienAbsolu = $this->cheminAbsolu($ancienRel);
+        $racineDocument = $this->racineDeLigne($ligne);
+        $ancienAbsolu = $this->cheminDeLigne($ligne, $ancienRel);
         // Les clés reconstruites de l'index (`fichier`, `pieces`, `signature`) ne descendent JAMAIS dans
         // le `.meta.json` du dossier : le disque fait foi, elles se recalculent depuis lui.
         $actuel = MultiFichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'];
@@ -326,12 +383,12 @@ final class DepotFichiers implements Depot
             : $ancienRel;
         if ($nouveauRel !== $ancienRel) {
             $this->exigerDroitDeDepot($nouveauRel, $compte, $administrateur);
-            $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminAbsolu($nouveauRel));
-            $nouveauRel = substr(str_replace('\\', '/', $absolu), strlen($this->racine) + 1);
+            $absolu = Fichiers::deplacerAvecAnnexes($ancienAbsolu, $this->cheminDeLigne($ligne, $nouveauRel));
+            $nouveauRel = substr(str_replace('\\', '/', $absolu), strlen($racineDocument) + 1);
             $this->tracer($idDocument, $ancienRel, $nouveauRel, 'mise_a_jour', $auteur);
         }
 
-        $absoluObjet = $this->cheminAbsolu($nouveauRel);
+        $absoluObjet = $this->cheminDeLigne($ligne, $nouveauRel);
         MultiFichiers::ecrireMeta($absoluObjet, $meta);
         $metaIndex = MultiFichiers::metaIndex($meta, $absoluObjet);
         [$entetes, $valeurs] = Fichiers::colonnesIndex($metaIndex);
@@ -340,7 +397,7 @@ final class DepotFichiers implements Depot
             . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
             [1 => $nouveauRel, $nom, Fichiers::json($metaIndex), ...$valeurs, $idDocument])->execute();
         $this->rattacherDossierDeDroits($nouveauRel);
-        $this->indexerRecherche($nouveauRel);
+        $this->indexerRecherche($nouveauRel, (int) ($ligne['source_id'] ?? $this->sourceId));
 
         $this->auditer('classement_document', $auteur, [
             'objet' => 'document:' . $idDocument, 'document' => $idDocument,
@@ -401,8 +458,8 @@ final class DepotFichiers implements Depot
      */
     public function rapporterMeta(string $cheminRelatif, array $meta): void
     {
-        $this->db->createCommand('UPDATE documents SET meta = ? WHERE chemin_relatif = ? AND supprime_le IS NULL',
-            [1 => Fichiers::json($meta), $cheminRelatif])->execute();
+        $this->db->createCommand('UPDATE documents SET meta = ? WHERE chemin_relatif = ? AND source_id = ? AND supprime_le IS NULL',
+            [1 => Fichiers::json($meta), $cheminRelatif, $this->sourceId])->execute();
     }
 
     /**
@@ -419,19 +476,21 @@ final class DepotFichiers implements Depot
         if ($ligne['supprime_le'] !== null) {
             return;   // déjà à la corbeille : l'opération est idempotente
         }
+        $this->sources->verifierEcriture((int) ($ligne['source_id'] ?? $this->sourceId), 'mise à la corbeille', 'corbeille');
         // Archivage légal (V2-09) : un document scellé ne part JAMAIS à la corbeille. Appel d'une ligne, signalé.
+        $racineDocument = $this->racineDeLigne($ligne);
         if (class_exists(\Ged\Archivage\Garde::class)) {
-            \Ged\Archivage\Garde::interdireMutation($this->cheminAbsolu((string) $ligne['chemin_relatif']), 'corbeille', $idDocument);
+            \Ged\Archivage\Garde::interdireMutation($this->cheminDeLigne($ligne, (string) $ligne['chemin_relatif']), 'corbeille', $idDocument);
         }
         $relatif = (string) $ligne['chemin_relatif'];
-        $destination = Fichiers::deplacerAvecAnnexes($this->cheminAbsolu($relatif), $this->cheminCorbeille($relatif));
-        Fichiers::cacher($this->racine . '/.corbeille');
+        $destination = Fichiers::deplacerAvecAnnexes($this->cheminDeLigne($ligne, $relatif), $this->cheminCorbeille($relatif, $racineDocument));
+        Fichiers::cacher($racineDocument . '/.corbeille');
         try {
             $this->db->createCommand('UPDATE documents SET supprime_le = NOW(), supprime_par = :auteur, chemin_corbeille = :chemin WHERE id = :id',
-                [':auteur' => $auteur, ':chemin' => substr($destination, strlen($this->cheminCorbeille(''))), ':id' => $idDocument])->execute();
+                [':auteur' => $auteur, ':chemin' => substr($destination, strlen($this->cheminCorbeille('', $racineDocument))), ':id' => $idDocument])->execute();
         } catch (\Throwable $e) {
             error_log("corbeille : échec de l’indexation de $relatif : " . explode("\n", $e->getMessage(), 2)[0]);
-            $origine = $this->cheminAbsolu($relatif);
+            $origine = $this->cheminDeLigne($ligne, $relatif);
             $retour = Fichiers::deplacerAvecAnnexes($destination, $origine);
             if ($retour !== $origine) {
                 throw new \RuntimeException("corbeille : retour de $relatif sous le nom $retour", 0, $e);
@@ -453,16 +512,18 @@ final class DepotFichiers implements Depot
         if (($ligne['absent_depuis'] ?? null) !== null) {
             throw new \RuntimeException("restauration : le contenu du document $idDocument est absent (purgé ou disparu) depuis {$ligne['absent_depuis']}");
         }
+        $this->sources->verifierEcriture((int) ($ligne['source_id'] ?? $this->sourceId), 'restauration', 'restauration');
         $relatif = (string) $ligne['chemin_relatif'];
-        $absoluCorbeille = $this->cheminCorbeille((string) ($ligne['chemin_corbeille'] ?? $relatif));
+        $racineDocument = $this->racineDeLigne($ligne);
+        $absoluCorbeille = $this->cheminCorbeille((string) ($ligne['chemin_corbeille'] ?? $relatif), $racineDocument);
         if (!is_file($absoluCorbeille) && !MultiFichiers::estDossier($absoluCorbeille)) {
             throw new \RuntimeException("restauration : fichier introuvable dans la corbeille ($relatif)");
         }
-        $absolu = Fichiers::deplacerAvecAnnexes($absoluCorbeille, $this->cheminAbsolu($relatif));
+        $absolu = Fichiers::deplacerAvecAnnexes($absoluCorbeille, $this->cheminDeLigne($ligne, $relatif));
         // Un objet multi-fichiers restaure son DOSSIER entier : `nom` reste celui de sa pièce principale.
         $nom = MultiFichiers::estDossier($absolu) ? (MultiFichiers::principal($absolu) ?? basename($absolu)) : basename($absolu);
         $this->db->createCommand('UPDATE documents SET chemin_relatif = ?, nom = ?, supprime_le = NULL, supprime_par = NULL, chemin_corbeille = NULL'
-            . ' WHERE id = ?', [1 => substr($absolu, strlen($this->racine) + 1), $nom, $idDocument])->execute();
+            . ' WHERE id = ?', [1 => substr($absolu, strlen($racineDocument) + 1), $nom, $idDocument])->execute();
         $this->rattacherDossierDeDroits($relatif);
     }
 
@@ -494,6 +555,7 @@ final class DepotFichiers implements Depot
         if (($ligne['absent_depuis'] ?? null) !== null) {
             throw new \RuntimeException("purge : le document $idDocument est déjà purgé (contenu absent depuis {$ligne['absent_depuis']})");
         }
+        $this->sources->verifierEcriture((int) ($ligne['source_id'] ?? $this->sourceId), 'purge', 'purge');
         $relatif = str_replace('\\', '/', (string) $ligne['chemin_relatif']);
         $enCorbeille = str_replace('\\', '/', (string) ($ligne['chemin_corbeille'] ?? $relatif));
         foreach ([$relatif, $enCorbeille] as $chemin) {
@@ -501,7 +563,7 @@ final class DepotFichiers implements Depot
                 throw new \RuntimeException("purge refusée : chemin hors du fonds ($chemin)");
             }
         }
-        $absolu = $this->cheminCorbeille($enCorbeille);
+        $absolu = $this->cheminCorbeille($enCorbeille, $this->racineDeLigne($ligne));
         $meta = MultiFichiers::estDossier($absolu)
             ? MultiFichiers::lireMeta($absolu)
             : Fichiers::lireMeta($absolu);
@@ -565,9 +627,9 @@ final class DepotFichiers implements Depot
     }
 
     /** Emplacement d'un chemin du fonds une fois à la corbeille (même arborescence, sous `.corbeille/`). */
-    private function cheminCorbeille(string $cheminRelatif): string
+    private function cheminCorbeille(string $cheminRelatif, ?string $racine = null): string
     {
-        return $this->racine . '/.corbeille/' . $cheminRelatif;
+        return ($racine ?? $this->racine) . '/.corbeille/' . $cheminRelatif;
     }
 
     /**
@@ -609,10 +671,11 @@ final class DepotFichiers implements Depot
         if ($ligne === null || $ligne['supprime_le'] !== null) {
             throw new \RuntimeException("nouvelle version : document $idDocument introuvable ou à la corbeille");
         }
+        $this->sources->verifierEcriture((int) ($ligne['source_id'] ?? $this->sourceId), 'nouvelle version', 'nouvelle version');
         if (!is_file($nouveauFichier)) {
             throw new \RuntimeException('nouvelle version : fichier téléversé introuvable');
         }
-        $absolu = $this->cheminAbsolu((string) $ligne['chemin_relatif']);
+        $absolu = $this->cheminDeLigne($ligne, (string) $ligne['chemin_relatif']);
         // Objet MULTI-FICHIERS : la nouvelle version remplace la PIÈCE PRINCIPALE (l'index décrit
         // l'objet par son principal), jamais le dossier.
         if (MultiFichiers::estDossier($absolu)) {
@@ -727,7 +790,7 @@ final class DepotFichiers implements Depot
         }
         $nomArchive = $this->db->createCommand('SELECT nom_archive FROM document_versions WHERE document_id = ? AND numero = ?',
             [1 => $idDocument, $numero])->queryScalar();
-        $absolu = $this->cheminAbsolu((string) $ligne['chemin_relatif']);
+        $absolu = $this->cheminDeLigne($ligne, (string) $ligne['chemin_relatif']);
         if (MultiFichiers::estDossier($absolu)) {
             $absolu = MultiFichiers::cheminPrincipal($absolu) ?? $absolu;
         }
@@ -991,13 +1054,14 @@ final class DepotFichiers implements Depot
      * ou un index momentanément indisponible, ne fait JAMAIS échouer un dépôt. La panne est tracée et
      * la reconstruction complète (`tools/reconstruire-recherche.php`) rattrape l'écart.
      */
-    private function indexerRecherche(string $cheminRelatif): void
+    private function indexerRecherche(string $cheminRelatif, ?int $sourceId = null): void
     {
         if (!class_exists(\Ged\Recherche\IndexPleinTexte::class)) {
             return;
         }
         try {
-            \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo)->indexer($cheminRelatif);
+            \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo, $sourceId ?? $this->sourceId)
+                ->indexer($cheminRelatif);
         } catch (\Throwable $e) {
             error_log(sprintf('[GEDv2 recherche] indexation au dépôt de « %s » impossible : %s',
                 $cheminRelatif, $e->getMessage()));

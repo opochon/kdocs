@@ -83,7 +83,10 @@ final class Miniatures
                 $raisons[] = "document $id introuvable";
                 continue;
             }
-            $raison = $generateur->generer($piece, Miniature::cheminVignette($piece, $dossier));
+            $dossierPiece = $piece->racineSource !== null
+                ? Miniature::dossierDepuisRacine($piece->racineSource)
+                : $dossier;
+            $raison = $generateur->generer($piece, Miniature::cheminVignette($piece, $dossierPiece));
             if ($raison === null) {
                 $faites++;
             } else {

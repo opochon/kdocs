@@ -25,6 +25,7 @@ final class GardeCentrale implements MiddlewareInterface
         private readonly DroitsDossiers $droitsDossiers,
         private readonly ?\Closure $routeExiste = null,
         private readonly ?Droits $droits = null,
+        private readonly ?\Ged\Config $config = null,
     ) {
     }
 
@@ -77,6 +78,9 @@ final class GardeCentrale implements MiddlewareInterface
         if ($permissionCanonique !== 'session:active' && !$this->aLaPermission($session, $permissionCanonique)) {
             return $this->refuser($requete, 'permission insuffisante', $nonceCsp, $session['utilisateur']);
         }
+        if (!$this->sourceAutorisee($requete, $session)) {
+            return $this->refuser($requete, 'source non autorisée', $nonceCsp, $session['utilisateur']);
+        }
         if (!$this->documentAutorise($chemin, $methode, $session)) {
             return $this->refuser($requete, 'droit de dossier insuffisant', $nonceCsp, $session['utilisateur']);
         }
@@ -99,6 +103,60 @@ final class GardeCentrale implements MiddlewareInterface
             // Double soumission : le client joint ce jeton aux mutations sous cookie, sans exposer l'identifiant de session.
             ->withAddedHeader('Set-Cookie', 'gedv2_csrf=' . $session['csrf'] . '; Path=/; HttpOnly; SameSite=Lax'
                 . ($this->https($requete) ? '; Secure' : '')), $nonceCsp);
+    }
+
+    /**
+     * UNE SOURCE NON AUTORISÉE EST INACCESSIBLE PAR URL DIRECTE : `?source=<id>` sur n'importe quelle
+     * route, ou `/documents/<id>` dont le document appartient à une source fermée. Le refus est un 403
+     * nommé, journalisé (`refus_acces_source`), jamais un 404 muet ni une fuite par l'aperçu.
+     *
+     * @param array<string, mixed> $session
+     */
+    private function sourceAutorisee(ServerRequestInterface $requete, array $session): bool
+    {
+        if ($this->config === null) {
+            return true;
+        }
+        try {
+            $sources = new \Ged\Sources\Sources($this->config);
+        } catch (\Throwable) {
+            return true;
+        }
+        $compte = $session['compte'] ?? null;
+        $compte = is_int($compte) && $compte > 0 ? $compte : null;
+        $administrateur = in_array('*', (array) ($session['permissions'] ?? []), true);
+        $utilisateur = (string) ($session['utilisateur'] ?? '');
+
+        $parametres = $requete->getQueryParams();
+        $demande = $parametres['source'] ?? $parametres['source_id'] ?? null;
+        if (is_scalar($demande) && preg_match('/^[0-9]+$/', trim((string) $demande)) === 1) {
+            $sourceId = (int) $demande;
+            if ($sourceId > 0 && !$sources->autorise($sourceId, $compte, $administrateur)) {
+                $sources->journaliserRefus($sourceId, $utilisateur, 'URL directe');
+
+                return false;
+            }
+        }
+
+        $chemin = $requete->getUri()->getPath();
+        if (preg_match('#^/(?:api/v1/)?(?:documents|explorateur/document)/([0-9]+)(?:/|$)#', $chemin, $trouve) === 1) {
+            $documentId = (int) $trouve[1];
+            try {
+                $requeteSource = \Ged\Base::pdo($this->config)->prepare('SELECT source_id FROM documents WHERE id = ? LIMIT 1');
+                $requeteSource->execute([$documentId]);
+                $sourceId = $requeteSource->fetchColumn();
+            } catch (\Throwable) {
+                $sourceId = false;
+            }
+            if ($sourceId !== false && $sourceId !== null && (int) $sourceId > 0
+                && !$sources->autorise((int) $sourceId, $compte, $administrateur)) {
+                $sources->journaliserRefus((int) $sourceId, $utilisateur, 'URL document');
+
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function csrfSaisi(ServerRequestInterface $requete): string

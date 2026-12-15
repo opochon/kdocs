@@ -60,7 +60,7 @@ final class Module
                 if ($nomArchive === '') {
                     throw new \RuntimeException("version v$numero introuvable");
                 }
-                $absolu = \Ged\Socle\MultiFichiers::contenu($depot->cheminAbsolu((string) $fiche['chemin_relatif']));
+                $absolu = \Ged\Socle\MultiFichiers::contenu($depot->cheminAbsoluDocument($id, (string) $fiche['chemin_relatif']));
                 $archive = \Ged\Socle\Fichiers::dossierVersions($absolu) . '/' . basename($nomArchive);
                 if (!is_file($archive)) {
                     throw new \RuntimeException("archive de la version v$numero absente du dossier");
@@ -280,14 +280,18 @@ final class Module
             }
             $parametres = $req->getQueryParams();
             try {
+                $sourceId = (new \Ged\Sources\Sources($config))->sourceDemandee($parametres);
                 $contexte = (new Depot($config))->contexte(
                     is_int($session['compte'] ?? null) ? $session['compte'] : null,
                     array_values(array_map('strval', (array) ($session['permissions'] ?? []))),
                     (string) ($parametres['dossier'] ?? ''),
                     (int) ($parametres['document'] ?? 0),
+                    $sourceId,
                 );
 
                 return self::json($rep, $contexte);
+            } catch (\Ged\Sources\ErreurSource $e) {
+                return self::json($rep, ['etape' => $etape, 'cause' => $e->cause], $e->statut);
             } catch (ErreurDepot $e) {
                 return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
             } catch (\Throwable $e) {
@@ -384,6 +388,9 @@ final class Module
                         error_log('[GEDv2 import] bilan non créé : ' . $e->getMessage());
                     }
 
+                    $sourceId = isset($corps['source'])
+                        ? (new \Ged\Sources\Sources($config))->sourceDemandee($corps)
+                        : null;
                     $resultats = (new Depot($config))->recevoirGlobal(
                         $fichiers,
                         $auteur,
@@ -394,6 +401,7 @@ final class Module
                         (string) ($corps['doublon'] ?? 'refuser'),
                         array_values(array_map('strval', is_array($corps['chemins'] ?? null) ? $corps['chemins'] : [])),
                         $importId,
+                        $sourceId,
                     );
 
                     // Le dépôt temporaire a servi : la pièce est dans la chaîne d'ingestion, on retire
@@ -419,6 +427,8 @@ final class Module
                         'import_id' => $importId, 'bilan' => $bilan]);
                 } catch (ErreurDepot $e) {
                     return self::json($rep, ['etape' => $etape, 'cause' => $e->getMessage()], $e->statut);
+                } catch (\Ged\Sources\ErreurSource $e) {
+                    return self::json($rep, ['etape' => $etape, 'cause' => $e->cause], $e->statut);
                 } catch (\Throwable $e) {
                     $reference = substr(hash('sha256', 'depot:' . $e->getMessage() . microtime()), 0, 10);
                     error_log(sprintf('[GEDv2 depot %s] POST /deposer : %s (%s:%d)', $reference, $e->getMessage(), $e->getFile(), $e->getLine()));
@@ -1213,8 +1223,8 @@ final class Module
         $document = $service->cheminDocument($partage['document']);
         // Même confinement unique que l'aperçu et les versions : un lien symbolique du fonds ne
         // fait jamais sortir le téléchargement de la racine.
-        $fichier = $document === null ? null : \Ged\Socle\Fichiers::cheminConfine(
-            $config->chemin('STORAGE_ROOT', 'storage/documents'), (string) $document['chemin_relatif']);
+        $fichier = $document === null ? null : (new \Ged\Socle\DepotFichiers($config))
+            ->cheminAbsoluDocument((int) $partage['document'], (string) $document['chemin_relatif']);
         if ($fichier === null || !is_file($fichier)) return self::erreur($vue, $rep, 'GET /partages/{jeton}/fichier', 'document indisponible', 404);
         return \Ged\Socle\ReponseFlux::attacher($rep, $fichier)
             ->withHeader('Content-Type', (string) $document['mime'])

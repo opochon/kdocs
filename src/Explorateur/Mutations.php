@@ -26,13 +26,56 @@ final class Mutations
     private const MAX_IDS = 100;
 
     private readonly PDO $pdo;
+    private readonly \Ged\Sources\Sources $sources;
 
     public function __construct(
         private readonly Config $config,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        /** Source ciblée par les gestes de dossier (source par défaut si absente). */
+        private readonly int $sourceId = 1,
     ) {
         $this->pdo = \Ged\Base::pdo($config);
+        $this->sources = new \Ged\Sources\Sources($config, $this->pdo);
+    }
+
+    /**
+     * Refuse et journalise si le document appartient à une source non autorisée.
+     *
+     * @param array<string, mixed> $fiche
+     * @return array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}
+     */
+    private function sourceDeFiche(array $fiche, string $etape): array
+    {
+        $sourceId = (int) ($fiche['source_id'] ?? 1);
+
+        return $this->sources->exigerAcces($sourceId, $this->compte, $this->administrateur, $etape, $this->auteur());
+    }
+
+    /** Racine disque d'une source (STORAGE_ROOT pour la source par défaut). */
+    private function racineSource(int $sourceId): string
+    {
+        if ($sourceId <= 1) {
+            return rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        }
+
+        return $this->sources->racine($sourceId);
+    }
+
+    private function depotSource(int $sourceId): DepotFichiers
+    {
+        return new DepotFichiers($this->config, null, $sourceId);
+    }
+
+    /** Source d'un document d'index (1 si absent). */
+    private function sourceDocument(int $idDocument): int
+    {
+        $requete = $this->pdo->prepare('SELECT source_id FROM documents WHERE id = ? LIMIT 1');
+        $requete->execute([$idDocument]);
+        $sourceId = $requete->fetchColumn();
+
+        return $sourceId === false || $sourceId === null ? 1 : max(1, (int) $sourceId);
     }
 
     /**
@@ -41,11 +84,14 @@ final class Mutations
      * @param list<int> $ids
      * @return int nombre de documents réellement déplacés
      */
-    public function deplacer(array $ids, mixed $cible): int
+    public function deplacer(array $ids, mixed $cible, ?int $sourceCible = null): int
     {
         $ids = $this->identifiants($ids);
-        $depot = new DepotFichiers($this->config);
-        $racine = rtrim(str_replace('\\', '/', $depot->racine()), '/');
+        $sourceCible ??= $this->sourceDocument($ids[0]);
+        // L'accès et le mode lecture seule de la source de destination sont exigés avant tout octet.
+        $this->sources->exigerEcriture($sourceCible, 'déplacement', $this->compte, $this->administrateur, 'déplacement', $this->auteur());
+        $depot = $this->depotSource($sourceCible);
+        $racine = $this->racineSource($sourceCible);
         if (Fichiers::cheminConfine($racine, (string) $cible) === null) {
             throw new ErreurExplorateur(400, 'déplacement', 'chemin de destination invalide');
         }
@@ -63,7 +109,7 @@ final class Mutations
 
         try {
             return $depot->sousVerrouDocuments($ids,
-                fn (): int => $this->deplacerSousVerrou($depot, $ids, $racine, $cible));
+                fn (): int => $this->deplacerSousVerrou($depot, $ids, $racine, $cible, $sourceCible));
         } catch (\RuntimeException $e) {
             if ($e->getCode() === 409) {
                 throw new ErreurExplorateur(409, 'déplacement', $e->getMessage());
@@ -73,7 +119,7 @@ final class Mutations
     }
 
     /** @param list<int> $ids */
-    private function deplacerSousVerrou(DepotFichiers $depot, array $ids, string $racine, string $cible): int
+    private function deplacerSousVerrou(DepotFichiers $depot, array $ids, string $racine, string $cible, int $sourceCible): int
     {
         // L'index et le journal sont validés ensemble, une fois tout le lot déplacé.
         $retours = [];
@@ -87,17 +133,19 @@ final class Mutations
                 if ($fiche['supprime_le'] !== null) {
                     throw new ErreurExplorateur(409, 'déplacement', "le document $id est à la corbeille");
                 }
+                $sourceOrigine = $this->sourceDeFiche($fiche, 'déplacement');
+                $this->sources->verifierEcriture($sourceOrigine, 'déplacement', 'déplacement');
                 $ancien = (string) $fiche['chemin_relatif'];
                 if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($ancien)) {
                     throw new ErreurExplorateur(404, 'déplacement', "document $id introuvable");
                 }
                 $dossierSource = dirname($ancien) === '.' ? '' : dirname($ancien);
-                if ($dossierSource === $cible) {
+                if ($dossierSource === $cible && (int) $sourceOrigine['id'] === $sourceCible) {
                     continue;
                 }
                 $this->exigerDroit($ancien, 'modifier');
 
-                $absolu = $depot->cheminAbsolu($ancien);
+                $absolu = $depot->cheminAbsoluDocument($id, $ancien);
                 if (class_exists(\Ged\Archivage\Garde::class)) {
                     \Ged\Archivage\Garde::interdireMutation($absolu, 'déplacement', $id);
                 }
@@ -111,8 +159,8 @@ final class Mutations
 
                 $etape = 'index';
                 try {
-                    $maj = $this->pdo->prepare('UPDATE documents SET chemin_relatif = ?, nom = ? WHERE id = ? AND chemin_relatif = ?');
-                    $maj->execute([$nouveau, $nom, $id, $ancien]);
+                    $maj = $this->pdo->prepare('UPDATE documents SET source_id = ?, chemin_relatif = ?, nom = ? WHERE id = ? AND chemin_relatif = ?');
+                    $maj->execute([$sourceCible, $nouveau, $nom, $id, $ancien]);
                     if ($maj->rowCount() !== 1) {
                         throw new \RuntimeException('Document absent ou déjà déplacé');
                     }
@@ -124,6 +172,7 @@ final class Mutations
                     error_log("déplacement de $ancien : échec ($etape) : " . $erreur->getMessage());
                     throw new \RuntimeException("déplacement de $ancien : échec du traitement ($etape)", 0, $erreur);
                 }
+                $this->indexerRecherche($nouveau, $sourceCible);
             }
             $this->pdo->commit();
         } catch (\Throwable $erreur) {
@@ -176,8 +225,10 @@ final class Mutations
         if ($fiche['supprime_le'] !== null) {
             throw new ErreurExplorateur(409, 'renommage', "le document $id est à la corbeille");
         }
+        $source = $this->sourceDeFiche($fiche, 'renommage');
+        $this->sources->verifierEcriture($source, 'renommage', 'renommage');
         $this->exigerDroit((string) $fiche['chemin_relatif'], 'modifier');
-        $depot->mettreAJour($id, ['titre' => $titre], $auteur, $this->compte, $this->administrateur);
+        $this->depotSource((int) $source['id'])->mettreAJour($id, ['titre' => $titre], $auteur, $this->compte, $this->administrateur);
 
         return $titre;
     }
@@ -188,11 +239,12 @@ final class Mutations
         if ($dossier === '' || Chemin::normaliser($dossier) !== $dossier || preg_match('~(^|/)\.~', $dossier)) {
             throw new ErreurExplorateur(400, 'suppression', 'dossier à supprimer invalide');
         }
+        $this->sources->exigerEcriture($this->sourceId, 'suppression', $this->compte, $this->administrateur, 'suppression', $this->auteur());
         $this->exigerDroit($dossier, 'modifier');
         // Comparaison exacte même si la collation de la base ignore la casse et les accents.
         $requete = $this->pdo->prepare('SELECT id, chemin_relatif FROM documents
-            WHERE supprime_le IS NULL AND absent_depuis IS NULL AND chemin_relatif LIKE BINARY ? ORDER BY id');
-        $requete->execute([Chemin::motifLike($dossier) . '/%']);
+            WHERE source_id = ? AND supprime_le IS NULL AND absent_depuis IS NULL AND chemin_relatif LIKE BINARY ? ORDER BY id');
+        $requete->execute([$this->sourceId, Chemin::motifLike($dossier) . '/%']);
         $ids = [];
         foreach ($requete as $ligne) {
             $this->exigerDroit((string) $ligne['chemin_relatif'], 'modifier');
@@ -227,8 +279,10 @@ final class Mutations
             if ($fiche['supprime_le'] !== null) {
                 continue;   // déjà à la corbeille : geste idempotent
             }
+            $source = $this->sourceDeFiche($fiche, 'suppression');
+            $this->sources->verifierEcriture($source, 'suppression', 'suppression');
             $this->exigerDroit((string) $fiche['chemin_relatif'], 'modifier');
-            $depot->miseALaCorbeille($id, $auteur !== '' ? $auteur : $this->auteur());
+            $this->depotSource((int) $source['id'])->miseALaCorbeille($id, $auteur !== '' ? $auteur : $this->auteur());
             ++$supprimes;
         }
 
@@ -242,11 +296,13 @@ final class Mutations
      * @param array<mixed> $ids
      * @return list<array{id:int, titre:string, chemin:string, dossier:string}>
      */
-    public function copier(array $ids, mixed $cible, string $auteur = ''): array
+    public function copier(array $ids, mixed $cible, string $auteur = '', ?int $sourceCible = null): array
     {
         $ids = $this->identifiants($ids);
+        $sourceCible ??= $this->sourceDocument($ids[0]);
+        $this->sources->exigerEcriture($sourceCible, 'copie', $this->compte, $this->administrateur, 'copie', $this->auteur());
         $cible = $this->dossierValide($cible, 'copie', true);
-        $racine = $this->racine();
+        $racine = $this->racineSource($sourceCible);
         $cibleAbs = $racine . ($cible === '' ? '' : '/' . $cible);
         if ($cible !== '' && !is_dir($cibleAbs)) {
             throw new ErreurExplorateur(404, 'copie', 'dossier cible introuvable');
@@ -270,9 +326,11 @@ final class Mutations
             if (($fiche['absent_depuis'] ?? null) !== null) {
                 throw new ErreurExplorateur(409, 'copie', "le contenu du document $id est absent");
             }
+            $sourceInfo = $this->sourceDeFiche($fiche, 'copie');
+            $this->sources->exigerDisponible($sourceInfo, 'copie');
             $source = (string) $fiche['chemin_relatif'];
             $this->exigerDroit($source, 'lire');
-            $copies[] = $this->dupliquerDocument($fiche, $cible, null, $auteur, 'document_copie');
+            $copies[] = $this->dupliquerDocument($fiche, $cible, null, $auteur, 'document_copie', $sourceCible);
         }
         Arbre::viderCache($this->config);
 
@@ -300,11 +358,13 @@ final class Mutations
             if ($fiche['supprime_le'] !== null) {
                 throw new ErreurExplorateur(409, 'clonage', "le document $id est à la corbeille");
             }
+            $sourceInfo = $this->sourceDeFiche($fiche, 'clonage');
+            $this->sources->verifierEcriture($sourceInfo, 'clonage', 'clonage');
             $source = (string) $fiche['chemin_relatif'];
             $this->exigerDroit($source, 'modifier');
             $dossier = str_contains($source, '/') ? substr($source, 0, (int) strrpos($source, '/')) : '';
-            $titre = $this->titreCloneDisponible((string) ($fiche['titre'] ?? ''), $dossier);
-            $clones[] = $this->dupliquerDocument($fiche, $dossier, $titre, $auteur, 'document_clone');
+            $titre = $this->titreCloneDisponible((string) ($fiche['titre'] ?? ''), $dossier, (int) $sourceInfo['id']);
+            $clones[] = $this->dupliquerDocument($fiche, $dossier, $titre, $auteur, 'document_clone', (int) $sourceInfo['id']);
         }
         Arbre::viderCache($this->config);
 
@@ -327,6 +387,7 @@ final class Mutations
         if ($segment === '' || str_starts_with(mb_strtolower($segment), MultiFichiers::PREFIXE)) {
             throw new ErreurExplorateur(400, 'renommage de dossier', 'nom de dossier invalide');
         }
+        $this->sources->exigerEcriture($this->sourceId, 'renommage de dossier', $this->compte, $this->administrateur, 'renommage de dossier', $this->auteur());
         $this->exigerDroit($dossier, 'modifier');
         $racine = $this->racine();
         if (!is_dir($racine . '/' . $dossier)) {
@@ -358,6 +419,7 @@ final class Mutations
             throw new ErreurExplorateur(400, 'déplacement de dossier',
                 'un dossier ne peut pas être déplacé dans lui-même');
         }
+        $this->sources->exigerEcriture($this->sourceId, 'déplacement de dossier', $this->compte, $this->administrateur, 'déplacement de dossier', $this->auteur());
         $racine = $this->racine();
         if (!is_dir($racine . '/' . $dossier)) {
             throw new ErreurExplorateur(404, 'déplacement de dossier', 'dossier source introuvable');
@@ -397,6 +459,7 @@ final class Mutations
         if ($cible === $dossier || str_starts_with($cible, $dossier . '/')) {
             throw new ErreurExplorateur(400, 'copie de dossier', 'un dossier ne peut pas être copié dans lui-même');
         }
+        $this->sources->exigerEcriture($this->sourceId, 'copie de dossier', $this->compte, $this->administrateur, 'copie de dossier', $this->auteur());
         $racine = $this->racine();
         $sourceAbs = $racine . '/' . $dossier;
         if (!is_dir($sourceAbs)) {
@@ -437,11 +500,13 @@ final class Mutations
      * @param array<string, mixed> $fiche
      * @return array{id:int, titre:string, chemin:string, dossier:string}
      */
-    private function dupliquerDocument(array $fiche, string $cible, ?string $nouveauTitre, string $auteur, string $action): array
+    private function dupliquerDocument(array $fiche, string $cible, ?string $nouveauTitre, string $auteur, string $action, ?int $sourceCible = null): array
     {
-        $depot = $this->depot();
+        $sourceCible ??= (int) ($fiche['source_id'] ?? 1);
+        $depot = $this->depotSource($sourceCible);
         $sourceId = (int) ($fiche['id'] ?? 0);
-        $sourceAbs = $depot->cheminAbsolu((string) $fiche['chemin_relatif']);
+        $depotOrigine = $this->depotSource((int) ($fiche['source_id'] ?? 1));
+        $sourceAbs = $depotOrigine->cheminAbsoluDocument($sourceId, (string) $fiche['chemin_relatif']);
         if (!is_file($sourceAbs) && !MultiFichiers::estDossier($sourceAbs)) {
             throw new ErreurExplorateur(404, $action === 'document_clone' ? 'clonage' : 'copie',
                 'le fichier source est absent du fonds');
@@ -452,7 +517,7 @@ final class Mutations
         if ($nouveauTitre !== null) {
             $meta['titre'] = $nouveauTitre;
         }
-        $racine = $this->racine();
+        $racine = $this->racineSource($sourceCible);
         $cibleAbs = $racine . ($cible === '' ? '' : '/' . $cible);
         if (!is_dir($cibleAbs) && !@mkdir($cibleAbs, 0775, true) && !is_dir($cibleAbs)) {
             throw new ErreurExplorateur(500, $action === 'document_clone' ? 'clonage' : 'copie',
@@ -488,7 +553,7 @@ final class Mutations
         $metaIndex['_ged_id'] = $id;
         $depot->rapporterMeta($relatif, $metaIndex);
         $this->copierVersions($id, $sourceId, $sourceAbs, $destinationAbs, $auteur);
-        $this->indexerRecherche($relatif);
+        $this->indexerRecherche($relatif, $sourceCible);
         $this->auditer($action, $auteur, [
             'objet' => 'document:' . $id,
             'document' => $id,
@@ -639,8 +704,8 @@ final class Mutations
     private function documentsDuSousArbre(string $dossier): array
     {
         $requete = $this->pdo->prepare('SELECT id, chemin_relatif FROM documents'
-            . ' WHERE chemin_relatif LIKE BINARY ? ORDER BY id');
-        $requete->execute([Chemin::motifLike($dossier) . '/%']);
+            . ' WHERE source_id = ? AND chemin_relatif LIKE BINARY ? ORDER BY id');
+        $requete->execute([$this->sourceId, Chemin::motifLike($dossier) . '/%']);
         $lignes = [];
         foreach ($requete->fetchAll() as $ligne) {
             if (is_array($ligne)) {
@@ -772,7 +837,7 @@ final class Mutations
         $metaIndex['_ged_id'] = $id;
         $depot->rapporterMeta($relatif, $metaIndex);
         $this->insererVersionsDisque($id, $absolu, $auteur);
-        $this->indexerRecherche($relatif);
+        $this->indexerRecherche($relatif, $this->sourceId);
         $this->auditer('document_copie', $auteur, [
             'objet' => 'document:' . $id, 'document' => $id, 'chemin' => $relatif, 'dossier' => dirname($relatif),
         ]);
@@ -811,23 +876,23 @@ final class Mutations
         }
     }
 
-    private function indexerRecherche(string $relatif): void
+    private function indexerRecherche(string $relatif, ?int $sourceId = null): void
     {
         if (!class_exists(\Ged\Recherche\IndexPleinTexte::class)) {
             return;
         }
         try {
-            \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo)->indexer($relatif);
+            \Ged\Recherche\IndexPleinTexte::depuis($this->config, $this->pdo, $sourceId ?? $this->sourceId)->indexer($relatif);
         } catch (\Throwable $e) {
             error_log('[GEDv2 explorateur] indexation de la copie « ' . $relatif . ' » impossible : ' . $e->getMessage());
         }
     }
 
-    private function titreCloneDisponible(string $titre, string $dossier): string
+    private function titreCloneDisponible(string $titre, string $dossier, int $sourceId = 1): string
     {
         $base = trim($titre) !== '' ? trim($titre) : 'Document';
-        $requete = $this->pdo->prepare('SELECT titre, chemin_relatif FROM documents WHERE supprime_le IS NULL AND chemin_relatif LIKE BINARY ?');
-        $requete->execute([($dossier === '' ? '' : $dossier . '/') . '%']);
+        $requete = $this->pdo->prepare('SELECT titre, chemin_relatif FROM documents WHERE source_id = ? AND supprime_le IS NULL AND chemin_relatif LIKE BINARY ?');
+        $requete->execute([$sourceId, ($dossier === '' ? '' : $dossier . '/') . '%']);
         $connus = [];
         foreach ($requete->fetchAll() as $ligne) {
             if (!is_array($ligne)) {
@@ -877,12 +942,12 @@ final class Mutations
 
     private function racine(): string
     {
-        return rtrim(str_replace('\\', '/', $this->depot()->racine()), '/');
+        return $this->racineSource($this->sourceId);
     }
 
     private function depot(): DepotFichiers
     {
-        return new DepotFichiers($this->config);
+        return $this->depotSource($this->sourceId);
     }
 
     /** @param array<string, scalar|null> $contexte */

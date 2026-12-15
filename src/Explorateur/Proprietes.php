@@ -32,9 +32,10 @@ final class Proprietes
         private readonly Config $config,
         private readonly ?int $compte = null,
         private readonly bool $administrateur = false,
+        private readonly int $sourceId = 1,
     ) {
         $this->pdo = \Ged\Base::pdo($config);
-        $this->depot = new DepotFichiers($config);
+        $this->depot = new DepotFichiers($config, null, $sourceId);
     }
 
     /**
@@ -49,7 +50,7 @@ final class Proprietes
             throw new ErreurExplorateur(400, 'propriétés', 'document non désigné');
         }
         if ($corbeille) {
-            $requete = $this->pdo->prepare('SELECT d.id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut,'
+            $requete = $this->pdo->prepare('SELECT d.id, d.source_id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut,'
                 . ' d.mime, d.taille, d.empreinte, d.date_document, d.cree_le, d.maj_le, d.meta,'
                 . ' d.supprime_le, d.supprime_par'
                 . ' FROM documents d WHERE d.id = :id_document AND d.supprime_le IS NOT NULL');
@@ -59,7 +60,7 @@ final class Proprietes
             $portee = new Portee($this->pdo, $this->compte, $this->administrateur, $this->config);
             [$clauses, $params] = $portee->clauses('d');
             $params['id_document'] = $id;
-            $sql = 'SELECT d.id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut,'
+            $sql = 'SELECT d.id, d.source_id, d.titre, d.nom, d.chemin_relatif, d.type, d.statut,'
                 . ' d.mime, d.taille, d.empreinte, d.date_document, d.cree_le, d.maj_le, d.meta,'
                 . ' d.supprime_le, d.supprime_par'
                 . ' FROM documents d WHERE d.id = :id_document AND ' . implode(' AND ', $clauses);
@@ -104,6 +105,7 @@ final class Proprietes
         return [
             'type' => 'document',
             'id' => $id,
+            'source_id' => (int) ($document['source_id'] ?? 1),
             'titre' => (string) ($document['titre'] ?? ''),
             'chemin' => $chemin,
             'dossier' => str_contains($chemin, '/') ? substr($chemin, 0, (int) strrpos($chemin, '/')) : '',
@@ -159,6 +161,7 @@ final class Proprietes
         return [
             'type' => 'dossier',
             'chemin' => $chemin,
+            'source_id' => $this->sourceId,
             'libelle' => $libelle,
             'parent' => $parent,
             'taille' => $compteurs['taille'],
