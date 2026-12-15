@@ -34,48 +34,59 @@
     menu.hidden = true;
     menu.style.cssText = 'position:fixed;z-index:1200;margin:0;padding:4px 0;list-style:none;'
       + 'background:#fff;color:#242424;border:1px solid #e0e0e0;border-radius:4px;'
-      + 'box-shadow:0 8px 24px rgba(0,0,0,.16);font-size:14px;min-width:250px';
+      + 'box-shadow:0 8px 24px rgba(0,0,0,.16);font-size:14px;min-width:260px';
 
-    const entree = (testid, libelle, action) => {
+    const entree = (testid, libelle, action, icone) => {
       const li = document.createElement('li');
       const bouton = document.createElement('button');
       bouton.type = 'button';
       bouton.setAttribute('data-testid', testid);
       bouton.setAttribute('data-action', testid);
+      if (icone) bouton.setAttribute('data-icone', icone);
       bouton.textContent = libelle;
-      bouton.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;'
-        + 'padding:8px 14px;font:inherit;color:#242424;cursor:pointer';
+      bouton.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;'
+        + 'background:transparent;padding:8px 14px;font:inherit;color:#242424;cursor:pointer;white-space:nowrap';
       bouton.addEventListener('click', () => { menu.hidden = true; action(); });
       li.appendChild(bouton);
       menu.appendChild(li);
     };
-    const lien = (testid, libelle, href) => {
+    const lien = (testid, libelle, href, icone) => {
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.href = href;
       a.setAttribute('data-testid', testid);
+      if (icone) a.setAttribute('data-icone', icone);
       a.textContent = libelle;
-      a.style.cssText = 'display:block;padding:8px 14px;text-decoration:none;color:#242424';
+      a.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 14px;text-decoration:none;'
+        + 'color:#242424;white-space:nowrap';
       li.appendChild(a);
+      menu.appendChild(li);
+    };
+    const separateur = () => {
+      const li = document.createElement('li');
+      const trait = document.createElement('hr');
+      trait.className = 'kg-menu__separateur';
+      trait.style.cssText = 'margin:4px 0;border:0;border-top:1px solid #e0e0e0';
+      li.appendChild(trait);
       menu.appendChild(li);
     };
 
     entree('depot-global-fichiers', 'Importer des fichiers', () => {
       const champ = $('[data-depot-champ]');
       if (champ) champ.click();
-    });
+    }, 'deposer');
     entree('depot-global-dossier', 'Importer un dossier', () => {
       const champ = $('[data-depot-champ-dossier]');
       if (champ) champ.click();
-    });
-    lien('cadre-nouveau-dossier', 'Nouveau dossier', '/documents?creer=dossier');
-    lien('depot-global-modele', 'Nouveau document depuis un modèle', '/modeles');
+    }, 'dossier');
+    separateur();
+    lien('cadre-nouveau-dossier', 'Nouveau dossier', '/documents?creer=dossier', 'dossier');
 
     declencheur.addEventListener('click', (evenement) => {
       evenement.stopPropagation();
       const rect = declencheur.getBoundingClientRect();
       menu.style.top = Math.round(rect.bottom + 4) + 'px';
-      menu.style.left = Math.round(Math.max(8, rect.right - 250)) + 'px';
+      menu.style.left = Math.round(Math.max(8, rect.right - 260)) + 'px';
       menu.hidden = !menu.hidden;
       declencheur.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
     });

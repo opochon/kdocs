@@ -96,7 +96,9 @@ test('Nouveau ouvre les trois destinations du contrat v5, et le dépôt les sert
   await expect(page.getByTestId('depot-global-fichiers')).toBeVisible();
   await expect(page.getByTestId('depot-global-dossier')).toBeVisible();
   await expect(page.getByTestId('cadre-nouveau-dossier')).toHaveAttribute('href', '/documents?creer=dossier');
-  await expect(page.getByTestId('depot-global-modele')).toHaveAttribute('href', '/modeles');
+  // La fonction « depuis un modèle » n'existe pas encore : aucune entrée de menu n'y mène.
+  await expect(page.getByTestId('depot-global-modele')).toHaveCount(0);
+  await expect(page.locator('.kg-menu--depot a[href="/modeles"]')).toHaveCount(0);
 
   await page.goto('/deposer');
   await expect(page.getByTestId('ecran-deposer')).toBeVisible({ timeout: 15_000 });
