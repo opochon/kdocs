@@ -81,3 +81,22 @@ test('Déposer — un fichier déjà dans la GED est signalé tout de suite, pas
   await expect(doublon).toContainText('l’original n’a pas été touché');
   await expect(page.getByTestId('depot-retour')).toHaveCount(0);
 });
+
+test('Finition — « Enregistrer la recherche » sans trou dans le libellé, pas de bouton « Ancien écran »', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/recherche?q=' + encodeURIComponent('E2E facture profil'));
+  const bouton = page.locator('.recherche-enregistrer').first();
+  await expect(bouton).toBeVisible();
+  const trou = await bouton.evaluate((b) => {
+    const mot = b.querySelector('span')!.firstChild as Text;           // « Enregistrer »
+    const suite = b.querySelector('span span')!.getBoundingClientRect(); // « la recherche »
+    const plage = document.createRange();
+    plage.selectNodeContents(mot);
+    return suite.left - plage.getBoundingClientRect().right;
+  });
+  expect(trou, 'un seul espace entre « Enregistrer » et « la recherche »').toBeLessThan(8);
+
+  await page.goto('/depot-fileserver');
+  await expect(page.getByTestId('depot-fileserver-scanner')).toBeVisible();
+  await expect(page.getByText('Ancien écran')).toHaveCount(0);
+});

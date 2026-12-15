@@ -84,7 +84,6 @@
   ajouterAction('Relever maintenant', 'depot-fileserver-scanner', () => poster('/depot-fileserver/scanner', { confirmation: '1' }));
   ajouterAction('Vérifier la garantie', 'depot-fileserver-verifier', () => poster('/depot-fileserver/verifier', { confirmation: '1' }));
   ajouterAction('Exporter', 'depot-fileserver-exporter', () => poster('/depot-fileserver/exporter', { confirmation: '1' }));
-  ajouterAction('Ancien écran', 'depot-fileserver-classique', () => naviguer('/depot-fileserver?classique=1'));
 
   // ---------------------------------------------------------------- sources et reçus
   const lignesSources = [...principal.querySelectorAll('.k-row[data-source]')];

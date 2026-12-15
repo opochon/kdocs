@@ -2522,6 +2522,9 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .volet-proposition [type="radio"] { flex: none; margin: .2em 0 0; }
 .volet-proposition .kg-atraiter-actions .k-btn { flex: auto; padding-inline: var(--kg-esp-1); font-size: var(--kg-fs-md); }
 @media (max-width: 900px) {
+  /* Téléphone : les boutons de tri tiennent sur UNE rangée qui défile, pour laisser la place à la pièce. */
+  .kg-atraiter-tri { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  .kg-atraiter-tri > * { flex: none; }
   .kg-atraiter-entete { grid-template-columns: auto 1fr auto; text-align: center; max-height: 40dvh; overflow: auto; }
   .kg-atraiter-entete h1 { font-size: var(--kg-fs-xl); }
   .kg-atraiter-entete [data-testid="bilan-ligne"] { display: block; font-size: var(--kg-fs-md); text-wrap: balance; }
