@@ -81,6 +81,9 @@ final class DroitsRoutes
         'GET /explorateur/dossier-droits' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}' => 'documents:lire',
         'GET /explorateur/document/{id:[0-9]+}/versions' => 'documents:lire',
+        // Menu contextuel unique (lot dc-contextuel) : contenu du menu et propriétés d'un objet.
+        'GET /explorateur/menu' => 'documents:lire',
+        'GET /explorateur/proprietes' => 'documents:lire',
         // Bibliothèque Documents, gestes d'écriture (lot v2-documents) : créer un dossier, déplacer,
         // renommer, mettre à la corbeille. Même niveau que la fiche (Modifier) ; le service revérifie
         // le droit « modifier » du dossier source et cible. Lignes hors secteur, signalées.
@@ -88,6 +91,9 @@ final class DroitsRoutes
         'POST /explorateur/deplacer' => 'documents:modifier',
         'POST /explorateur/renommer' => 'documents:modifier',
         'POST /explorateur/supprimer' => 'documents:modifier',
+        // Copie vers un dossier et clonage dans le même dossier (lot dc-contextuel).
+        'POST /explorateur/copier' => 'documents:modifier',
+        'POST /explorateur/cloner' => 'documents:modifier',
         // Lot « une seule bibliothèque » : demander la fabrication d'une vignette absente est un geste
         // de LECTURE (le job court produit l'artefact, rien du fonds n'est modifié). Ligne hors secteur.
         'POST /explorateur/miniatures' => 'documents:lire',

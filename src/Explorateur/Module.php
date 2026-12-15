@@ -241,13 +241,84 @@ final class Module
             });
         });
 
+        // Menu contextuel unique : le serveur rend les entrées ET la raison des entrées désactivées.
+        $app->get('/explorateur/menu', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/menu', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $session = $req->getAttribute('ged.session');
+                $permissions = is_array($session)
+                    ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+
+                return (new MenuContextuel($config, $compte, $administrateur, $permissions, self::auteur($req)))
+                    ->construire($req->getQueryParams());
+            });
+        });
+
+        // Propriétés d'un document ou d'un dossier (volet du menu contextuel).
+        $app->get('/explorateur/proprietes', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'GET /explorateur/proprietes', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $parametres = $req->getQueryParams();
+                $document = (int) ($parametres['document'] ?? 0);
+                if ($document > 0) {
+                    $corbeille = (string) ($parametres['corbeille'] ?? '') === '1';
+                    if ($corbeille && !$administrateur && !self::aPermission($req, 'application:administrer')) {
+                        throw new ErreurExplorateur(403, 'propriétés', 'les propriétés d’un document en corbeille exigent « application:administrer »');
+                    }
+
+                    return (new Proprietes($config, $compte, $administrateur))->document($document, $corbeille);
+                }
+                if (!array_key_exists('dossier', $parametres)) {
+                    throw new ErreurExplorateur(400, 'propriétés', 'document ou dossier non désigné');
+                }
+
+                return (new Proprietes($config, $compte, $administrateur))->dossier($parametres['dossier']);
+            });
+        });
+
+        $app->post('/explorateur/copier', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/copier', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+                $mutations = new Mutations($config, $compte, $administrateur);
+                if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
+                    if (!is_string($corps['dossier'])) {
+                        throw new ErreurExplorateur(400, 'copie', 'dossier à copier invalide');
+                    }
+                    $chemin = $mutations->copierDossier($corps['dossier'], $corps['cible'] ?? '', self::auteur($req));
+
+                    return ['dossier' => $chemin, 'copies' => [['dossier' => $chemin]]];
+                }
+
+                return ['copies' => $mutations->copier(self::ids($corps), $corps['cible'] ?? '', self::auteur($req))];
+            });
+        });
+
+        $app->post('/explorateur/cloner', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            return self::executer($rep, $req, 'POST /explorateur/cloner', static function () use ($req, $config): array {
+                [$compte, $administrateur] = self::lecteur($req);
+                $corps = self::corps($req);
+
+                return ['clones' => (new Mutations($config, $compte, $administrateur))
+                    ->cloner(self::ids($corps), self::auteur($req))];
+            });
+        });
+
         $app->post('/explorateur/deplacer', function (Requete $req, Reponse $rep) use ($config): Reponse {
             return self::executer($rep, $req, 'POST /explorateur/deplacer', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
+                $mutations = new Mutations($config, $compte, $administrateur);
+                if (isset($corps['dossier']) && !isset($corps['ids']) && !isset($corps['id'])) {
+                    if (!is_string($corps['dossier'])) {
+                        throw new ErreurExplorateur(400, 'déplacement', 'dossier à déplacer invalide');
+                    }
+                    $chemin = $mutations->deplacerDossier($corps['dossier'], $corps['cible'] ?? '', self::auteur($req));
 
-                return ['deplaces' => (new Mutations($config, $compte, $administrateur))
-                    ->deplacer(self::ids($corps), $corps['cible'] ?? '')];
+                    return ['dossiers' => 1, 'chemin' => $chemin];
+                }
+
+                return ['deplaces' => $mutations->deplacer(self::ids($corps), $corps['cible'] ?? '')];
             });
         });
 
@@ -273,12 +344,21 @@ final class Module
             return self::executer($rep, $req, 'POST /explorateur/renommer', static function () use ($req, $config): array {
                 [$compte, $administrateur] = self::lecteur($req);
                 $corps = self::corps($req);
+                $mutations = new Mutations($config, $compte, $administrateur);
+                if ((string) ($corps['type'] ?? '') === 'dossier'
+                    || (isset($corps['dossier']) && !isset($corps['id']))) {
+                    if (!is_string($corps['dossier'] ?? null)) {
+                        throw new ErreurExplorateur(400, 'renommage', 'dossier à renommer invalide');
+                    }
+                    $chemin = $mutations->renommerDossier($corps['dossier'], $corps['nom'] ?? '', self::auteur($req));
+
+                    return ['dossier' => $chemin, 'libelle' => ucfirst(str_replace('_', ' ', (string) basename($chemin)))];
+                }
                 $id = (int) ($corps['id'] ?? 0);
                 if ($id < 1) {
                     throw new ErreurExplorateur(400, 'renommage', 'document non désigné');
                 }
-                $titre = (new Mutations($config, $compte, $administrateur))
-                    ->renommer($id, (string) ($corps['nom'] ?? ''), self::auteur($req));
+                $titre = $mutations->renommer($id, (string) ($corps['nom'] ?? ''), self::auteur($req));
 
                 return ['id' => $id, 'titre' => $titre];
             });
@@ -387,6 +467,15 @@ final class Module
         $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
 
         return in_array('*', $permissions, true) || in_array('dossiers:gerer', $permissions, true);
+    }
+
+    /** La session porte-t-elle une permission précise (ou le joker administrateur) ? */
+    private static function aPermission(Requete $req, string $permission): bool
+    {
+        $session = $req->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+
+        return in_array('*', $permissions, true) || in_array($permission, $permissions, true);
     }
 
     /** @return array{0:?int, 1:bool} compte réel (null = oracle) et rôle administrateur */
