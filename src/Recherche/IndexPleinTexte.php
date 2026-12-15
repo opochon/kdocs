@@ -28,7 +28,12 @@ final class IndexPleinTexte
 
     public static function depuis(Config $config, PDO $pdo): self
     {
-        return new self($pdo, new SourceRecherche($config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')));
+        $exclus = (new \Ged\DepotFileserver\DossiersReception($config))->chemins();
+
+        return new self($pdo, new SourceRecherche(
+            $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'),
+            $exclus,
+        ));
     }
 
     /**

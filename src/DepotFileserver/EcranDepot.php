@@ -78,7 +78,7 @@ final class EcranDepot
                 'id' => 'depot-du-fonds', 'nom' => 'Dépôt du fonds', 'chemin' => $racine,
                 'regle' => 'dépôt direct · vers À traiter', 'destination' => 'a_traiter',
                 'fichiers' => 'PDF, JPG, PNG, TIFF, DOCX, XLSX', 'doublons' => 'signaler',
-                'ocr' => true, 'separer' => false, 'actif' => true,
+                'ocr' => true, 'separer' => false, 'reception' => false, 'actif' => true,
             ]];
         }
 

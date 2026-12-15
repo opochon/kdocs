@@ -363,6 +363,11 @@ final class EcranBibliotheque
             $clauses[] = $visibilite;
             $params = [...$params, ...$visParams];
         }
+        [$reception, $receptionParams] = $this->clauseReception();
+        if ($reception !== null) {
+            $clauses[] = $reception;
+            $params = [...$params, ...$receptionParams];
+        }
 
         return [implode(' AND ', $clauses), $params];
     }
@@ -381,6 +386,16 @@ final class EcranBibliotheque
         }
 
         return DroitsDossiers::predicatLecture('d', $this->compte);
+    }
+
+    /**
+     * Exclusion des dossiers de réception, pour tous les lecteurs (y compris administrateur).
+     *
+     * @return array{0:?string, 1:list<string>}
+     */
+    private function clauseReception(): array
+    {
+        return (new \Ged\DepotFileserver\DossiersReception($this->config))->clauseSqlPositionnelle('d');
     }
 
     /**
@@ -484,6 +499,11 @@ final class EcranBibliotheque
         if ($visibilite !== null) {
             $where .= ' AND ' . $visibilite;
             $params = [...$params, ...$visParams];
+        }
+        [$reception, $receptionParams] = $this->clauseReception();
+        if ($reception !== null) {
+            $where .= ' AND ' . $reception;
+            $params = [...$params, ...$receptionParams];
         }
         $requete = $this->pdo->prepare('SELECT COUNT(*) FROM documents d WHERE ' . $where);
         $requete->execute($params);
@@ -596,6 +616,11 @@ final class EcranBibliotheque
             $where .= ' AND ' . $visibilite;
             $params = [...$params, ...$visParams];
         }
+        [$reception, $receptionParams] = $this->clauseReception();
+        if ($reception !== null) {
+            $where .= ' AND ' . $reception;
+            $params = [...$params, ...$receptionParams];
+        }
         $requete = $this->pdo->prepare(
             'SELECT d.id, d.chemin_relatif, d.nom, d.titre, d.type, d.emetteur, d.date_document, d.montant, d.etiquettes'
             . ' FROM documents d WHERE ' . $where);
@@ -646,6 +671,11 @@ final class EcranBibliotheque
         if ($acl !== null) {
             $where .= ' AND ' . $acl;
             $params = $aclParams;
+        }
+        [$reception, $receptionParams] = $this->clauseReception();
+        if ($reception !== null) {
+            $where .= ' AND ' . $reception;
+            $params = [...$params, ...$receptionParams];
         }
         try {
             $requete = $this->pdo->prepare('SELECT d.chemin_relatif FROM documents d FORCE INDEX (k_vivant) WHERE ' . $where);

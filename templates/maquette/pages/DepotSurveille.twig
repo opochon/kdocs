@@ -14,7 +14,7 @@
 <div>
 <h2 class="kg-m-0-0-8px kg-fs-16px kg-fw-600">Sources</h2>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden" data-testid="depot-sources">
-{% for s in sources %}<div class="kg-row k-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span></span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
+{% for s in sources %}<div class="kg-row k-row kg-cols-depot {{ s.style|classes }}" data-source="{{ s.id }}" data-veille="{{ s.veille ? '1' : '0' }}"><span class="kg-dot kg-dot--10 kg-dot--ronde {{ s.pt|fond }}"></span><span><span class="kg-d-block kg-fw-600">{{s.nom}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{s.chemin}}</span>{% if s.reception %} <span class="kg-badge kg-badge--info" data-testid="depot-source-reception-mention">dossier de réception (masqué)</span>{% endif %}</span><span class="kg-fs-13px">{{s.regle}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{s.dernier}}</span></div>{% endfor %}
 </div>
 </div>
 <div>
@@ -65,6 +65,7 @@
 </select></label>
 <label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="ocr" value="1"{% if _meta.source.ocr|default(true) %} checked{% endif %} class="kg-m-0">Reconnaissance de texte (OCR) sur les scans</label>
 <label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="separer" value="1"{% if _meta.source.separer|default(false) %} checked{% endif %} class="kg-m-0">Séparer les lots sur page blanche</label>
+<label class="kg-d-flex kg-gap-8px kg-items-start kg-fs-13px"><input type="checkbox" name="reception" value="1"{% if _meta.source.reception|default(false) %} checked{% endif %} class="kg-m-0" data-testid="depot-source-reception"> <span>Dossier de réception (masqué)<span class="kg-d-block kg-fs-12px kg-c-var-kg-text-2">Le copieur dépose ses scans ici : ce dossier disparaît de Documents et de l’arbre, n’est jamais indexé, mais ses pièces arrivent dans « À traiter ». Rien n’est déplacé ni supprimé.</span></span></label>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap"><button class="k-btn k-pri" type="submit" data-testid="{{ gestes['depotsurveille.enregistrer'].testid|default('depot-source-enregistrer') }}">Enregistrer</button><button class="k-btn" type="submit" formaction="/depot-fileserver/scanner" name="confirmation" value="1" data-testid="depot-source-tester">Tester maintenant</button></div>
 </form>
 <div class="kg-fs-12px kg-c-var-kg-text-2 kg-border-t-1px-solid-var-kg-surface-4 kg-pt-10px" data-testid="depot-adresse-depot">Aussi : adresse e-mail de dépôt <b class="kg-c-var-kg-text">{{ _meta.adresse_depot|default('non configurée') }}</b> et glisser-déposer partout dans l'application.</div>

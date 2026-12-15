@@ -30,8 +30,12 @@ final class Source
 
     private ?ConnectionInterface $db = null;
 
-    public function __construct(private readonly string $racine, private readonly ?PDO $pdo = null)
-    {
+    /** @param list<string> $exclus dossiers de réception : jamais servis par l'aperçu ni les vignettes */
+    public function __construct(
+        private readonly string $racine,
+        private readonly ?PDO $pdo = null,
+        private readonly array $exclus = [],
+    ) {
     }
 
     public static function depuis(Config $config): self
@@ -43,7 +47,11 @@ final class Source
             // Base absente ou muette : le dossier fait foi, la résolution retombe sur le parcours.
         }
 
-        return new self($config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'), $pdo);
+        return new self(
+            $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents'),
+            $pdo,
+            (new \Ged\DepotFileserver\DossiersReception($config))->chemins(),
+        );
     }
 
     public function racine(): string
@@ -124,6 +132,9 @@ final class Source
         }
         $relatif = is_array($ligne) ? ($ligne['chemin_relatif'] ?? null) : null;
         if (!is_string($relatif) || $relatif === '') {
+            return ['piece' => null, 'repliDisque' => false];
+        }
+        if (\Ged\DepotFileserver\DossiersReception::estSousChemin($relatif, $this->exclus)) {
             return ['piece' => null, 'repliDisque' => false];
         }
         // UNE seule décision de confinement, liens symboliques compris : le chemin construit depuis
@@ -224,9 +235,15 @@ final class Source
             )
         );
         foreach ($iterateur as $chemin) {
-            if (str_ends_with($chemin, '.meta.json')) {
-                $fichiers[] = $chemin;
+            if (!str_ends_with($chemin, '.meta.json')) {
+                continue;
             }
+            $relatif = $this->relatifDepuisRacine($chemin);
+            if ($relatif === null
+                || \Ged\DepotFileserver\DossiersReception::estSousChemin($relatif, $this->exclus)) {
+                continue;
+            }
+            $fichiers[] = $chemin;
         }
         sort($fichiers);
 

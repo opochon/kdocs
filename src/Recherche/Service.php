@@ -170,6 +170,25 @@ final class Service implements Moteur
             . ' AND (d_chemin.absent_depuis IS NOT NULL OR d_chemin.supprime_le IS NOT NULL))'];
         $parametres = [];
 
+        // Dossiers de réception : jamais proposés par la recherche, même si une ligne d'index
+        // existait avant que le dossier ne devienne masqué.
+        $configReception = $this->config;
+        if ($configReception === null) {
+            try {
+                $configReception = new Config(dirname(__DIR__, 2));
+            } catch (\Throwable) {
+                $configReception = null;
+            }
+        }
+        if ($configReception !== null) {
+            [$receptionSql, $receptionParams] = (new \Ged\DepotFileserver\DossiersReception($configReception))
+                ->clauseSqlChemin('t', 'chemin', 'recherche_recep_');
+            if ($receptionSql !== null) {
+                $morceaux[] = $receptionSql;
+                $parametres = [...$parametres, ...$receptionParams];
+            }
+        }
+
         // Le périmètre ACL appartient à la requête elle-même : l'index ne livre jamais au PHP un
         // document que le compte ne peut lire. Le fragment est CELUI de l'explorateur
         // (`DroitsDossiers::predicatLectureNomme`) : une seule règle, y compris le cas d'un

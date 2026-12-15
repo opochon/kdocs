@@ -792,14 +792,24 @@ final class Widgets
     /** @return array{0:string, 1:list<mixed>} */
     private function predicatLecture(string $alias): array
     {
-        if ($this->compte === null || $this->administrateur) {
-            return ['1 = 1', []];
+        $predicat = '1 = 1';
+        $params = [];
+        if ($this->compte !== null && !$this->administrateur) {
+            try {
+                [$predicat, $params] = DroitsDossiers::predicatLecture($alias, $this->compte);
+            } catch (Throwable) {
+                $predicat = '1 = 0';   // fail-closed : jamais un document hors droits
+                $params = [];
+            }
         }
-        try {
-            return DroitsDossiers::predicatLecture($alias, $this->compte);
-        } catch (Throwable) {
-            return ['1 = 0', []];   // fail-closed : jamais un document hors droits
+        [$reception, $receptionParams] = (new \Ged\DepotFileserver\DossiersReception($this->config))
+            ->clauseSqlPositionnelle($alias);
+        if ($reception !== null) {
+            $predicat = '(' . $predicat . ') AND ' . $reception;
+            $params = [...$params, ...$receptionParams];
         }
+
+        return [$predicat, $params];
     }
 
     private function exigerPdo(string $widget): PDO

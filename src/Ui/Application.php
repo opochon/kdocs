@@ -78,6 +78,8 @@ final class Application
             // Lot v5-sauvegarde : état réel de la sauvegarde (dernière réussite, taille,
             // prochaine, disque, échec) et réglages modifiables depuis Application.
             'sauvegardes' => $this->sauvegardes(),
+            // Dossiers de réception masqués : l'administrateur voit leur mention dans Application.
+            'dossiers_reception' => (new \Ged\DepotFileserver\DossiersReception($this->config))->sourcesReception(),
         ];
     }
 
@@ -102,7 +104,7 @@ final class Application
                 $numero = trim((string) preg_replace('/-MariaDB.*$/i', '', $version));
                 $base = $version !== '' ? 'MariaDB ' . ($numero !== '' ? $numero : $version) : 'connexion OK';
                 $baseTon = 'ok';
-                $documents = (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+                $documents = $this->documentsBase();
             } catch (Throwable) {
                 // base muette : la carte dit « indisponible », jamais un 500.
             }
@@ -358,7 +360,12 @@ final class Application
             return 0;
         }
         try {
-            return (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn();
+            [$reception, $params] = (new \Ged\DepotFileserver\DossiersReception($this->config))->clauseSql('d');
+            $sql = 'SELECT COUNT(*) FROM documents d' . ($reception !== null ? ' WHERE ' . $reception : '');
+            $requete = $this->pdo->prepare($sql);
+            $requete->execute($params);
+
+            return (int) $requete->fetchColumn();
         } catch (Throwable) {
             return 0;
         }

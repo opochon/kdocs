@@ -14,8 +14,11 @@ final class SourceRecherche
     /** Extensions dont le contenu EST le texte : inutile d'attendre un OCR. */
     private const TEXTES = ['txt', 'md', 'csv', 'json', 'log'];
 
-    public function __construct(private readonly string $racine)
-    {
+    /** @param list<string> $exclus dossiers de réception (chemins relatifs) jamais relus */
+    public function __construct(
+        private readonly string $racine,
+        private readonly array $exclus = [],
+    ) {
     }
 
     /** @return list<DocumentFonds> ordonnés par chemin */
@@ -41,6 +44,9 @@ final class SourceRecherche
     {
         $cheminRelatif = str_replace('\\', '/', trim($cheminRelatif));
         if ($cheminRelatif === '' || str_starts_with($cheminRelatif, '/') || str_contains($cheminRelatif, '..')) {
+            return null;
+        }
+        if (\Ged\DepotFileserver\DossiersReception::estSousChemin($cheminRelatif, $this->exclus)) {
             return null;
         }
         $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
@@ -73,10 +79,18 @@ final class SourceRecherche
                     || str_ends_with($chemin, '.meta.json')
             )
         );
+        $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
         foreach ($iterateur as $chemin) {
-            if (str_ends_with($chemin, '.meta.json')) {
-                $fichiers[] = $chemin;
+            if (!str_ends_with($chemin, '.meta.json')) {
+                continue;
             }
+            $relatif = ltrim(substr(str_replace('\\', '/', $chemin), strlen($racine)), '/');
+            $dossierRelatif = dirname($relatif);
+            if ($this->exclus !== [] && $dossierRelatif !== '.'
+                && \Ged\DepotFileserver\DossiersReception::estSousChemin($dossierRelatif, $this->exclus)) {
+                continue;
+            }
+            $fichiers[] = $chemin;
         }
         sort($fichiers);
 

@@ -178,6 +178,7 @@ final class Module
                 'doublons' => (string) ($corps['doublons'] ?? 'signaler'),
                 'ocr' => isset($corps['ocr']),
                 'separer' => isset($corps['separer']),
+                'reception' => isset($corps['reception']),
             ];
             if (array_key_exists('actif', $corps)) {
                 $source['actif'] = (bool) $corps['actif'];

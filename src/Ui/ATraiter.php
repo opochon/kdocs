@@ -615,18 +615,29 @@ final class ATraiter
     }
 
     /**
-     * Le périmètre ACL du lecteur, posé DANS chaque requête de liste. Compte synthétique (id nul) et
-     * administrateur gardent leur comportement ; tout autre compte ne lit que ses dossiers.
+     * Le périmètre ACL du lecteur, posé DANS chaque requête de liste, ET l'exclusion des dossiers de
+     * réception (masqués pour tous, administrateur compris). Compte synthétique (id nul) et
+     * administrateur gardent leur comportement ACL ; tout autre compte ne lit que ses dossiers.
      *
-     * @return array{0:?string, 1:list<int>}
+     * @return array{0:?string, 1:list<mixed>}
      */
     private function clauseAcl(): array
     {
-        if ($this->administrateur || $this->compte === null || $this->compte < 1) {
-            return [null, []];
+        $clauses = [];
+        $params = [];
+        if (!$this->administrateur && $this->compte !== null && $this->compte > 0) {
+            [$acl, $aclParams] = DroitsDossiers::predicatLecture('d', $this->compte);
+            $clauses[] = $acl;
+            $params = [...$params, ...$aclParams];
+        }
+        [$reception, $receptionParams] = (new \Ged\DepotFileserver\DossiersReception($this->config))
+            ->clauseSqlPositionnelle('d');
+        if ($reception !== null) {
+            $clauses[] = $reception;
+            $params = [...$params, ...$receptionParams];
         }
 
-        return DroitsDossiers::predicatLecture('d', $this->compte);
+        return [$clauses === [] ? null : implode(' AND ', $clauses), $params];
     }
 
     /**
@@ -646,6 +657,9 @@ final class ATraiter
             return null;
         }
         if ($ligne === null || ($ligne['statut'] ?? '') !== 'a_controler' || ($ligne['supprime_le'] ?? null) !== null) {
+            return null;
+        }
+        if ((new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque((string) ($ligne['chemin_relatif'] ?? ''))) {
             return null;
         }
         $document = $this->documentDepuisLigne($ligne);
@@ -704,6 +718,9 @@ final class ATraiter
         }
         $relatif = str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? ''));
         if ($relatif === '' || str_contains($relatif, '..')) {
+            return null;
+        }
+        if ((new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($relatif)) {
             return null;
         }
         try {

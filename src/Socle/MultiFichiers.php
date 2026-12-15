@@ -306,22 +306,29 @@ final class MultiFichiers
      * document (son dossier), et l'itérateur n'entre JAMAIS dedans : ses pièces ne sont pas des
      * documents séparés. Les fichiers internes (point initial, `.meta.json`, temporaires) sont exclus.
      *
+     * `$exclus` liste des chemins relatifs de dossiers (dossiers de réception) qui ne sont jamais
+     * parcourus : leurs pièces appartiennent au dépôt surveillé / À traiter, pas aux Documents.
+     *
+     * @param list<string> $exclus
      * @return array<string, string>
      */
-    public static function parcourir(string $racine): array
+    public static function parcourir(string $racine, array $exclus = []): array
     {
         $racine = rtrim(str_replace('\\', '/', $racine), '/');
         $documents = [];
         if (is_dir($racine)) {
-            self::descendre($racine, '', $documents);
+            self::descendre($racine, '', $documents, $exclus);
         }
         ksort($documents);
 
         return $documents;
     }
 
-    /** @param array<string, string> $documents */
-    private static function descendre(string $racine, string $relatif, array &$documents): void
+    /**
+     * @param array<string, string> $documents
+     * @param list<string> $exclus
+     */
+    private static function descendre(string $racine, string $relatif, array &$documents, array $exclus): void
     {
         $absolu = $relatif === '' ? $racine : $racine . '/' . $relatif;
         $noms = @scandir($absolu) ?: [];
@@ -331,13 +338,16 @@ final class MultiFichiers
                 continue;
             }
             $cheminRelatif = $relatif === '' ? $nom : $relatif . '/' . $nom;
+            if (\Ged\DepotFileserver\DossiersReception::estSousChemin($cheminRelatif, $exclus)) {
+                continue;
+            }
             $cheminAbsolu = $absolu . '/' . $nom;
             if (is_dir($cheminAbsolu)) {
                 if (self::estDossier($cheminAbsolu)) {
                     $documents[$cheminRelatif] = $cheminAbsolu;   // l'objet : une seule entrée, aucune descente
                     continue;
                 }
-                self::descendre($racine, $cheminRelatif, $documents);
+                self::descendre($racine, $cheminRelatif, $documents, $exclus);
                 continue;
             }
             $documents[$cheminRelatif] = $cheminAbsolu;

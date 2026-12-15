@@ -107,18 +107,17 @@
       const titre = volet.querySelector('h2');
       if (titre) titre.textContent = 'Source « ' + sourceChoisie.nom + ' »';
     }
-    const dossier = volet.querySelector('input');
+    const dossier = volet.querySelector('input[name="chemin"]');
     if (dossier && sourceChoisie.chemin) dossier.value = String(sourceChoisie.chemin);
 
     const enregistrer = [...volet.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Enregistrer');
     testid(enregistrer, 'depot-source-enregistrer');
-    enregistrer?.addEventListener('click', () => {
-      // Les autres champs du volet restent ceux de la maquette (le contrat ne les
-      // expose pas). Enregistrer ces valeurs inventées écraserait la vraie source :
-      // on mène donc au formulaire réel de la source sélectionnée.
-      naviguer('/depot-fileserver?classique=1'
-        + (idChoisi !== '' ? '&source=' + encodeURIComponent(idChoisi) : ''));
-    });
+    if (enregistrer && !enregistrer.closest('form')) {
+      // Repli pour un ancien gabarit sans formulaire réel. Ici le formulaire porte la vraie source
+      // (nom, dossier, réception) : on le laisse poster nativement, CSRF compris.
+      enregistrer.addEventListener('click', () => naviguer('/depot-fileserver?classique=1'
+        + (idChoisi !== '' ? '&source=' + encodeURIComponent(idChoisi) : '')));
+    }
 
     const tester = [...volet.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Tester maintenant');
     testid(tester, 'depot-fileserver-tester');

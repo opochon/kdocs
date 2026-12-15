@@ -19,10 +19,13 @@ use PDO;
 final class Fonds
 {
     private readonly string $racine;
+    /** @var list<string> dossiers de réception masqués */
+    private readonly array $reception;
 
     public function __construct(Config $config)
     {
         $this->racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+        $this->reception = (new \Ged\DepotFileserver\DossiersReception($config))->chemins();
     }
 
     public function racine(): string
@@ -76,6 +79,9 @@ final class Fonds
             . ' WHERE supprime_le IS NULL AND absent_depuis IS NULL ORDER BY chemin_relatif')->fetchAll();
         foreach ($lignes as $l) {
             $chemin = str_replace('\\', '/', (string) $l['chemin_relatif']);
+            if (\Ged\DepotFileserver\DossiersReception::estSousChemin($chemin, $this->reception)) {
+                continue;
+            }
             $docs[] = $this->fiche(json_decode((string) $l['meta'], true) ?: [], $chemin, (int) $l['id']);
         }
 
@@ -98,6 +104,9 @@ final class Fonds
                 $trouve = $ligne->fetch();
                 if ($trouve !== false) {
                     $chemin = str_replace('\\', '/', (string) $trouve['chemin_relatif']);
+                    if (\Ged\DepotFileserver\DossiersReception::estSousChemin($chemin, $this->reception)) {
+                        return null;
+                    }
                     $absolu = $this->racine . '/' . $chemin;
                     if (!is_file($absolu) && !MultiFichiers::estDossier($absolu)) {
                         return null;   // le dossier fait foi : sans fichier (ni objet multi-fichiers), pas de document
@@ -191,7 +200,7 @@ final class Fonds
      */
     private function fichiers(): array
     {
-        return array_keys(MultiFichiers::parcourir($this->racine));
+        return array_keys(MultiFichiers::parcourir($this->racine, $this->reception));
     }
 
     /**

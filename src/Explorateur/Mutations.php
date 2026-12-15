@@ -50,6 +50,9 @@ final class Mutations
             throw new ErreurExplorateur(400, 'déplacement', 'chemin de destination invalide');
         }
         $cible = Chemin::normaliser($cible);
+        if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($cible)) {
+            throw new ErreurExplorateur(403, 'déplacement', 'un dossier de réception masqué n’est pas une destination');
+        }
         if ($cible !== '' && !is_dir($racine . '/' . $cible)) {
             throw new ErreurExplorateur(404, 'déplacement', 'dossier cible introuvable');
         }
@@ -85,6 +88,9 @@ final class Mutations
                     throw new ErreurExplorateur(409, 'déplacement', "le document $id est à la corbeille");
                 }
                 $ancien = (string) $fiche['chemin_relatif'];
+                if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($ancien)) {
+                    throw new ErreurExplorateur(404, 'déplacement', "document $id introuvable");
+                }
                 $dossierSource = dirname($ancien) === '.' ? '' : dirname($ancien);
                 if ($dossierSource === $cible) {
                     continue;

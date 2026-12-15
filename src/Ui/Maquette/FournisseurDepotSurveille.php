@@ -59,6 +59,7 @@ final class FournisseurDepotSurveille implements Fournisseur
                 'dernier' => (string) ($source['dernier'] ?? '—'),
                 'pt' => (bool) ($source['actif'] ?? true) ? '#0e700e' : '#bdbdbd',
                 'id' => (string) ($source['id'] ?? ''),
+                'reception' => (bool) ($source['reception'] ?? false),
                 'veille' => $veilleActive,
                 'style' => self::styleSource($index, (string) ($source['id'] ?? ''), $selection),
             ];
@@ -151,6 +152,11 @@ final class FournisseurDepotSurveille implements Fournisseur
                     'doublons' => (string) ($sourceChoisie['doublons'] ?? 'signaler'),
                     'ocr' => (bool) ($sourceChoisie['ocr'] ?? true),
                     'separer' => (bool) ($sourceChoisie['separer'] ?? false),
+                    'reception' => (bool) ($sourceChoisie['reception'] ?? false),
+                    'reception_relatif' => \Ged\DepotFileserver\DossiersReception::relatifAuFonds(
+                        (string) $config->chemin('STORAGE_ROOT', 'storage/documents'),
+                        (string) ($sourceChoisie['chemin'] ?? ''),
+                    ),
                 ] : null,
                 'adresse_depot' => (string) ($donnees['adresse_depot'] ?? ''),
                 'adresse_exemple' => 'depot@k-ged.local',

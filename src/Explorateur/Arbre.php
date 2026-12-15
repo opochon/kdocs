@@ -132,8 +132,12 @@ final class Arbre
         try {
             $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
             $crees = $dossiers->cheminsCrees();
+            $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config);
             $disque = $dossiers->dossiersDisque('');
             foreach (array_slice($disque, 0, 5_000) as $chemin) {
+                if ($reception->estMasque($chemin)) {
+                    continue;
+                }
                 if (!isset($plats[$chemin]) && !$dossiers->estAnneeResiduelle($chemin, $crees)) {
                     $plats[$chemin] = $this->noeudVide($chemin);
                 }
@@ -291,10 +295,12 @@ final class Arbre
         }
 
         // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides.
+        $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->chemins();
         return hash('sha256', 'arbre-v2|' . $racine . '|' . ($this->compte ?? 0) . '|'
             . ($this->administrateur ? '1' : '0') . '|' . $n . '|' . $m
             . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch()
-            . '|' . hash('sha256', implode("\0", $dossiersTete)));
+            . '|' . hash('sha256', implode("\0", $dossiersTete))
+            . '|' . hash('sha256', implode("\0", $reception)));
     }
 
     /** Chemin normalisé du fonds : il sépare les caches de deux bibliothèques d'un même poste. */
@@ -585,6 +591,7 @@ final class Arbre
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
         $base = $racine . ($dossier === '' ? '' : '/' . $dossier);
         $repertoires = is_dir($base) ? @scandir($base) : false;
+        $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config);
         if ($repertoires !== false) {
             $dossiers = new Dossiers($this->config, $this->compte, $this->administrateur);
             $crees = $dossiers->cheminsCrees();
@@ -601,6 +608,9 @@ final class Arbre
                     continue;
                 }
                 $chemin = $dossier === '' ? $segment : $dossier . '/' . $segment;
+                if ($reception->estMasque($chemin)) {
+                    continue;
+                }
                 if ($dossiers->estAnneeResiduelle($chemin, $crees)) {
                     continue;
                 }

@@ -29,6 +29,9 @@ final class Indexeur
     private readonly ConnectionInterface $db;
     private readonly string $racine;
 
+    /** Dossiers de réception : jamais parcourus par l'indexation des Documents. */
+    private readonly \Ged\DepotFileserver\DossiersReception $reception;
+
     /**
      * Présence du schéma d'ACL (`securite_dossiers`), vérifiée avant la première tentative. Vrai est
      * mémorisé (un schéma n'est pas retiré en cours de processus) ; faux est revérifié au passage
@@ -45,6 +48,7 @@ final class Indexeur
         // Même connexion : le PDO reste pour DroitsDossiers ; les requêtes passent par $this->db.
         $this->pdo = BaseYii::pdo($config);
         $this->racine = $this->depot->racine();
+        $this->reception = new \Ged\DepotFileserver\DossiersReception($config);
     }
 
     /**
@@ -140,6 +144,9 @@ final class Indexeur
             // son ancienne place est vide) ou un vrai nouveau venu.
             $deplace = null;
             foreach ($lignes as $l) {
+                if ($this->reception->estMasque((string) $l['chemin_relatif'])) {
+                    continue;
+                }
                 if ($l['empreinte'] === $empreinte && !isset($consumes[(int) $l['id']])
                     && !isset($vus[(string) $l['chemin_relatif']]) && $l['supprime_le'] === null) {
                     $deplace = $l;
@@ -171,6 +178,11 @@ final class Indexeur
         // (budget épuisé) ne marque rien : il n'a pas vu tout le dossier.
         if ($stats['complet']) {
             foreach ($lignes as $l) {
+                // Un document d'un dossier de réception n'appartient pas au périmètre de
+                // l'indexation des Documents : on ne le date pas absent, il reste simplement masqué.
+                if ($this->reception->estMasque((string) $l['chemin_relatif'])) {
+                    continue;
+                }
                 if ($l['supprime_le'] === null && $l['absent_depuis'] === null
                     && !isset($vus[(string) $l['chemin_relatif']]) && !isset($consumes[(int) $l['id']])) {
                     $this->db->createCommand('UPDATE documents SET absent_depuis = NOW() WHERE id = ?',
@@ -192,7 +204,7 @@ final class Indexeur
         $vus = [];
         $stables = [];
 
-        foreach (MultiFichiers::parcourir($this->racine) as $relatif => $absolu) {
+        foreach (MultiFichiers::parcourir($this->racine, $this->reception->chemins()) as $relatif => $absolu) {
             $vus[$relatif] = true;
             if (is_dir($absolu)) {
                 // Objet multi-fichiers : signature composite de toutes ses pièces (un ajout, un retrait

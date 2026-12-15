@@ -71,6 +71,9 @@ final class Dossiers
         }
 
         $racine = $this->racine();
+        if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($parent)) {
+            throw new ErreurExplorateur(403, 'création de dossier', 'ce dossier est un dossier de réception masqué');
+        }
         $parentAbsolu = $racine . ($parent === '' ? '' : '/' . $parent);
         if (!is_dir($parentAbsolu)) {
             throw new ErreurExplorateur(404, 'création de dossier', 'dossier parent introuvable');
@@ -303,6 +306,9 @@ final class Dossiers
             $absolu = $racine . ($courant === '' ? '' : '/' . $courant);
             foreach (self::sousDossiers($absolu) as $nom) {
                 $chemin = $courant === '' ? $nom : $courant . '/' . $nom;
+                if (\Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->estMasque($chemin)) {
+                    continue;
+                }
                 if ($filtrer && !self::cheminLisible($chemin, $lisibles)) {
                     continue;
                 }

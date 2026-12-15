@@ -167,6 +167,9 @@ final class Sources
             'doublons' => $doublons,
             'ocr' => (bool) ($source['ocr'] ?? true),
             'separer' => (bool) ($source['separer'] ?? false),
+            // Dossier de réception : le copieur y dépose ses scans. Il est masqué dans la
+            // bibliothèque et alimente « À traiter » sans être déplacé ni supprimé.
+            'reception' => (bool) ($source['reception'] ?? false),
         ];
         if (array_key_exists('actif', $source)) {
             $propre['actif'] = (bool) $source['actif'];

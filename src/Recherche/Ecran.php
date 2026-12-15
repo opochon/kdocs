@@ -224,6 +224,13 @@ final class Ecran
                 $where .= ' AND ' . $predicat;
                 $params = $aclParams;
             }
+            $config = new \Ged\Config(dirname(__DIR__, 2));
+            [$reception, $receptionParams] = (new \Ged\DepotFileserver\DossiersReception($config))
+                ->clauseSqlChemin('t', 'chemin', 'types_recep_');
+            if ($reception !== null) {
+                $where .= ' AND ' . $reception;
+                $params = [...$params, ...$receptionParams];
+            }
             $requete = $this->pdo->prepare('SELECT DISTINCT t.type FROM recherche_textes t' . $jointure
                 . ' WHERE ' . $where . ' ORDER BY t.type');
             $requete->execute($params);

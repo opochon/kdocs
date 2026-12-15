@@ -69,6 +69,11 @@ final class Document
         }
 
         $chemin = (string) $doc['chemin'];
+        // Un dossier de réception est masqué partout dans la bibliothèque, y compris par son adresse
+        // directe : aucun identifiant ne doit l'ouvrir.
+        if ((new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($chemin)) {
+            return null;
+        }
         $absolu = $fonds->racine() . '/' . $chemin;
         // Objet MULTI-FICHIERS : le dossier EST le document ; tout ce qui lit un FICHIER (aperçu,
         // empreinte, taille, pages, PDF/A) vise sa PIÈCE PRINCIPALE. La liste des pièces vient du

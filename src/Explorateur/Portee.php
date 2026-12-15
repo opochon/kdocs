@@ -52,6 +52,14 @@ final class Portee
             $clauses[] = $visibilite;
             $params = [...$params, ...$nommes];
         }
+        if ($this->config !== null) {
+            [$reception, $receptionParams] = (new \Ged\DepotFileserver\DossiersReception($this->config))
+                ->clauseSql($alias, 'portee_recep_');
+            if ($reception !== null) {
+                $clauses[] = $reception;
+                $params = [...$params, ...$receptionParams];
+            }
+        }
 
         return [$clauses, $params];
     }

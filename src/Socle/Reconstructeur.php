@@ -23,12 +23,15 @@ final class Reconstructeur
     private readonly DepotFichiers $depot;
     private readonly ConnectionInterface $db;
     private readonly string $racine;
+    /** @var list<string> dossiers de réception : jamais parcourus par l'indexation */
+    private readonly array $reception;
 
     public function __construct(Config $config)
     {
         $this->depot = new DepotFichiers($config);
         $this->db = BaseYii::connexion($config);
         $this->racine = $this->depot->racine();
+        $this->reception = (new \Ged\DepotFileserver\DossiersReception($config))->chemins();
     }
 
     /** @return array{documents:int, corbeille:int, versions:int} */
@@ -160,6 +163,8 @@ final class Reconstructeur
      */
     private function lireFonds(string $racine): array
     {
-        return MultiFichiers::parcourir($racine);
+        $exclus = $racine === $this->racine ? $this->reception : [];
+
+        return MultiFichiers::parcourir($racine, $exclus);
     }
 }
