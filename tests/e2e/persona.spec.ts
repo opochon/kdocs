@@ -69,3 +69,15 @@ test('Personnes — inviter une personne propose le rôle le plus restreint, jam
   await page.getByTestId('inviter-une-personne').click({ timeout: 20_000 });
   await expect(page.getByTestId('compte-role')).toHaveValue('utilisateur');
 });
+
+test('Déposer — un fichier déjà dans la GED est signalé tout de suite, pas ajouté une seconde fois', async ({ page }) => {
+  await connecter(page);
+  await page.goto('/deposer');
+  await page.getByTestId('champ-photo').setInputFiles(`tests/corpus/apercu/documents/${prep.facture.relatif}`);
+  await page.getByRole('button', { name: 'Envoyer' }).click();
+  const doublon = page.getByTestId('depot-deja-connu');
+  await expect(doublon).toBeVisible();
+  await expect(doublon).toContainText('déjà dans la GED');
+  await expect(doublon).toContainText('l’original n’a pas été touché');
+  await expect(page.getByTestId('depot-retour')).toHaveCount(0);
+});

@@ -11,7 +11,17 @@
     <span class="kg-badge kg-badge--ok">reçu</span>
     <div>
       <strong>{{ recus }} fichier{{ recus > 1 ? 's' : '' }} reçu{{ recus > 1 ? 's' : '' }}, en cours de lecture.</strong>
-      <div class="kg-muted">La pièce apparaîtra dans « À traiter » après le passage de la tâche d’ingestion.</div>
+      <div class="kg-muted">{{ recus > 1 ? 'Les pièces apparaîtront' : 'La pièce apparaîtra' }} dans « À traiter » dans quelques minutes.</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if doublons %}
+  <div class="kg-card kg-card--pad kg-d-flex kg-gap-10px kg-items-center" role="status" data-testid="depot-deja-connu">
+    <span class="kg-badge kg-badge--info">déjà là</span>
+    <div>
+      <strong>{{ doublons|length > 1 ? 'Ces fichiers sont déjà dans la GED' : 'Ce fichier est déjà dans la GED' }} : {{ doublons|join(', ') }}.</strong>
+      <div class="kg-muted">Il n’a pas été ajouté une seconde fois ; l’original n’a pas été touché.</div>
     </div>
   </div>
   {% endif %}
@@ -32,7 +42,7 @@
         <button class="kg-btn" type="button" data-action="photo" data-cible="champ-photo" data-testid="action-photo">Prendre une photo</button>
         <button class="kg-btn" type="button" data-action="fichiers" data-cible="champ-photo" data-testid="action-fichiers">Choisir des fichiers</button>
       </span>
-      <span class="kg-muted">Plusieurs photos possibles ; chaque fichier rejoint la file d'ingestion.</span>
+      <span class="kg-muted">Plusieurs photos possibles ; chaque fichier est lu puis proposé dans « À traiter ».</span>
     </div>
     <ul class="kg-list-none kg-m-0 kg-p-0" data-testid="liste-fichiers" aria-live="polite"></ul>
     <div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap kg-border-t-1px-solid-var-kg-border kg-pt-10px">

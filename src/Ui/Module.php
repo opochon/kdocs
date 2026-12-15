@@ -314,6 +314,8 @@ final class Module
             return Page::repondre($rep, $req, $vue, 'Déposer', 'pages/deposer.twig', [
                 'csrf' => Ecrans::jetonCsrf($req),
                 'recus' => max(0, (int) ($parametres['recu'] ?? 0)),
+                'doublons' => array_slice(array_values(array_filter(array_map('strval', (array) ($parametres['doublon'] ?? [])),
+                    static fn (string $t): bool => $t !== '')), 0, 20),
                 'erreur' => isset($parametres['erreur']) ? (string) $parametres['erreur'] : '',
             ], 'deposer', 'ecran-deposer');
         });
@@ -449,13 +451,18 @@ final class Module
                 return $rep->withHeader('Location', '/deposer?erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
             }
 
-            $recus = count(array_filter($resultats, static fn (array $r): bool => $r['travail'] !== null));
+            $doublons = array_values(array_map(static fn (array $r): string => (string) $r['doublon'],
+                array_filter($resultats, static fn (array $r): bool => $r['travail'] !== null && $r['doublon'] !== null)));
+            $recus = count(array_filter($resultats, static fn (array $r): bool => $r['travail'] !== null && $r['doublon'] === null));
             $erreurs = array_values(array_filter(array_map(
                 static fn (array $r): string => $r['erreur'] ?? '',
                 $resultats,
             ), static fn (string $e): bool => $e !== ''));
 
             $cible = '/deposer?recu=' . $recus;
+            foreach ($doublons as $titre) {
+                $cible .= '&doublon[]=' . rawurlencode($titre);
+            }
             if ($erreurs !== []) {
                 $cible .= '&erreur=' . rawurlencode(implode(' ; ', $erreurs));
             }

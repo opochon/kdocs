@@ -66,7 +66,8 @@ final class Depot
      * Dépôt historique (écran « Déposer », photo du téléphone) : file d'ingestion seulement.
      *
      * @param list<UploadedFileInterface> $fichiers
-     * @return list<array{nom:string, travail:?int, erreur:?string}>
+     * @return list<array{nom:string, travail:?int, erreur:?string, doublon:?string}> `doublon` : titre de la pièce
+     *         déjà classée qui a le même contenu, ou null
      */
     public function recevoir(array $fichiers, string $auteur): array
     {
@@ -87,14 +88,37 @@ final class Depot
                     throw new \RuntimeException(sprintf('type refusé : « %s » (types acceptés : %s)', $nom,
                         implode(', ', SourceApi::EXTENSIONS)));
                 }
+                // Un fichier déjà dans la GED (même contenu) n'est jamais ajouté une seconde fois : la personne
+                // en est PRÉVENUE tout de suite, au lieu d'attendre une pièce qui n'arrivera pas.
+                $doublon = $this->pieceConnue($pdo, $fichier);
                 $reception = $source->recevoir($fichier, $nom, ['source' => 'interface', 'auteur' => $auteur], 'web');
-                $resultats[] = ['nom' => $nom, 'travail' => (int) $reception['travail'], 'erreur' => null];
+                $resultats[] = ['nom' => $nom, 'travail' => (int) $reception['travail'], 'erreur' => null, 'doublon' => $doublon];
             } catch (Throwable $e) {
-                $resultats[] = ['nom' => $nom, 'travail' => null, 'erreur' => $e->getMessage()];
+                $resultats[] = ['nom' => $nom, 'travail' => null, 'erreur' => $e->getMessage(), 'doublon' => null];
             }
         }
 
         return $resultats;
+    }
+
+    /** Titre de la pièce déjà dans la GED (hors corbeille) qui a exactement le contenu du fichier reçu, ou null. */
+    private function pieceConnue(PDO $pdo, UploadedFileInterface $fichier): ?string
+    {
+        $flux = $fichier->getStream();
+        $flux->rewind();
+        $contexte = hash_init('sha256');
+        while (!$flux->eof()) {
+            hash_update($contexte, $flux->read(1048576));
+        }
+        $flux->rewind();
+        $requete = $pdo->prepare('SELECT titre, nom FROM documents WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id LIMIT 1');
+        $requete->execute([hash_final($contexte)]);
+        $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($ligne)) {
+            return null;
+        }
+
+        return trim((string) ($ligne['titre'] ?? '')) !== '' ? (string) $ligne['titre'] : (string) $ligne['nom'];
     }
 
     /**
