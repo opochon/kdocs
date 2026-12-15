@@ -274,11 +274,27 @@ final class Arbre
         }
         $racine = $this->stockage();
         $mtime = @filemtime($racine);
+        // Le dossier fait foi : un dossier créé ou retiré directement sur le disque (sans passer
+        // par l'index, donc sans changer `maj_le`) doit invalider l'arbre en cache. La mtime du
+        // répertoire racine n'a qu'une précision de seconde ; la liste des dossiers de tête, elle,
+        // change immédiatement.
+        $dossiersTete = [];
+        $entrees = @scandir($racine);
+        if (is_array($entrees)) {
+            foreach ($entrees as $entree) {
+                if ($entree === '.' || $entree === '..' || str_starts_with($entree, '.') || !is_dir($racine . '/' . $entree)) {
+                    continue;
+                }
+                $dossiersTete[] = $entree;
+            }
+            sort($dossiersTete, SORT_STRING);
+        }
 
         // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides.
         return hash('sha256', 'arbre-v2|' . $racine . '|' . ($this->compte ?? 0) . '|'
             . ($this->administrateur ? '1' : '0') . '|' . $n . '|' . $m
-            . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch());
+            . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch()
+            . '|' . hash('sha256', implode("\0", $dossiersTete)));
     }
 
     /** Chemin normalisé du fonds : il sépare les caches de deux bibliothèques d'un même poste. */
