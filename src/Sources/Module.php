@@ -33,7 +33,9 @@ final class Module
             $etape = 'POST /application/sources';
             try {
                 $sources = new Sources($config);
-                $sources->migrer();
+                // Le schéma est posé par les outils CLI (migration M261215000200SourcesDossiers) ;
+                // une requête HTTP n'installe jamais de table, elle assure seulement la source par défaut.
+                $sources->assurerDefaut();
                 $id = isset($corps['id']) && is_numeric($corps['id']) && (int) $corps['id'] > 0
                     ? (int) $corps['id'] : null;
                 $enregistre = $sources->enregistrer($corps, $id);

@@ -44,20 +44,6 @@ final class Sources
         return $this->pdo;
     }
 
-    /**
-     * Migration idempotente du domaine : schéma + source « Documents » par défaut. Aucun chemin
-     * existant n'est modifié ; les documents déjà indexés prennent `source_id = 1`.
-     */
-    public function migrer(): void
-    {
-        $pdo = $this->pdo();
-        if ($pdo === null) {
-            return;
-        }
-        Schema::installer($pdo);
-        $this->assurerDefaut();
-    }
-
     /** Crée la source par défaut si elle manque (idempotent, ne remplace jamais une ligne existante). */
     public function assurerDefaut(): void
     {
@@ -275,6 +261,19 @@ final class Sources
         if ($source === null) {
             return false;
         }
+
+        return $this->autoriseSource($source, $compte, $administrateur);
+    }
+
+    /**
+     * Même décision que `autorise()` sur une source DÉJÀ lue : évite une requête `parId()` par source
+     * quand `accessibles()` filtre la liste entière.
+     *
+     * @param array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} $source
+     */
+    private function autoriseSource(array $source, ?int $compte, bool $administrateur): bool
+    {
         if ($administrateur) {
             return true;
         }
@@ -319,7 +318,7 @@ final class Sources
     {
         $sources = [];
         foreach ($this->tous() as $source) {
-            if ($administrateur || $this->autorise($source['id'], $compte, false)) {
+            if ($this->autoriseSource($source, $compte, $administrateur)) {
                 $sources[] = $source;
             }
         }

@@ -95,8 +95,8 @@ final class SourcesTest extends TestCase
 
         // Le domaine est déjà installé par SchemaSocle : rejouer la migration ne change rien.
         SchemaSources::installer($this->pdo);
-        (new Sources($this->config, $this->pdo))->migrer();
-        (new Sources($this->config, $this->pdo))->migrer();
+        SchemaSources::installer($this->pdo);
+        (new Sources($this->config, $this->pdo))->assurerDefaut();
 
         $sources = (new Sources($this->config, $this->pdo));
         $defaut = $sources->defaut();

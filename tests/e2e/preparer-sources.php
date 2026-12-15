@@ -22,6 +22,7 @@ use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\BaseYii;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Schema as SchemaSocle;
+use Ged\Sources\Schema as SchemaSources;
 use Ged\Sources\Sources;
 
 putenv('DB_NAME=gedv2_test');
@@ -43,7 +44,8 @@ try {
     SchemaRecherche::installer($pdo);
     SchemaSecurite::installer($pdo);
     RbacSchema::installer(BaseYii::connexion($config));
-    (new Sources($config, $pdo))->migrer();
+    SchemaSources::installer($pdo);
+    (new Sources($config, $pdo))->assurerDefaut();
 
     // Nettoie uniquement les traces des exécutions précédentes de CE parcours (base de test).
     $prefixeChemin = 'E2E_Sources/%';

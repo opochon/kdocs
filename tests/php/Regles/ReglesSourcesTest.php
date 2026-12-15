@@ -12,6 +12,7 @@ use Ged\Securite\RegistreSessions;
 use Ged\Securite\Schema;
 use Ged\Socle\BaseYii;
 use Ged\Socle\DepotFichiers;
+use Ged\Sources\Schema as SchemaSources;
 use Ged\Sources\Sources;
 use Ged\Tests\Socle\SupportCorpus;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +49,8 @@ final class ReglesSourcesTest extends TestCase
         putenv('SECURITE_DOSSIER=' . $this->racine);
         Schema::installer($this->pdo);
         RbacSchema::installer(BaseYii::connexion($this->config));
-        (new Sources($this->config, $this->pdo))->migrer();
+        SchemaSources::installer($this->pdo);
+        (new Sources($this->config, $this->pdo))->assurerDefaut();
 
         $this->prefixe = 'SourcesRC-' . bin2hex(random_bytes(5));
         $acl = new DroitsDossiers($this->pdo);
