@@ -145,8 +145,8 @@ podman run --rm --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}"
     -w /app "$IMAGE_PHP" php tools/installer.php "$BASE" \
     --admin="$ADMIN" --motdepasse="$MOTDEPASSE" > "$JOURNAL/installation.log" 2>&1 \
     || { cat "$JOURNAL/installation.log" >&2; echec "tools/installer.php a échoué"; }
-grep -q 'Installation de « '"$BASE"' » : 37 tables' "$JOURNAL/installation.log" \
-    || { cat "$JOURNAL/installation.log" >&2; echec "le bilan d'installation ne nomme pas les 37 tables"; }
+grep -q 'Installation de « '"$BASE"' » : 39 tables' "$JOURNAL/installation.log" \
+    || { cat "$JOURNAL/installation.log" >&2; echec "le bilan d'installation ne nomme pas les 39 tables"; }
 
 echo "== 4/6 connexion et dépôt par HTTP"
 podman run -d --name "$WEB" --security-opt label=disable --network "$RESEAU" "${VOLUMES[@]}" "${ENV[@]}" \
@@ -193,7 +193,7 @@ echo "== 5/6 contrôle en base"
 TABLES=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")
 COMPTES=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM $BASE.comptes")
 TRAVAUX=$(podman exec "$DB" mariadb -uroot -N -B -e "SELECT COUNT(*) FROM $BASE.ingestion_travaux")
-[ "$TABLES" = "37" ] || echec "37 tables attendues, $TABLES trouvées"
+[ "$TABLES" = "39" ] || echec "39 tables attendues, $TABLES trouvées"
 [ "$COMPTES" -ge 1 ] || echec "aucun compte admin après installation"
 [ "$TRAVAUX" -ge 1 ] || echec "aucun travail d'ingestion après le dépôt"
 

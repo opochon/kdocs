@@ -23,7 +23,8 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  * niveaux (`ingestion_ocr_amelioration`, `classement_expertise`, `classement_modele`), puis `ui_dispositions`
  * (lot v3-accueil : disposition des widgets par utilisateur) et `ingestion_imports` (lot v5-traiter-import :
  * bilan d'import persistant, `M261205000100IngestionImports`), enfin les six tables des sources distantes
- * (lot v5-sources-distantes : `M261205000100SourcesDistantes`).
+ * (lot v5-sources-distantes : `M261205000100SourcesDistantes`), puis les deux tables des recherches
+ * personnelles (`M261215000100RecherchesUtilisateur`).
  */
 #[Group('lent')]
 final class SchemaMigrationsTest extends TestCase
@@ -54,10 +55,10 @@ final class SchemaMigrationsTest extends TestCase
     {
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
-        self::assertSame(16, $compteurs['appliquees'], 'deux migrations rbac officielles + quatorze du dépôt (la quinzième est adoptée : sa colonne naît dans l\'état initial)');
-        // La quinzième (devise) est ADOPTÉE sur une base neuve : sa colonne naît dans l'état initial,
-        // son ALTER est donc déjà en vigueur. Sur une base existante, c'est elle qui l'ajoute.
-        self::assertSame(1, $compteurs['adoptees']);
+        self::assertSame(18, $compteurs['appliquees'], 'deux migrations rbac officielles + seize migrations du dépôt appliquées');
+        // Deux migrations (devise, comptes/annuaire) sont ADOPTÉES sur une base neuve : leurs
+        // colonnes naissent dans l'état initial, leurs ALTER sont donc déjà en vigueur.
+        self::assertSame(2, $compteurs['adoptees']);
 
         $this->verifierSchemaNeuf();
     }
@@ -90,15 +91,15 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(15, $compteurs['adoptees'], 'les quinze migrations du dépôt sont adoptées');
+        self::assertSame(18, $compteurs['adoptees'], 'les dix-huit migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
-        self::assertCount(37, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(39, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(17, $encore['deja']);
+        self::assertSame(20, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -114,11 +115,11 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(15, $classes);
+        self::assertCount(18, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 
-    /** Compare le schéma courant à la fixture prise avant la bascule, plus les tables ajoutées. */
+    /** Compare le schéma courant à la fixture prise avant la bascule, plus les tables et colonnes ajoutées. */
     private function verifierSchemaNeuf(): void
     {
         $obtenu = InstantaneSchema::lire($this->pdo, 'gedv2_test');
@@ -127,20 +128,59 @@ final class SchemaMigrationsTest extends TestCase
             dirname(__DIR__, 3) . '/tests/oracles/migrations/schema-initial-2026-12-03.json'
         ), true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu),
-            ['securite_totp', 'ingestion_ocr_amelioration', 'classement_expertise', 'classement_modele',
-                'sources_cache', 'sources_distantes', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
-                'ui_dispositions', 'ingestion_imports'])),
-            'les 25 tables de l’ancien schéma sont là, au même nombre');
-        foreach ($fixture as $table => $attendu) {
-            self::assertSame($attendu, $obtenu[$table], "schéma identique pour la table $table");
-        }
-        self::assertSame([
-            'classement_expertise', 'classement_modele', 'ingestion_imports', 'ingestion_ocr_amelioration', 'securite_totp',
+        $tablesAjoutees = [
+            'classement_expertise', 'classement_modele', 'ingestion_imports', 'ingestion_ocr_amelioration',
+            'recherches_enregistrees', 'recherches_recentes', 'securite_totp',
             'sources_cache', 'sources_distantes', 'sources_elements', 'sources_journal', 'sources_taches', 'sources_textes',
             'ui_dispositions',
-        ], array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
-            'tables ajoutées : TOTP, les trois files du moteur à niveaux, le bilan d’import, les six tables de sources distantes, puis ui_dispositions');
+        ];
+        self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu), $tablesAjoutees)),
+            'les 25 tables de l’ancien schéma sont là, au même nombre');
+        self::assertSame($tablesAjoutees, array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
+            'tables ajoutées : TOTP, les trois files du moteur à niveaux, le bilan d’import, les six tables de sources distantes, les deux recherches personnelles, puis ui_dispositions');
+
+        // Colonnes ajoutées aux tables historiques par les migrations postérieures à la fixture :
+        // définitions ET positions exactes, pour ne rien laisser passer.
+        $ajouts = [
+            'comptes' => [
+                'source' => ['nom' => 'source', 'type' => 'varchar(16)', 'nul' => 'NO', 'defaut' => "'local'", 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => 'local | annuaire'],
+                'annuaire_dn' => ['nom' => 'annuaire_dn', 'type' => 'varchar(512)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => ''],
+            ],
+            'documents' => [
+                'chemin_corbeille' => ['nom' => 'chemin_corbeille', 'type' => 'varchar(1024)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => ''],
+                'hors_corbeille' => ['nom' => 'hors_corbeille', 'type' => 'tinyint(4)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => 'VIRTUAL GENERATED', 'jeu' => null, 'collation' => null, 'commentaire' => ''],
+            ],
+            'securite_groupes_comptes' => [
+                'source' => ['nom' => 'source', 'type' => 'varchar(16)', 'nul' => 'NO', 'defaut' => "'local'", 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => 'local | annuaire'],
+                'actif' => ['nom' => 'actif', 'type' => 'tinyint(1)', 'nul' => 'NO', 'defaut' => '1', 'extra' => '', 'jeu' => null, 'collation' => null, 'commentaire' => 'révocation par marqueur, zéro suppression'],
+            ],
+        ];
+        $comparables = $obtenu;
+        foreach ($ajouts as $table => $colonnes) {
+            $nomsFixture = array_column($fixture[$table]['colonnes'], 'nom');
+            $attendus = match ($table) {
+                'comptes' => ['id', 'identifiant', 'empreinte', 'role', 'source', 'annuaire_dn', 'actif', 'cree_le'],
+                'securite_groupes_comptes' => ['groupe_id', 'compte_id', 'source', 'actif', 'cree_le'],
+                'documents' => [...$nomsFixture, 'chemin_corbeille', 'hors_corbeille'],
+            };
+            self::assertSame($attendus, array_column($obtenu[$table]['colonnes'], 'nom'), "ordre exact des colonnes de $table");
+            foreach ($colonnes as $nom => $definition) {
+                $trouve = array_values(array_filter($obtenu[$table]['colonnes'],
+                    static fn (array $c): bool => $c['nom'] === $nom));
+                self::assertSame([$definition], $trouve, "définition exacte de $table.$nom");
+            }
+            $comparables[$table]['colonnes'] = array_values(array_filter($obtenu[$table]['colonnes'],
+                static fn (array $c): bool => !array_key_exists($c['nom'], $colonnes)));
+        }
+        self::assertSame([
+            ['unique' => true, 'seq' => 1, 'colonne' => 'chemin_relatif', 'prefixe' => 700, 'type' => 'BTREE'],
+            ['unique' => true, 'seq' => 2, 'colonne' => 'hors_corbeille', 'prefixe' => null, 'type' => 'BTREE'],
+        ], $obtenu['documents']['index']['uq_chemin'], 'uq_chemin inclut hors_corbeille');
+        $comparables['documents']['index']['uq_chemin'] = $fixture['documents']['index']['uq_chemin'];
+
+        foreach ($fixture as $table => $attendu) {
+            self::assertSame($attendu, $comparables[$table], "schéma identique pour la table $table");
+        }
         self::assertSame(
             [['compte_id', 'int(10) unsigned'], ['secret', 'varchar(64)'], ['codes_secours', 'text'],
                 ['actif', 'tinyint(1)'], ['cree_le', 'datetime'], ['active_le', 'datetime']],

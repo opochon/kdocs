@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * Le schéma est en `utf8mb4_unicode_ci` (bases créées par `BaseYii::assurerBase` et migrations).
  * MariaDB 10.11 donne `utf8mb4_general_ci` à une session ouverte avec le seul `charset=utf8mb4`.
  * La requête récursive de yiisoft/rbac compare alors une chaîne liée (COERCIBLE, general_ci) à une
- * colonne unicode_ci : « Illegal mix of collations » et l'installation s'arrête après 37 tables.
+ * colonne unicode_ci : « Illegal mix of collations » et l'installation s'arrête après 39 tables.
  *
  * Ce test échoue si la session reprend la collation par défaut du serveur au lieu de celle du schéma.
  */

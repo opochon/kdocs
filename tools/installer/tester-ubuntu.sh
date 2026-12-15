@@ -130,7 +130,7 @@ printf '%s' "$redirection" | grep -Eq '^30[128] https://'"${DOMAINE//./\\.}"'/' 
     || echec_test "redirection http → https incorrecte ($redirection)"
 
 tables=$(valeur_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")
-[ "$tables" = "37" ] || echec_test "37 tables attendues, $tables trouvées"
+[ "$tables" = "39" ] || echec_test "39 tables attendues, $tables trouvées"
 admins=$(valeur_sql "SELECT COUNT(*) FROM $BASE.comptes WHERE identifiant='$ADMIN' AND role='admin'")
 [ "$admins" = "1" ] || echec_test "compte administrateur initial absent (trouvé : $admins)"
 corbeille=$(valeur_sql "SELECT COUNT(*) FROM $BASE.documents WHERE supprime_le IS NOT NULL")
@@ -168,7 +168,7 @@ cron_www_2=$(exec_c runuser -u www-data -- crontab -l 2>/dev/null || true)
 lignes_cron_2=$(printf '%s\n' "$cron_www_2" | grep -c 'K-GED\|GEDv2 veille' || true)
 [ "$lignes_cron_1" = "$lignes_cron_2" ] \
     || echec_test "lignes cron dupliquées après seconde exécution ($lignes_cron_1 → $lignes_cron_2)"
-[ "$(valeur_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")" = "37" ] \
+[ "$(valeur_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")" = "39" ] \
     || echec_test "le nombre de tables a changé après idempotence"
 [ "$(valeur_sql "SELECT COUNT(*) FROM $BASE.comptes WHERE identifiant='$ADMIN' AND role='admin'")" = "1" ] \
     || echec_test "le compte administrateur a été dupliqué ou perdu"
@@ -237,7 +237,7 @@ exec_c test ! -e /etc/php/8.4/fpm/pool.d/kged.conf || echec_test "le pool PHP-FP
     || echec_test "la table documents a été modifiée par la désinstallation"
 [ "$(valeur_sql "SELECT COUNT(*) FROM $BASE.comptes")" = "$comptes_avant" ] \
     || echec_test "la table comptes a été modifiée par la désinstallation"
-[ "$(valeur_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")" = "37" ] \
+[ "$(valeur_sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE'")" = "39" ] \
     || echec_test "la base a été modifiée par la désinstallation"
 cron_apres=$(exec_c runuser -u www-data -- crontab -l 2>/dev/null || true)
 if printf '%s\n' "$cron_apres" | grep -q 'K-GED\|GEDv2 veille'; then

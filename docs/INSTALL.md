@@ -344,12 +344,12 @@ tools/installation-vierge.sh
 
 Le script démarre MariaDB 10.11 et PHP 8.4 dans des conteneurs podman neufs (aucun volume, aucune base
 réutilisée), construit une fois une image PHP 8.4 avec `pdo_mysql` si elle manque, puis rejoue :
-installation complète (`tools/installer.php`, 37 tables, compte admin, droits RBAC), connexion HTTP
+installation complète (`tools/installer.php`, 39 tables, compte admin, droits RBAC), connexion HTTP
 réelle (cookie de session et jeton CSRF), dépôt d'une pièce (`POST /deposer`) et vérification en base.
 Sortie attendue :
 
 ```
-INSTALLATION VIERGE : OK — PHP 8.4, MariaDB 10.11, 37 tables, 1 compte, 1 travail, connexion et dépôt réels.
+INSTALLATION VIERGE : OK — PHP 8.4, MariaDB 10.11, 39 tables, 1 compte, 1 travail, connexion et dépôt réels.
 ```
 
 Prérequis du poste qui lance le contrôle : `podman` et `curl`. Tout écart sort en code 1 avec un

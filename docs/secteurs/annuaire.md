@@ -29,4 +29,4 @@ annuaire : les droits sont entièrement gérés par la GED et le serveur de fich
 4. Un dossier illisible par le compte du service est affiché « Accès réservé », ne s'ouvre pas, et ne
    fait jamais échouer une indexation (`Ged\Socle\AccesFichiers`).
 5. Les colonnes d'origine/révocation viennent de la migration `M261213000100AnnuaireAd` ; aucune table
-   nouvelle, donc une installation sans AD garde 37 tables.
+   nouvelle, donc une installation sans AD garde 39 tables.
