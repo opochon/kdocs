@@ -131,7 +131,7 @@ final class Module
             return '/recherche';
         }
         $chemin = '/recherche';
-        $query = isset($parties['query']) && is_string($parties['query']) ? $parties['query'] : '';
+        $query = (string) ($parties['query'] ?? '');
 
         return $chemin . ($query === '' ? '' : '?' . $query);
     }

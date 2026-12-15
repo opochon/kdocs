@@ -827,6 +827,11 @@ final class DroitsRoutes
             && preg_match('#^/sources-distantes/[0-9]+/(synchroniser|tranche|rapatrier|envoyer|deconnecter)$#', $chemin, $trouve) === 1) {
             return self::PERMISSIONS['POST /sources-distantes/{id:[0-9]+}/' . $trouve[1]] ?? null;
         }
+        // Lot DC-recherche : retrait d'une recherche enregistrée (identifiant concret dans le chemin).
+        if (strtoupper($methode) === 'POST'
+            && preg_match('#^/recherche/enregistrees/[0-9]+/archiver$#', $chemin) === 1) {
+            return self::PERMISSIONS['POST /recherche/enregistrees/{id:[0-9]+}/archiver'];
+        }
 
         return null;
     }

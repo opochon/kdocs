@@ -33,7 +33,7 @@
 {% for nom, valeur in _meta.filtres|default({}) %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
 <input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
 <label>Nom de la recherche<input name="nom" maxlength="150" autocomplete="off" placeholder="Ex. Factures 2026" data-testid="nom-recherche-enregistree"></label>
-<button type="submit" class="k-btn" data-testid="enregistrer-recherche-courante">Enregistrer la recherche</button>
+<button type="submit" class="k-btn" data-action="enregistrer-recherche-personnelle" data-testid="enregistrer-recherche-courante">Enregistrer la recherche</button>
 </form>
 {% if _meta.enregistrees|default([]) is empty %}
 <p class="kg-recherche-enregistrees-vide" data-testid="recherches-enregistrees-vide">Aucune recherche enregistrée.</p>
@@ -44,7 +44,7 @@
 <form method="post" action="/recherche/enregistrees/{{ enregistree.id }}/archiver">
 <input type="hidden" name="csrf" value="{{ _meta.csrf|default('') }}">
 <input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
-<button type="submit" class="k-btn" data-testid="recherche-enregistree-retirer-{{ enregistree.id }}" title="Retirer de la liste (la recherche est archivée, jamais effacée)" aria-label="Retirer {{ enregistree.nom }} de la liste">Retirer</button>
+<button type="submit" class="k-btn" data-action="retirer-recherche-enregistree" data-testid="recherche-enregistree-retirer-{{ enregistree.id }}" title="Retirer de la liste (la recherche est archivée, jamais effacée)" aria-label="Retirer {{ enregistree.nom }} de la liste">Retirer</button>
 </form>
 </div>
 {% endfor %}
@@ -82,13 +82,13 @@
 <a href="/documents/{{ rid }}" target="_blank" rel="noopener" data-testid="resultat-{{ rid }}-nouvel-onglet">Ouvrir dans un nouvel onglet</a>
 <a href="{{ _meta.dossiers_url[rid]|default('/documents') }}" data-testid="resultat-{{ rid }}-dossier">Afficher dans le dossier</a>
 <a href="/documents/{{ rid }}/fichier" download data-testid="resultat-{{ rid }}-telecharger">Télécharger</a>
-<button type="button" data-copier-lien="/documents/{{ rid }}" data-testid="resultat-{{ rid }}-copier-lien">Copier le lien</button>
+<button type="button" data-action="copier-lien" data-copier-lien="/documents/{{ rid }}" data-testid="resultat-{{ rid }}-copier-lien">Copier le lien</button>
 <form method="post" action="/recherche/enregistrer">
 <input type="hidden" name="csrf" value="{{ _meta.csrf|default('') }}">
 <input type="hidden" name="q" value="{{ _meta.q|default('') }}">
 {% for nom, valeur in _meta.filtres|default({}) %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
 <input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
-<button type="submit" data-testid="resultat-{{ rid }}-enregistrer-recherche">Enregistrer cette recherche</button>
+<button type="submit" data-action="enregistrer-recherche-personnelle" data-testid="resultat-{{ rid }}-enregistrer-recherche">Enregistrer cette recherche</button>
 </form>
 <a href="/documents/{{ rid }}#partages" data-testid="resultat-{{ rid }}-partager">Partager</a>
 <a href="/documents/{{ rid }}?onglet=Versions" data-testid="resultat-{{ rid }}-historique">Historique des versions</a>

@@ -242,14 +242,15 @@ final class FournisseurRecherche implements Fournisseur
                 'terme' => $cible,
                 'apres' => $apres,
                 'coul' => self::COULEURS[$index % count(self::COULEURS)],
-                'style' => 'kg-d-flex kg-gap-14px kg-items-flex-start kg-p-14px-20px kg-border-b-1px-solid-var-kg-surface-4'
-                    . ($index === 0 ? ' kg-bg-var-kg-accent-soft' : ''),
+                // La surbrillance appartient à la SEULE ligne sélectionnée (aria-selected dans le
+                // gabarit, déplacé par le script) : aucune classe d'état figée sur la première ligne.
+                'style' => 'kg-d-flex kg-gap-14px kg-items-flex-start kg-p-14px-20px kg-border-b-1px-solid-var-kg-surface-4',
             ];
         }
 
         $this->chargerRecherches(
             $utilisateur,
-            !$semblableDemande && $this->erreur === null && trim($this->q) !== '',
+            !$semblableDemande && trim($this->q) !== '',
         );
 
         return ['res' => $res, '_meta' => $this->meta()];

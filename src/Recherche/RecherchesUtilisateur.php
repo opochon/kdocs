@@ -198,7 +198,11 @@ final class RecherchesUtilisateur
         return $mise->rowCount() > 0;
     }
 
-    /** URL paramétrée de /recherche rejouant exactement la requête et ses filtres. */
+    /**
+     * URL paramétrée de /recherche rejouant exactement la requête et ses filtres.
+     *
+     * @param array<string, mixed> $filtres
+     */
     public static function url(string $q, array $filtres = []): string
     {
         $parametres = [];
