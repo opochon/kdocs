@@ -128,84 +128,8 @@
     }
   });
 
-  // ---------------------------------------------------------------- menu contextuel GED
-  // Un clic droit sur un dossier ou un document ouvre le menu de la GED, jamais celui du
-  // navigateur. Les entrées visent les routes réelles ; aucune action n'est un bouton mort.
-  let menuContexte = null;
-  const fermerMenuContexte = () => {
-    if (menuContexte) menuContexte.remove();
-    menuContexte = null;
-  };
-  const ouvrirMenuContexte = (evenement, entrees) => {
-    evenement.preventDefault();
-    fermerMenuContexte();
-    const boite = document.createElement('div');
-    boite.dataset.testid = 'menu-contextuel';
-    boite.setAttribute('role', 'menu');
-    boite.style.cssText = 'position:fixed;z-index:80;min-width:210px;background:#fff;'
-      + 'border:1px solid #d1d1d1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);'
-      + 'padding:4px;font-size:13px';
-    for (const entree of entrees) {
-      const item = document.createElement(entree.href ? 'a' : 'button');
-      item.setAttribute('role', 'menuitem');
-      item.dataset.testid = entree.testid;
-      item.textContent = entree.libelle;
-      item.style.cssText = 'display:block;width:100%;text-align:left;padding:7px 10px;'
-        + 'border:0;background:transparent;color:#242424;text-decoration:none;cursor:pointer';
-      item.addEventListener('mouseenter', () => { item.style.background = '#f3f2f1'; });
-      item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
-      if (entree.href) item.href = entree.href;
-      if (typeof entree.action === 'function') {
-        item.addEventListener('click', () => { fermerMenuContexte(); entree.action(); });
-      }
-      boite.appendChild(item);
-    }
-    document.body.appendChild(boite);
-    const largeur = boite.offsetWidth;
-    const hauteur = boite.offsetHeight;
-    boite.style.left = Math.max(8, Math.min(evenement.clientX, window.innerWidth - largeur - 8)) + 'px';
-    boite.style.top = Math.max(8, Math.min(evenement.clientY, window.innerHeight - hauteur - 8)) + 'px';
-    menuContexte = boite;
-  };
-  document.addEventListener('click', (evenement) => {
-    if (menuContexte && !menuContexte.contains(evenement.target)) fermerMenuContexte();
-  });
-  document.addEventListener('keydown', (evenement) => {
-    if (evenement.key === 'Escape') fermerMenuContexte();
-  });
-  document.addEventListener('contextmenu', (evenement) => {
-    const dossierEl = evenement.target.closest('[data-ligne-arbre]');
-    const ligne = evenement.target.closest('[data-ged-id]');
-    if (dossierEl && dossierEl.hasAttribute('data-verrouille')) return;
-    if (dossierEl) {
-      const chemin = dossierEl.getAttribute('data-chemin') || '';
-      ouvrirMenuContexte(evenement, [
-        { libelle: 'Nouveau sous-dossier', testid: 'menu-contextuel-nouveau-dossier',
-          action: () => ouvrirDialogueDossier(chemin) },
-        { libelle: 'Ouvrir le dossier', testid: 'menu-contextuel-ouvrir-dossier',
-          href: '/documents?dossier=' + encodeURIComponent(chemin) },
-        { libelle: 'Renommer le dossier', testid: 'menu-contextuel-renommer-dossier',
-          href: '/explorateur?dossier=' + encodeURIComponent(chemin) },
-        { libelle: 'Droits du dossier', testid: 'menu-contextuel-droits',
-          href: '/explorateur?dossier=' + encodeURIComponent(chemin) + '&droits=1' },
-      ]);
-      return;
-    }
-    if (ligne) {
-      const id = idDe(ligne);
-      if (id < 1) return;
-      ouvrirMenuContexte(evenement, [
-        { libelle: 'Ouvrir', testid: 'menu-contextuel-ouvrir', href: '/documents/' + id },
-        { libelle: 'Renommer', testid: 'menu-contextuel-renommer', href: '/documents/' + id },
-        { libelle: 'Déplacer', testid: 'menu-contextuel-deplacer', href: '/documents/' + id },
-        { libelle: 'Nouvelle version', testid: 'menu-contextuel-version', href: '/documents/' + id },
-        { libelle: 'Télécharger', testid: 'menu-contextuel-telecharger', href: '/documents/' + id + '/fichier' },
-        { libelle: 'Copier le lien', testid: 'menu-contextuel-copier',
-          action: () => { navigator.clipboard?.writeText(location.origin + '/documents/' + id).catch(() => {}); } },
-        { libelle: 'Mettre à la corbeille', testid: 'menu-contextuel-corbeille', href: '/documents/' + id },
-      ]);
-    }
-  });
+  // Le menu contextuel unique vit dans `menu-contextuel.js` (cadre commun) : ce script d'écran
+  // n'en porte plus de copie.
 
   // ---------------------------------------------------------------- fil d'Ariane / titre
   const principal = racine.querySelector('main');
@@ -2140,15 +2064,16 @@
     const menu = document.createElement('div');
     menu.setAttribute('data-testid', 'documents-nouveau-menu');
     menu.style.cssText = 'position:fixed;left:24px;top:120px;background:#fff;border:1px solid #e0e0e0;border-radius:4px;padding:6px 0;z-index:40;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.12)';
-    menu.innerHTML = '<a href="#" data-testid="documents-nouveau-dossier" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Dossier</a>'
-      + '<a href="#" data-testid="documents-nouveau-fichiers" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Charger des fichiers</a>';
+    menu.innerHTML = '<a href="#" data-testid="documents-nouveau-dossier" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Nouveau dossier</a>'
+      + '<a href="#" data-testid="documents-nouveau-fichiers" style="display:block;padding:6px 14px;text-decoration:none;color:#242424">Importer des fichiers</a>';
     document.body.appendChild(menu);
     menu.querySelector('[data-testid="documents-nouveau-fichiers"]').addEventListener('click', (evenement) => {
       evenement.preventDefault();
       window.location.assign('/deposer');
     });
-    // « Dossier » : un vrai dialogue (nom → POST /explorateur/dossier), puis rechargement. Le dossier
-    // créé par l'écran est INDEXÉ : il apparaît dans l'arbre ET comme ligne de la liste.
+    // « Nouveau dossier » : un vrai dialogue (nom → POST /explorateur/dossier) dans le dossier courant,
+    // puis rechargement. Le dossier créé par l'écran est INDEXÉ : il apparaît dans l'arbre ET comme
+    // ligne de la liste.
     menu.querySelector('[data-testid="documents-nouveau-dossier"]').addEventListener('click', (evenement) => {
       evenement.preventDefault();
       ouvrirDialogueDossier();
