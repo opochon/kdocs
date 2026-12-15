@@ -82,4 +82,16 @@ final class ActiviteQuiATFaitQuoiTest extends TestCase
             self::assertDoesNotMatchRegularExpression('~^document:\d+$~', $objet, 'aucun numéro interne nu à l’écran');
         }
     }
+
+    public function testLActiviteDeLAccueilEcritLesGestesEnMotsEtNommeLaPiece(): void
+    {
+        $widgets = new \Ged\Ui\Widgets(new Config($this->racine), null, 'alice@exemple.test', null, true);
+        $contenu = $widgets->contenu('tableau-de-bord', 'activite');
+        $lignes = array_map(static fn (array $e): string => $e['action'] . ' · ' . $e['objet'], $contenu['entrees']);
+
+        self::assertContains('Dépôt du document · Facture 12', $lignes);
+        self::assertContains('Classement du document · Document n° 9001', $lignes);
+        self::assertSame([], array_filter($lignes, static fn (string $l): bool => str_contains($l, '_') || str_contains($l, 'document:')),
+            'ni clé brute ni numéro interne nu');
+    }
 }

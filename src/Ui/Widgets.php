@@ -420,10 +420,22 @@ final class Widgets
             if ($document > 0) {
                 $documents[count($entrees)] = $document;
             }
+            // Mots d'une personne : « Dépôt du document · Facture 12 », jamais « depot_document · document:143 ».
+            $nom = '';
+            if ($document > 0) {
+                $nom = trim((string) ($contexte['titre'] ?? ''));
+                foreach (['nouveau_chemin', 'chemin'] as $cle) {
+                    if ($nom === '' && is_string($contexte[$cle] ?? null) && $contexte[$cle] !== '') {
+                        $nom = (string) pathinfo($contexte[$cle], PATHINFO_FILENAME);
+                    }
+                }
+                $nom = $nom !== '' ? $nom : 'Document n° ' . $document;
+            }
+            $action = (string) ($entree['action'] ?? '');
             $entrees[] = [
-                'action' => str_replace('_', ' ', (string) ($entree['action'] ?? 'activité')),
+                'action' => $action === '' ? 'Activité' : \Ged\Ui\Libelles::pour($action),
                 'quand' => $this->dateLisible((string) ($entree['horodatage'] ?? '')),
-                'objet' => $objet,
+                'objet' => $nom !== '' ? $nom : $objet,
             ];
         }
 
