@@ -277,12 +277,12 @@ final class ContextuelTest extends TestCase
     /** Compte réel dont le groupe ne porte QUE la lecture sur la racine du test. */
     private function compteLectureSeule(): int
     {
-        $identifiant = 'explorateur-' . $this->prefixe() . '-lecture@exemple.test';
+        $identifiant = 'explorateur-' . $this->sel . '-lecture@exemple.test';
         $this->pdo()->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
             ->execute([$identifiant, password_hash('secret-lecture', PASSWORD_DEFAULT), 'utilisateur']);
         $compte = (int) $this->pdo()->lastInsertId();
         $droits = new DroitsDossiers($this->pdo());
-        $groupe = $droits->creerGroupe('explorateur-lecture-' . $this->prefixe(), 'utilisateur');
+        $groupe = $droits->creerGroupe('explorateur-' . $this->sel . '-lecture', 'utilisateur');
         $droits->ajouterCompteAuGroupe($compte, $groupe);
         $racineId = $droits->dossierPourChemin($this->prefixe());
         self::assertNotNull($racineId, 'le dossier racine du test doit être rattaché');

@@ -682,6 +682,7 @@
 
   function fermerMenu(restaurerFocus) {
     if (!menuOuvert) return;
+    ouvertureClavierAt = 0;
     const aRestaurer = declencheurMenu || dernierDeclencheur;
     menuOuvert.remove();
     menuOuvert = null;
@@ -856,7 +857,12 @@
     const cible = resoudreCible(evenement.target);
     if (!cible) return;
     evenement.preventDefault();
-    if (Date.now() - ouvertureClavierAt < 400) return;
+    // Maj+F10 peut émettre un contextmenu synthétique juste après le keydown : on ne l'utilise
+    // qu'une fois, et un clic droit réel ultérieur n'est jamais avalé.
+    if (ouvertureClavierAt > 0 && Date.now() - ouvertureClavierAt < 400) {
+      ouvertureClavierAt = 0;
+      return;
+    }
     ouvrirMenuContextuel(cible, {
       x: evenement.clientX, y: evenement.clientY, declencheur: cible.sourceEl,
     });
