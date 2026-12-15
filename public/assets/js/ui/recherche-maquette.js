@@ -26,6 +26,9 @@
 
   const meta = lireJson('[data-maquette-recherche]', 'data-maquette-recherche');
   const url = () => new URL(location.href);
+  // Sur téléphone (ou petit écran), il n'y a pas de double-clic : le titre reste le geste
+  // d'ouverture de la fiche. Sur ordinateur, le clic simple sélectionne et ne navigue jamais.
+  const estTactile = () => window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
 
   // ---- Menu d'actions commun -------------------------------------------------
   let menuOuvert = null;
@@ -44,7 +47,10 @@
     }
   });
   document.addEventListener('keydown', (evenement) => {
-    if (evenement.key === 'Escape') fermerMenu();
+    if (evenement.key === 'Escape') {
+      fermerMenu();
+      document.querySelectorAll('details.k-menu[open]').forEach((detailMenu) => { detailMenu.open = false; });
+    }
   });
 
   const positionner = (boite, bouton) => {
@@ -176,6 +182,7 @@
 
   // ---- Lignes de résultat ----------------------------------------------------
   const lignes = [];
+  let apercuCourantId = null;
   // Barre de commandes de la sélection : elle n'apparaît qu'après le clic sur une ligne.
   let barreSelection = null;
   const selectionnerResultat = (id, titre) => {
@@ -203,69 +210,166 @@
     ouvrir.textContent = 'Ouvrir';
     barreSelection.querySelector('.selection-actions').appendChild(ouvrir);
   };
-  for (const ancre of document.querySelectorAll('a[href^="/documents/"]')) {
+  const selectionner = (id, titre) => {
+    if (!id) return;
+    for (const resultat of lignes) {
+      resultat.ligne.setAttribute('aria-selected', resultat.id === id ? 'true' : 'false');
+    }
+    const choisi = lignes.find((resultat) => resultat.id === id);
+    if (choisi && apercuCourantId !== id) afficherApercu(choisi);
+    selectionnerResultat(id, titre);
+  };
+  for (const ligne of document.querySelectorAll('.kg-resultat')) {
+    const ancre = ligne.querySelector('a[href^="/documents/"]');
+    if (!ancre) continue;
     const titre = (ancre.textContent || '').trim();
     const trouve = (ancre.getAttribute('href') || '').match(/^\/documents\/(\d+)$/);
-    const id = trouve ? Number(trouve[1]) : liens[titre];
-    if (id === undefined) continue;
-    ancre.setAttribute('href', `/documents/${id}`);
-    const ligne = ancre.closest('.kg-resultat');
-    if (!ligne) continue;
-    ligne.dataset.testid = `resultat-${id}`;
+    const idTestid = Number((ligne.dataset.testid || '').replace(/^resultat-/, ''));
+    const id = trouve ? Number(trouve[1]) : (Number.isFinite(idTestid) && idTestid > 0 ? idTestid : liens[titre]);
+    if (id === undefined || !Number.isFinite(Number(id)) || Number(id) <= 0) continue;
+    const identifiant = Number(id);
+    ancre.setAttribute('href', `/documents/${identifiant}`);
+    ligne.dataset.testid = `resultat-${identifiant}`;
+    ligne.setAttribute('role', 'option');
+    ligne.setAttribute('tabindex', '0');
+    if (!ligne.hasAttribute('aria-selected')) ligne.setAttribute('aria-selected', 'false');
     // Lot v5-chirurgie-1 : remplace le rectangle de papier vide par la miniature réelle
     // (`/documents/{id}/miniature`) ou, à défaut, l'icône du type de fichier.
-    remplacerMedia(ligne, id,
-      String(meta.extensions?.[String(id)] || ''),
-      meta.miniatures?.[String(id)] === true,
+    remplacerMedia(ligne, identifiant,
+      String(meta.extensions?.[String(identifiant)] || ''),
+      meta.miniatures?.[String(identifiant)] === true,
       titre);
     // Extrait RÉEL (pas le repli sur le titre) : le parcours mobile le nomme et le mesure.
     const extrait = ligne.querySelector('[data-extrait]');
     if (extrait) {
       extrait.classList.add('resultat-extrait');
-      if (!(extrait.textContent || '').includes(titre)) extrait.dataset.testid = `extraits-${id}`;
+      if (!(extrait.textContent || '').includes(titre)) extrait.dataset.testid = `extraits-${identifiant}`;
     }
     const metaLigne = ligne.querySelector('.resultat-meta');
-    const chemin = metaLigne.querySelector('[data-chemin-resultat]').textContent.trim();
-    lignes.push({ id, ligne, titre, chemin });
-    metaLigne.dataset.testid = `recherche-chemin-${id}`;
-    metaLigne.dataset.colonne = 'type';
-    metaLigne.title = chemin;
-    metaLigne.addEventListener('click', (evenement) => {
-      evenement.stopPropagation();
-      selectionnerResultat(id, titre);
-    });
+    const chemin = metaLigne ? metaLigne.querySelector('[data-chemin-resultat]')?.textContent.trim() || '' : '';
+    if (metaLigne) {
+      metaLigne.dataset.testid = `recherche-chemin-${identifiant}`;
+      metaLigne.dataset.colonne = 'type';
+      metaLigne.title = chemin;
+    }
+    lignes.push({ id: identifiant, ligne, titre, chemin });
     // Case de sélection conservée mais masquée (c'est la ligne qui sélectionne).
-    if (!ligne.querySelector(`[data-testid="coche-resultat-${id}"]`)) {
+    if (!ligne.querySelector(`[data-testid="coche-resultat-${identifiant}"]`)) {
       const coche = document.createElement('input');
       coche.type = 'checkbox';
       coche.hidden = true;
-      coche.dataset.testid = `coche-resultat-${id}`;
+      coche.dataset.testid = `coche-resultat-${identifiant}`;
       coche.dataset.colonne = 'selection';
       ligne.appendChild(coche);
     }
+    // Clic simple : sélectionne la ligne et met à jour l'aperçu de CETTE ligne. Le lien du titre
+    // ne capte plus le clic simple sur ordinateur (double-clic ou Entrée ouvre la fiche) ; sur
+    // téléphone, où le double-clic n'existe pas, le titre reste le geste d'ouverture.
+    ligne.addEventListener('click', (evenement) => {
+      if (evenement.target.closest('details.k-menu, button, form')) return;
+      const lien = evenement.target.closest('a');
+      if (lien) {
+        if (evenement.detail === 0) return; // activation clavier : le lien navigue
+        if (estTactile()) return;
+        evenement.preventDefault();
+      }
+      selectionner(identifiant, titre);
+      if (!estTactile()) {
+        try { ligne.focus({ preventScroll: true }); } catch { /* focus refusé : la sélection reste posée */ }
+      }
+    });
+    ligne.addEventListener('dblclick', (evenement) => {
+      if (evenement.target.closest('details.k-menu, button, form')) return;
+      evenement.preventDefault();
+      window.location.assign(`/documents/${identifiant}`);
+    });
+    ligne.addEventListener('keydown', (evenement) => {
+      if (evenement.target !== ligne) return;
+      if (evenement.key === 'Enter') {
+        evenement.preventDefault();
+        window.location.assign(`/documents/${identifiant}`);
+      } else if (evenement.key === ' ') {
+        evenement.preventDefault();
+        selectionner(identifiant, titre);
+      }
+    });
+  }
+  // Menus « … » natifs (<details class="k-menu">) : un seul ouvert à la fois, refermé au clic
+  // extérieur ou sur Échap. Les entrées réelles (liens, formulaires, copie de lien) sont dans
+  // le gabarit, dans la feuille de style unique kg.css.
+  for (const detailMenu of document.querySelectorAll('details.k-menu')) {
+    detailMenu.addEventListener('toggle', () => {
+      if (!detailMenu.open) return;
+      document.querySelectorAll('details.k-menu[open]').forEach((autre) => {
+        if (autre !== detailMenu) autre.open = false;
+      });
+      const listeMenu = detailMenu.querySelector('.k-menu-liste');
+      if (listeMenu) listeMenu.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  document.addEventListener('click', (evenement) => {
+    for (const detailMenu of document.querySelectorAll('details.k-menu[open]')) {
+      if (!detailMenu.contains(evenement.target)) detailMenu.open = false;
+    }
+  });
 
-    const bouton = ligne.querySelector('button[aria-label]');
-    if (!bouton) continue;
-    bouton.dataset.testid = `menu-resultat-${id}`;
-    bouton.dataset.action = 'menu-resultat';
-    bouton.addEventListener('click', (evenement) => {
+  // ---- Copier le lien d'un résultat ------------------------------------------
+  const annonce = document.querySelector('[data-testid="recherche-annonce"]');
+  const annoncer = (texte) => {
+    if (annonce) annonce.textContent = texte;
+  };
+  const copierTexte = async (texte) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(texte);
+        return true;
+      }
+    } catch {
+      // Permission refusée : repli par sélection d'un champ temporaire.
+    }
+    const champCopie = document.createElement('textarea');
+    champCopie.value = texte;
+    champCopie.setAttribute('readonly', '');
+    champCopie.style.position = 'fixed';
+    champCopie.style.opacity = '0';
+    document.body.appendChild(champCopie);
+    champCopie.select();
+    let copie = false;
+    try { copie = document.execCommand('copy'); } catch { copie = false; }
+    champCopie.remove();
+    return copie;
+  };
+  for (const bouton of document.querySelectorAll('[data-copier-lien]')) {
+    bouton.addEventListener('click', async (evenement) => {
       evenement.preventDefault();
       evenement.stopPropagation();
-      menu(bouton, (boite) => {
-        boite.append(lienMenu(`/documents/${id}`, 'Ouvrir', `resultat-${id}-ouvrir`));
-        boite.append(lienMenu(`/documents/${id}/fichier`, 'Télécharger', `resultat-${id}-telecharger`));
-        boite.append(lienMenu(`/documents/${id}#partages`, 'Partager', `resultat-${id}-partager`));
-        boite.append(lienMenu(`/documents/${id}?onglet=Versions`, 'Historique des versions', `resultat-${id}-historique`));
-        boite.append(lienMenu(`/documents/${id}?vue=classique`, 'Déplacer / partager…', `resultat-${id}-deplacer`));
-        // Le parcours lit l'action de ligne dans un sous-menu déroulant (composition SharePoint).
-        const sousMenu = document.createElement('div');
-        // Classe conservée comme repère du sous-menu (parcours mobile) ; le style est porté par le menu natif.
-        sousMenu.className = 'dropdown-menu';
-        sousMenu.style.cssText = 'display:block;position:static;min-width:0;padding:0;margin:0;border:0;background:transparent';
-        sousMenu.append(lienMenu(`/recherche?semblable=${id}`, 'Documents semblables', `semblables-${id}`));
-        boite.append(sousMenu);
-      });
+      const chemin = bouton.getAttribute('data-copier-lien') || '';
+      const lien = new URL(chemin, location.origin).toString();
+      const copie = await copierTexte(lien);
+      annoncer(copie ? `Lien copié : ${lien}` : `Copie automatique impossible : ${lien}`);
+      const detailMenu = bouton.closest('details.k-menu');
+      if (detailMenu) detailMenu.open = false;
     });
+  }
+
+  // ---- Recherches récentes : sous le champ quand il est vide ou focalisé ------
+  const champRecherche = document.querySelector('[data-testid="recherche-globale-champ"]');
+  const recentes = document.querySelector('[data-testid="recherches-recentes"]');
+  if (champRecherche && recentes) {
+    const majRecentes = () => {
+      recentes.hidden = champRecherche.value.trim() !== '';
+    };
+    champRecherche.addEventListener('focus', () => { recentes.hidden = false; });
+    champRecherche.addEventListener('input', majRecentes);
+    champRecherche.addEventListener('keydown', (evenement) => {
+      if (evenement.key === 'Escape') recentes.hidden = true;
+    });
+    document.addEventListener('click', (evenement) => {
+      if (!recentes.hidden && !recentes.contains(evenement.target) && evenement.target !== champRecherche) {
+        recentes.hidden = true;
+      }
+    });
+    majRecentes();
   }
 
   // ---- État vide / aide : dans la zone des résultats, jamais au-dessus du cadre ----
@@ -324,110 +428,118 @@
     placerEtat(document.querySelector('[data-testid="recherche-aide"]'));
   }
 
-  // ---- Volet d'aperçu : la miniature du premier résultat --------------------
+  // ---- Volet d'aperçu : le document de la ligne SÉLECTIONNÉE -----------------
   // Le gabarit porte l'exemple figé de la maquette ; le volet montre désormais le
-  // document réellement trouvé, ou dit qu'il n'y a rien à prévisualiser.
+  // document réellement sélectionné, ou dit qu'il n'y a rien à prévisualiser.
   const voletApercu = document.querySelector('main aside');
   const premierResultat = lignes.length > 0 ? lignes[0] : null;
-  if (voletApercu) {
+  function afficherApercu(resultat) {
+    if (!voletApercu || !resultat) return;
     voletApercu.dataset.testid = 'recherche-apercu';
-    const entete = premierResultat && voletApercu.firstElementChild;
+    const entete = voletApercu.firstElementChild;
     if (entete) {
-      const titre = entete.querySelector('span');
-      if (titre) {
-        titre.textContent = premierResultat.titre;
-        titre.dataset.testid = 'details-recherche-titre';
-      }
+      const titre = document.createElement('span');
+      titre.className = 'kg-fw-600 kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis';
+      titre.textContent = resultat.titre;
+      titre.dataset.testid = 'details-recherche-titre';
       const chemin = document.createElement('span');
       chemin.dataset.testid = 'details-recherche-chemin';
       // Le chemin du dossier est relu en séparateurs `/` (le libellé de liste porte des chevrons).
-      chemin.title = premierResultat.chemin.replace(/ › /g, '/').replace(/^Documents\//, '');
+      chemin.title = resultat.chemin.replace(/ › /g, '/').replace(/^Documents\//, '');
       chemin.textContent = chemin.title.replaceAll('_', ' ');
-      entete.appendChild(chemin);
-      // Gestes réels du volet : ouvrir la fiche du premier résultat et télécharger son fichier.
+      // Gestes réels du volet : ouvrir la fiche du résultat sélectionné et télécharger son fichier.
       const actions = document.createElement('span');
       actions.className = 'kg-d-flex kg-gap-6px kg-ml-auto';
       const ouvrir = document.createElement('a');
       ouvrir.className = 'k-btn kg-h-26px kg-deco-none';
-      ouvrir.href = `/documents/${premierResultat.id}`;
+      ouvrir.href = `/documents/${resultat.id}`;
       ouvrir.textContent = 'Ouvrir';
       ouvrir.dataset.testid = 'details-recherche-ouvrir';
       const telecharger = document.createElement('a');
       telecharger.className = 'k-btn kg-h-26px kg-deco-none';
-      telecharger.href = `/documents/${premierResultat.id}/fichier`;
+      telecharger.href = `/documents/${resultat.id}/fichier`;
       telecharger.dataset.icone = 'telecharger';
       telecharger.textContent = 'Télécharger';
       telecharger.dataset.testid = 'details-recherche-telecharger';
       actions.append(ouvrir, telecharger);
-      entete.appendChild(actions);
+      entete.replaceChildren(titre, chemin, actions);
     }
-    const zone = premierResultat && voletApercu.lastElementChild;
-    if (zone) {
-      const extension = String(meta.extensions?.[String(premierResultat?.id)] || '').toLowerCase();
-      const categorie = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff'].includes(extension)
-        ? 'image'
-        : (extension === 'pdf'
-          ? 'pdf' : 'inconnu');
-      const message = (texte, testid) => {
-        const bloc = document.createElement('p');
-        bloc.textContent = texte;
-        bloc.dataset.testid = testid;
-        zone.replaceChildren(bloc);
-      };
-      // Le volet est une SURFACE DE VISIONNEUSE : la page entière est ajustée à sa largeur
-      // (visionneuse.js), le défilement vertical vit dans `.visionneuse-pages`. L'ancienne
-      // miniature agrandie restait floue et coupée.
-      zone.style.padding = '0';
-      zone.style.overflow = 'hidden';
-      zone.style.display = 'flex';
-      zone.style.flexDirection = 'column';
-      zone.style.justifyContent = 'stretch';
-      // Aperçu monté seulement si le SERVEUR dit la pièce servable (meta.apercus) : un fichier
-      // présent mais non résoluble reste un résultat cliquable, sans visionneuse en 404.
-      const apercuServable = meta.apercus?.[String(premierResultat.id)] !== false;
-      if (categorie !== 'inconnu' && apercuServable) {
-        const racine = document.createElement('div');
-        racine.className = 'visionneuse doc recherche-apercu-visionneuse';
-        racine.dataset.testid = 'recherche-apercu-visionneuse';
-        racine.setAttribute('data-visionneuse', '');
-        racine.setAttribute('data-src', `/documents/${premierResultat.id}/apercu/fichier`);
-        racine.setAttribute('data-categorie', categorie);
-        racine.setAttribute('data-pages', '1');
-        racine.setAttribute('data-titre', premierResultat.titre || '');
-        racine.style.cssText = 'flex:1;min-height:0;width:100%';
-        const pages = document.createElement('div');
-        pages.className = 'visionneuse-pages';
-        pages.dataset.testid = 'visionneuse-pages';
-        pages.tabIndex = 0;
-        pages.setAttribute('aria-label', 'Aperçu du document — flèches ou Page suivante pour changer de page');
-        const chargement = document.createElement('p');
-        chargement.className = 'visionneuse-chargement';
-        chargement.dataset.testid = 'visionneuse-chargement';
-        chargement.textContent = 'Chargement de l’aperçu…';
-        pages.appendChild(chargement);
-        racine.append(document.getElementById('outils-apercu').content.cloneNode(true), pages);
-        zone.replaceChildren(racine);
-        // Repères historiques (même miniature réelle, non affichée deux fois).
-        if (meta.miniatures && meta.miniatures[String(premierResultat.id)] === true) {
-          const apercu = document.createElement('img');
-          apercu.src = `/documents/${premierResultat.id}/miniature`;
-          apercu.alt = `Aperçu de ${premierResultat.titre}`;
-          apercu.dataset.testid = 'recherche-apercu-reel';
-          apercu.hidden = true;
-          zone.appendChild(apercu);
-          const repere = document.createElement('img');
-          repere.src = apercu.src;
-          repere.alt = '';
-          repere.hidden = true;
-          repere.dataset.testid = 'details-recherche-miniature';
-          zone.appendChild(repere);
-        }
-      } else {
-        message(categorie === 'inconnu' && extension
-          ? 'Aperçu indisponible pour ce fichier ' + extension.toUpperCase() + '. Téléchargez-le pour le consulter.'
-          : 'Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
+    const zone = voletApercu.lastElementChild;
+    if (!zone) return;
+    const extension = String(meta.extensions?.[String(resultat.id)] || '').toLowerCase();
+    const categorie = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'tif', 'tiff'].includes(extension)
+      ? 'image'
+      : (extension === 'pdf'
+        ? 'pdf' : 'inconnu');
+    const message = (texte, testid) => {
+      const bloc = document.createElement('p');
+      bloc.textContent = texte;
+      bloc.dataset.testid = testid;
+      zone.replaceChildren(bloc);
+    };
+    // Le volet est une SURFACE DE VISIONNEUSE : la page entière est ajustée à sa largeur
+    // (visionneuse.js), le défilement vertical vit dans `.visionneuse-pages`. L'ancienne
+    // miniature agrandie restait floue et coupée.
+    zone.style.padding = '0';
+    zone.style.overflow = 'hidden';
+    zone.style.display = 'flex';
+    zone.style.flexDirection = 'column';
+    zone.style.justifyContent = 'stretch';
+    // Aperçu monté seulement si le SERVEUR dit la pièce servable (meta.apercus) : un fichier
+    // présent mais non résoluble reste un résultat cliquable, sans visionneuse en 404.
+    const apercuServable = meta.apercus?.[String(resultat.id)] !== false;
+    if (categorie !== 'inconnu' && apercuServable) {
+      const racine = document.createElement('div');
+      racine.className = 'visionneuse doc recherche-apercu-visionneuse';
+      racine.dataset.testid = 'recherche-apercu-visionneuse';
+      racine.setAttribute('data-visionneuse', '');
+      racine.setAttribute('data-src', `/documents/${resultat.id}/apercu/fichier`);
+      racine.setAttribute('data-categorie', categorie);
+      racine.setAttribute('data-pages', '1');
+      racine.setAttribute('data-titre', resultat.titre || '');
+      racine.style.cssText = 'flex:1;min-height:0;width:100%';
+      const pages = document.createElement('div');
+      pages.className = 'visionneuse-pages';
+      pages.dataset.testid = 'visionneuse-pages';
+      pages.tabIndex = 0;
+      pages.setAttribute('aria-label', 'Aperçu du document — flèches ou Page suivante pour changer de page');
+      const chargement = document.createElement('p');
+      chargement.className = 'visionneuse-chargement';
+      chargement.dataset.testid = 'visionneuse-chargement';
+      chargement.textContent = 'Chargement de l’aperçu…';
+      pages.appendChild(chargement);
+      racine.append(document.getElementById('outils-apercu').content.cloneNode(true), pages);
+      zone.replaceChildren(racine);
+      // Repères historiques (même miniature réelle, non affichée deux fois).
+      if (meta.miniatures && meta.miniatures[String(resultat.id)] === true) {
+        const apercu = document.createElement('img');
+        apercu.src = `/documents/${resultat.id}/miniature`;
+        apercu.alt = `Aperçu de ${resultat.titre}`;
+        apercu.dataset.testid = 'recherche-apercu-reel';
+        apercu.hidden = true;
+        zone.appendChild(apercu);
+        const repere = document.createElement('img');
+        repere.src = apercu.src;
+        repere.alt = '';
+        repere.hidden = true;
+        repere.dataset.testid = 'details-recherche-miniature';
+        zone.appendChild(repere);
       }
+      // Après le premier rendu (visionneuse.js initialise les éléments présents au chargement),
+      // la sélection d'une autre ligne monte une nouvelle visionneuse par l'API exposée.
+      if (typeof window.GedVisionneuse?.initialiser === 'function') {
+        window.GedVisionneuse.initialiser(racine);
+      }
+    } else {
+      message(categorie === 'inconnu' && extension
+        ? 'Aperçu indisponible pour ce fichier ' + extension.toUpperCase() + '. Téléchargez-le pour le consulter.'
+        : 'Aperçu indisponible pour ce document.', 'recherche-apercu-indisponible');
     }
+    apercuCourantId = resultat.id;
+  }
+  if (voletApercu) {
+    voletApercu.dataset.testid = 'recherche-apercu';
+    if (premierResultat) afficherApercu(premierResultat);
   }
 
   // ---- Bannière « Documents semblables » -------------------------------------

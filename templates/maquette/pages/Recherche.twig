@@ -1,7 +1,7 @@
 {# Gabarit de l'écran Recherche : source de l'interface, à modifier directement (aucun générateur). #}
 
 <div data-testid="ecran-recherche" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
-{% include 'composants/Entete.twig' with _inc[0]|merge({requete: _meta.q|default('')}) only %}
+{% include 'composants/Entete.twig' with _inc[0]|merge({requete: _meta.q|default(''), recentes: _meta.recentes|default([])}) only %}
 <div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
@@ -24,18 +24,48 @@
 <button class="k-chip recherche-puce" data-testid="{{ gestes['recherche.statut'].testid|default('statut') }}">Statut ▾</button>
 {% include 'partiels/ouvrir-par-defaut.twig' with {'libelle': 'Ouvrir Recherche à la connexion', 'page': 'recherche', 'retour': '/recherche', 'csrf': csrf} only %}
 </div>
-<button class="k-btn recherche-enregistrer" aria-label="Enregistrer la recherche" data-testid="{{ gestes['recherche.enregistrer-la-recherche'].testid|default('enregistrer-la-recherche') }}">Enregistrer<span> la recherche</span></button>
+<details class="k-menu kg-recherche-enregistrees" data-testid="recherches-enregistrees">
+<summary class="k-btn" data-testid="recherches-enregistrees-bouton">Recherches enregistrées</summary>
+<div class="k-menu-liste">
+<form method="post" action="/recherche/enregistrer" class="kg-recherche-enregistrer-form">
+<input type="hidden" name="csrf" value="{{ _meta.csrf|default('') }}">
+<input type="hidden" name="q" value="{{ _meta.q|default('') }}">
+{% for nom, valeur in _meta.filtres|default({}) %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+<input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
+<label>Nom de la recherche<input name="nom" maxlength="150" autocomplete="off" placeholder="Ex. Factures 2026" data-testid="nom-recherche-enregistree"></label>
+<button type="submit" class="k-btn" data-testid="enregistrer-recherche-courante">Enregistrer la recherche</button>
+</form>
+{% if _meta.enregistrees|default([]) is empty %}
+<p class="kg-recherche-enregistrees-vide" data-testid="recherches-enregistrees-vide">Aucune recherche enregistrée.</p>
+{% else %}
+{% for enregistree in _meta.enregistrees|default([]) %}
+<div class="kg-recherche-enregistree" data-testid="recherche-enregistree-{{ enregistree.id }}">
+<a href="{{ enregistree.url }}" data-testid="recherche-enregistree-lien-{{ enregistree.id }}" title="{{ enregistree.q }}">{{ enregistree.nom }}</a>
+<form method="post" action="/recherche/enregistrees/{{ enregistree.id }}/archiver">
+<input type="hidden" name="csrf" value="{{ _meta.csrf|default('') }}">
+<input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
+<button type="submit" class="k-btn" data-testid="recherche-enregistree-retirer-{{ enregistree.id }}" title="Retirer de la liste (la recherche est archivée, jamais effacée)" aria-label="Retirer {{ enregistree.nom }} de la liste">Retirer</button>
+</form>
 </div>
+{% endfor %}
+{% endif %}
+</div>
+</details>
+<button class="k-btn recherche-enregistrer" aria-label="Enregistrer la recherche" data-testid="{{ gestes['recherche.enregistrer-la-recherche'].testid|default('enregistrer-la-recherche') }}">Enregistrer<span> la recherche</span></button>
+<span class="kg-recherche-annonce" data-testid="recherche-annonce" role="status" aria-live="polite"></span>
+</div>
+<p class="kg-recherche-message" data-testid="recherche-message" role="status">{{ _meta.message|default('') }}</p>
 <div data-zone-resultats class="kg-flex-1 kg-d-flex kg-minh-0">
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto">
+<div class="kg-flex-1 kg-minw-0 kg-overflow-auto" data-testid="recherche-resultats"{% if res is not empty %} role="listbox" aria-label="Résultats de recherche"{% endif %}>
 {% for r in res %}
-<div class="kg-resultat {{ r.style|classes }}" data-testid="resultat-{{ _meta.liens[r.titre]|default(0) }}">
+{% set rid = _meta.liens[r.titre]|default(0) %}
+<div class="kg-resultat {{ r.style|classes }}" data-testid="resultat-{{ rid }}" role="option" aria-selected="{{ loop.first ? 'true' : 'false' }}" tabindex="0">
 <span class="kg-w-56px kg-h-76px kg-flex-none kg-bg-var-kg-surface-3 kg-border-1px-solid-var-kg-border kg-r-3px kg-d-flex kg-dir-column kg-gap-5px kg-p-8px kg-box-border-box"><span class="kg-h-5px kg-w-60p {{ r.coul|fond }}"></span><span class="kg-h-3px kg-bg-var-kg-border"></span><span class="kg-h-3px kg-w-70p kg-bg-var-kg-border"></span></span>
 <span class="kg-minw-0 kg-flex-1 kg-d-flex kg-dir-column kg-gap-3px">
 {# Le terme cherché est surligné LÀ OÙ IL A ÉTÉ TROUVÉ : dans le titre quand c'est lui qui
    correspond (le texte de l'extrait, lui, reste soumis au seul contenu réel du document). #}
 {% set titreSegments = r.titre_segments|default([{'t': r.titre, 'hit': false}]) %}
-<a href="/documents/{{ _meta.liens[r.titre]|default(0) }}" class="kg-fs-15px kg-fw-600 kg-deco-none">{% for seg in titreSegments %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}</a>
+<a href="/documents/{{ rid }}" class="kg-fs-15px kg-fw-600 kg-deco-none">{% for seg in titreSegments %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}</a>
 {% set emetteur = r.emetteur == '—' ? '' : r.emetteur %}
 <span class="resultat-meta kg-c-var-kg-text-2">
 {% if r.type|default('') != '' %}{{ r.type }} · {% endif %}{% if emetteur %}{{ emetteur }} · {% endif %}<span class="recherche-date">{{ r.date }}</span>
@@ -45,7 +75,29 @@
    `<mark></mark>` faisait croire au script qu'un extrait existait (défaut du 09.12 sur une pièce bruitée). #}
 {% if r.avant != '' or r.terme != '' or r.apres != '' %}<span data-extrait class="kg-fs-13px kg-c-var-kg-text-2 kg-lh-19px">… {{r.avant}} {% if r.terme|trim != "" %}<mark>{{r.terme}}</mark> {% endif %}{{r.apres}} …</span>{% endif %}
 </span>
-<button class="k-btn kg-w-32px kg-p-0 kg-justify-center kg-border-c-transparent" aria-label="Plus d'actions"  data-testid="{{ gestes['recherche.plus-d-actions'].testid|default('plus-d-actions') }}">⋯</button>
+<details class="k-menu">
+<summary class="k-btn kg-w-32px kg-p-0 kg-justify-center" aria-label="Plus d'actions" title="Actions" data-testid="menu-resultat-{{ rid }}">⋯</summary>
+<div class="k-menu-liste">
+<a href="/documents/{{ rid }}" data-testid="resultat-{{ rid }}-ouvrir">Ouvrir</a>
+<a href="/documents/{{ rid }}" target="_blank" rel="noopener" data-testid="resultat-{{ rid }}-nouvel-onglet">Ouvrir dans un nouvel onglet</a>
+<a href="{{ _meta.dossiers_url[rid]|default('/documents') }}" data-testid="resultat-{{ rid }}-dossier">Afficher dans le dossier</a>
+<a href="/documents/{{ rid }}/fichier" download data-testid="resultat-{{ rid }}-telecharger">Télécharger</a>
+<button type="button" data-copier-lien="/documents/{{ rid }}" data-testid="resultat-{{ rid }}-copier-lien">Copier le lien</button>
+<form method="post" action="/recherche/enregistrer">
+<input type="hidden" name="csrf" value="{{ _meta.csrf|default('') }}">
+<input type="hidden" name="q" value="{{ _meta.q|default('') }}">
+{% for nom, valeur in _meta.filtres|default({}) %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+<input type="hidden" name="retour" value="{{ _meta.retour|default('/recherche') }}">
+<button type="submit" data-testid="resultat-{{ rid }}-enregistrer-recherche">Enregistrer cette recherche</button>
+</form>
+<a href="/documents/{{ rid }}#partages" data-testid="resultat-{{ rid }}-partager">Partager</a>
+<a href="/documents/{{ rid }}?onglet=Versions" data-testid="resultat-{{ rid }}-historique">Historique des versions</a>
+<a href="/documents/{{ rid }}?vue=classique" data-testid="resultat-{{ rid }}-deplacer">Déplacer / partager…</a>
+<div class="dropdown-menu">
+<a href="/recherche?semblable={{ rid }}" data-testid="semblables-{{ rid }}">Documents semblables</a>
+</div>
+</div>
+</details>
 </div>
 {% endfor %}
 </div>

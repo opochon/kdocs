@@ -461,4 +461,12 @@ class Visionneuse {
   }
 }
 
-document.querySelectorAll('[data-visionneuse]').forEach((racine) => new Visionneuse(racine).demarrer());
+const initialiserVisionneuse = (racine) => {
+  const visionneuse = new Visionneuse(racine);
+  visionneuse.demarrer();
+  return visionneuse;
+};
+document.querySelectorAll('[data-visionneuse]').forEach(initialiserVisionneuse);
+// Les écrans qui remplacent leur aperçu sans recharger la page (Recherche : sélection d'une autre
+// ligne) montent une nouvelle visionneuse par cette API, sans dupliquer le moteur de rendu.
+window.GedVisionneuse = { initialiser: initialiserVisionneuse };

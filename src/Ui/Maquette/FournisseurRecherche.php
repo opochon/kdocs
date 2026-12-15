@@ -7,6 +7,7 @@ namespace Ged\Ui\Maquette;
 use Ged\Base;
 use Ged\Config;
 use Ged\Recherche\Extraits;
+use Ged\Recherche\RecherchesUtilisateur;
 use Ged\Recherche\Termes;
 use Ged\Recherche\Ecran as EcranRecherche;
 use Ged\Ui\Ecrans;
@@ -63,6 +64,24 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<int, bool> Identifiant de résultat → aperçu RÉELLEMENT servable (pièce résoluble). */
     public array $apercus = [];
 
+    /** @var array<int, string> Identifiant de résultat → dossier réel relatif (affichage dans le dossier). */
+    public array $dossiers = [];
+
+    /** @var array<int, string> Identifiant de résultat → URL réelle de l'explorateur sur ce dossier. */
+    public array $dossiersUrl = [];
+
+    /** @var list<array{id:int, q:string, filtres:array<string, string>, url:string}> */
+    public array $recentes = [];
+
+    /** @var list<array{id:int, nom:string, q:string, filtres:array<string, string>, url:string}> */
+    public array $enregistrees = [];
+
+    /** URL locale de retour sur l'écran Recherche, conservée par les formulaires de recherche. */
+    public string $retour = '/recherche';
+
+    /** Message de confirmation d'un geste personnel (enregistrement, retrait), vide sinon. */
+    public string $message = '';
+
     /**
      * Panne du moteur, NOMMÉE (`etape`, `cause`, `reference`) : une panne n'est pas une absence.
      * L'écran la dit et ne montre AUCUN résultat ; il ne retombe jamais sur les données de la
@@ -91,6 +110,7 @@ final class FournisseurRecherche implements Fournisseur
         $session = $requete->getAttribute('ged.session');
         $compte = is_array($session) && is_int($session['compte'] ?? null) ? (int) $session['compte'] : null;
         $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+        $utilisateur = is_array($session) ? trim((string) ($session['utilisateur'] ?? '')) : '';
         $parametres = $requete->getQueryParams();
         $this->liens = [];
         $this->semblable = null;
@@ -103,6 +123,18 @@ final class FournisseurRecherche implements Fournisseur
         $this->miniatures = [];
         $this->extensions = [];
         $this->apercus = [];
+        $this->dossiers = [];
+        $this->dossiersUrl = [];
+        $this->recentes = [];
+        $this->enregistrees = [];
+        $this->message = (int) ($parametres['recherche_enregistree'] ?? 0) > 0
+            ? 'Recherche enregistrée.'
+            : ((string) ($parametres['recherche_archivee'] ?? '') === '1'
+                ? 'Recherche retirée de la liste (archivée).'
+                : '');
+        $paramsRetour = $parametres;
+        unset($paramsRetour['semblable'], $paramsRetour['recherche_enregistree'], $paramsRetour['recherche_archivee']);
+        $this->retour = '/recherche' . ($paramsRetour === [] ? '' : '?' . http_build_query($paramsRetour));
         $this->erreur = null;
         $this->semblableIntrouvable = false;
         $this->suggestion = null;
@@ -117,6 +149,7 @@ final class FournisseurRecherche implements Fournisseur
             // Une panne se NOMME (référence traçable) et ne rend aucun résultat : l'ancien repli
             // affichait les documents figés de la maquette, donc un fonds inventé.
             $this->erreur = self::erreurNommee('recherche plein texte', $e);
+            $this->chargerRecherches($utilisateur, false);
 
             return ['res' => [], '_meta' => $this->meta()];
         }
@@ -129,6 +162,8 @@ final class FournisseurRecherche implements Fournisseur
         ];
         if ($this->erreur !== null) {
             // Une erreur n'est jamais une absence : pas de liste, pas de repli.
+            $this->chargerRecherches($utilisateur, false);
+
             return ['res' => [], '_meta' => $this->meta()];
         }
 
@@ -175,12 +210,17 @@ final class FournisseurRecherche implements Fournisseur
             }
             if ($id > 0) {
                 $this->liens[(string) ($resultat['titre'] ?? '')] = $id;
-                // L'aper�u n'est mont� par le script que si la pi�ce se r�sout comme la route la r�sout :
-                // un fichier pr�sent mais un index/m�ta en cours reste CLIQUABLE, sans 404 de visionneuse.
+                // L'aperçu n'est monté par le script que si la pièce se résout comme la route la résout :
+                // un fichier présent mais un index/méta en cours reste CLIQUABLE, sans 404 de visionneuse.
                 $this->apercus[$id] = $this->pieceResoluble($id);
                 // La miniature n'est proposée que si le FICHIER est là : une ligne d'index orpheline
                 // (fichier supprimé hors GED) provoquait un 404 en console sur `/recherche`.
                 $this->miniatures[$id] = $this->miniatureDisponible($id, $chemin);
+                // Dossier réel du document : le menu « Afficher dans le dossier » ouvre l'explorateur
+                // sur ce dossier, jamais sur une racine inventée.
+                $dossier = self::dossierBrut($chemin);
+                $this->dossiers[$id] = $dossier;
+                $this->dossiersUrl[$id] = '/documents?dossier=' . rawurlencode($dossier);
             }
             if ($id > 0) {
                 // Lot v5-chirurgie-1 : le type de fichier accompagne la miniature réelle dans le
@@ -207,7 +247,38 @@ final class FournisseurRecherche implements Fournisseur
             ];
         }
 
+        $this->chargerRecherches(
+            $utilisateur,
+            !$semblableDemande && $this->erreur === null && trim($this->q) !== '',
+        );
+
         return ['res' => $res, '_meta' => $this->meta()];
+    }
+
+    /**
+     * Charge les recherches personnelles du compte (récentes et enregistrées) depuis la base. Une
+     * panne de ces tables ne casse jamais l'écran de recherche : les listes restent vides et la
+     * cause est tracée.
+     */
+    private function chargerRecherches(string $utilisateur, bool $enregistrerRecente): void
+    {
+        $this->recentes = [];
+        $this->enregistrees = [];
+        if ($utilisateur === '') {
+            return;
+        }
+        try {
+            $service = new RecherchesUtilisateur(
+                Base::pdo(new Config($this->racine ?? dirname(__DIR__, 3))),
+            );
+            if ($enregistrerRecente) {
+                $service->enregistrerRecente($utilisateur, $this->q, $this->filtres);
+            }
+            $this->recentes = $service->recentes($utilisateur);
+            $this->enregistrees = $service->enregistrees($utilisateur);
+        } catch (Throwable $e) {
+            error_log('[GEDv2 recherche maquette] recherches utilisateur indisponibles : ' . $e->getMessage());
+        }
     }
 
     /**
@@ -256,6 +327,14 @@ final class FournisseurRecherche implements Fournisseur
             // demande jamais une image qui rendrait un 404.
             'apercus' => $this->apercus,
             'miniatures' => $this->miniatures,
+            // Dossier réel et URL d'explorateur de chaque résultat (menu « Afficher dans le dossier »).
+            'dossiers' => $this->dossiers,
+            'dossiers_url' => $this->dossiersUrl,
+            // Recherches personnelles du compte, déjà bornées à son propriétaire par le service.
+            'recentes' => $this->recentes,
+            'enregistrees' => $this->enregistrees,
+            'retour' => $this->retour,
+            'message' => $this->message,
         ];
     }
 
@@ -598,6 +677,21 @@ final class FournisseurRecherche implements Fournisseur
         }
 
         return rtrim(mb_substr($texte, 0, $maximum)) . ' …';
+    }
+
+    /** Dossier réel du fichier, relatif au fonds (« 2026/Contrat »), sans le nom du fichier. */
+    private static function dossierBrut(string $chemin): string
+    {
+        $chemin = trim(str_replace('\\', '/', $chemin), '/');
+        if ($chemin === '') {
+            return '';
+        }
+        $position = strrpos($chemin, '/');
+        if ($position === false) {
+            return '';
+        }
+
+        return substr($chemin, 0, $position);
     }
 
     /** Chemin de dossier lisible : « 2026/Contrat/x.pdf » → « Documents › 2026 › Contrat ». */

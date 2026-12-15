@@ -20,6 +20,15 @@
              aria-keyshortcuts="Control+k Meta+k">
       <span class="kg-header__kbd" aria-hidden="true">Ctrl K</span>
     </label>
+    {% if recentes is defined and recentes is not empty %}
+    <div class="kg-header__recentes" id="recherches-recentes" data-testid="recherches-recentes"
+         role="region" aria-label="Recherches récentes"{% if requete is not defined or requete|trim != '' %} hidden{% endif %}>
+      <span class="kg-header__recentes-titre">Recherches récentes</span>
+      {% for recente in recentes %}
+      <a href="{{ recente.url }}" data-testid="recherche-recente-{{ loop.index }}">{{ recente.q }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
   </form>
 
   <div class="kg-header__actions">
