@@ -748,20 +748,20 @@ final class DepotFichiers implements Depot
         }
         @unlink($sauvegarde);
         fclose($verrou);
-        $this->demanderApercu($idDocument);
+        $this->demanderApercu($idDocument, $this->racineDeLigne($ligne));
 
         return $numero;
     }
 
     /** Inscrit une conversion d'aperçu dans la file, sans jamais faire échouer le remplacement de contenu. */
-    private function demanderApercu(int $idDocument): void
+    private function demanderApercu(int $idDocument, ?string $racine = null): void
     {
         if (!class_exists(\Ged\Apercu\FileApercus::class)) {
             return;
         }
         try {
             \Ged\Apercu\FileApercus::demander($this->config, $idDocument);
-            $cache = \Ged\Apercu\Miniature::dossierDepuisRacine($this->racine);
+            $cache = \Ged\Apercu\Miniature::dossierDepuisRacine($racine ?? $this->racine);
             $historique = $cache . '/' . $idDocument . '.apercu.pdf';
             if (is_file($historique)) {
                 // Cache de l'ancienne convention : il ne correspond plus au contenu courant. C'est un
