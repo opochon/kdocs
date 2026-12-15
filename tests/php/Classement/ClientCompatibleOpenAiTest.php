@@ -185,11 +185,57 @@ final class ClientCompatibleOpenAiTest extends TestCase
         self::assertSame(180, $appels[0] ?? null, 'sans IA_DELAI, le client depuis la configuration utilise 180 s');
     }
 
+    public function testLeRaisonnementSeRegleParChatTemplateKwargs(): void
+    {
+        $corpsVus = [];
+        $transport = function (string $url, array $entetes, string $corps, int $delai) use (&$corpsVus): array {
+            $corpsVus[] = json_decode($corps, true, 512, JSON_THROW_ON_ERROR);
+
+            return ['code' => 200, 'corps' => '{"choices":[{"message":{"content":"{}"}}]}', 'expire' => false];
+        };
+
+        putenv('IA_RAISONNEMENT=off');
+        ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)), $transport)
+            ->classer('FACTURE 1', 'f.pdf', ['Facture']);
+        putenv('IA_RAISONNEMENT=on');
+        ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)), $transport)
+            ->classer('FACTURE 1', 'f.pdf', ['Facture']);
+        putenv('IA_RAISONNEMENT');
+        ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)), $transport)
+            ->classer('FACTURE 1', 'f.pdf', ['Facture']);
+
+        self::assertSame(['enable_thinking' => false], $corpsVus[0]['chat_template_kwargs'] ?? null);
+        self::assertSame(['enable_thinking' => true], $corpsVus[1]['chat_template_kwargs'] ?? null);
+        self::assertArrayNotHasKey('chat_template_kwargs', $corpsVus[2], 'auto laisse le serveur décider');
+    }
+
+    public function testLePlafondDeJetonsClassesSeRegleParConfiguration(): void
+    {
+        $corpsVus = [];
+        $transport = function (string $url, array $entetes, string $corps, int $delai) use (&$corpsVus): array {
+            $corpsVus[] = json_decode($corps, true, 512, JSON_THROW_ON_ERROR);
+
+            return ['code' => 200, 'corps' => '{"choices":[{"message":{"content":"{}"}}]}', 'expire' => false];
+        };
+
+        putenv('IA_MAX_TOKENS=1200');
+        ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)), $transport)
+            ->classer('FACTURE 1', 'f.pdf', ['Facture']);
+        putenv('IA_MAX_TOKENS');
+        ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)), $transport)
+            ->classer('FACTURE 1', 'f.pdf', ['Facture']);
+
+        self::assertSame(1200, $corpsVus[0]['max_tokens'] ?? null);
+        self::assertSame(3000, $corpsVus[1]['max_tokens'] ?? null, '3000 reste le défaut raisonneur');
+    }
+
     protected function tearDown(): void
     {
         putenv('IA_URL');
         putenv('IA_MODELE');
         putenv('IA_CLE');
         putenv('IA_DELAI');
+        putenv('IA_RAISONNEMENT');
+        putenv('IA_MAX_TOKENS');
     }
 }

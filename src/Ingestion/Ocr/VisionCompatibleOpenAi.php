@@ -11,10 +11,18 @@ use Ged\Ingestion\TexteOcr;
  * Moteur de vision compatible OpenAI (niveau 1) : llama-server local avec LightOnOCR, ou tout
  * service qui expose `/v1/chat/completions`. Une page par appel, image PNG en base64, délai borné
  * (120 s par défaut). La disponibilité se sonde par `/health` puis `/v1/models`, avec un cache de 60 s.
+ *
+ * La transcription est un texte fidèle, pas un raisonnement : `OCR_VISION_RAISONNEMENT` vaut `off`
+ * par défaut (`chat_template_kwargs.enable_thinking=false`). Sans cela, un modèle comme LightOnOCR
+ * sur llama-server écrit sa transcription dans `reasoning_content` et laisse `content` vide.
+ * `OCR_VISION_MAX_TOKENS` borne la page (2048 par défaut). Si `content` reste vide, le texte est
+ * relu dans `reasoning_content` plutôt que de perdre la page.
  */
 final class VisionCompatibleOpenAi implements MoteurOcr
 {
     public const DELAI_DEFAUT = 120;
+    public const MAX_TOKENS_DEFAUT = 2048;
+    public const RAISONNEMENT_DEFAUT = 'off';
 
     private readonly Transport $transport;
 
@@ -84,9 +92,9 @@ final class VisionCompatibleOpenAi implements MoteurOcr
         if (!is_string($donnees) || $donnees === '') {
             return null;
         }
-        $corps = (string) json_encode([
+        $requete = [
             'model' => $this->modele(),
-            'max_tokens' => 2048,
+            'max_tokens' => $this->maxTokens(),
             'temperature' => 0,
             'messages' => [[
                 'role' => 'user',
@@ -98,7 +106,12 @@ final class VisionCompatibleOpenAi implements MoteurOcr
                     ]],
                 ],
             ]],
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        ];
+        $raisonnement = $this->raisonnement();
+        if ($raisonnement !== 'auto') {
+            $requete['chat_template_kwargs'] = ['enable_thinking' => $raisonnement === 'on'];
+        }
+        $corps = (string) json_encode($requete, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $entetes = ['Accept: application/json', 'Content-Type: application/json'];
         if ($this->cle() !== '') {
             $entetes[] = 'Authorization: Bearer ' . $this->cle();
@@ -108,8 +121,9 @@ final class VisionCompatibleOpenAi implements MoteurOcr
             return null;
         }
         $json = json_decode($reponse['corps'], true);
-        $contenu = is_array($json) ? ($json['choices'][0]['message']['content'] ?? null) : null;
-        if (!is_string($contenu)) {
+        $message = is_array($json) ? ($json['choices'][0]['message'] ?? null) : null;
+        $contenu = self::texteMessage($message);
+        if ($contenu === null) {
             return null;
         }
 
@@ -165,5 +179,37 @@ final class VisionCompatibleOpenAi implements MoteurOcr
     private function delai(): int
     {
         return max(5, (int) $this->config->get('OCR_VISION_DELAI_S', (string) self::DELAI_DEFAUT));
+    }
+
+    private function maxTokens(): int
+    {
+        $valeur = (int) $this->config->get('OCR_VISION_MAX_TOKENS', (string) self::MAX_TOKENS_DEFAUT);
+
+        return $valeur >= 64 ? $valeur : self::MAX_TOKENS_DEFAUT;
+    }
+
+    private function raisonnement(): string
+    {
+        $valeur = strtolower(trim($this->config->get('OCR_VISION_RAISONNEMENT', self::RAISONNEMENT_DEFAUT)));
+
+        return in_array($valeur, ['auto', 'on', 'off'], true) ? $valeur : self::RAISONNEMENT_DEFAUT;
+    }
+
+    /** Texte de la réponse : `content`, puis repli sur `reasoning_content` s'il est vide. */
+    private static function texteMessage(mixed $message): ?string
+    {
+        if (!is_array($message)) {
+            return null;
+        }
+        $contenu = $message['content'] ?? null;
+        if (is_string($contenu) && trim($contenu) !== '') {
+            return $contenu;
+        }
+        $raisonnement = $message['reasoning_content'] ?? null;
+        if (is_string($raisonnement) && trim($raisonnement) !== '') {
+            return $raisonnement;
+        }
+
+        return null;
     }
 }

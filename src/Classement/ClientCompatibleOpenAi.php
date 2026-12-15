@@ -10,7 +10,9 @@ use Ged\Config;
 /**
  * Client générique pour tout service compatible OpenAI (llama-server local, Infomaniak, autre).
  *
- * - configuration : `IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI` (défaut 180 s) ;
+ * - configuration : `IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI` (défaut 180 s),
+ *   `IA_RAISONNEMENT` (`auto`, `on`, `off` — `chat_template_kwargs.enable_thinking`) et
+ *   `IA_MAX_TOKENS` (défaut 3000, raisonnement compris) ;
  * - une pièce déclenche UNE requête, délai borné ;
  * - repli sans blocage : panne, expiration ou réponse illisible rendent `null` ; le classeur se
  *   rabat sur les règles et les habitudes ;
@@ -39,12 +41,16 @@ class ClientCompatibleOpenAi implements ClientIa
         $url = trim($config->get('IA_URL'));
         $actif = $url !== '' && $modele !== '';
 
+        $maxTokens = (int) $config->get('IA_MAX_TOKENS', (string) ConfigurationIa::MAX_TOKENS_DEFAUT);
+
         return new self($config, new ConfigurationIa(
             $url,
             $modele,
             trim($config->get('IA_CLE')),
             max(5, (int) $config->get('IA_DELAI', (string) self::DELAI_DEFAUT)),
             $actif,
+            ConfigurationIa::normaliserRaisonnement($config->get('IA_RAISONNEMENT', ConfigurationIa::RAISONNEMENT_AUTO)),
+            $maxTokens >= 64 ? $maxTokens : ConfigurationIa::MAX_TOKENS_DEFAUT,
         ), $transport);
     }
 
@@ -71,17 +77,21 @@ class ClientCompatibleOpenAi implements ClientIa
         }
 
         $modele = $this->modele();
-        $corps = (string) json_encode([
+        $requete = [
             'model' => $modele,
             // Un modèle raisonneur peut consommer plus de 1500 jetons dans reasoning_content
             // avant d'écrire le JSON final ; 3000 laisse la place au raisonnement ET à la réponse.
-            'max_tokens' => 3000,
+            'max_tokens' => $this->ia->maxTokens,
             'temperature' => 0.1,
             'messages' => [
                 ['role' => 'system', 'content' => 'Tu analyses des documents pour une GED fiduciaire suisse. Réponds UNIQUEMENT en JSON valide.'],
                 ['role' => 'user', 'content' => $this->invite($texte, $nomFichier, $typesConnus)],
             ],
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        ];
+        if (in_array($this->ia->raisonnement, [ConfigurationIa::RAISONNEMENT_ON, ConfigurationIa::RAISONNEMENT_OFF], true)) {
+            $requete['chat_template_kwargs'] = ['enable_thinking' => $this->ia->raisonnement === ConfigurationIa::RAISONNEMENT_ON];
+        }
+        $corps = (string) json_encode($requete, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $entetes = ['Accept: application/json', 'Content-Type: application/json'];
         if ($this->ia->cle !== '') {
             $entetes[] = 'Authorization: Bearer ' . $this->ia->cle;

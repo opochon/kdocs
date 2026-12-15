@@ -77,9 +77,41 @@ final class ChaineOcrTest extends TestCase
         self::assertSame(120, $post['delai']);
         $corps = json_decode($post['corps'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('modele-vision-test', $corps['model']);
+        self::assertSame(2048, $corps['max_tokens']);
+        self::assertSame(['enable_thinking' => false], $corps['chat_template_kwargs'] ?? null,
+            'un OCR transcrit sans raisonnement : LightOnOCR renvoie sinon tout dans reasoning_content');
         $url = $corps['messages'][0]['content'][1]['image_url']['url'];
         self::assertStringStartsWith('data:image/png;base64,', $url);
         self::assertGreaterThan(1000, strlen($url), 'l’image rendue est bien transmise en base64');
+    }
+
+    public function testLaVisionRelitLeTexteDansReasoningContentQuandContentEstVide(): void
+    {
+        $config = $this->configAvecVision();
+        $transport = new TransportFige('', 'Transcription dans le raisonnement');
+        Disponibilite::oublier('vision:' . $config->get('OCR_VISION_URL'));
+        $vision = new VisionCompatibleOpenAi($config, $transport);
+        $pdf = $this->pdfUnePage($this->tmp . '/scan-raisonnement.pdf');
+
+        self::assertSame('Transcription dans le raisonnement', $vision->lirePage($pdf, 1));
+    }
+
+    public function testLaVisionRespecteLeReglageDuRaisonnementEtDesJetons(): void
+    {
+        $config = $this->configAvecVision();
+        putenv('OCR_VISION_RAISONNEMENT=on');
+        putenv('OCR_VISION_MAX_TOKENS=4096');
+        $transport = new TransportFige('Texte OCR');
+        Disponibilite::oublier('vision:' . $config->get('OCR_VISION_URL'));
+        $vision = new VisionCompatibleOpenAi($config, $transport);
+        $pdf = $this->pdfUnePage($this->tmp . '/scan-options.pdf');
+
+        self::assertSame('Texte OCR', $vision->lirePage($pdf, 1));
+        $post = $transport->dernierPost();
+        self::assertNotNull($post);
+        $corps = json_decode($post['corps'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['enable_thinking' => true], $corps['chat_template_kwargs'] ?? null);
+        self::assertSame(4096, $corps['max_tokens']);
     }
 
     public function testLaDisponibiliteDeLaVisionEstMiseEnCacheSoixanteSecondes(): void
@@ -123,6 +155,8 @@ final class ChaineOcrTest extends TestCase
         putenv('OCR_VISION_URL');
         putenv('OCR_VISION_MODELE');
         putenv('OCR_VISION_CLE');
+        putenv('OCR_VISION_RAISONNEMENT');
+        putenv('OCR_VISION_MAX_TOKENS');
     }
 
     private function pdfUnePage(string $fichier): string
@@ -152,7 +186,7 @@ final class TransportFige implements Transport
     /** @var list<array{methode:string, url:string, corps:string, delai:int}> */
     public array $appels = [];
 
-    public function __construct(private readonly string $contenu)
+    public function __construct(private readonly string $contenu, private readonly ?string $raisonnement = null)
     {
     }
 
@@ -163,8 +197,13 @@ final class TransportFige implements Transport
             return ['code' => 200, 'corps' => '{}', 'expire' => false];
         }
 
+        $message = ['content' => $this->contenu];
+        if ($this->raisonnement !== null) {
+            $message['reasoning_content'] = $this->raisonnement;
+        }
+
         return ['code' => 200, 'corps' => (string) json_encode([
-            'choices' => [['message' => ['content' => $this->contenu]]],
+            'choices' => [['message' => $message]],
         ], JSON_UNESCAPED_UNICODE), 'expire' => false];
     }
 
