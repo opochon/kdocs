@@ -44,6 +44,9 @@ final class ATraiter
     /** Borne de la file affichée : la requête est paginée (LIMIT) et ne lit jamais plus que la file. */
     private const FILE_MAX = 1000;
 
+    /** Pastilles de filtre de l'écran, dans leur ordre d'affichage (source unique du serveur). */
+    public const FILTRES = ['Tous', 'Factures', 'Relevés', 'Courriers', 'Confiance faible', 'Erreurs de lecture'];
+
     private readonly ?Depot $depot;
     private readonly ?Habitudes $habitudes;
     private readonly JournalAudit $audit;
@@ -51,6 +54,12 @@ final class ATraiter
 
     /** Bilan d'import filtré (?import=N), posé par `donnees()` avant toute lecture de file. */
     private int $filtreImport = 0;
+
+    /**
+     * Filtre de pastille courant (?filtre=…), normalisé dans `donnees()`. Il ne s'applique qu'à
+     * l'écran : le badge du rail et les compteurs de fond restent sur la file entière.
+     */
+    private string $filtre = 'Tous';
 
     /**
      * Liste des répertoires déjà lus pour la preuve de présence, le temps d'un rendu : une lecture
@@ -96,9 +105,15 @@ final class ATraiter
     {
         // « Vérifier les N » du bilan d'import ouvre la file FILTRÉE sur ce même import.
         $this->filtreImport = max(0, (int) ($parametres['import'] ?? 0));
+        $this->filtre = self::normaliserFiltre($parametres['filtre'] ?? null);
         // Le bilan se compte dans l'index (COUNT borné par statut), jamais en reparcourant le fonds.
         $auto = $this->compterValides();
-        $file = $this->file();
+        $base = $this->file();
+        // Les comptes et le filtre partent de la MÊME file de base (ACL, import, présence déjà
+        // appliqués) : une pastille annonce exactement le nombre de pièces que son clic affiche.
+        $seuil = Seuil::depuis($this->config);
+        $comptes = $this->compterFiltres($base, $seuil);
+        $file = $this->appliquerFiltre($base, $seuil);
 
         $choisi = (int) ($parametres['doc'] ?? 0);
         $courant = null;
@@ -111,8 +126,11 @@ final class ATraiter
         // Un lien /a-traiter?doc=… reste une adresse de pièce, pas seulement une position dans la
         // première tranche de la file. C'est important si l'index contient encore des entrées dont
         // le fichier a disparu : elles ne doivent ni masquer le document demandé ni envoyer une
-        // retouche vers une autre pièce.
-        $courant ??= $choisi > 0 ? $this->ligneDuDocumentAControler($choisi) : null;
+        // retouche vers une autre pièce. Avec un filtre de pastille actif, l'aperçu suit en revanche
+        // la liste filtrée (premier élément), jamais une pièce hors filtre.
+        if ($this->filtre === 'Tous') {
+            $courant ??= $choisi > 0 ? $this->ligneDuDocumentAControler($choisi) : null;
+        }
         $courant ??= $file[0] ?? $this->courantVide();
         $enCours = $this->enCours();
         $fusion = [];
@@ -149,6 +167,8 @@ final class ATraiter
             'lotValide' => max(0, (int) ($parametres['lot_valide'] ?? 0)),
             'lotRefus' => is_array($refusLot) ? $refusLot : [],
             'filtre_import' => $this->filtreImport,
+            'filtre' => $this->filtre,
+            'comptes_filtres' => $comptes,
         ];
     }
 
@@ -850,6 +870,9 @@ final class ATraiter
             'source' => $source,
             'source_cle' => $sourceCle,
             'confiance' => $proposition['confiance'],
+            // Score brut (0..1) pour comparer au seuil sans arrondi ; `confiance` reste le pourcentage affiché.
+            'score' => $proposition['score'],
+            'lecture_erreur' => $this->lectureEnEchec($meta),
             'raison' => $proposition['raison'],
             'preuve' => $proposition['preuve'],
             'date' => $proposition['date'],
@@ -989,6 +1012,156 @@ final class ATraiter
     private function seuilPourcent(): int
     {
         return Seuil::pourcent($this->config);
+    }
+
+    /** Normalise le paramètre d'URL : une pastille inconnue retombe sur « Tous », jamais une erreur. */
+    private static function normaliserFiltre(mixed $valeur): string
+    {
+        $label = is_string($valeur) ? trim($valeur) : '';
+        if ($label !== '') {
+            foreach (self::FILTRES as $connu) {
+                if (mb_strtolower($label, 'UTF-8') === mb_strtolower($connu, 'UTF-8')) {
+                    return $connu;
+                }
+            }
+        }
+
+        return 'Tous';
+    }
+
+    /**
+     * Comptes des pastilles calculés sur la MÊME file que la liste (ACL, import et présence déjà
+     * appliqués), AVANT le filtre de pastille. Un clic affiche donc exactement le compte annoncé.
+     *
+     * @param list<array<string, mixed>> $file
+     * @param float $seuil seuil d'auto-classement (0..1)
+     * @return array<string, int>
+     */
+    private function compterFiltres(array $file, float $seuil): array
+    {
+        $comptes = array_fill_keys(self::FILTRES, 0);
+        foreach ($file as $ligne) {
+            foreach (self::FILTRES as $label) {
+                if ($this->correspondAuFiltre($ligne, $label, $seuil)) {
+                    $comptes[$label]++;
+                }
+            }
+        }
+
+        return $comptes;
+    }
+
+    /**
+     * Applique le filtre courant AVANT toute tranche d'affichage : la pagination éventuelle ne voit
+     * que des pièces qui correspondent déjà.
+     *
+     * @param list<array<string, mixed>> $file
+     * @return list<array<string, mixed>>
+     */
+    private function appliquerFiltre(array $file, float $seuil): array
+    {
+        if ($this->filtre === 'Tous') {
+            return $file;
+        }
+        $filtre = $this->filtre;
+
+        return array_values(array_filter(
+            $file,
+            fn (array $ligne): bool => $this->correspondAuFiltre($ligne, $filtre, $seuil),
+        ));
+    }
+
+    /** @param array<string, mixed> $ligne */
+    private function correspondAuFiltre(array $ligne, string $filtre, float $seuil): bool
+    {
+        if ($filtre === 'Tous') {
+            return true;
+        }
+        if ($filtre === 'Confiance faible') {
+            return $this->confianceFaible($ligne, $seuil);
+        }
+        if ($filtre === 'Erreurs de lecture') {
+            return (bool) ($ligne['lecture_erreur'] ?? false);
+        }
+        // Le type classé vient de la proposition (`.meta.json` fait foi), jamais du texte ni du nom.
+        $type = self::normaliserComparaison((string) ($ligne['type'] ?? ''));
+
+        return match ($filtre) {
+            'Factures' => str_contains($type, 'factur'),
+            'Relevés' => str_contains($type, 'relev'),
+            'Courriers' => str_contains($type, 'courrier'),
+            default => false,
+        };
+    }
+
+    /** @param array<string, mixed> $ligne */
+    private function confianceFaible(array $ligne, float $seuil): bool
+    {
+        $score = $ligne['score'] ?? null;
+        if (is_numeric($score)) {
+            return (float) $score < $seuil;
+        }
+        $confiance = $ligne['confiance'] ?? null;
+
+        return is_numeric($confiance) && ((float) $confiance / 100.0) < $seuil;
+    }
+
+    /**
+     * Lecture en échec : l'OCR ou le lecteur bureautique a rendu « aucun » moteur, une erreur
+     * explicite est inscrite au dossier, le texte lu est vide alors qu'il a été enregistré, ou la
+     * pièce n'a ni texte ni émetteur/date lisibles (scan jamais lu).
+     *
+     * @param array<string, mixed> $meta
+     */
+    private function lectureEnEchec(array $meta): bool
+    {
+        foreach (['ocr', 'texte_lecture'] as $cle) {
+            $lecture = $meta[$cle] ?? null;
+            if (!is_array($lecture)) {
+                continue;
+            }
+            $moteur = self::normaliserComparaison((string) ($lecture['moteur'] ?? ''));
+            if (in_array($moteur, ['aucun', 'erreur', 'echec', 'indisponible'], true)) {
+                return true;
+            }
+            foreach (['erreur', 'raison_erreur'] as $champ) {
+                $valeur = $lecture[$champ] ?? null;
+                if (is_string($valeur) && trim($valeur) !== '') {
+                    return true;
+                }
+            }
+        }
+        foreach (['erreur_lecture', 'lecture_erreur'] as $cle) {
+            $valeur = $meta[$cle] ?? null;
+            if ($valeur === true
+                || (is_string($valeur) && trim($valeur) !== '')
+                || (is_array($valeur) && $valeur !== [])) {
+                return true;
+            }
+        }
+        $texte = $meta['texte'] ?? null;
+        $texte = is_array($texte) ? implode('', array_map('strval', $texte)) : (string) $texte;
+        if (trim($texte) !== '') {
+            return false;
+        }
+        if (array_key_exists('texte', $meta) && $meta['texte'] !== null) {
+            return true;   // un texte explicitement enregistré vide : la lecture n'a rien rendu
+        }
+
+        return trim((string) ($meta['emetteur'] ?? '')) === ''
+            && trim((string) ($meta['date'] ?? '')) === '';
+    }
+
+    private static function normaliserComparaison(string $valeur): string
+    {
+        $valeur = mb_strtolower(trim($valeur), 'UTF-8');
+        $valeur = strtr($valeur, [
+            'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e',
+            'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u',
+            'ü' => 'u', 'œ' => 'oe', '’' => "'",
+        ]);
+
+        return trim((string) preg_replace('/\s+/u', ' ', $valeur));
     }
 
     private function champ(mixed $valeur): ?string

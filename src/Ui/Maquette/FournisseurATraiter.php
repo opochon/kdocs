@@ -53,7 +53,10 @@ final class FournisseurATraiter implements Fournisseur
         $donnees = $service->donnees($parametres, $csrf);
         $courant = is_array($donnees['courant'] ?? null) ? $donnees['courant'] : [];
         $courantId = (int) ($courant['id'] ?? 0);
-        $filtre = (string) ($parametres['filtre'] ?? 'Tous');
+        // Le filtre et ses comptes viennent du service : le fournisseur ne filtre jamais lui-même,
+        // il rend la file DÉJÀ filtrée et les nombres calculés sur la même base.
+        $filtre = (string) ($donnees['filtre'] ?? 'Tous');
+        $comptesFiltres = is_array($donnees['comptes_filtres'] ?? null) ? $donnees['comptes_filtres'] : [];
         $filtreImport = (int) ($donnees['filtre_import'] ?? 0);
 
         $docs = [];
@@ -61,7 +64,7 @@ final class FournisseurATraiter implements Fournisseur
             if (!is_array($ligne)) {
                 continue;
             }
-            $docs[] = $this->doc($ligne, $courantId, $filtreImport);
+            $docs[] = $this->doc($ligne, $courantId, $filtreImport, $filtre);
         }
 
         $bilan = is_array($donnees['bilan'] ?? null) ? $donnees['bilan'] : [];
@@ -70,7 +73,7 @@ final class FournisseurATraiter implements Fournisseur
         $enCours = (int) ($bilan['en_cours'] ?? 0);
 
         return [
-            'filtres' => $this->filtres($filtre, $filtreImport),
+            'filtres' => $this->filtres($filtre, $filtreImport, $comptesFiltres),
             'docs' => $docs,
             'cur' => $this->courant($courant, self::suivantUrl($docs, $courantId),
                 (array) ($donnees['fusion'] ?? [])),
@@ -89,20 +92,32 @@ final class FournisseurATraiter implements Fournisseur
         ];
     }
 
-    /** @return list<array{label:string, url:string, pick:null, style:string}> */
-    private function filtres(string $choisi, int $import): array
+    /**
+     * @param array<string, int> $comptes
+     * @return list<array{label:string, url:string, pick:null, style:string, actif:bool, compte:int}>
+     */
+    private function filtres(string $choisi, int $import, array $comptes): array
     {
         $filtres = [];
-        foreach (['Tous', 'Factures', 'Relevés', 'Courriers', 'Confiance faible', 'Erreurs de lecture'] as $label) {
-            $url = '/a-traiter?filtre=' . rawurlencode($label);
-            if ($import > 0) {
-                $url .= '&import=' . $import;
+        foreach (ATraiter::FILTRES as $label) {
+            // « Tous » retire le filtre de l'URL : le retour à la file entière est un lien propre.
+            $url = '/a-traiter';
+            if ($label !== 'Tous') {
+                $url .= '?filtre=' . rawurlencode($label);
+                if ($import > 0) {
+                    $url .= '&import=' . $import;
+                }
+            } elseif ($import > 0) {
+                $url .= '?import=' . $import;
             }
+            $actif = $label === $choisi;
             $filtres[] = [
                 'label' => $label,
                 'url' => $url,
                 'pick' => null,
-                'style' => $label === $choisi ? 'kg-chip--actif' : '',
+                'style' => $actif ? 'kg-chip--actif' : '',
+                'actif' => $actif,
+                'compte' => (int) ($comptes[$label] ?? 0),
             ];
         }
 
@@ -113,7 +128,7 @@ final class FournisseurATraiter implements Fournisseur
      * @param array<string, mixed> $ligne
      * @return array<string, mixed>
      */
-    private function doc(array $ligne, int $courantId, int $import): array
+    private function doc(array $ligne, int $courantId, int $import, string $filtre = 'Tous'): array
     {
         $id = (int) ($ligne['id'] ?? 0);
         $date = self::dateCourte((string) ($ligne['date'] ?? ''));
@@ -133,6 +148,9 @@ final class FournisseurATraiter implements Fournisseur
             ],
         ];
         $url = '/a-traiter?doc=' . $id;
+        if ($filtre !== 'Tous') {
+            $url .= '&filtre=' . rawurlencode($filtre);
+        }
         if ($import > 0) {
             $url .= '&import=' . $import;
         }

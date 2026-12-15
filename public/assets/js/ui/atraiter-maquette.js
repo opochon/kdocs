@@ -114,9 +114,18 @@ if (racine) {
     if (typeof url === 'string' && url !== '') window.location.assign(url);
   };
 
+  // Les pastilles filtrent côté serveur (leur URL porte ?filtre=… ou revient à /a-traiter pour
+  // « Tous ») ; l'état actif est posé tout de suite pour le retour visuel, puis le serveur le rend.
   for (const filtre of $$('[data-testid^="filtre-a-traiter-"]')) {
     filtre.setAttribute('data-action', 'filtre-a-traiter');
-    filtre.addEventListener('click', () => navigation(filtre.dataset.url || ''));
+    filtre.addEventListener('click', () => {
+      for (const autre of $$('[data-testid^="filtre-a-traiter-"]')) {
+        const actif = autre === filtre;
+        autre.setAttribute('aria-pressed', String(actif));
+        autre.classList.toggle('kg-chip--actif', actif);
+      }
+      navigation(filtre.dataset.url || '');
+    });
   }
 
   const formulaire = $('[data-testid="formulaire-validation"]');

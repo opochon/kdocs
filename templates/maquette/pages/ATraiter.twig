@@ -1,4 +1,6 @@
 {# Gabarit de l'écran ATraiter : source de l'interface, à modifier directement (aucun générateur). #}
+{% set filtre_actif = '' %}
+{% for f in filtres %}{% if f.actif|default(false) and f.label != 'Tous' %}{% set filtre_actif = f.label %}{% endif %}{% endfor %}
 
 <div data-testid="ecran-a-traiter" data-sondage-url="/a-traiter?etat=1" class="kg-h-100vh kg-overflow-hidden kg-d-flex kg-dir-column kg-minh-0 kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
@@ -19,7 +21,7 @@
 <a class="k-btn" href="/deposer" data-testid="action-deposer" data-icone="deposer">Déposer</a>
 <button class="k-btn kg-atraiter-filtres" type="button" aria-controls="filtres-traitement" aria-expanded="false">Options</button>
 <div id="filtres-traitement" class="kg-d-flex kg-gap-6px kg-wrap-wrap">
-{% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}</button>{% endfor %}
+{% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" aria-pressed="{{ f.actif|default(false) ? 'true' : 'false' }}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}{% if f.compte is defined %} {{f.compte}}{% endif %}</button>{% endfor %}
 </div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" disabled data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
 <span data-raccourcis class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>
@@ -28,7 +30,7 @@
 <form method="{{ gestes['atraiter.formulaire-validation-lot'].method|default('post') }}" action="{{lot_url}}" data-testid="{{ gestes['atraiter.formulaire-validation-lot'].testid|default('formulaire-validation-lot') }}" class="kg-d-contents"><input type="hidden" name="csrf" value="{{csrf}}">
 <div data-testid="bloc-file" class="kg-w-340px kg-flex-none kg-overflow-auto kg-border-r-1px-solid-var-kg-border">
 <div data-testid="file-a-traiter">
-{% if docs is empty %}<p data-testid="file-vide" class="kg-p-16px kg-c-var-kg-text-2">Aucun document à contrôler pour l’instant.</p>{% endif %}
+{% if docs is empty %}<p data-testid="file-vide" class="kg-p-16px kg-c-var-kg-text-2">{% if filtre_actif != '' %}Aucun document ne correspond au filtre « {{filtre_actif}} ». Choisissez « Tous » pour afficher toute la file.{% else %}Aucun document à contrôler pour l’instant.{% endif %}</p>{% endif %}
 {% for d in docs %}
 <div class="kg-pos-relative">
 <input type="checkbox" name="{{ gestes['atraiter.formulaire-validation-lot'].champs['documents[]']|default('documents[]') }}" value="{{d.id}}" data-testid="selection-lot-{{d.id}}" aria-label="Sélectionner {{d.titre}}" class="kg-pos-absolute kg-left-3px kg-top-16px kg-z-2 kg-w-12px kg-h-12px kg-m-0">
@@ -47,7 +49,7 @@
 <div class="kg-flex-1 kg-minw-0 kg-bg-var-kg-surface-3 kg-d-flex kg-dir-column kg-atraiter-detail">
 <div class="kg-d-flex kg-items-center kg-gap-6px kg-p-8px-12px kg-bg-var-kg-surface kg-border-b-1px-solid-var-kg-border kg-atraiter-outils"><button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom arrière" data-action="zoom-arriere"  data-testid="{{ gestes['atraiter.zoom-arriere'].testid|default('zoom-arriere') }}">−</button><span class="kg-fs-13px kg-w-44px kg-text-center" data-zoom-valeur>100 %</span><button class="k-btn kg-w-32px kg-p-0 kg-justify-center" type="button" aria-label="Zoom avant" data-action="zoom-avant"  data-testid="{{ gestes['atraiter.zoom-avant'].testid|default('zoom-avant') }}">+</button><button class="k-btn" type="button" data-action="pivoter" data-testid="{{ gestes['atraiter.pivoter'].testid|default('pivoter') }}">Pivoter</button><span class="kg-ml-auto kg-fs-13px kg-c-var-kg-text-2" data-testid="apercu-pages">{{cur.pages}} page{{ cur.pages > 1 ? 's' : '' }}</span><button class="k-btn" type="button" data-action="plein-ecran" data-testid="{{ gestes['atraiter.plein-ecran'].testid|default('plein-ecran') }}">Plein écran</button></div>
 <div class="kg-flex-1 kg-overflow-auto kg-d-flex kg-justify-center kg-p-20px">
-{% if cur.id > 0 %}{# Lot v5-chirurgie-1 : l'enveloppe prend toute la largeur utile ; sans `flex:1` elle se réduisait à la largeur intrinsèque de la page (≈ 300 px centrés dans du vide). #}<div data-rendu-fin class="kg-d-flex kg-justify-center kg-flex-1 kg-minw-0 kg-w-100p kg-atraiter-apercu">{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}</div>{% else %}<div data-testid="apercu-vide" class="kg-p-20px kg-c-var-kg-text-2">Aucune pièce à prévisualiser.</div>{% endif %}
+{% if cur.id > 0 %}{# Lot v5-chirurgie-1 : l'enveloppe prend toute la largeur utile ; sans `flex:1` elle se réduisait à la largeur intrinsèque de la page (≈ 300 px centrés dans du vide). #}<div data-rendu-fin class="kg-d-flex kg-justify-center kg-flex-1 kg-minw-0 kg-w-100p kg-atraiter-apercu">{{ composant('Piece', _inc[2]|merge({'kind': cur.kind, 'emetteur': cur.emetteurDoc, 'num': cur.num, 'date': cur.date, 'montant': cur.montantNu, 'coul': cur.coul, 'intitule': cur.intitule})) }}</div>{% else %}<div data-testid="apercu-vide" class="kg-p-20px kg-c-var-kg-text-2">{% if filtre_actif != '' %}Aucune pièce à prévisualiser pour le filtre « {{filtre_actif}} ».{% else %}Aucune pièce à prévisualiser.{% endif %}</div>{% endif %}
 </div>
 </div>
 <div class="k-split" role="separator" aria-label="Largeur du volet de classement"></div>
