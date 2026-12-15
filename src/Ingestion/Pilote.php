@@ -61,7 +61,8 @@ final class Pilote
             foreach ($entrees as $entree) {
                 if ($this->travaux->recevoir($entree) !== null) {
                     $compte['recus']++;
-                } elseif ($source instanceof SourceDossier && $this->travaux->dejaEnregistre($entree)) {
+                } elseif (($source instanceof SourceDossier || $source instanceof SourceReception)
+                    && $this->travaux->dejaEnregistre($entree)) {
                     // Coupure après l'INSERT : ce chemin appartient déjà à un travail en cours.
                     continue;
                 } else {
@@ -77,12 +78,12 @@ final class Pilote
             }
             } catch (\Throwable $e) {
                 // Passage interrompu : les pièces rendues mais non reçues seront rendues de nouveau.
-                if ($source instanceof SourceDossier) {
+                if ($source instanceof SourceDossier || $source instanceof SourceReception) {
                     $source->reprendre();
                 }
                 throw $e;
             }
-            if ($source instanceof SourceDossier) {
+            if ($source instanceof SourceDossier || $source instanceof SourceReception) {
                 $source->confirmerReleve();
             }
         }

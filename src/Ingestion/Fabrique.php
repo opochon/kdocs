@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Ingestion;
 
 use Ged\Config;
+use Ged\DepotFileserver\DossiersReception;
 use Ged\Classement\ClasseurGed;
 use Ged\Classement\ClientCompatibleOpenAi;
 use Ged\Classement\ClientIaNul;
@@ -36,8 +37,23 @@ final class Fabrique
     {
         $travail = self::zoneTravail($config) . '/recus';
         $sources = [];
+        $dossierIngestion = '';
         if ($config->get('INGESTION_DOSSIER') !== '') {
-            $sources[] = new SourceDossier($config->chemin('INGESTION_DOSSIER', ''), $travail, self::zoneTravail($config) . '/etat-dossier.json');
+            $dossierIngestion = rtrim(str_replace('\\', '/', $config->chemin('INGESTION_DOSSIER', '')), '/');
+            $sources[] = new SourceDossier($dossierIngestion, $travail, self::zoneTravail($config) . '/etat-dossier.json');
+        }
+        // Dossiers de réception désignés dans Dépôt surveillé : leurs pièces arrivent dans « À traiter »
+        // sans que l'original soit déplacé ni supprimé du partage.
+        $vus = $dossierIngestion !== '' ? [$dossierIngestion => true] : [];
+        foreach ((new DossiersReception($config))->sourcesAbsolues() as $reception) {
+            $chemin = rtrim(str_replace('\\', '/', $reception['chemin']), '/');
+            if ($chemin === '' || isset($vus[$chemin])) {
+                continue;
+            }
+            $vus[$chemin] = true;
+            $id = preg_replace('/[^a-z0-9-]+/', '-', strtolower($reception['id'])) ?: substr(hash('sha256', $chemin), 0, 12);
+            $sources[] = new SourceReception($chemin, $travail,
+                self::zoneTravail($config) . '/etat-reception-' . $id . '.json');
         }
         $hote = $config->get('INGESTION_IMAP_HOTE');
         if ($hote !== '') {
