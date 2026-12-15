@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Recherche;
 
 use Ged\Migrations\M261203000500RechercheEtatInitial;
+use Ged\Migrations\M261215000100RecherchesUtilisateur;
 use PDO;
 
 /**
@@ -21,6 +22,8 @@ final class Schema
 {
     public const TABLE = M261203000500RechercheEtatInitial::TABLE;
     public const INDEX_PLEIN_TEXTE = M261203000500RechercheEtatInitial::INDEX_PLEIN_TEXTE;
+    public const TABLE_RECENTES = M261215000100RecherchesUtilisateur::TABLE_RECENTES;
+    public const TABLE_ENREGISTREES = M261215000100RecherchesUtilisateur::TABLE_ENREGISTREES;
 
     /**
      * Colonnes couvertes par l'index plein texte. L'ÉMETTEUR en fait partie : la recette rc2 a montré
@@ -32,6 +35,7 @@ final class Schema
     public static function installer(PDO $pdo): void
     {
         M261203000500RechercheEtatInitial::installer($pdo);
+        M261215000100RecherchesUtilisateur::installer($pdo);
     }
 
     /**

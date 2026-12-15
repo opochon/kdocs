@@ -109,6 +109,10 @@ final class DroitsRoutes
         // V2-12c : restaurer vN cree une nouvelle version (jamais d'ecrasement), vue depuis Recherche, lot.
         'POST /documents/{id:[0-9]+}/versions/{numero:[0-9]+}/restaurer' => 'documents:modifier',
         'POST /recherche/vue' => 'documents:lire',
+        // Lot DC-recherche : recherches personnelles (récents et enregistrées), bornées au compte
+        // de la session. Retirer une recherche enregistrée l'archive sans suppression physique.
+        'POST /recherche/enregistrer' => 'recherche:lire',
+        'POST /recherche/enregistrees/{id:[0-9]+}/archiver' => 'recherche:lire',
         'POST /a-traiter/valider-lot' => 'documents:traiter',
         // V2-12d : notes et liens relevent du role Utilisateur (droit de dossier Lecture, voir GardeCentrale).
         'POST /documents/{id:[0-9]+}/notes' => 'documents:lire',
