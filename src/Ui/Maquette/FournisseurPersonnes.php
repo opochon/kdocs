@@ -235,7 +235,8 @@ final class FournisseurPersonnes implements Fournisseur
         try {
             while (($ligne = @fgets($poignee)) !== false) {
                 $entree = json_decode($ligne, true);
-                if (!is_array($entree) || (string) ($entree['action'] ?? '') !== 'connexion') {
+                if (!is_array($entree)
+                    || !in_array((string) ($entree['action'] ?? ''), ['connexion', 'connexion_secours'], true)) {
                     continue;
                 }
                 $utilisateur = trim((string) ($entree['utilisateur'] ?? ''));

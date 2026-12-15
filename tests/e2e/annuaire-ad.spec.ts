@@ -180,6 +180,12 @@ test('annuaire injoignable : mode secours affiché et connexion de l’utilisate
   const actifs = etatCompte('alice@gedtest.lan').groupes
     .filter((g) => Number(g.actif) === 1).map((g) => g.nom);
   expect(actifs).toEqual(expect.arrayContaining(['e2e-ad-comptabilite', 'e2e-ad-direction']));
+
+  // Tout est journalisé sans jamais écrire le mot de passe.
+  const journal = fs.readFileSync(path.join(audit, 'audit.ndjson'), 'utf8');
+  expect(journal).toContain('"action":"connexion_secours"');
+  expect(journal).toContain('"mode_secours":true');
+  expect(journal).not.toContain('Alice-2026!');
 });
 
 test('un en-tête REMOTE_USER forgé n’authentifie personne', async ({ browser }) => {
@@ -188,9 +194,14 @@ test('un en-tête REMOTE_USER forgé n’authentifie personne', async ({ browser
     REMOTE_USER: 'alice@GEDTEST.LAN',
     'X-Remote-User': 'alice@GEDTEST.LAN',
   });
-  const reponse = await page.request.get('/connexion/sso', { maxRedirects: 0 });
+  const reponse = await page.request.get('/connexion/sso', {
+    headers: { REMOTE_USER: 'alice@GEDTEST.LAN', 'X-Remote-User': 'alice@GEDTEST.LAN' },
+    maxRedirects: 0,
+  });
   expect(reponse.status()).toBe(204);
   await page.goto('/a-traiter');
   await expect(page).toHaveURL(/\/connexion\?next=%2Fa-traiter$/, { timeout: 15_000 });
   await expect(page.getByTestId('ecran-connexion')).toBeVisible();
+  const journal = fs.readFileSync(path.join(audit, 'audit.ndjson'), 'utf8');
+  expect(journal).toContain('sans le module GSSAPI');
 });

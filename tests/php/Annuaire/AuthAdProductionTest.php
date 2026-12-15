@@ -6,6 +6,7 @@ namespace Ged\Tests\Annuaire;
 
 use Ged\Annuaire\Annuaire;
 use Ged\Annuaire\Configuration;
+use Ged\Annuaire\EtatDisponibilite;
 use Ged\Base;
 use Ged\Config;
 use Ged\Securite\Authentification;
@@ -217,6 +218,18 @@ final class AuthAdProductionTest extends TestCase
         $client->injoignable = true;
         self::assertNull($authentification->connecterSso('alice@GEDTEST.LAN'));
         self::assertSame('annuaire_indisponible', $authentification->derniereCause());
+    }
+
+    public function testLEtatDisponibiliteGardeLeDernierEchecMemeDansLaMemeSeconde(): void
+    {
+        $etat = new EtatDisponibilite($this->config, $this->dossier . '/annuaire-etat.json');
+        $etat->signalerDisponible(1_000.10);
+        $etat->signalerIndisponible(1_000.20);
+        self::assertTrue($etat->indisponibleRecemment(900, 1_000.20));
+
+        $etat->signalerDisponible(1_000.30);
+        self::assertFalse($etat->indisponibleRecemment(900, 1_000.30));
+        self::assertFalse($etat->indisponibleRecemment(900, 2_000.00));
     }
 
     private function configuration(): Configuration

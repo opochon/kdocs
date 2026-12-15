@@ -30,34 +30,34 @@ final class EtatDisponibilite
         return $this->fichier;
     }
 
-    public function signalerIndisponible(?int $maintenant = null): void
+    public function signalerIndisponible(?float $maintenant = null): void
     {
         $etat = $this->lire();
-        $etat['dernier_echec'] = $maintenant ?? time();
+        $etat['dernier_echec'] = $maintenant ?? microtime(true);
         $this->ecrire($etat);
     }
 
-    public function signalerDisponible(?int $maintenant = null): void
+    public function signalerDisponible(?float $maintenant = null): void
     {
         $etat = $this->lire();
-        $etat['derniere_reussite'] = $maintenant ?? time();
+        $etat['derniere_reussite'] = $maintenant ?? microtime(true);
         $this->ecrire($etat);
     }
 
     /** Vrai si le dernier échec est plus récent que la dernière réussite et date de moins de 15 min. */
-    public function indisponibleRecemment(int $fenetreSecondes = 900, ?int $maintenant = null): bool
+    public function indisponibleRecemment(int $fenetreSecondes = 900, ?float $maintenant = null): bool
     {
         $etat = $this->lire();
-        $echec = (int) ($etat['dernier_echec'] ?? 0);
-        $reussite = (int) ($etat['derniere_reussite'] ?? 0);
-        if ($echec <= 0 || $echec <= $reussite) {
+        $echec = (float) ($etat['dernier_echec'] ?? 0.0);
+        $reussite = (float) ($etat['derniere_reussite'] ?? 0.0);
+        if ($echec <= 0.0 || $echec <= $reussite) {
             return false;
         }
 
-        return ($maintenant ?? time()) - $echec <= $fenetreSecondes;
+        return ($maintenant ?? microtime(true)) - $echec <= $fenetreSecondes;
     }
 
-    /** @return array{dernier_echec?:int,derniere_reussite?:int} */
+    /** @return array{dernier_echec?:float,derniere_reussite?:float} */
     private function lire(): array
     {
         if (!is_file($this->fichier)) {
@@ -77,12 +77,12 @@ final class EtatDisponibilite
         }
 
         return [
-            'dernier_echec' => (int) ($decode['dernier_echec'] ?? 0),
-            'derniere_reussite' => (int) ($decode['derniere_reussite'] ?? 0),
+            'dernier_echec' => (float) ($decode['dernier_echec'] ?? 0),
+            'derniere_reussite' => (float) ($decode['derniere_reussite'] ?? 0),
         ];
     }
 
-    /** @param array{dernier_echec?:int,derniere_reussite?:int} $etat */
+    /** @param array{dernier_echec?:float,derniere_reussite?:float} $etat */
     private function ecrire(array $etat): void
     {
         try {

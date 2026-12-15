@@ -66,7 +66,8 @@ final class Libelles
         'instantane_cree' => 'Instantané créé',
         'Instantane cree' => 'Instantané créé', 'retention_instantanes' => 'Conservation des instantanés',
         'refus' => 'Refus', 'connexion' => 'Connexion', 'echec_connexion' => 'Échec de connexion',
-        'deconnexion' => 'Déconnexion',
+        'connexion_secours' => 'Connexion en mode secours', 'mode_secours' => 'Mode secours',
+        'mode' => 'Mode', 'deconnexion' => 'Déconnexion',
         // Recette rc2 : les actions du journal d'audit s'écrivent en français accentué, pas en clé.
         'depot_document' => 'Dépôt du document', 'version_creee' => 'Version créée',
         'classement_document' => 'Classement du document', 'changement_droit' => 'Changement de droit',
