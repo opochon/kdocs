@@ -109,6 +109,23 @@ final class Sources
         return $sources;
     }
 
+    /** L'index a-t-il déjà des documents (corbeille comprise) dans cette source ? Faux si la base ne répond pas. */
+    public function indexConnaitDesDocuments(int $sourceId): bool
+    {
+        $pdo = $this->pdo();
+        if ($pdo === null) {
+            return false;
+        }
+        try {
+            $requete = $pdo->prepare('SELECT 1 FROM documents WHERE source_id = ? LIMIT 1');
+            $requete->execute([$sourceId]);
+
+            return $requete->fetchColumn() !== false;
+        } catch (Throwable) {
+            return false;   // schéma des documents pas encore posé : installation neuve
+        }
+    }
+
     /**
      * @param array<string, mixed> $ligne
      * @return array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
@@ -136,9 +153,11 @@ final class Sources
             $groupes = array_values(array_filter(array_map('strval', $brut), static fn (string $g): bool => trim($g) !== ''));
         }
         // La source par défaut (STORAGE_ROOT local, chemin NULL) est créée à la demande par le dépôt :
-        // son absence initiale n'est pas un montage hors ligne. Un dossier monté explicite absent, lui,
-        // est bien signalé indisponible.
-        $disponible = $chemin === null || is_dir($racine);
+        // son absence INITIALE (aucun document connu) n'est pas un montage hors ligne. Mais un fonds qui
+        // disparaît alors que l'index connaît déjà ses documents est un montage perdu : y écrire recréerait
+        // le dossier sur le disque local, sous le point de montage, et l'y laisserait quand le partage
+        // revient. Un dossier monté explicite absent est, lui, toujours signalé indisponible.
+        $disponible = is_dir($racine) || ($chemin === null && !$this->indexConnaitDesDocuments($id));
 
         return [
             'id' => $id,

@@ -26,7 +26,7 @@ final class Reconstructeur
     /** @var list<string> dossiers de réception : jamais parcourus par l'indexation */
     private readonly array $reception;
 
-    public function __construct(Config $config)
+    public function __construct(private readonly Config $config)
     {
         $this->depot = new DepotFichiers($config);
         $this->db = BaseYii::connexion($config);
@@ -37,6 +37,11 @@ final class Reconstructeur
     /** @return array{documents:int, corbeille:int, versions:int} */
     public function reconstruire(bool $forcer = false): array
     {
+        // Un fonds introuvable (montage perdu) n'est pas un fonds vide : le relire viderait l'index et le
+        // journal des déplacements. Même avec `--forcer`, rien n'est touché tant que le dossier n'est pas revenu.
+        if (!is_dir($this->racine) && (new \Ged\Sources\Sources($this->config))->indexConnaitDesDocuments($this->depot->sourceId())) {
+            throw new \RuntimeException('reconstruction : fonds indisponible (' . $this->racine . ' est introuvable), l\'index n\'est pas touché');
+        }
         $absents = $this->db->createCommand('SELECT chemin_relatif FROM documents WHERE supprime_le IS NULL'
             . ' AND absent_depuis IS NOT NULL LIMIT 3')->queryColumn();
         if ($absents !== [] && !$forcer) {
