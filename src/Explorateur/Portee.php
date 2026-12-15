@@ -32,6 +32,8 @@ final class Portee
         private readonly ?Config $config,
         /** Source explicitement demandée (déjà validée par l'appelant), ou null = toutes celles du lecteur. */
         private readonly ?int $sourceId = null,
+        /** L'appelant a déjà contrôlé l'accès à cette source : inutile de relire ses droits. */
+        private readonly bool $sourceVerifiee = false,
     ) {
     }
 
@@ -83,7 +85,7 @@ final class Portee
     private function clauseSource(string $alias): array
     {
         if ($this->sourceId !== null) {
-            if ($this->config !== null) {
+            if ($this->config !== null && !$this->sourceVerifiee) {
                 $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
                 $sources->exigerAcces($this->sourceId, $this->compte, $this->administrateur, 'source',
                     $this->compte !== null ? 'compte:' . $this->compte : '');

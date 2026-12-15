@@ -62,26 +62,59 @@ final class Arbre
             && $this->memoGeneration === self::$generation) {
             $donnees = $this->memoDonnees;
             $donnees['cache'] = true;
-            $donnees['sources'] = $this->sourcesAffichees();
+            $donnees['sources'] = $this->actualiserDisponibilites((array) ($donnees['sources'] ?? []));
 
             return $donnees;
         }
         $lu = $this->lireCache($fichier, $signature);
         if ($lu !== null) {
             $lu['cache'] = true;
-            $lu['sources'] = $this->sourcesAffichees();
+            $lu['sources'] = $this->actualiserDisponibilites($lu['sources']);
             $this->memoriser($signature, $lu);
 
             return $lu;
         }
 
-        $donnees = $this->construireComplet();
+        $sources = $this->sourcesAffichees();
+        $donnees = $this->construireComplet($sources);
         $donnees['cache'] = false;
-        $donnees['sources'] = $this->sourcesAffichees();
+        $donnees['sources'] = $this->actualiserDisponibilites($sources);
         $this->ecrireCache($fichier, $signature, $donnees);
         $this->memoriser($signature, $donnees);
 
         return $donnees;
+    }
+
+    /**
+     * Remet l'état de disponibilité depuis le disque, SANS requête : la liste des sources (nom,
+     * chemin, groupes, lecture seule) est conservée dans le cache ou la mémoire et n'est relue en
+     * base que lorsque la signature des sources change.
+     *
+     * @param array<array-key,mixed> $sources
+     * @return list<array<string,mixed>>
+     */
+    private function actualiserDisponibilites(array $sources): array
+    {
+        $resultat = [];
+        foreach ($sources as $source) {
+            if (!is_array($source)) {
+                continue;
+            }
+            $chemin = $source['chemin'] ?? null;
+            if (!is_string($chemin) || trim($chemin) === '') {
+                $disponible = true;   // source par défaut : STORAGE_ROOT, toujours servie
+            } else {
+                $racine = isset($source['racine']) && is_string($source['racine']) && $source['racine'] !== ''
+                    ? rtrim(str_replace('\\', '/', $source['racine']), '/')
+                    : rtrim(str_replace('\\', '/', trim($chemin)), '/');
+                $disponible = $racine !== '' && is_dir($racine);
+            }
+            $source['disponible'] = $disponible;
+            $source['statut'] = $disponible ? 'disponible' : 'indisponible';
+            $resultat[] = $source;
+        }
+
+        return $resultat;
     }
 
     /**
@@ -113,13 +146,15 @@ final class Arbre
      * une passe PHP sur les ancêtres de chaque chemin, plus les répertoires réels vides. Aucune requête
      * par dossier.
      *
+     * @param list<array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}> $sources
      * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>}
      */
-    private function construireComplet(): array
+    private function construireComplet(array $sources): array
     {
         $plats = [];
         $arbre = [];
-        foreach ($this->sourcesAffichees() as $source) {
+        foreach ($sources as $source) {
             $resultat = $this->construireCompletSource($source);
             foreach ($resultat['plats'] as $chemin => $noeud) {
                 $plats[$source['id'] . '|' . $chemin] = $noeud;
@@ -130,7 +165,7 @@ final class Arbre
         }
         // Une seule source : ordre naturel historique. Plusieurs sources : l'ordre des sources
         // (source par défaut en tête) est conservé, chaque arbre étant déjà trié.
-        if (count($this->sourcesAffichees()) === 1) {
+        if (count($sources) === 1) {
             usort($arbre, static fn (array $a, array $b): int => strnatcasecmp($a['nom'], $b['nom']));
         }
 
@@ -155,7 +190,8 @@ final class Arbre
     {
         $plats = [];
         $this->racineCourante = $source['racine'];
-        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id']);
+        // Source déjà vérifiée par `sourcesAffichees()` : le périmètre n'a pas à relire ses droits.
+        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id'], true);
 
         [$clauses, $params] = $portee->clauses('d');
         $sql = 'SELECT d.chemin_relatif, d.date_document FROM documents d WHERE ' . implode(' AND ', $clauses);
@@ -332,14 +368,32 @@ final class Arbre
     /** Signature de l'index : un dépôt ou une veille change `maj_le`, donc l'arbre est reconstruit. */
     private function signature(): string
     {
+        // UNE seule requête pour la signature de l'index ET celle des sources (nom, chemin, groupes,
+        // lecture seule, ordre) : l'arbre en cache ne relit qu'une instruction, quel que soit le
+        // nombre de sources.
         try {
-            $ligne = $this->pdo()->query('SELECT COUNT(*) AS n, COALESCE(MAX(maj_le), \'\') AS m FROM documents')->fetch();
+            $ligne = $this->pdo()->query(
+                "SELECT (SELECT COUNT(*) FROM documents) AS n,"
+                . " (SELECT COALESCE(MAX(maj_le), '') FROM documents) AS m,"
+                . " (SELECT COALESCE(SHA2(GROUP_CONCAT(CONCAT_WS('|', id, nom, COALESCE(chemin, ''),"
+                . " lecture_seule, COALESCE(groupes, ''), est_defaut, ordre) ORDER BY id SEPARATOR '~'), 256), '')"
+                . " FROM sources_dossiers) AS s",
+            )->fetch();
             $n = is_array($ligne) ? (string) ($ligne['n'] ?? '0') : '0';
             $m = is_array($ligne) ? (string) ($ligne['m'] ?? '') : '';
+            $empreinteSources = is_array($ligne) ? (string) ($ligne['s'] ?? '') : '';
         } catch (\Throwable $e) {
             error_log('[GEDv2 explorateur] signature d’arbre indisponible : ' . $e->getMessage());
-            $n = '0';
-            $m = '';
+            $empreinteSources = '';
+            try {
+                // Base d'une version antérieure sans table `sources_dossiers` : signature des seuls documents.
+                $ligne = $this->pdo()->query("SELECT COUNT(*) AS n, COALESCE(MAX(maj_le), '') AS m FROM documents")->fetch();
+                $n = is_array($ligne) ? (string) ($ligne['n'] ?? '0') : '0';
+                $m = is_array($ligne) ? (string) ($ligne['m'] ?? '') : '';
+            } catch (\Throwable) {
+                $n = '0';
+                $m = '';
+            }
         }
         $racine = $this->stockage();
         $mtime = @filemtime($racine);
@@ -359,19 +413,10 @@ final class Arbre
             sort($dossiersTete, SORT_STRING);
         }
 
-        // Les sources (nom, chemin, groupes, lecture seule) font partie du périmètre : changer une
-        // source invalide l'arbre, y compris si l'index des documents n'a pas bougé.
-        $empreinteSources = '';
-        try {
-            $lignes = $this->pdo()->query('SELECT id, nom, chemin, lecture_seule, groupes, est_defaut FROM sources_dossiers ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-            $empreinteSources = hash('sha256', (string) json_encode($lignes, JSON_UNESCAPED_UNICODE));
-        } catch (\Throwable) {
-            $empreinteSources = '';
-        }
-
-        // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides.
+        // Le préfixe de version invalide les arbres mis en cache avant la règle des dossiers vides
+        // et la conservation des sources dans le cache.
         $reception = \Ged\DepotFileserver\DossiersReception::depuisConfig($this->config)->chemins();
-        return hash('sha256', 'arbre-v4|' . $racine . '|' . ($this->compte ?? 0) . '|'
+        return hash('sha256', 'arbre-v5|' . $racine . '|' . ($this->compte ?? 0) . '|'
             . ($this->administrateur ? '1' : '0') . '|' . ($this->sourceId ?? 0) . '|' . $n . '|' . $m
             . '|' . (is_int($mtime) ? (string) $mtime : '') . '|' . $this->epoch()
             . '|' . $empreinteSources
@@ -457,12 +502,20 @@ final class Arbre
      * des doublons.
      *
      * @param array<string,mixed> $donnees
-     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, cache:bool}
+     * @return array{dossier:string, arbre:list<array<string,mixed>>, enfants:list<array<string,mixed>>, total:int, dossiers:list<array<string,mixed>>, sources:list<array<string,mixed>>, cache:bool}
      */
     private function etendre(array $donnees): array
     {
         /** @var list<array<string,mixed>> $arbre */
         $arbre = array_values(array_filter((array) ($donnees['arbre'] ?? []), 'is_array'));
+        $sources = [];
+        if (is_array($donnees['sources'] ?? null)) {
+            foreach ($donnees['sources'] as $source) {
+                if (is_array($source)) {
+                    $sources[] = $source;
+                }
+            }
+        }
         $dossiers = [];
         if (is_array($donnees['dossiers'] ?? null)) {
             foreach ($donnees['dossiers'] as $dossier) {
@@ -482,6 +535,7 @@ final class Arbre
             'enfants' => $arbre,
             'total' => (int) ($donnees['total'] ?? count($dossiers)),
             'dossiers' => $dossiers,
+            'sources' => $sources,
             'cache' => false,
         ];
     }
@@ -514,12 +568,14 @@ final class Arbre
         if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
             return;   // cache de confort : la lecture reste juste sans lui
         }
-        // Forme compacte : `arbre` et `total` seulement. Les alias `enfants` et la liste `dossiers`
-        // sont reconstruits à la lecture (voir `etendre()`), au lieu d'être écrits trois fois.
+        // Forme compacte : `arbre`, `total` et les sources du lecteur. Les alias `enfants` et la liste
+        // `dossiers` sont reconstruits à la lecture (voir `etendre()`), au lieu d'être écrits trois
+        // fois ; les sources conservées évitent toute requête sur un arbre servi du cache.
         $compacte = [
             'dossier' => (string) ($donnees['dossier'] ?? ''),
             'arbre' => (array) ($donnees['arbre'] ?? []),
             'total' => (int) ($donnees['total'] ?? 0),
+            'sources' => (array) ($donnees['sources'] ?? []),
         ];
         $temporaire = $fichier . '.' . getmypid() . '.tmp';
         $json = json_encode(
