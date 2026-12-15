@@ -6,6 +6,7 @@ namespace Ged\Explorateur;
 
 use Ged\Config;
 use Ged\Securite\DroitsDossiers;
+use Ged\Socle\AccesFichiers;
 use Ged\Socle\Fichiers;
 use Ged\Socle\Registre;
 use PDO;
@@ -163,8 +164,7 @@ final class Dossiers
         // seuls ceux créés par un humain ou contenant réellement quelque chose restent visibles.
         $crees = $this->cheminsCrees();
         foreach ($this->dossiersDisque('') as $disque) {
-            if (count($chemins) < self::MAX_DOSSIERS
-                && (isset($crees[$disque]) || $this->aDuContenu($disque))) {
+            if (count($chemins) < self::MAX_DOSSIERS && !$this->estAnneeResiduelle($disque, $crees)) {
                 $chemins[$disque] = true;
             }
         }
@@ -214,6 +214,28 @@ final class Dossiers
         }
 
         return $crees;
+    }
+
+    /**
+     * Seul un dossier d'ANNÉE (« 2016 ») vide, que la GED a laissé derrière un rangement, est masqué.
+     * Tout autre répertoire réel reste visible même vide (le dossier fait foi, comme dans l'Explorateur
+     * Windows), et un dossier illisible reste visible et verrouillé (règle R7) : on ne sait pas ce
+     * qu'il contient.
+     *
+     * @param array<string, true> $crees
+     */
+    public function estAnneeResiduelle(string $chemin, array $crees): bool
+    {
+        $chemin = Chemin::normaliser($chemin);
+        if (preg_match('/^(19|20)\d{2}$/', basename($chemin)) !== 1 || isset($crees[$chemin])) {
+            return false;
+        }
+        $absolu = $this->racine() . '/' . $chemin;
+        if (!AccesFichiers::lisible($absolu)) {
+            return false;
+        }
+
+        return !$this->aDuContenu($chemin);
     }
 
     /**

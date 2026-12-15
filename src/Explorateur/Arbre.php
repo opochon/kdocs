@@ -134,8 +134,7 @@ final class Arbre
             $crees = $dossiers->cheminsCrees();
             $disque = $dossiers->dossiersDisque('');
             foreach (array_slice($disque, 0, 5_000) as $chemin) {
-                if (!isset($plats[$chemin])
-                    && (isset($crees[$chemin]) || $dossiers->aDuContenu($chemin))) {
+                if (!isset($plats[$chemin]) && !$dossiers->estAnneeResiduelle($chemin, $crees)) {
                     $plats[$chemin] = $this->noeudVide($chemin);
                 }
             }
@@ -586,7 +585,7 @@ final class Arbre
                     continue;
                 }
                 $chemin = $dossier === '' ? $segment : $dossier . '/' . $segment;
-                if (!isset($crees[$chemin]) && !$dossiers->aDuContenu($chemin)) {
+                if ($dossiers->estAnneeResiduelle($chemin, $crees)) {
                     continue;
                 }
                 if ($droits !== null) {
