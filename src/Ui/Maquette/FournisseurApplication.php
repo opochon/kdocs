@@ -179,6 +179,12 @@ final class FournisseurApplication implements Fournisseur
                 'referentiels' => is_array($donnees['referentiels'] ?? null)
                     ? $donnees['referentiels'] : ['emetteurs' => [], 'emplacements' => []],
                 'stockage' => is_array($donnees['stockage'] ?? null) ? $donnees['stockage'] : [],
+                'sources' => self::sources($config),
+                'sources_message' => match ((string) ($requete->getQueryParams()['sources'] ?? '')) {
+                    'creee' => 'Source enregistrée.',
+                    'modifiee' => 'Source mise à jour.',
+                    default => '',
+                },
                 'reconstruction' => is_array($donnees['reconstruction'] ?? null) ? $donnees['reconstruction'] : null,
                 'sauvegardes' => is_array($donnees['sauvegardes'] ?? null) ? $donnees['sauvegardes'] : [],
                 'dossiers_reception' => is_array($donnees['dossiers_reception'] ?? null) ? $donnees['dossiers_reception'] : [],
@@ -197,6 +203,23 @@ final class FournisseurApplication implements Fournisseur
                     ? (string) ($donnees['sauvegardes']['dernier_echec']['date_affichage'] ?? '') : '',
             ],
         ];
+    }
+
+    /**
+     * Sources documentaires réelles pour la carte « Dossiers sources » (les chemins restent côté
+     * administration ; l'écran affiche le chemin monté tel quel).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function sources(Config $config): array
+    {
+        try {
+            return (new \Ged\Sources\Sources($config))->tous();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 application] sources indisponibles : ' . $e->getMessage());
+
+            return [];
+        }
     }
 
     private static function styleSection(bool $actif): string

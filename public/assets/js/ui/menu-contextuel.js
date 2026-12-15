@@ -82,6 +82,7 @@
       return {
         type: 'dossier',
         dossier: dossierEl.getAttribute('data-chemin') || dossierEl.dataset.chemin || '',
+        sourceId: Number(dossierEl.getAttribute('data-source-id') || 1) || 1,
         sourceEl: dossierEl,
       };
     }
@@ -267,6 +268,9 @@
         const parametres = cible.type === 'dossier'
           ? [['type', 'dossier'], ['dossier', cible.dossier], ['nom', nom]]
           : [['id', cible.id], ['nom', nom]];
+        if (cible.type === 'dossier' && Number(cible.sourceId) > 1) {
+          parametres.push(['source', String(cible.sourceId)]);
+        }
         await requetePost('/explorateur/renommer', parametres);
         dialogue.close();
         location.reload();
@@ -280,9 +284,10 @@
     champ.select();
   }
 
-  function ouvrirDialogueNouveauDossier(dossierCible) {
+  function ouvrirDialogueNouveauDossier(dossierCible, sourceId = 1) {
     const { dialogue, formulaire } = dialogueBase('dossier-dialogue', 'Nouveau dossier');
     const chemin = texte(dossierCible);
+    const sourceChoisie = Number(sourceId) || 1;
     const contexte = document.createElement('p');
     contexte.className = 'kg-fs-12px kg-c-var-kg-text-2 kg-m-0';
     contexte.textContent = 'Dans « ' + (chemin === '' ? 'Documents (racine)' : chemin) + ' »';
@@ -312,7 +317,9 @@
       }
       valider.disabled = true;
       try {
-        await requetePost('/explorateur/dossier', [['dossier', chemin], ['nom', nom]]);
+        const parametres = [['dossier', chemin], ['nom', nom]];
+        if (sourceChoisie > 1) parametres.push(['source', String(sourceChoisie)]);
+        await requetePost('/explorateur/dossier', parametres);
         dialogue.close();
         location.reload();
       } catch (e) {
@@ -428,6 +435,7 @@
         const parametres = [];
         if (cible.type === 'dossier') {
           parametres.push(['dossier', cible.dossier]);
+          if (Number(cible.sourceId) > 1) parametres.push(['source', String(cible.sourceId)]);
         } else {
           for (const id of cible.ids || []) parametres.push(['ids[]', id]);
         }
@@ -506,11 +514,12 @@
 
   /* ------------------------------------------------------------------ actions réelles */
 
-  function choisirEtDeposer(dossier) {
+  function choisirEtDeposer(dossier, sourceId = '') {
     if (!window.GedDepot || typeof window.GedDepot.deposer !== 'function') {
       location.assign('/deposer');
       return;
     }
+    const source = Number(sourceId) > 1 ? String(sourceId) : '';
     const champ = document.createElement('input');
     champ.type = 'file';
     champ.multiple = true;
@@ -520,13 +529,14 @@
       const fichiers = [...(champ.files || [])];
       champ.remove();
       if (fichiers.length > 0) {
-        window.GedDepot.deposer(fichiers, { dossier: texte(dossier) });
+        window.GedDepot.deposer(fichiers, { dossier: texte(dossier), source });
       }
     });
     champ.click();
   }
 
-  async function collerPressePapiers(dossier) {
+  async function collerPressePapiers(dossier, sourceId = '') {
+    const source = Number(sourceId) > 1 ? String(sourceId) : '';
     if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
       afficherErreur('Presse-papiers non accessible dans ce navigateur : impossible de coller ici.');
       return;
@@ -551,7 +561,7 @@
         afficherErreur('Le dépôt de fichiers est indisponible sur cet écran.');
         return;
       }
-      window.GedDepot.deposer(fichiers, { dossier: texte(dossier) });
+      window.GedDepot.deposer(fichiers, { dossier: texte(dossier), source });
     } catch (e) {
       afficherErreur('Coller impossible : ' + (e instanceof Error ? e.message : String(e)));
     }
@@ -606,7 +616,10 @@
         case 'renommer_dossier': {
           const brut = texte(donnees.dossier);
           const morceaux = brut.split('/').filter(Boolean);
-          ouvrirDialogueRenommer({ type: 'dossier', dossier: brut, valeur: morceaux.length ? morceaux[morceaux.length - 1] : '' });
+          ouvrirDialogueRenommer({
+            type: 'dossier', dossier: brut, sourceId: Number(donnees.source_id || 1) || 1,
+            valeur: morceaux.length ? morceaux[morceaux.length - 1] : '',
+          });
           return;
         }
         case 'deplacer':
@@ -616,10 +629,14 @@
           ouvrirSelecteurDossier('copier', 'Copier vers…', { type: 'document', ids });
           return;
         case 'deplacer_dossier':
-          ouvrirSelecteurDossier('deplacer', 'Déplacer vers…', { type: 'dossier', dossier: texte(donnees.dossier) });
+          ouvrirSelecteurDossier('deplacer', 'Déplacer vers…', {
+            type: 'dossier', dossier: texte(donnees.dossier), sourceId: Number(donnees.source_id || 1) || 1,
+          });
           return;
         case 'copier_dossier':
-          ouvrirSelecteurDossier('copier', 'Copier vers…', { type: 'dossier', dossier: texte(donnees.dossier) });
+          ouvrirSelecteurDossier('copier', 'Copier vers…', {
+            type: 'dossier', dossier: texte(donnees.dossier), sourceId: Number(donnees.source_id || 1) || 1,
+          });
           return;
         case 'cloner': {
           const parametres = ids.map((id) => ['ids[]', id]);
@@ -637,10 +654,13 @@
           location.reload();
           return;
         }
-        case 'corbeille_dossier':
-          await requetePost('/explorateur/supprimer', [['dossier', texte(donnees.dossier)]]);
+        case 'corbeille_dossier': {
+          const parametres = [['dossier', texte(donnees.dossier)]];
+          if (Number(donnees.source_id) > 1) parametres.push(['source', String(donnees.source_id)]);
+          await requetePost('/explorateur/supprimer', parametres);
           location.reload();
           return;
+        }
         case 'restaurer': {
           if (ids.length > 0) {
             await requetePost('/corbeille/' + ids[0] + '/restaurer', []);
@@ -649,14 +669,20 @@
           return;
         }
         case 'nouveau_dossier':
-          ouvrirDialogueNouveauDossier(donnees.type === 'dossier' ? texte(donnees.dossier) : dossier);
+          ouvrirDialogueNouveauDossier(
+            donnees.type === 'dossier' ? texte(donnees.dossier) : dossier,
+            Number(donnees.source_id || 1) || 1,
+          );
           return;
         case 'importer':
         case 'importer_ici':
-          choisirEtDeposer(donnees.type === 'dossier' ? texte(donnees.dossier) : dossier);
+          choisirEtDeposer(
+            donnees.type === 'dossier' ? texte(donnees.dossier) : dossier,
+            Number(donnees.source_id || 1),
+          );
           return;
         case 'coller':
-          await collerPressePapiers(dossier);
+          await collerPressePapiers(dossier, Number(donnees.source_id || 1));
           return;
         case 'actualiser':
           location.reload();
@@ -826,6 +852,7 @@
       parametres.set('ids', (cible.ids || []).join(','));
     } else {
       parametres.set('dossier', texte(cible.dossier));
+      if (Number(cible.sourceId) > 1) parametres.set('source', String(cible.sourceId));
     }
     try {
       const reponse = await fetch('/explorateur/menu?' + parametres.toString(), {

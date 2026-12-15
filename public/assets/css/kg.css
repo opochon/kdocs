@@ -576,6 +576,7 @@ details.k-menu .k-menu-liste button:hover { background: var(--kg-surface-3); }
   border-radius: var(--kg-r); cursor: pointer; white-space: nowrap;
 }
 .kg-tree--sel { background: var(--kg-accent-soft); font-weight: 600; box-shadow: inset 3px 0 var(--kg-accent); }
+.kg-tree--source { font-weight: 600; }
 .k-tree:hover { background: var(--kg-surface-4); }
 .k-split {
   width: 5px; flex: none; cursor: col-resize; position: relative; touch-action: none;

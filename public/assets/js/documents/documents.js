@@ -2057,7 +2057,10 @@ function envoyerFichiers(fichiers) {
   // dossier COURANT. Le fichier va donc DANS ce dossier (destination=dossier) et n'est pas reclassé.
   // Repli sur l'ancien envoi si le module global n'est pas encore chargé : aucun geste ne se perd.
   if (window.GedDepot && typeof window.GedDepot.deposer === 'function') {
-    window.GedDepot.deposer(liste, { dossier: etat.dossier });
+    window.GedDepot.deposer(liste, {
+      dossier: etat.dossier,
+      source: new URL(location.href).searchParams.get('source') || '',
+    });
     return;
   }
   progression(`Envoi de ${pluriel(liste.length, 'fichier')}…`, 0);

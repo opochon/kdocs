@@ -192,16 +192,22 @@ final class FournisseurRecherche implements Fournisseur
             }
             $id = (int) ($resultat['id'] ?? 0);
             $chemin = $chemins[$id] ?? (string) ($resultat['chemin'] ?? '');
+            $sourceDocument = null;
             if ($id > 0) {
                 // LE FICHIER FAIT FOI : une ligne d'index dont le fichier n'est plus sur le disque n'est
                 // pas un résultat (sinon miniature et aperçu répondraient 404, défaut du 09.12). En
                 // revanche, un fichier PRÉSENT reste affiché même si l'aperçu n'est pas encore résoluble
-                // (index/méta en cours) : c'est le cas d'une pièce tout juste indexée.
+                // (index/méta en cours) : c'est le cas d'une pièce tout juste indexée. Une source hors
+                // ligne garde ses lignes d'index : l'absence du montage n'efface aucun résultat.
                 try {
                     $config = new Config($this->racine ?? dirname(__DIR__, 3));
-                    $racineFonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+                    $sourceDocument = (new \Ged\Sources\Sources($config))->sourceDeDocument($id);
+                    $disponible = $sourceDocument === null || $sourceDocument['disponible'];
                     $cheminRelatif = ltrim(str_replace('\\', '/', $chemin), '/');
-                    if ($cheminRelatif === '' || !is_file($racineFonds . '/' . $cheminRelatif)) {
+                    $absolu = $cheminRelatif !== ''
+                        ? (new \Ged\Socle\DepotFichiers($config))->cheminAbsoluDocument($id, $cheminRelatif)
+                        : null;
+                    if ($cheminRelatif === '' || ($disponible && ($absolu === null || !is_file($absolu)))) {
                         continue;
                     }
                 } catch (Throwable $e) {
@@ -220,7 +226,9 @@ final class FournisseurRecherche implements Fournisseur
                 // sur ce dossier, jamais sur une racine inventée.
                 $dossier = self::dossierBrut($chemin);
                 $this->dossiers[$id] = $dossier;
-                $this->dossiersUrl[$id] = '/documents?dossier=' . rawurlencode($dossier);
+                $sourceId = $sourceDocument !== null ? $sourceDocument['id'] : 1;
+                $this->dossiersUrl[$id] = '/documents?' . ($sourceId > 1 ? 'source=' . $sourceId . '&' : '')
+                    . 'dossier=' . rawurlencode($dossier);
             }
             if ($id > 0) {
                 // Lot v5-chirurgie-1 : le type de fichier accompagne la miniature réelle dans le
@@ -351,12 +359,18 @@ final class FournisseurRecherche implements Fournisseur
         }
         try {
             $config = new Config($this->racine ?? dirname(__DIR__, 3));
-            $racine = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')), '/');
+            $source = (new \Ged\Sources\Sources($config))->sourceDeDocument($id);
+            $racine = $source !== null && $source['id'] > 1
+                ? (string) $source['racine']
+                : (string) $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents');
+            $racine = rtrim(str_replace('\\', '/', $racine), '/');
             // Sans chemin connu (ligne d'index orpheline), on ne peut RIEN prouver : pas de miniature.
             if ($chemin === '') {
                 return false;
             }
-            if (!is_file($racine . '/' . ltrim(str_replace('\\', '/', $chemin), '/'))) {
+            $absolu = (new \Ged\Socle\DepotFichiers($config))->cheminAbsoluDocument(
+                $id, ltrim(str_replace('\\', '/', $chemin), '/'));
+            if (!is_file($absolu)) {
                 return false;
             }
 

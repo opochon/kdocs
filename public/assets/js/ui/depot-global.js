@@ -180,21 +180,27 @@ function oublierJeton() {
 /* ------------------------------------------------------------------ contexte de l'écran */
 
 function contexteDetecte() {
+  const source = new URL(location.href).searchParams.get('source') || '';
   const fiche = document.querySelector('[data-document-id]:not([data-document-id=""])');
   if (fiche) {
-    return { document: String(fiche.dataset.documentId || ''), dossier: '' };
+    return { document: String(fiche.dataset.documentId || ''), dossier: '', source };
   }
   const documents = document.querySelector('[data-documents]');
   if (documents) {
     const dossier = String(documents.dataset.dossier || '');
-    return { document: '', dossier };
+    return { document: '', dossier, source };
   }
-  return { document: '', dossier: '' };
+  return { document: '', dossier: '', source };
 }
 
 async function demanderContexte(forcage) {
+  const sourceUrl = new URL(location.href).searchParams.get('source') || '';
   const detecte = forcage && (typeof forcage.dossier === 'string' || forcage.document)
-    ? { dossier: typeof forcage.dossier === 'string' ? forcage.dossier : '', document: String(forcage.document || '') }
+    ? {
+      dossier: typeof forcage.dossier === 'string' ? forcage.dossier : '',
+      document: String(forcage.document || ''),
+      source: String(forcage.source ?? sourceUrl),
+    }
     : contexteDetecte();
   const cle = JSON.stringify(detecte);
   if (contexteMemoire && contexteMemoire.cle === cle && contexteMemoire.expire > Date.now()) {
@@ -203,6 +209,7 @@ async function demanderContexte(forcage) {
   const parametres = new URLSearchParams();
   if (detecte.dossier) parametres.set('dossier', detecte.dossier);
   if (detecte.document) parametres.set('document', detecte.document);
+  if (detecte.source && Number(detecte.source) > 1) parametres.set('source', detecte.source);
   try {
     const reponse = await fetch('/depot/contexte?' + parametres.toString(), {
       credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store',
@@ -428,6 +435,7 @@ async function envoyerDansFile(fichier, contexte, envoi, doublon = 'refuser') {
   donnees.append('destination', contexte.type === 'dossier' ? 'dossier' : 'ingestion');
   donnees.append('dossier', contexte.dossier || '');
   donnees.append('doublon', doublon);
+  if (Number(contexte.source_id) > 1) donnees.append('source', String(contexte.source_id));
   try {
     const reponse = await posterJson('/deposer', donnees, (pourcent) => {
       envoi.progression = pourcent;
@@ -664,6 +672,7 @@ async function envoyerLot(liste, contexte) {
   donnees.append('destination', contexte.type === 'dossier' ? 'dossier' : 'ingestion');
   donnees.append('dossier', contexte.dossier || '');
   donnees.append('doublon', 'refuser');
+  if (Number(contexte.source_id) > 1) donnees.append('source', String(contexte.source_id));
   donnees.append('contexte', contexte.libelle || 'Dépôt');
   try {
     const reponse = await posterJson('/deposer', donnees, (pourcent) => {

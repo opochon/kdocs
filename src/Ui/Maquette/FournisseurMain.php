@@ -122,23 +122,48 @@ final class FournisseurMain implements Fournisseur
         if (!$filtre && !isset($parametres['direct'])) {
             $parametres['direct'] = '1';
         }
+        // Sources documentaires accessibles à ce lecteur : elles deviennent les racines de premier
+        // niveau du volet Bibliothèque. La source par défaut reste « Documents » (id 1).
+        $sources = [];
+        $sourceId = 1;
+        $sourceCourante = null;
+        try {
+            $gestionSources = new \Ged\Sources\Sources($config);
+            $sources = $gestionSources->accessibles($compte, $administrateur);
+            $demandeSource = trim((string) ($parametres['source'] ?? ''));
+            $sourceId = ctype_digit($demandeSource) && (int) $demandeSource > 0
+                ? (int) $demandeSource
+                : (int) ($sources[0]['id'] ?? 1);
+            $sourceCourante = $gestionSources->exigerAcces($sourceId, $compte, $administrateur, 'bibliothèque',
+                $compte !== null ? 'compte:' . $compte : '');
+            if ($demandeSource === '' && $sourceId !== 1) {
+                $parametres['source'] = (string) $sourceId;
+            }
+        } catch (\Ged\Sources\ErreurSource $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Main] sources indisponibles : ' . $e->getMessage());
+        }
         $donnees = ['documents' => [], 'total' => 0];
         $accesReserve = '';
         if ($dossier !== '') {
-            $racineFonds = rtrim(str_replace('\\', '/', $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
+            $racineFonds = $sourceCourante['racine'] ?? rtrim(str_replace('\\', '/',
+                $config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
             $etatAcces = \Ged\Socle\AccesFichiers::etat($racineFonds . '/' . $dossier);
             if ($etatAcces['motif'] === 'acces_reserve') {
                 $accesReserve = $etatAcces['message'];
             }
         }
-        if ($accesReserve === '') {
+        if ($accesReserve === '' && ($sourceCourante === null || $sourceCourante['disponible'])) {
             try {
-                $donnees = (new Liste($config, $compte, $administrateur))->donnees($parametres);
+                $donnees = (new Liste($config, $compte, $administrateur, $sourceId))->donnees($parametres);
             } catch (Throwable $e) {
                 error_log('[GEDv2 maquette Main] liste indisponible : ' . $e->getMessage());
                 $accesReserve = $e instanceof \Ged\Explorateur\ErreurExplorateur && $e->statut === 423
                     ? $e->cause : '';
             }
+        } elseif ($sourceCourante !== null && !$sourceCourante['disponible']) {
+            $accesReserve = 'Source « ' . $sourceCourante['nom'] . ' » indisponible : le montage est absent';
         }
         $documents = is_array($donnees['documents'] ?? null) ? $donnees['documents'] : [];
 
@@ -168,7 +193,11 @@ final class FournisseurMain implements Fournisseur
 
         $arbre = [];
         try {
-            $arbre = (new Arbre($config, $compte, $administrateur))->complet()['arbre'];
+            $complet = (new Arbre($config, $compte, $administrateur))->complet();
+            $arbre = $complet['arbre'];
+            if ($sources === []) {
+                $sources = $complet['sources'];
+            }
         } catch (Throwable $e) {
             error_log('[GEDv2 maquette Main] arbre indisponible : ' . $e->getMessage());
         }
@@ -187,18 +216,34 @@ final class FournisseurMain implements Fournisseur
             'champs' => [], 'vues' => $vues, 'ouvertures' => $ouvertures, 'doc_id' => $detailId,
             // Dossier inaccessible au compte du service : l'écran le NOMME, il ne l'ouvre pas.
             'acces_reserve' => $accesReserve,
+            'source_id' => $sourceId,
+            'sources' => array_map(static fn (array $source): array => [
+                'id' => (int) $source['id'],
+                'nom' => (string) $source['nom'],
+                'disponible' => (bool) $source['disponible'],
+                'lecture_seule' => (bool) $source['lecture_seule'],
+                'statut' => (string) $source['statut'],
+            ], $sources),
+            'source_lecture_seule' => (bool) ($sourceCourante['lecture_seule'] ?? false),
+            'source_indisponible' => $sourceCourante !== null && !$sourceCourante['disponible'],
+            'source_nom' => (string) ($sourceCourante['nom'] ?? 'Documents'),
         ];
         // Filtres courants : le formulaire « Enregistrer cette vue » les poste tous (comme
         // l'ancien ecran) ; sans eux la vue enregistree ne filtrait rien.
         $this->meta['filtres_courants'] = array_intersect_key($parametres, array_flip([
-            'dossier', 'recursif', 'q', 'type', 'emetteur', 'de', 'a',
+            'dossier', 'source', 'recursif', 'q', 'type', 'emetteur', 'de', 'a',
             'champ_cle', 'champ_op', 'champ_valeur', 'etiquette',
         ]));
 
         $rows = [];
+        $sourcesDocuments = [];
         foreach ($documents as $index => $document) {
             $rows[] = $this->ligne($document, $index, $detailId, $selection, $ouvertures, $taille);
+            if (isset($document['id'])) {
+                $sourcesDocuments[(int) $document['id']] = (int) ($document['source_id'] ?? $sourceId);
+            }
         }
+        $this->meta['source_documents'] = $sourcesDocuments;
         // Édition depuis le poste (lot v5-edition-poste) : la liste Documents ne propose
         // « Ouvrir dans Word/Excel/PowerPoint » que pour un format éditable ET à qui peut modifier ;
         // `agent_appaire` permet au script de ne jamais offrir un lien kdocs:// mort.
@@ -333,7 +378,7 @@ final class FournisseurMain implements Fournisseur
             'navW' => 260,
             'detW' => 360,
             'menu' => $this->menu($racine, $compte, $administrateur, $permissions),
-            'tree' => $this->arbre($arbre, $dossier, $parametres),
+            'tree' => $this->arbre($arbre, $dossier, $parametres, $sources, $sourceId),
             'rows' => $rows,
             // Jeton CSRF de la session : sans lui, AUCUNE écriture n'était possible depuis l'écran
             // Documents du cadre unique (création de dossier, champ, etc.).
@@ -479,9 +524,10 @@ final class FournisseurMain implements Fournisseur
      *
      * @param list<array<string, mixed>> $arbre
      * @param array<string, mixed> $parametres
+     * @param list<array<string, mixed>> $sources
      * @return list<array<string, mixed>>
      */
-    private function arbre(array $arbre, string $dossier, array $parametres): array
+    private function arbre(array $arbre, string $dossier, array $parametres, array $sources, int $sourceId): array
     {
         $ouverts = [];
         $brut = $parametres['ouvert'] ?? null;
@@ -499,9 +545,48 @@ final class FournisseurMain implements Fournisseur
         }
 
         $lignes = [];
+        $metaLignes = [];
         $this->verrouilles = [];
-        $this->aplatir($arbre, 0, $dossier, $ouverts, $lignes);
+        if ($sources === []) {
+            $sources = [[
+                'id' => 1, 'nom' => 'Documents', 'disponible' => true, 'lecture_seule' => false,
+                'statut' => 'disponible',
+            ]];
+        }
+        foreach ($sources as $source) {
+            $sid = (int) $source['id'];
+            $branches = array_values(array_filter(
+                $arbre,
+                static fn (array $noeud): bool => (int) ($noeud['source_id'] ?? 1) === $sid
+            ));
+            $lignes[] = [
+                'label' => (string) ($source['nom'] ?? ('Source ' . $sid)),
+                'count' => 0,
+                'style' => 'k-tree kg-tree--source kg-pl-4px' . ($sid === $sourceId ? ' kg-tree--sel' : ''),
+                'chemin' => '',
+                'chevStyle' => $branches === [] ? 'kg-invisible' : '',
+                'chevPath' => 'M2 3.5l3 3 3-3',
+                'pick' => null,
+                'toggle' => null,
+            ];
+            // Les métadonnées de source restent HORS du contrat de clés de l'arbre : le gabarit les
+            // lit dans `_meta.tree_sources` par position de ligne.
+            $metaLignes[] = [
+                'source_id' => $sid,
+                'source_nom' => (string) ($source['nom'] ?? ''),
+                'source_dossier' => true,
+                'source_indisponible' => !($source['disponible'] ?? true),
+                'source_lecture_seule' => (bool) ($source['lecture_seule'] ?? false),
+            ];
+            // La source sélectionnée est ouverte d'emblée ; les autres restent repliées mais visibles.
+            if ($branches !== [] && ($sid === $sourceId || $dossier !== '')) {
+                $this->aplatir($branches, 1, $dossier, $ouverts, $lignes, $metaLignes, $sid,
+                    (string) ($source['nom'] ?? 'Documents'), (bool) ($source['lecture_seule'] ?? false),
+                    !($source['disponible'] ?? true));
+            }
+        }
         $this->meta['verrouilles'] = $this->verrouilles;
+        $this->meta['tree_sources'] = $metaLignes;
 
         return $lignes;
     }
@@ -510,9 +595,20 @@ final class FournisseurMain implements Fournisseur
      * @param list<array<string, mixed>> $noeuds
      * @param list<string> $ouverts
      * @param list<array<string, mixed>> $lignes
+     * @param list<array<string, mixed>> $metaLignes
      */
-    private function aplatir(array $noeuds, int $profondeur, string $dossier, array $ouverts, array &$lignes): void
-    {
+    private function aplatir(
+        array $noeuds,
+        int $profondeur,
+        string $dossier,
+        array $ouverts,
+        array &$lignes,
+        array &$metaLignes,
+        int $sourceId = 1,
+        string $sourceNom = 'Documents',
+        bool $lectureSeule = false,
+        bool $indisponible = false,
+    ): void {
         foreach ($noeuds as $noeud) {
             $chemin = trim(str_replace('\\', '/', (string) ($noeud['chemin'] ?? '')), '/');
             $enfants = is_array($noeud['enfants'] ?? null) ? $noeud['enfants'] : [];
@@ -529,7 +625,7 @@ final class FournisseurMain implements Fournisseur
                 'label' => (string) (($noeud['libelle'] ?? '') !== '' ? $noeud['libelle'] : ($noeud['nom'] ?? '')),
                 'count' => (int) ($noeud['compte'] ?? 0),
                 'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
-                    . ($chemin === $dossier ? ' kg-tree--sel' : ''),
+                    . ($chemin === $dossier && $sourceId === (int) ($noeud['source_id'] ?? 1) ? ' kg-tree--sel' : ''),
                 'chemin' => $chemin,
                 // Verrouillé = le compte du service ne peut pas parcourir ce dossier : il reste
                 // visible (« Accès réservé ») mais ne se déplie pas et ne s'ouvre pas.
@@ -538,8 +634,16 @@ final class FournisseurMain implements Fournisseur
                 'pick' => null,
                 'toggle' => null,
             ];
+            $metaLignes[] = [
+                'source_id' => $sourceId,
+                'source_nom' => $sourceNom,
+                'source_dossier' => false,
+                'source_indisponible' => $indisponible,
+                'source_lecture_seule' => $lectureSeule,
+            ];
             if ($enfants !== [] && $ouvert) {
-                $this->aplatir($enfants, $profondeur + 1, $dossier, $ouverts, $lignes);
+                $this->aplatir($enfants, $profondeur + 1, $dossier, $ouverts, $lignes, $metaLignes,
+                    $sourceId, $sourceNom, $lectureSeule, $indisponible);
             }
         }
     }

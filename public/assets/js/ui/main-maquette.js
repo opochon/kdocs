@@ -1039,18 +1039,24 @@
       // Libellé LISIBLE fourni par le serveur (`data-libelle`) : le texte du nœud contient aussi le
       // chevron et le compteur (« E2E_Dossier_Bibliotheque0 »), jamais utilisables comme nom.
       const libelle = noeud.getAttribute('data-libelle') || chemin.slice(prefixeLignes.length);
+      const sourceNoeud = parseInt(noeud.getAttribute('data-source-id') || '1', 10) || 1;
       const ligneDossier = document.createElement('div');
       ligneDossier.className = 'kg-row kg-cols-documents ligne-dossier';
       ligneDossier.setAttribute('data-chemin', chemin);
+      ligneDossier.setAttribute('data-source-id', String(sourceNoeud));
       const lienDossier = document.createElement('a');
       lienDossier.className = 'nom-lien';
-      lienDossier.href = '/documents?dossier=' + encodeURIComponent(chemin);
+      lienDossier.href = '/documents?' + (sourceNoeud > 1 ? 'source=' + sourceNoeud + '&' : '')
+        + 'dossier=' + encodeURIComponent(chemin);
       lienDossier.title = libelle;
       lienDossier.textContent = libelle;
       const ouvrirDossier = (evenement) => {
         evenement.preventDefault();
         evenement.stopPropagation();
-        naviguer({}, { dossier: chemin, doc: null, sel: null, q: null });
+        naviguer({}, {
+          dossier: chemin, doc: null, sel: null, q: null,
+          source: sourceNoeud > 1 ? sourceNoeud : null,
+        });
       };
       lienDossier.addEventListener('click', ouvrirDossier);
       const dossierParent = document.createElement('span');
@@ -1108,11 +1114,14 @@
       vus.add(chemin);
       const libelle = noeud.getAttribute('data-libelle') || reste;
       const compte = compteDeDossier(noeud);
+      const sourceNoeud = parseInt(noeud.getAttribute('data-source-id') || '1', 10) || 1;
       const tuile = document.createElement('a');
       tuile.className = 'kg-tile tuile-dossier';
-      tuile.href = '/documents?dossier=' + encodeURIComponent(chemin);
+      tuile.href = '/documents?' + (sourceNoeud > 1 ? 'source=' + sourceNoeud + '&' : '')
+        + 'dossier=' + encodeURIComponent(chemin);
       tuile.title = libelle;
       tuile.setAttribute('data-chemin', chemin);
+      tuile.setAttribute('data-source-id', String(sourceNoeud));
       tuile.setAttribute('data-testid', 'tuile-dossier-' + chemin.replace(/\//g, '-'));
       tuile.innerHTML = '<svg width="56" height="56" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13z" fill="#ffc83d" stroke="#e0a800"/></svg>';
       const nom = document.createElement('span');
@@ -1124,7 +1133,10 @@
       tuile.append(nom, detail);
       tuile.addEventListener('click', (evenement) => {
         evenement.preventDefault();
-        naviguer({}, { dossier: chemin, doc: null, sel: null, q: null });
+        naviguer({}, {
+          dossier: chemin, doc: null, sel: null, q: null,
+          source: sourceNoeud > 1 ? sourceNoeud : null,
+        });
       });
       fragmentTuiles.appendChild(tuile);
     }
@@ -1162,9 +1174,35 @@
         noeud.setAttribute('aria-disabled', 'true');
         continue;
       }
+      const sourceNoeud = parseInt(noeud.getAttribute('data-source-id') || '1', 10) || 1;
+      if (noeud.hasAttribute('data-source-dossier') && noeud.querySelector('.arbre-nom')) {
+        const etatSource = noeud.hasAttribute('data-source-indisponible') ? 'indisponible'
+          : (noeud.hasAttribute('data-source-lecture-seule') ? 'lecture seule' : '');
+        if (etatSource !== '') {
+          const pastille = document.createElement('span');
+          pastille.className = 'kg-ml-auto kg-fs-11px kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn';
+          pastille.setAttribute('data-testid', etatSource === 'indisponible' ? 'source-indisponible' : 'source-lecture-seule');
+          pastille.textContent = etatSource;
+          noeud.appendChild(pastille);
+        }
+      }
+      if (noeud.hasAttribute('data-source-dossier')) {
+        noeud.setAttribute('data-id', 'source:' + sourceNoeud);
+        noeud.addEventListener('click', (evenement) => {
+          if (evenement.target.closest('button')) return;
+          naviguer({}, {
+            dossier: null, doc: null, sel: null,
+            source: sourceNoeud > 1 ? sourceNoeud : null,
+          });
+        });
+        continue;
+      }
       noeud.addEventListener('click', (evenement) => {
         if (evenement.target.closest('button')) return;
-        naviguer({}, { dossier: chemin, doc: null, sel: null });
+        naviguer({}, {
+          dossier: chemin, doc: null, sel: null,
+          source: sourceNoeud > 1 ? sourceNoeud : null,
+        });
       });
       const chevron = noeud.querySelector('button[aria-label="Déplier"]');
       if (chevron) {

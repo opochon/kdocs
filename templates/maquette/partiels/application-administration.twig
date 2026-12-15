@@ -85,6 +85,42 @@
 {% endfor %}
 </div>
 
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="dossiers-sources">
+<div class="kg-fw-600">Dossiers sources</div>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Chaque source montée sur le poste est une racine de premier niveau de la Bibliothèque. Les groupes autorisés acceptent les noms de groupes AD et GED (séparés par des virgules ; vide = tous les comptes).</p>
+{% if _meta.sources_message|default('') != '' %}<div class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success" role="status" data-testid="source-message">{{ _meta.sources_message }}</div>{% endif %}
+<ul class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-6px" data-testid="dossiers-sources-liste">
+{% for s in _meta.sources|default([]) %}
+<li class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="source-{{ s.id }}">
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap">
+<strong>{{ s.nom }}</strong>
+{% if s.lecture_seule %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="source-{{ s.id }}-mode">lecture seule</span>{% else %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success" data-testid="source-{{ s.id }}-mode">lecture/écriture</span>{% endif %}
+{% if s.disponible %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success" data-testid="source-{{ s.id }}-etat">disponible</span>{% else %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="source-{{ s.id }}-etat">indisponible</span>{% endif %}
+<span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace" data-testid="source-{{ s.id }}-chemin">{{ s.chemin_affiche }}</span>
+</div>
+<div class="kg-fs-12px kg-c-var-kg-text-2" data-testid="source-{{ s.id }}-groupes">Groupes autorisés : {{ s.groupes|length ? s.groupes|join(', ') : 'tous' }}</div>
+<form method="post" action="/application/sources" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-8px" data-testid="formulaire-source-{{ s.id }}">
+<input type="hidden" name="csrf" value="{{ c }}"><input type="hidden" name="id" value="{{ s.id }}">
+<label class="k-f kg-flex-1 kg-minw-160px">Nom<input name="nom" value="{{ s.nom }}" required></label>
+<label class="k-f kg-flex-1 kg-minw-200px">Chemin monté<input name="chemin" value="{{ s.chemin|default('') }}" placeholder="/srv/kged/sources/… ou vide pour STORAGE_ROOT"></label>
+<label class="k-f">Mode<select name="lecture_seule"><option value="0"{% if not s.lecture_seule %} selected{% endif %}>Lecture/écriture</option><option value="1"{% if s.lecture_seule %} selected{% endif %}>Lecture seule</option></select></label>
+<label class="k-f kg-flex-1 kg-minw-180px">Groupes autorisés<input name="groupes" value="{{ s.groupes|join(', ') }}" placeholder="comptabilite, direction (vide = tous)"></label>
+<button class="k-btn" type="submit" data-testid="source-{{ s.id }}-enregistrer">Enregistrer</button>
+</form>
+</li>
+{% else %}<li class="kg-fs-13px kg-c-var-kg-text-2" data-testid="dossiers-sources-vide">Aucune source déclarée.</li>{% endfor %}
+</ul>
+<form method="post" action="/application/sources" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-8px" data-testid="formulaire-source">
+<input type="hidden" name="csrf" value="{{ c }}">
+<label class="k-f kg-flex-1 kg-minw-180px">Nom de la source<input name="nom" placeholder="p. ex. Entreprise" data-testid="source-nom" required></label>
+<label class="k-f kg-flex-1 kg-minw-220px">Chemin monté sur le poste<input name="chemin" placeholder="/srv/kged/sources/entreprise" data-testid="source-chemin" required></label>
+<label class="k-f">Mode<select name="lecture_seule" data-testid="source-mode"><option value="0">Lecture/écriture</option><option value="1">Lecture seule</option></select></label>
+<label class="k-f kg-flex-1 kg-minw-180px">Groupes autorisés<input name="groupes" placeholder="comptabilite, direction (vide = tous)" data-testid="source-groupes"></label>
+<button class="k-btn k-pri" type="submit" data-testid="source-ajouter">Ajouter la source</button>
+</form>
+</div>
+
+
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="reconstruction-index">
 <div class="kg-fw-600">Reconstruire l'index depuis le dossier</div>
 {% if _meta.reconstruction %}

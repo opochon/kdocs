@@ -40,10 +40,10 @@
 <details class="kg-pos-relative">
 <summary class="k-btn kg-cursor-pointer kg-d-inline-flex kg-gap-6px kg-items-center" data-testid="documents-nouveau-dossier-commande"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1.5 3.5h4.5l1.5 1.5h7v8h-13zM8 8v4M6 10h4"/></svg>Nouveau dossier</summary>
 <form method="post" action="/explorateur/dossier" class="k-card kg-mt-6px kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-dossier">
-<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="source" value="{{ _meta.source_id|default(1) }}">
 <label class="k-f kg-flex-1 kg-minw-160px">Dossier parent<input name="dossier" value="{{ dossier|default('') }}"></label>
 <label class="k-f kg-flex-1 kg-minw-160px">Nom du dossier<input name="nom" required></label>
-<button class="k-btn k-pri" type="submit" data-testid="dossier-creer-administration">Créer le dossier</button>
+<button class="k-btn k-pri" type="submit" data-testid="dossier-creer-administration"{% if _meta.source_lecture_seule|default(false) %} disabled title="Source en lecture seule : création de dossier désactivée"{% endif %}>Créer le dossier</button>
 </form>
 </details>
 <button class="k-btn kg-d-inline-flex kg-gap-6px kg-items-center" type="button" data-action="partager-copier" data-testid="partager-copier" data-partager-copier><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M6.5 9.5a3 3 0 004.2.3l1.7-1.7a3 3 0 00-4.2-4.2l-1 1"/><path d="M9.5 6.5a3 3 0 00-4.2-.3L3.6 7.9a3 3 0 004.2 4.2l1-1"/></svg>Copier le lien</button>
