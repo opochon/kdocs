@@ -81,12 +81,6 @@ final class DossiersReception
     }
 
     /**
-     * Clause SQL nommée qui retire les documents des dossiers de réception. Rend `[null, []]` quand
-     * aucun dossier n'est déclaré : le comportement ordinaire reste inchangé.
-     *
-     * @return array{0:?string, 1:array<string, string>}
-     */
-    /**
      * Nombre de documents de la bibliothèque, hors dossiers de réception. La clause ne contient que des
      * marqueurs liés : aucune valeur n'entre dans le texte SQL.
      */
@@ -103,6 +97,12 @@ final class DossiersReception
         return (int) $requete->fetchColumn();
     }
 
+    /**
+     * Clause SQL nommée qui retire les documents des dossiers de réception. Rend `[null, []]` quand
+     * aucun dossier n'est déclaré : le comportement ordinaire reste inchangé.
+     *
+     * @return array{0:?string, 1:array<string, string>}
+     */
     public function clauseSql(string $alias, string $prefixe = 'reception_'): array
     {
         return $this->clauseSqlChemin($alias, 'chemin_relatif', $prefixe);
