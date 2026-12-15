@@ -426,7 +426,10 @@ class Visionneuse {
   marquerPremierRendu() {
     if (this.premierRenduMarque) return;
     this.premierRenduMarque = true;
-    const ms = Math.round(performance.now());
+    // Aperçu ouvert sans rechargement (clic simple, Documents) : la perception se mesure depuis
+    // la demande d'aperçu (`data-debut-apercu`) et non depuis le chargement de la liste.
+    const debut = Number(this.racine.dataset.debutApercu || '');
+    const ms = Math.round(performance.now() - (Number.isFinite(debut) && debut > 0 ? debut : 0));
     this.racine.dataset.premierRenduMs = String(ms);
     try {
       performance.mark('apercu-premier-rendu');
@@ -461,12 +464,22 @@ class Visionneuse {
   }
 }
 
+// Une seule façon de monter une visionneuse, quel que soit l'écran : au chargement, dans un volet
+// d'aperçu inséré à la volée (Documents, événement `ged:volet-pret`) ou quand Recherche remplace
+// l'aperçu d'une autre ligne. Une zone déjà montée n'est jamais montée deux fois.
 const initialiserVisionneuse = (racine) => {
+  if (racine._visionneuse) return racine._visionneuse;
   const visionneuse = new Visionneuse(racine);
+  racine._visionneuse = visionneuse;
   visionneuse.demarrer();
   return visionneuse;
 };
-document.querySelectorAll('[data-visionneuse]').forEach(initialiserVisionneuse);
-// Les écrans qui remplacent leur aperçu sans recharger la page (Recherche : sélection d'une autre
-// ligne) montent une nouvelle visionneuse par cette API, sans dupliquer le moteur de rendu.
+function initialiserVisionneuses(racine = document) {
+  racine.querySelectorAll('[data-visionneuse]').forEach(initialiserVisionneuse);
+}
 window.GedVisionneuse = { initialiser: initialiserVisionneuse };
+window.gedInitialiserVisionneuses = initialiserVisionneuses;
+document.addEventListener('ged:volet-pret', (evenement) => {
+  initialiserVisionneuses(evenement.detail && evenement.detail.hote ? evenement.detail.hote : document);
+});
+initialiserVisionneuses();

@@ -79,7 +79,8 @@ test('Documents — la barre permanente ne porte que Nouveau et Importer', async
   await expect(plus).not.toHaveClass(/dropdown-toggle/);
   await expect(page.getByTestId('documents-filtrer')).toHaveAttribute('aria-label', 'Filtrer');
 
-  const libelles = await actions.locator(':scope > .btn').allInnerTexts();
+  // Les restes Bootstrap sont partis (b065c581) : le bouton natif porte `k-btn`, pas `.btn`.
+  const libelles = await actions.locator(':scope > .k-btn').allInnerTexts();
   expect(libelles.map((s) => s.trim()).filter(Boolean)).toEqual(['Nouveau', 'Importer']);
 
   // Le menu de service reste complet et atteignable.

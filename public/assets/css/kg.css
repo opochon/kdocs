@@ -3095,6 +3095,28 @@ main h1.kg-fs-24px { white-space: nowrap; }
 [data-details-apercu] .docx-wrapper > section.docx[hidden] { display: none !important; }
 .kg-volet--details > [data-details-panneau]:has([data-pagination-volet]) { flex: 1; min-height: 0; }
 
+/* Aperçu « par-dessus » : le même volet, détaché du flux et posé sur la liste. Fermable par Échap
+   ou par la croix de son en-tête ; sur téléphone, la règle plein écran existante reste maîtresse. */
+[data-testid="ecran-documents"] aside[aria-label="Détails"][data-apercu-mode="par-dessus"] {
+  position: fixed; top: var(--kg-header); right: 0; bottom: 0; z-index: 900;
+  width: min(480px, 92vw); max-width: none; border-left: var(--kg-trait) solid var(--kg-border);
+  box-shadow: var(--kg-shadow-menu);
+}
+/* Barre de commandes Documents sur poste : le bouton « Aperçu » et le rappel de vue tiennent sur
+   une seule rangée à 1440 px (hauteur bornée à 46 px par le cadre). */
+@media (min-width: 901px) {
+  [data-testid="ecran-documents"] [data-testid="barre-commandes"] .vue-memoisee {
+    font-size: var(--kg-fs-xs); padding-inline: var(--kg-esp-1);
+  }
+  [data-testid="ecran-documents"] [data-testid="documents-apercu-menu"] > summary {
+    padding-inline: var(--kg-esp-1);
+  }
+}
+/* Menu « Aperçu » de la barre de commandes : l'option retenue et la raison d'une bascule forcée. */
+[data-testid="documents-apercu-menu"] [role="menuitemradio"][aria-checked="true"] { font-weight: 600; color: var(--kg-accent); }
+[data-testid="documents-apercu-menu"] [role="menuitemradio"][aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--kg-accent); }
+[data-testid="documents-apercu-menu"] [role="menuitemradio"]:disabled { opacity: .55; cursor: not-allowed; }
+
 /* Compléments d'interface : composants, dépôt, visionneuse et états de la bibliothèque */
 .kg-dot--ronde { border-radius: var(--kg-r-cercle); }
 .kg-ratio-1-1\.414 { aspect-ratio: 1 / 1.414; }

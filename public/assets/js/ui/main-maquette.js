@@ -297,8 +297,10 @@
       + (dossiersCompte.size > 0
         ? ' · ' + dossiersCompte.size + ' dossier' + (dossiersCompte.size > 1 ? 's' : '')
         : '');
-    sousTitre.appendChild(compteLisible);
+    // Hors du sous-titre : le compteur hors écran ne pollue pas le texte lisible du sous-titre
+    // (les parcours lisent `innerText`), tout en restant présent pour les contrôles par testid.
     titre.insertAdjacentElement('afterend', sousTitre);
+    sousTitre.insertAdjacentElement('afterend', compteLisible);
   }
 
   // ---------------------------------------------------------------- barre de commandes
@@ -993,17 +995,31 @@
       lien.href = '/documents/' + id;
       lien.style.cssText = 'display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none';
       lien.append(...cellNom.children);
+      // Clic simple = sélection dans la liste et aperçu à droite (sans recharger) ; double-clic =
+      // ouverture de la fiche, comme dans l'Explorateur Windows. Les clics modifiés gardent le lien.
       lien.addEventListener('click', (evenement) => {
+        if (evenement.ctrlKey || evenement.metaKey || evenement.shiftKey || evenement.altKey) return;
+        evenement.preventDefault();
+        // Le clic remonte au document (fermeture des menus ouverts : vues, services, ligne) ;
+        // le gestionnaire de ligne ignore les liens, donc aucun second geste n'est déclenché.
+        selectionnerDocument(id);
+      });
+      lien.addEventListener('dblclick', (evenement) => {
         evenement.preventDefault();
         evenement.stopPropagation();
-        naviguer({}, { doc: id, details: '1' });
+        ouvrirFiche(id);
       });
       cellNom.appendChild(lien);
     }
 
     ligne.addEventListener('click', (evenement) => {
       if (evenement.target.closest('input,button,a')) return;
-      naviguer({}, { doc: id, details: '1' });
+      selectionnerDocument(id);
+    });
+    ligne.addEventListener('dblclick', (evenement) => {
+      if (evenement.target.closest('input,button')) return;
+      evenement.preventDefault();
+      ouvrirFiche(id);
     });
 
     // Ouverture informative (F13) : lue d'une variable CSS technique, jamais d'une clé du contrat.
@@ -1386,7 +1402,7 @@
     const ligneMeta = volet.querySelector('[data-details-meta]');
     if (ligneMeta) ligneMeta.setAttribute('data-testid', 'details-meta');
     const fermer = volet.querySelector('button[aria-label="Fermer le volet"]');
-    affecter(fermer, 'details-fermer', () => naviguer({}, { details: '0' }));
+    affecter(fermer, 'details-fermer', () => fermerApercu());
 
     const onglets = [...volet.querySelectorAll('button[role="tab"]')];
     const ids = ['apercu', 'proprietes', 'acces', 'versions'];
@@ -1633,6 +1649,484 @@
       lien.setAttribute('data-testid', 'version-' + (version.n || index));
     }
   }
+
+  // ------------------------------------------------ aperçu : mode, sélection simple, double-clic
+  // Windows Explorer : un clic sélectionne la ligne et pose l'aperçu À DROITE (ou PAR-DESSUS) sans
+  // recharger la liste ; un double-clic ouvre la fiche. Le mode est mémorisé par compte (serveur
+  // `Preferences` + repli localStorage) et bascule seul en superposition sous ~1100 px de contenu
+  // ou sur téléphone. Le volet reste le MÊME HTML rendu par le serveur, récupéré et inséré ici.
+  const corpsDocuments = racine.querySelector('.kg-documents-corps');
+  const utilisateurCourant = document.body?.getAttribute('data-utilisateur') || 'anonyme';
+  const CLE_LARGEURS_DOCUMENTS = `ged-largeurs:${utilisateurCourant}:documents`;
+  const CLE_MODE_APERCU = `ged-apercu-mode:${utilisateurCourant}`;
+  const menuApercu = racine.querySelector('[data-testid="documents-apercu-menu"]');
+  const telephoneApercu = window.matchMedia('(max-width: 900px)');
+  let modeApercu = (() => {
+    try {
+      const memo = localStorage.getItem(CLE_MODE_APERCU);
+      if (memo === 'droite' || memo === 'par-dessus') return memo;
+    } catch { /* stockage refusé : préférence serveur ou défaut */ }
+    return meta.apercu_mode === 'par-dessus' ? 'par-dessus' : 'droite';
+  })();
+  let chainePreferences = Promise.resolve();
+  let generationApercu = 0;
+  let selectionEnCours = 0;
+
+  function lireLargeursDocuments() {
+    try { return JSON.parse(localStorage.getItem(CLE_LARGEURS_DOCUMENTS) || '{}') || {}; } catch { return {}; }
+  }
+  function ecrireLargeurDetails(valeur) {
+    const memo = { ...lireLargeursDocuments(), details: valeur };
+    try { localStorage.setItem(CLE_LARGEURS_DOCUMENTS, JSON.stringify(memo)); } catch { /* stockage refusé */ }
+  }
+  function largeurDetailsMemorisee() {
+    const memo = lireLargeursDocuments();
+    const valeur = Number(memo.details);
+    return valeur >= 280 ? Math.min(560, valeur) : 360;
+  }
+  function jetonCsrfPage() {
+    const metaJeton = document.querySelector('meta[name="ged-csrf"]');
+    return racine.getAttribute('data-csrf') || (metaJeton ? metaJeton.getAttribute('content') || '' : '');
+  }
+  function majJetonCsrfPage(jeton) {
+    racine.setAttribute('data-csrf', jeton);
+    const metaJeton = document.querySelector('meta[name="ged-csrf"]');
+    if (metaJeton) metaJeton.setAttribute('content', jeton);
+    for (const champ of document.querySelectorAll('input[name="csrf"]')) champ.value = jeton;
+  }
+  function voletApercuCourant() {
+    return racine.querySelector('aside[aria-label="Détails"]');
+  }
+  function priseApercuCourante(volet) {
+    const precedente = volet ? volet.previousElementSibling : null;
+    if (precedente && precedente.classList.contains('k-split')) return precedente;
+    return racine.querySelector('[data-testid="poignee-details"]');
+  }
+  function largeurRailCommun() {
+    const rail = racine.querySelector('nav.rail');
+    if (!rail) return 0;
+    const style = getComputedStyle(rail);
+    if (style.position === 'fixed' || style.display === 'none') return 0;
+    return rail.getBoundingClientRect().width;
+  }
+  function apercuEstTropEtroit() {
+    if (telephoneApercu.matches) return true;
+    return (window.innerWidth - largeurRailCommun()) < 1100;
+  }
+  function modeApercuEffectif() {
+    return apercuEstTropEtroit() ? 'par-dessus' : modeApercu;
+  }
+  function lierBoutonVolet(bouton, testid, action) {
+    if (!bouton) return;
+    bouton.setAttribute('data-testid', testid);
+    if (!action || bouton.dataset.gedLie === '1') return;
+    bouton.dataset.gedLie = '1';
+    bouton.setAttribute('data-action', testid);
+    bouton.addEventListener('click', (evenement) => {
+      evenement.preventDefault();
+      action();
+    });
+  }
+
+  /** Applique le mode effectif au volet présent (ou seulement au menu s'il n'y a pas de volet). */
+  function appliquerModeApercu() {
+    const etroit = apercuEstTropEtroit();
+    const effectif = etroit ? 'par-dessus' : modeApercu;
+    racine.setAttribute('data-apercu-mode-effectif', effectif);
+    if (menuApercu) {
+      for (const bouton of menuApercu.querySelectorAll('[data-apercu-mode]')) {
+        const choix = bouton.getAttribute('data-apercu-mode');
+        bouton.setAttribute('aria-checked', choix === effectif ? 'true' : 'false');
+        if (choix === 'droite') {
+          bouton.disabled = etroit;
+          bouton.title = etroit ? 'Fenêtre trop étroite : l’aperçu passe par-dessus la liste' : '';
+        }
+      }
+      const note = menuApercu.querySelector('[data-testid="apercu-mode-note"]');
+      if (note) note.hidden = !etroit;
+    }
+    const volet = voletApercuCourant();
+    if (!volet) {
+      document.body.removeAttribute('data-volet-ouvert');
+      return;
+    }
+    volet.dataset.apercuMode = effectif;
+    if (volet.hidden) return;
+    const prise = priseApercuCourante(volet);
+    if (effectif === 'par-dessus') {
+      volet.style.width = '';
+      if (prise) prise.hidden = true;
+      // Superposé à la LISTE : sous l'en-tête d'écran et sa barre de commandes, qui restent
+      // utilisables (dont le bouton « Aperçu »). Sur téléphone, la règle plein écran s'applique.
+      if (telephoneApercu.matches) {
+        volet.style.top = '';
+      } else {
+        const zoneListe = principal ? principal.querySelector('[role="grid"], .kg-tiles-grid') : null;
+        const basBarre = barre ? barre.getBoundingClientRect().bottom : 0;
+        const haut = zoneListe ? Math.max(basBarre, zoneListe.getBoundingClientRect().top) : basBarre;
+        volet.style.top = `${Math.round(haut)}px`;
+      }
+      document.body.dataset.voletOuvert = '1';
+    } else {
+      if (prise) prise.hidden = false;
+      const largeur = largeurDetailsMemorisee();
+      volet.style.width = `${largeur}px`;
+      volet.style.top = '';
+      if (prise) prise.setAttribute('aria-valuenow', String(largeur));
+      document.body.removeAttribute('data-volet-ouvert');
+    }
+  }
+
+  function fermerApercu() {
+    const volet = voletApercuCourant();
+    if (!volet) return;
+    if (modeApercuEffectif() === 'par-dessus') {
+      // Fermeture immédiate, sans recharger : la liste reste exactement où elle était.
+      volet.hidden = true;
+      const prise = priseApercuCourante(volet);
+      if (prise) prise.hidden = true;
+      document.body.removeAttribute('data-volet-ouvert');
+      const adresse = new URL(window.location.href);
+      adresse.searchParams.delete('doc');
+      adresse.searchParams.delete('details');
+      adresse.searchParams.delete('tab');
+      window.history.replaceState({}, '', adresse.toString());
+      for (const ligne of lignes) {
+        ligne.setAttribute('aria-selected', 'false');
+        ligne.classList.remove('kg-row--sel');
+      }
+      return;
+    }
+    naviguer({}, { details: '0' });
+  }
+
+  function choisirModeApercu(mode) {
+    if (mode !== 'droite' && mode !== 'par-dessus') return;
+    modeApercu = mode;
+    try { localStorage.setItem(CLE_MODE_APERCU, mode); } catch { /* stockage refusé */ }
+    appliquerModeApercu();
+    // Préférence du compte côté serveur. Le POST consomme le jeton CSRF : la réponse rend le
+    // jeton suivant, reporté dans la page pour que les formulaires restent utilisables.
+    chainePreferences = chainePreferences.then(async () => {
+      try {
+        const reponse = await fetch('/documents/apercu-mode', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            Accept: 'application/json',
+            'X-CSRF-Token': jetonCsrfPage(),
+          },
+          body: new URLSearchParams({ mode }).toString(),
+        });
+        if (!reponse.ok) return;
+        const corps = await reponse.json().catch(() => ({}));
+        if (corps && typeof corps.csrf === 'string' && corps.csrf !== '') majJetonCsrfPage(corps.csrf);
+      } catch { /* réseau indisponible : le choix local reste appliqué */ }
+    });
+  }
+
+  function ouvrirFiche(id) {
+    if (id > 0) window.location.assign('/documents/' + id);
+  }
+
+  function marquerLigneApercue(id) {
+    for (const ligne of lignes) {
+      const choisi = idDe(ligne) === id;
+      ligne.setAttribute('aria-selected', choisi ? 'true' : 'false');
+      ligne.classList.toggle('kg-row--sel', choisi);
+    }
+  }
+
+  function memoireUrlApercu(id) {
+    const adresse = new URL(window.location.href);
+    adresse.searchParams.set('doc', String(id));
+    adresse.searchParams.set('details', '1');
+    adresse.searchParams.delete('tab');
+    window.history.replaceState({}, '', adresse.toString());
+  }
+
+  function brancherPriseApercu(volet, prise) {
+    if (!volet || !prise) return;
+    prise.setAttribute('data-testid', 'poignee-details');
+    prise.setAttribute('role', 'separator');
+    prise.setAttribute('aria-orientation', 'vertical');
+    prise.setAttribute('aria-label', 'Largeur du volet de détails');
+    prise.setAttribute('aria-valuemin', '280');
+    prise.setAttribute('aria-valuemax', '560');
+    prise.tabIndex = 0;
+    const largeur = largeurDetailsMemorisee();
+    prise.setAttribute('aria-valuenow', String(largeur));
+    if (prise.dataset.gedLie === '1') return;
+    prise.dataset.gedLie = '1';
+    const appliquer = (px) => {
+      const valeur = Math.max(280, Math.min(560, Math.round(px)));
+      volet.style.width = `${valeur}px`;
+      prise.setAttribute('aria-valuenow', String(valeur));
+      return valeur;
+    };
+    let depart = null;
+    prise.addEventListener('pointerdown', (e) => {
+      if (modeApercuEffectif() !== 'droite') return;
+      depart = { x: e.clientX, largeur: volet.getBoundingClientRect().width };
+      prise.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    prise.addEventListener('pointermove', (e) => {
+      if (depart) appliquer(depart.largeur - (e.clientX - depart.x));
+    });
+    const terminer = () => {
+      if (!depart) return;
+      ecrireLargeurDetails(Number(prise.getAttribute('aria-valuenow')));
+      depart = null;
+    };
+    prise.addEventListener('pointerup', terminer);
+    prise.addEventListener('pointercancel', terminer);
+    prise.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const courante = Number(prise.getAttribute('aria-valuenow'));
+      const valeur = e.key === 'Home' ? 280 : e.key === 'End' ? 560
+        : courante + (e.key === 'ArrowLeft' ? 16 : -16);
+      ecrireLargeurDetails(appliquer(valeur));
+    });
+  }
+
+  /** Initialise le volet d'aperçu venu du serveur et inséré sans rechargement (onglet Aperçu). */
+  function initialiserVoletInsere(volet, id, valeursDoc) {
+    volet.setAttribute('data-volet', 'details');
+    volet.setAttribute('data-testid', 'volet-details');
+    volet.dataset.docId = String(id);
+    const titre = volet.querySelector('[data-details-titre]');
+    if (titre) titre.setAttribute('data-testid', 'apercu-fiche-titre');
+    const ligneMeta = volet.querySelector('[data-details-meta]');
+    if (ligneMeta) ligneMeta.setAttribute('data-testid', 'details-meta');
+    const fermer = volet.querySelector('button[aria-label="Fermer le volet"]');
+    lierBoutonVolet(fermer, 'details-fermer', () => fermerApercu());
+
+    const onglets = [...volet.querySelectorAll('button[role="tab"]')];
+    const ids = ['apercu', 'proprietes', 'acces', 'versions'];
+    const panneau = volet.querySelector('[data-details-panneau]');
+    let actifIndex = 0;
+    if (panneau) {
+      const testidPanneau = panneau.getAttribute('data-testid') || 'panneau-apercu';
+      const idPanneau = testidPanneau.replace(/^panneau-/, '');
+      const trouve = ids.indexOf(idPanneau);
+      actifIndex = trouve >= 0 ? trouve : 0;
+      panneau.setAttribute('role', 'tabpanel');
+      panneau.setAttribute('id', testidPanneau);
+      panneau.setAttribute('aria-labelledby', 'onglet-' + ids[actifIndex]);
+    }
+    for (const [index, onglet] of onglets.entries()) {
+      const idOnglet = ids[index] || 'onglet-' + index;
+      onglet.setAttribute('data-testid', 'details-onglet-' + idOnglet);
+      onglet.setAttribute('id', 'onglet-' + idOnglet);
+      onglet.setAttribute('aria-selected', index === actifIndex ? 'true' : 'false');
+      onglet.setAttribute('tabindex', index === actifIndex ? '0' : '-1');
+      onglet.setAttribute('aria-controls', 'panneau-' + idOnglet);
+      onglet.addEventListener('click', () => naviguer({}, { tab: idOnglet }));
+      onglet.addEventListener('keydown', (evenement) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(evenement.key)) return;
+        evenement.preventDefault();
+        let cible = actifIndex;
+        if (evenement.key === 'ArrowRight') cible = (actifIndex + 1) % onglets.length;
+        if (evenement.key === 'ArrowLeft') cible = (actifIndex - 1 + onglets.length) % onglets.length;
+        if (evenement.key === 'Home') cible = 0;
+        if (evenement.key === 'End') cible = onglets.length - 1;
+        naviguer({}, { tab: ids[cible] });
+      });
+    }
+
+    const apercu = volet.querySelector('[data-details-apercu]');
+    const visionneuse = apercu ? apercu.querySelector('[data-visionneuse]') : null;
+    const repli = apercu ? apercu.querySelector('[data-testid="apercu-repli"]') : null;
+    if (apercu && !visionneuse && !repli) {
+      const message = document.createElement('p');
+      message.setAttribute('data-testid', 'apercu-message');
+      message.style.cssText = 'margin:0;padding:12px;color:#616161;font-size:13px';
+      message.textContent = 'Aperçu indisponible dans ce volet : utilisez « Ouvrir en plein écran » '
+        + '(le serveur nomme la cause si le fichier ne peut pas être rendu).';
+      apercu.replaceChildren(message);
+    }
+    const barre = volet.querySelector('[data-pagination-volet]');
+    if (barre) {
+      barre.hidden = false;
+      lierBoutonVolet(barre.querySelector('[data-testid="apercu-plein-ecran"]'), 'apercu-plein-ecran',
+        () => window.open('/documents/' + id + '/apercu', '_blank'));
+    }
+    if (!volet.querySelector('[data-testid="ouvrir-fiche"]')) {
+      const fiche = document.createElement('a');
+      fiche.href = '/documents/' + id;
+      fiche.setAttribute('data-testid', 'ouvrir-fiche');
+      fiche.className = 'k-btn';
+      fiche.style.cssText = 'border:1px solid #d1d1d1;text-decoration:none;color:#242424';
+      fiche.textContent = 'Ouvrir la fiche';
+      const ancienFiche = document.createElement('span');
+      ancienFiche.setAttribute('data-testid', 'details-ouvrir-fiche');
+      ancienFiche.hidden = true;
+      fiche.appendChild(ancienFiche);
+      volet.appendChild(fiche);
+    }
+    const cour = valeursDoc && valeursDoc.cur ? valeursDoc.cur : null;
+    if (cour) {
+      const dl = document.createElement('dl');
+      dl.setAttribute('data-testid', 'apercu-meta');
+      dl.style.cssText = 'position:absolute;left:-9999px';
+      for (const [terme, valeur] of [
+        ['Titre', cour.titre], ['Type', cour.type], ['Date', cour.date], ['Statut', cour.statut],
+      ]) {
+        const dt = document.createElement('dt');
+        dt.textContent = terme;
+        const dd = document.createElement('dd');
+        dd.textContent = valeur == null ? '' : String(valeur);
+        dl.append(dt, dd);
+      }
+      volet.appendChild(dl);
+    }
+  }
+
+  function afficherErreurApercu(message) {
+    let volet = voletApercuCourant();
+    if (!volet) {
+      volet = document.createElement('aside');
+      volet.className = 'kg-volet--details';
+      volet.setAttribute('aria-label', 'Détails');
+      volet.setAttribute('data-volet', 'details');
+      volet.setAttribute('data-testid', 'volet-details');
+      const entete = document.createElement('div');
+      entete.className = 'kg-p-14px-16px';
+      const titre = document.createElement('div');
+      titre.className = 'kg-fw-600 kg-fs-15px';
+      titre.setAttribute('data-testid', 'apercu-fiche-titre');
+      titre.textContent = 'Aperçu';
+      entete.appendChild(titre);
+      volet.appendChild(entete);
+      (corpsDocuments || racine).appendChild(volet);
+    }
+    const zone = volet.querySelector('[data-details-apercu]') || volet;
+    if (zone.getAttribute('data-testid') === 'apercu-message') {
+      zone.textContent = message;
+    } else {
+      const p = document.createElement('p');
+      p.setAttribute('data-testid', 'apercu-message');
+      p.style.cssText = 'margin:0;padding:12px;color:#616161;font-size:13px';
+      p.textContent = message;
+      zone.replaceChildren(p);
+    }
+    appliquerModeApercu();
+  }
+
+  async function selectionnerDocument(id) {
+    if (id < 1) return;
+    // Une sélection simple referme les surfaces transitoires (menu des vues, services, menu de
+    // ligne) : le volet d'aperçu prend le devant sans recharger la page.
+    document.querySelectorAll('[data-testid="vues"][data-client="1"]').forEach((n) => n.remove());
+    const services = document.getElementById('actions-mobile');
+    if (services) services.hidden = true;
+    if (menuApercu) menuApercu.open = false;
+    marquerLigneApercue(id);
+    const existant = voletApercuCourant();
+    if (existant && Number(existant.dataset.docId || 0) === id) {
+      existant.hidden = false;
+      memoireUrlApercu(id);
+      appliquerModeApercu();
+      return;
+    }
+    if (selectionEnCours === id) return;
+    selectionEnCours = id;
+    const generation = ++generationApercu;
+    const debut = performance.now();
+    const adresse = new URL(window.location.href);
+    adresse.searchParams.set('doc', String(id));
+    adresse.searchParams.set('details', '1');
+    adresse.searchParams.delete('tab');
+    try {
+      const reponse = await fetch(adresse.toString(), {
+        credentials: 'same-origin',
+        headers: { Accept: 'text/html' },
+      });
+      if (!reponse.ok) throw new Error('réponse ' + reponse.status);
+      const html = await reponse.text();
+      if (generation !== generationApercu) return;
+      const page = new DOMParser().parseFromString(html, 'text/html');
+      const asideSource = page.querySelector('aside[aria-label="Détails"]');
+      if (!asideSource) throw new Error('document introuvable ou hors de vos droits');
+      const valeursDoc = (() => {
+        const noeud = page.getElementById('ged-maquette-valeurs');
+        if (!noeud) return {};
+        try { return JSON.parse(noeud.textContent || '{}'); } catch { return {}; }
+      })();
+      const ancien = voletApercuCourant();
+      if (ancien) {
+        const anciennePrise = ancien.previousElementSibling;
+        if (anciennePrise && anciennePrise.classList.contains('k-split')) anciennePrise.remove();
+        ancien.remove();
+      }
+      const noeudAside = document.importNode(asideSource, true);
+      noeudAside.hidden = false;
+      const sourcePrise = asideSource.previousElementSibling;
+      const noeudPrise = sourcePrise && sourcePrise.classList.contains('k-split')
+        ? document.importNode(sourcePrise, true) : document.createElement('div');
+      if (!noeudPrise.classList.contains('k-split')) noeudPrise.className = 'k-split';
+      const visionneuse = noeudAside.querySelector('[data-visionneuse]');
+      if (visionneuse) visionneuse.dataset.debutApercu = String(debut);
+      (corpsDocuments || racine).append(noeudPrise, noeudAside);
+      brancherPriseApercu(noeudAside, noeudPrise);
+      initialiserVoletInsere(noeudAside, id, valeursDoc);
+      memoireUrlApercu(id);
+      appliquerModeApercu();
+      if (window.gedApercuDocumentsActif) {
+        document.dispatchEvent(new CustomEvent('ged:volet-insere', { detail: { hote: noeudAside, docId: id } }));
+      } else {
+        document.dispatchEvent(new CustomEvent('ged:volet-pret', { detail: { hote: noeudAside } }));
+      }
+    } catch (erreur) {
+      if (generation !== generationApercu) return;
+      afficherErreurApercu('Aperçu indisponible : ' + (erreur && erreur.message ? erreur.message : 'chargement impossible'));
+    } finally {
+      if (selectionEnCours === id) selectionEnCours = 0;
+    }
+  }
+
+  if (menuApercu) {
+    const resume = menuApercu.querySelector('summary');
+    for (const bouton of menuApercu.querySelectorAll('[data-apercu-mode]')) {
+      bouton.addEventListener('click', (evenement) => {
+        evenement.preventDefault();
+        evenement.stopPropagation();
+        if (bouton.disabled) return;
+        choisirModeApercu(bouton.getAttribute('data-apercu-mode') || 'droite');
+        menuApercu.open = false;
+        if (resume) resume.focus();
+      });
+    }
+    document.addEventListener('click', (evenement) => {
+      if (menuApercu.open && !menuApercu.contains(evenement.target)) menuApercu.open = false;
+    });
+    document.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Escape' || !menuApercu.open) return;
+      evenement.preventDefault();
+      menuApercu.open = false;
+      if (resume) resume.focus();
+    });
+  }
+  // Échap ferme d'abord le menu ou la boîte ouverte (capture : on lit l'état AVANT que les autres
+  // gestionnaires ne referment leur propre surface), puis le volet superposé s'il est seul ouvert.
+  document.addEventListener('keydown', (evenement) => {
+    if (evenement.key !== 'Escape') return;
+    if (menuApercu && menuApercu.open) return;
+    if (document.querySelector('dialog[open], [data-menu-ligne-ouvert]')) return;
+    const services = document.getElementById('actions-mobile');
+    if (services && !services.hidden) return;
+    if (document.querySelector('[data-testid="vues"]')) return;
+    const volet = voletApercuCourant();
+    if (!volet || volet.hidden || modeApercuEffectif() !== 'par-dessus') return;
+    evenement.preventDefault();
+    fermerApercu();
+  }, true);
+  window.addEventListener('resize', appliquerModeApercu);
+  telephoneApercu.addEventListener('change', appliquerModeApercu);
+  if (volet) volet.dataset.docId = String(volet.dataset.docId || docId || 0);
+  appliquerModeApercu();
 
   // ---------------------------------------------------------------- vues / tailles
   for (const bouton of racine.querySelectorAll('button[aria-label="Petites icônes"], button[aria-label="Aperçus moyens"], button[aria-label="Grands aperçus"]')) {
