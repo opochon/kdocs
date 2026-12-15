@@ -18,6 +18,21 @@
 </div>
 </div>
 <div>
+{% if disparus is not empty %}
+<div data-testid="depot-disparus" class="kg-mb-16px">
+<div class="kg-d-flex kg-items-center kg-mb-8px kg-gap-8px kg-wrap-wrap">
+<h2 class="kg-m-0 kg-fs-16px kg-fw-600 kg-flex-1">Disparus du serveur de fichiers</h2>
+<span class="kg-fs-13px kg-c-var-kg-text-2">{{ disparus|length }} pièce(s) : rien n’est perdu, la GED en garde les versions</span>
+</div>
+<div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
+{% for d in disparus %}<div class="kg-d-flex kg-gap-10px kg-p-8px-12px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px kg-items-center" data-testid="depot-disparu-{{ d.id }}">
+<a class="kg-fw-600 kg-flex-1 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" href="/documents/{{ d.id }}" title="{{ d.chemin }}">{{ d.nom }}</a>
+<span class="kg-c-var-kg-text-2 kg-ws-nowrap">disparu le {{ d.depuis }}</span>
+<a class="k-btn" href="/documents/{{ d.id }}">Retrouver</a>
+</div>{% endfor %}
+</div>
+</div>
+{% endif %}
 <div class="kg-d-flex kg-items-center kg-mb-8px"><h2 class="kg-m-0 kg-fs-16px kg-fw-600 kg-flex-1">Derniers fichiers reçus</h2><span class="kg-fs-13px kg-c-var-kg-text-2">heures locales (Europe/Zurich)</span></div>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden">
 <div class="kg-d-grid kg-cols-70px-minmax-200px-2fr-minmax-120px-1fr-minmax-16 kg-gap-10px kg-p-0-12px kg-h-34px kg-items-center kg-bg-var-kg-surface-2 kg-fs-12px kg-fw-600 kg-c-var-kg-text-2"><span>Heure</span><span>Fichier</span><span>Source</span><span>Résultat</span><span>État</span></div>

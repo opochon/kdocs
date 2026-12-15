@@ -92,6 +92,26 @@ final class EcranDepotTest extends TestCase
             'seule la pièce est un fichier reçu : ni sa fiche .meta.json, ni le journal interne du fonds');
     }
 
+    /**
+     * Persona : une pièce supprimée sur le serveur par un collègue doit rester retrouvable depuis l'écran,
+     * même après un relevé suivant (le journal des changements, lui, ne montre que le dernier relevé).
+     */
+    public function testUnePieceDisparueResteListeeAvecUnLienVersSaPage(): void
+    {
+        $fonds = $this->racine . '/fonds';
+        SupportDepot::ecrire($fonds . '/2026/present.txt', 'contenu synthétique');
+        $this->document('2026/present.txt', 'Facture', 'Fournisseur Fictif', '2026-12-04', 'valide');
+        $this->document('2026/parti.txt', 'Facture', 'Fournisseur Fictif', '2026-12-05', 'valide');
+        $this->pdo->exec("UPDATE documents SET absent_depuis = '2026-12-15 23:29:56' WHERE nom = 'parti.txt'");
+
+        $donnees = (new EcranDepot(new Config(dirname(__DIR__, 3)), $this->pdo))->donnees([]);
+
+        self::assertCount(1, $donnees['disparus']);
+        self::assertSame('parti.txt', $donnees['disparus'][0]['nom']);
+        self::assertGreaterThan(0, $donnees['disparus'][0]['id']);
+        self::assertMatchesRegularExpression('#^16/12/2026 00:29$#', $donnees['disparus'][0]['depuis']);
+    }
+
     private function document(string $relatif, string $type, string $emetteur, string $date, string $statut): void
     {
         $requete = $this->pdo->prepare(

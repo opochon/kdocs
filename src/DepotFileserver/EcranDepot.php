@@ -201,9 +201,38 @@ final class EcranDepot
                 'prochaine_lisible' => self::instantLisible($planification['prochaine']),
             ],
             'journal' => $journal,
+            'disparus' => $this->disparus(),
             'message' => $this->message($query),
             'erreur' => $erreurInit ?? (isset($query['erreur']) ? (string) $query['erreur'] : null),
         ];
+    }
+
+    /**
+     * Pièces dont le fichier a disparu du serveur (supprimé ou déplacé hors de la GED) : la liste reste
+     * affichée tant que la pièce n'est pas revenue, au lieu de s'effacer au relevé suivant. Chaque ligne
+     * mène à la page de la pièce, qui garde ses versions.
+     *
+     * @return list<array{id:int, nom:string, chemin:string, depuis:string}>
+     */
+    private function disparus(): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        $requete = $this->pdo->prepare('SELECT id, nom, chemin_relatif, absent_depuis FROM documents'
+            . ' WHERE absent_depuis IS NOT NULL AND supprime_le IS NULL ORDER BY absent_depuis DESC, id DESC LIMIT 200');
+        $requete->execute();
+        $liste = [];
+        foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            $liste[] = [
+                'id' => (int) $ligne['id'],
+                'nom' => (string) $ligne['nom'],
+                'chemin' => (string) $ligne['chemin_relatif'],
+                'depuis' => self::instantLisible(str_replace(' ', 'T', (string) $ligne['absent_depuis']) . '+00:00', true),
+            ];
+        }
+
+        return $liste;
     }
 
     /** @param array<string, mixed> $query */
@@ -357,13 +386,15 @@ final class EcranDepot
     }
 
     /** Date lisible en heure locale, ou `—`. */
-    private static function instantLisible(?string $instant): string
+    private static function instantLisible(?string $instant, bool $heureLocale = false): string
     {
         if ($instant === null || $instant === '') {
             return '—';
         }
         try {
-            return (new \DateTimeImmutable($instant))->format('d/m/Y H:i');
+            $date = new \DateTimeImmutable($instant);
+
+            return ($heureLocale ? $date->setTimezone(new \DateTimeZone('Europe/Zurich')) : $date)->format('d/m/Y H:i');
         } catch (\Exception) {
             return $instant;
         }

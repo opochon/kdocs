@@ -134,6 +134,7 @@ final class FournisseurDepotSurveille implements Fournisseur
             'sources' => $sources,
             'recus' => $recus,
             'journal' => $journal,
+            'disparus' => array_values(array_filter((array) ($donnees['disparus'] ?? []), 'is_array')),
             // Compteurs et retour du dernier geste (scan, vérification, export) : lus tels quels.
             'presents' => (int) ($resume['presents'] ?? 0),
             'fichiers' => (int) ($resume['fichiers'] ?? 0),
