@@ -109,6 +109,27 @@ final class EmetteurReelTest extends TestCase
         self::assertSame('Alpina Energie SA', Regles::lireEmetteur($texte, '', [], ['Alpina Energie SA']));
     }
 
+    /**
+     * Régression RC locale : deux raisons sociales partageant « FIDUCIAIRE DU » ne sont pas la
+     * même. L'annuaire ne doit pas renommer « FIDUCIAIRE DU PERSONNEL MODELE SA » en
+     * « FIDUCIAIRE DU COTEAU FICTIF SA » sous prétexte d'un préfixe commun.
+     */
+    public function testUnPrefixeCommunNeRenommePasUneAutreRaisonSociale(): void
+    {
+        $texte = "FIDUCIAIRE DU PERSONNEL MODELE SA\nRue du Personnel 4\n1200 Modeleville\n\n"
+            . "ATTESTATION DE TRAVAIL\nDate : 20.06.2026\n";
+
+        self::assertSame(
+            'FIDUCIAIRE DU PERSONNEL MODELE SA',
+            Regles::lireEmetteur($texte, '', [], ['FIDUCIAIRE DU COTEAU FICTIF SA']),
+            'un préfixe commun de deux mots ne doit pas absorber une autre raison sociale',
+        );
+        self::assertSame(
+            'FIDUCIAIRE DU PERSONNEL MODELE SA',
+            Regles::lireEmetteur($texte, '', [], ['FIDUCIAIRE DU COTEAU FICTIF SA', 'FIDUCIAIRE DU PERSONNEL MODELE SA']),
+        );
+    }
+
     public function testLeNomDuProprietaireDansLeBlocDestinataireEstExclu(): void
     {
         $texte = "ASSURANCES DU RIVAGE SA\nAvenue du Lac 3\n1200 Modeleville\n\n"

@@ -1084,12 +1084,38 @@ final class Regles
         $juridiques = ['sa', 'sarl', 'ag', 'gmbh', 'snc', 'sas', 'sasu', 'sagl'];
         $significatifs = array_values(array_filter($jetons, static fn (string $j): bool => !in_array($j, $juridiques, true)));
         $nombreMots = count(preg_split('/\s+/', $normalisee) ?: []);
-        for ($longueur = count($significatifs); $longueur >= 2; $longueur--) {
+        $total = count($significatifs);
+        for ($longueur = $total; $longueur >= 2; $longueur--) {
             $prefixe = implode(' ', array_slice($significatifs, 0, $longueur));
-            if (self::contientMot($normalisee, $prefixe)
-                && ($nombreMots <= 15 || str_starts_with($normalisee, $prefixe))) {
-                return 2.0 + $longueur;
+            if (!self::contientMot($normalisee, $prefixe)
+                || !($nombreMots <= 15 || str_starts_with($normalisee, $prefixe))) {
+                continue;
             }
+            if ($longueur < $total) {
+                // Un préfixe PARTIEL ne doit pas absorber une autre raison sociale qui commence par
+                // les mêmes mots (« FIDUCIAIRE DU PERSONNEL… » pris pour « FIDUCIAIRE DU COTEAU… »).
+                // On exige que le texte s'arrête sur le préfixe ou poursuive avec le mot suivant du
+                // nom connu, jamais avec un mot différent.
+                $motif = '/(?<![a-z0-9])' . preg_quote($prefixe, '/') . '(?![a-z0-9])/u';
+                $compatible = false;
+                if (preg_match_all($motif, $normalisee, $trouves, PREG_OFFSET_CAPTURE) > 0) {
+                    foreach ($trouves[0] as $trouve) {
+                        $occurrence = (string) $trouve[0];
+                        $position = (int) $trouve[1];
+                        $reste = trim(substr($normalisee, $position + strlen($occurrence)));
+                        $prochain = $reste === '' ? '' : explode(' ', $reste)[0];
+                        if ($prochain === '' || $prochain === $significatifs[$longueur]) {
+                            $compatible = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$compatible) {
+                    continue;
+                }
+            }
+
+            return 2.0 + $longueur;
         }
         // Acronyme affiché en majuscules : « ACME Assurances » se lit « ACME » dans l'en-tête.
         $premier = $significatifs[0] ?? '';
