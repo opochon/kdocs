@@ -174,7 +174,18 @@ final class DepotInstantanes
      */
     public function parcourir(string $id, int $limite = 5000): array
     {
-        $entree = $this->trouver($id);
+        return $this->parcourirEntree($this->trouver($id), $limite);
+    }
+
+    /**
+     * Même lecture que `parcourir()`, sans relire le registre : le comparateur de différences
+     * parcourt les 184 instantanés d'une seule passe et ne doit pas relire le registre à chaque fois.
+     *
+     * @param array<string, mixed> $entree
+     * @return list<array{chemin:string,taille:int,mtime:int,empreinte:string}>
+     */
+    public function parcourirEntree(array $entree, int $limite = 5000): array
+    {
         $fichiers = (string) ($entree['type'] ?? '') === 'applicatif'
             ? (new InstantaneApplicatif($this->horloge))->parcourir($entree)
             : $this->parcourirNatif($entree);

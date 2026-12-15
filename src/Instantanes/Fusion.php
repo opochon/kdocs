@@ -30,6 +30,7 @@ final class Fusion
         private readonly Config $config,
         private readonly ?Surveillance $surveillance = null,
         private readonly ?DepotInstantanes $depot = null,
+        private readonly ?AuditQui $audit = null,
     ) {
         $this->securite = $config->chemin('SECURITE_DOSSIER', 'var/securite');
     }
@@ -77,15 +78,18 @@ final class Fusion
         $disque = $this->surveillance?->evenements() ?? [];
         $application = $this->journalApplications();
         $appIndex = [];
+        $connus = [];
         $evenements = [];
         foreach ($application as $e) {
             $cle = (string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '');
             $appIndex[$cle][] = $this->horodatage($e);
+            $connus[$this->cleDedup((string) ($e['chemin'] ?? ''), (string) ($e['action'] ?? ''))][] = $this->horodatage($e);
             $evenements[(string) $e['id']] = $e;
         }
         unset($application);
         foreach ($disque as $e) {
             $cle = (string) ($e['chemin'] ?? '') . '|' . (string) ($e['action'] ?? '');
+            $connus[$this->cleDedup((string) ($e['chemin'] ?? ''), (string) ($e['action'] ?? ''))][] = $this->horodatage($e);
             $proche = false;
             foreach ($appIndex[$cle] ?? [] as $ts) {
                 if (abs($ts - $this->horodatage($e)) <= 300) {
@@ -99,6 +103,19 @@ final class Fusion
             $evenements[(string) ($e['id'] ?? hash('sha256', json_encode($e) ?: ''))] = $e;
         }
         unset($disque, $appIndex);
+        // Les instantanés applicatifs sont la mémoire des changements faits hors journal applicatif :
+        // leurs manifestes successifs produisent les ajouts, modifications, renommages et suppressions
+        // que ni `audit.ndjson` ni un relevé de surveillance n'ont vus. Un changement déjà nommé par
+        // l'application ou la surveillance dans le MÊME intervalle n'est pas répété.
+        if ($this->depot !== null) {
+            foreach ((new Differences($this->depot, $this->audit))->evenements() as $e) {
+                if ($this->couvertPar($e, $connus)) {
+                    continue;
+                }
+                $evenements[(string) ($e['id'] ?? hash('sha256', json_encode($e) ?: ''))] = $e;
+            }
+        }
+        unset($connus);
         $evenements = $this->regrouper($evenements);
         $filtres = $this->normaliserFiltres($filtres);
         $retenus = [];
@@ -347,6 +364,35 @@ final class Fusion
     private function horodatage(array $e): int
     {
         return (int) strtotime((string) ($e['quand_iso'] ?? '')) ?: 0;
+    }
+
+    /** Un renommage et un déplacement sont le même geste pour le regroupement des sources. */
+    private function cleDedup(string $chemin, string $action): string
+    {
+        $famille = in_array($action, ['Renommé', 'Déplacé'], true) ? 'deplace' : $action;
+
+        return $chemin . '|' . $famille;
+    }
+
+    /**
+     * Vrai si un événement applicatif ou de surveillance nomme déjà ce changement dans l'intervalle
+     * séparant les deux instantanés comparés.
+     *
+     * @param array<string,mixed> $difference
+     * @param array<string,list<int>> $connus
+     */
+    private function couvertPar(array $difference, array $connus): bool
+    {
+        $debut = (int) strtotime((string) ($difference['debut_intervalle'] ?? '')) ?: 0;
+        $fin = (int) strtotime((string) ($difference['fin_intervalle'] ?? '')) ?: 0;
+        $cle = $this->cleDedup((string) ($difference['chemin'] ?? ''), (string) ($difference['action'] ?? ''));
+        foreach ($connus[$cle] ?? [] as $ts) {
+            if (($debut <= 0 || $ts >= $debut - 60) && ($fin <= 0 || $ts <= $fin + 300)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
