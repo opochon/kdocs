@@ -43,6 +43,25 @@ final class ClientLdapSimule implements ClientLdap
         return !$this->injoignable;
     }
 
+    /**
+     * RootDSE simulé du domaine de test (GEDTEST.LAN), vide quand l'annuaire est injoignable — comme
+     * un contrôleur qui ne répond plus, ce qui laisse la détection échouer et le repli s'activer.
+     *
+     * @return array<string, list<string>>
+     */
+    public function rootDse(): array
+    {
+        if ($this->injoignable) {
+            return [];
+        }
+
+        return [
+            'defaultnamingcontext' => ['DC=GEDTEST,DC=LAN'],
+            'dnshostname' => ['dc1.gedtest.lan'],
+            'supportedldapversion' => ['3'],
+        ];
+    }
+
     public function bind(?string $dn, ?string $motDePasse): bool
     {
         if ($this->injoignable) {

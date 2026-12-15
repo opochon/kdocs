@@ -56,9 +56,10 @@ final class SchemaMigrationsTest extends TestCase
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
         self::assertSame(19, $compteurs['appliquees'], 'deux migrations rbac officielles + dix-sept migrations du dépôt appliquées');
-        // Les migrations dont la structure naît déjà dans l'état initial sont ADOPTÉES sur une base
-        // neuve : leur DDL est donc déjà en vigueur. Sur une base existante, ce sont elles qui l'ajoutent.
-        self::assertSame(2, $compteurs['adoptees']);
+        // Les trois migrations dont la structure naît déjà dans l'état initial (devise, annuaire AD,
+        // repli hors ligne) sont ADOPTÉES sur une base neuve : leur DDL est donc déjà en vigueur.
+        // Sur une base existante, ce sont elles qui l'ajoutent.
+        self::assertSame(3, $compteurs['adoptees']);
 
         $this->verifierSchemaNeuf();
     }
@@ -91,7 +92,7 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(19, $compteurs['adoptees'], 'les dix-neuf migrations du dépôt sont adoptées');
+        self::assertSame(20, $compteurs['adoptees'], 'les vingt migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
@@ -99,7 +100,7 @@ final class SchemaMigrationsTest extends TestCase
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(21, $encore['deja']);
+        self::assertSame(22, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -115,7 +116,7 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(19, $classes);
+        self::assertCount(20, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 
@@ -145,6 +146,9 @@ final class SchemaMigrationsTest extends TestCase
             'comptes' => [
                 'source' => ['nom' => 'source', 'type' => 'varchar(16)', 'nul' => 'NO', 'defaut' => "'local'", 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => 'local | annuaire'],
                 'annuaire_dn' => ['nom' => 'annuaire_dn', 'type' => 'varchar(512)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => ''],
+                'repli_empreinte' => ['nom' => 'repli_empreinte', 'type' => 'varchar(255)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => 'argon2id du vérificateur de secours hors ligne'],
+                'repli_maj_le' => ['nom' => 'repli_maj_le', 'type' => 'bigint(20)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => null, 'collation' => null, 'commentaire' => 'epoch de la dernière connexion AD réussie'],
+                'repli_groupes' => ['nom' => 'repli_groupes', 'type' => 'text', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => 'derniers groupes AD connus (JSON)'],
             ],
             'documents' => [
                 'chemin_corbeille' => ['nom' => 'chemin_corbeille', 'type' => 'varchar(1024)', 'nul' => 'YES', 'defaut' => 'NULL', 'extra' => '', 'jeu' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'commentaire' => ''],
@@ -158,7 +162,7 @@ final class SchemaMigrationsTest extends TestCase
         foreach ($ajouts as $table => $colonnes) {
             $nomsFixture = array_column($fixture[$table]['colonnes'], 'nom');
             $attendus = match ($table) {
-                'comptes' => ['id', 'identifiant', 'empreinte', 'role', 'source', 'annuaire_dn', 'actif', 'cree_le'],
+                'comptes' => ['id', 'identifiant', 'empreinte', 'role', 'source', 'annuaire_dn', 'repli_empreinte', 'repli_maj_le', 'repli_groupes', 'actif', 'cree_le'],
                 'securite_groupes_comptes' => ['groupe_id', 'compte_id', 'source', 'actif', 'cree_le'],
                 'documents' => ['id', 'source_id', ...array_slice($nomsFixture, 1), 'chemin_corbeille', 'hors_corbeille'],
             };
