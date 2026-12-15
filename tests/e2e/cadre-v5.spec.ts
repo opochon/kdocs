@@ -131,7 +131,10 @@ test('consulter une ligne ne coche pas ; la sélection a sa barre et se réiniti
 });
 
 test('Tout le résultat filtré est annulé quand la page revient du cache navigateur', async ({ page }) => {
-  await page.goto('/documents');
+  // Décision d'Olivier du 14.12 (vue directe) : la racine nue /documents ne montre que son propre
+  // contenu — ses sous-dossiers — donc aucune pièce à cocher. Le parcours vise le dossier qui porte
+  // les pièces semées ; ce qui est vérifié ne change pas : la sélection est volatile au retour bfcache.
+  await page.goto(documentsDuDossier());
   await page.locator('input[data-case]').first().check();
   await page.getByTestId('documents-selection-tout').check();
   await expect(page.getByTestId('documents-selection-tout')).toBeChecked();
@@ -144,14 +147,20 @@ test('Tout le résultat filtré est annulé quand la page revient du cache navig
 });
 
 test('Tout le résultat filtré ne se transporte pas dans un autre dossier', async ({ page }) => {
-  await page.goto('/documents');
+  // Vue directe (décision du 14.12) : on part d'un dossier qui contient des pièces et on change
+  // pour son parent, qui en contient aussi — les assertions restent identiques, et la destination
+  // porte bien des documents, donc « aucun document coché » n'est plus trivial.
+  const pieces = dossierDesPieces();
+  const parent = pieces.slice(0, pieces.lastIndexOf('/'));
+  await page.goto(documentsDuDossier(pieces));
   await page.locator('input[data-case]').first().check();
   await page.getByTestId('documents-selection-tout').check();
   await expect(page.getByTestId('documents-selection-tout')).toBeChecked();
   // Changer de dossier par l'arbre : la sélection est un état du dossier courant, elle ne suit pas.
-  await page.locator('[role="treeitem"]').first().click();
+  await page.locator(`[role="treeitem"][data-chemin="${parent}"]`).click();
   await page.waitForLoadState('load');
   expect(page.url(), 'le dossier suivant ne porte pas la sélection du précédent').not.toContain('sel=');
+  await expect(page.locator('input[data-case]').first()).toBeVisible();
   await expect(page.locator('input[data-case]:checked')).toHaveCount(0);
   await expect(page.getByTestId('barre-selection')).toHaveCount(0);
 });
@@ -205,7 +214,9 @@ test('Liste, Vignettes et tailles S/M/L sont mémorisées par dossier et par uti
 });
 
 test('les deux volets se redimensionnent au clavier et conservent leur largeur après rechargement', async ({ page }) => {
-  await page.goto('/documents');
+  // Vue directe (décision du 14.12) : la racine /documents est un dossier nu, sans pièce. Les pièces
+  // semées sont dans le dossier du corpus ; les poignées, le clavier et la mémoire ne changent pas.
+  await page.goto(documentsDuDossier());
   // Le volet des détails s'ouvre sur une pièce : on sélectionne la première ligne de la liste.
   const ouvrir = async () => {
     await page.locator('.k-row').first().click();
@@ -234,7 +245,8 @@ test('les deux volets se redimensionnent au clavier et conservent leur largeur a
 });
 
 test('le volet expose quatre onglets et le clavier active un seul panneau', async ({ page }) => {
-  await page.goto('/documents');
+  // Vue directe (décision du 14.12) : on ouvre le dossier qui porte les pièces du corpus.
+  await page.goto(documentsDuDossier());
   // Le volet des détails s'ouvre sur une pièce : on sélectionne la première ligne de la liste.
   await page.locator('.k-row').first().click();
   const volet = page.getByTestId('volet-details');
