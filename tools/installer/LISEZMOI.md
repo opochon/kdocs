@@ -29,6 +29,7 @@ sudo tools/installer/installer-ubuntu.sh [options]
 |---|---|---|
 | `--version=<version>` | `version` de `produit.json` | Nom du dossier déployé sous `/opt/kged/<version>`. |
 | `--source=<dossier>` | racine du dépôt du script | Code source à déployer (doit contenir `composer.json`, `public/`, `src/`…). |
+| `--source "nom=//serveur/partage"` | — | Dossier source documentaire CIFS, **répétable** : monté sous `/srv/kged/sources/<nom>` avec le compte de service SMB. Le nom ne contient que lettres/chiffres/`. _ -` ; les noms sont mis en minuscules pour le point de montage. |
 | `--domaine=<fqdn>` | `kged.localhost` | Nom public du serveur (vhost Apache, `APP_URL`, certificat local). |
 | `--base=<kged_xxxx>` | `kged_prod` | Base MariaDB, forme obligatoire `kged_<nom>` en minuscules/chiffres/`_`. |
 | `--admin=<courriel>` | `admin@<domaine>` | Compte administrateur initial (adresse de courriel obligatoire). |
@@ -36,7 +37,7 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--certificat=<fichier.pem>` | autorité locale générée | Certificat TLS fourni (chaîne PEM, peut contenir la clé). |
 | `--cle=<fichier.key>` | — | Clé privée TLS si elle n'est pas dans le fichier du certificat. |
 | `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé ou de réception. |
-| `--smb-compte=<compte>` | — | Compte de service SMB. |
+| `--smb-compte=<compte>` | — | Compte de service SMB (partage d'ingestion et dossiers sources ; ou variable `KGED_SMB_COMPTE`). |
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
 | `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER` ou dossier de réception). |
 | `--smb-reception` | désactivé | Déclare le partage monté comme dossier de réception : les originaux restent dans le partage (copie seule, ni déplacement ni suppression) et le dossier n'est pas `INGESTION_DOSSIER`. |
@@ -77,6 +78,20 @@ sudo KGED_SMB_SECRET='…' tools/installer/installer-ubuntu.sh \
   --ad-correspondance=GG-GED-Comptabilite=administrateur
 # Le mot de passe du compte de service est demandé sur le terminal (ou piped sur stdin).
 ```
+
+Exemple avec deux dossiers sources CIFS (le même compte de service SMB les monte tous les deux) :
+
+```bash
+sudo KGED_SMB_COMPTE='svc-ged' KGED_SMB_SECRET='…' tools/installer/installer-ubuntu.sh \
+  --domaine=ged.exemple.lan --admin=admin@exemple.lan \
+  --source "entreprise=//nas01/entreprise" \
+  --source "comptabilite=//nas01/comptabilite"
+```
+
+Les partages sont montés sous `/srv/kged/sources/entreprise` et `/srv/kged/sources/comptabilite`. Dans
+l'application, ouvrez **Application › Stockage › Dossiers sources** puis déclarez chaque source avec
+ce chemin monté, son mode (lecture seule ou lecture/écriture) et ses groupes autorisés : les chemins
+restent ceux du disque, le dossier fait foi.
 
 Variante non interactive avec un fichier `0600` (jamais `--ad-secret=…` en argument) :
 
@@ -121,13 +136,22 @@ les valeurs à enregistrer.
    pose la tâche cron vérifiée (réveil horaire, sauvegarde à 02:00 heure Europe/Zurich) dans le crontab
    de `www-data`. La veille du dépôt fichier et les instantanés sont posés par l'installation/mise à
    niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`).
-10. **SMB (facultatif)** : identifiants dans `/etc/kged/smb-credentials` (**0600**, `root:root`),
-    entrée idempotente dans `/etc/fstab` (sauvegarde initiale dans `/etc/fstab.kged-avant`), montage
-    immédiat. Par défaut le point de montage devient `INGESTION_DOSSIER=<point de montage>` (dossier
-    surveillé : les fichiers pris sont déplacés dans la zone de travail). Avec `--smb-reception`, il
-    est déclaré dans `.ged/depot-sources.json` comme dossier de réception (`reception=true`) et
-    `INGESTION_DOSSIER` n'est pas posé : les originaux restent dans le partage, la GED en copie une
-    pièce stable. Le montage utilise `nofail,_netdev` et `uid=www-data,gid=www-data`.
+10. **SMB et dossiers sources (facultatif)** : identifiants dans `/etc/kged/smb-credentials`
+    (**0600**, `root:root`, jamais journalisé), entrée idempotente dans `/etc/fstab` (sauvegarde
+    initiale dans `/etc/fstab.kged-avant`), montage immédiat.
+    - `--smb-partage=//serveur/partage` monte le dossier d'ingestion surveillé sur `--smb-point`
+      (défaut `/srv/kged/depot-surveille`) et pose `INGESTION_DOSSIER=<point de montage>` (les
+      fichiers pris sont déplacés dans la zone de travail). Avec `--smb-reception`, il est déclaré
+      dans `.ged/depot-sources.json` comme dossier de réception (`reception=true`) et
+      `INGESTION_DOSSIER` n'est pas posé : les originaux restent dans le partage, la GED en copie
+      une pièce stable ;
+    - chaque `--source "nom=//serveur/partage"` (répétable) est monté sous
+      `/srv/kged/sources/<nom minuscule>` avec les mêmes identifiants ; une entrée idempotente
+      `# kged-source-<nom>` est posée dans `/etc/fstab`, le point de montage appartient à
+      `www-data` (`0750`), puis le montage est effectué immédiatement. Les dossiers sources ne
+      remplacent pas `INGESTION_DOSSIER` ; ils se déclarent ensuite dans **Application › Stockage ›
+      Dossiers sources** (nom affiché, chemin monté, lecture seule, groupes AD/GED).
+    Tous les montages utilisent `nofail,_netdev,iocharset=utf8`, `uid=www-data,gid=www-data`.
 11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
     écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` dans
     `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele` font de même pour

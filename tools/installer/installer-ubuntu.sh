@@ -58,10 +58,11 @@ ADMIN=""
 ADMIN_PASSWORD="${KGED_ADMIN_PASSWORD:-}"
 ADMIN_A_AFFICHER=""
 SMB_PARTAGE=""
-SMB_COMPTE=""
+SMB_COMPTE="${KGED_SMB_COMPTE:-}"
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
 SMB_RECEPTION=0
+declare -a SOURCES_CIFS=()
 AD=0
 AD_DOMAINE=""
 AD_SERVEUR=""
@@ -105,6 +106,8 @@ Usage :
 Options principales :
   --version=<version>        version déployée sous /opt/kged/<version> (défaut : produit.json)
   --source=<dossier>         dossier du code source (défaut : racine du dépôt de ce script)
+  --source "nom=//serveur/partage"  dossier source documentaire CIFS (répétable ; monté sous
+                             /srv/kged/sources/<nom> avec le compte de service SMB)
   --domaine=<fqdn>           nom public du serveur (défaut : kged.localhost)
   --base=<kged_xxxx>         nom de la base MariaDB (défaut : kged_prod, formes kged_<nom>)
   --admin=<courriel>         compte administrateur initial (défaut : admin@<domaine>)
@@ -493,7 +496,13 @@ while [ $# -gt 0 ]; do
     fi
     case "$opt" in
         --version) VERSION="$val" ;;
-        --source) SOURCE="$val" ;;
+        --source)
+            if [[ "$val" == *=//* ]]; then
+                SOURCES_CIFS+=("$val")
+            else
+                SOURCE="$val"
+            fi
+            ;;
         --domaine) DOMAINE="$val" ;;
         --base) BASE="$val" ;;
         --admin) ADMIN="$val" ;;
@@ -593,14 +602,35 @@ fi
 if [ "$SMB_RECEPTION" -eq 1 ] && [ -z "$SMB_PARTAGE" ]; then
     echec "--smb-reception exige --smb-partage"
 fi
-if [ -n "$SMB_PARTAGE" ] || [ -n "$SMB_COMPTE" ] || [ -n "$SMB_SECRET" ]; then
-    [ -n "$SMB_PARTAGE" ] && [ -n "$SMB_COMPTE" ] && [ -n "$SMB_SECRET" ] \
-        || echec "partage SMB : --smb-partage, --smb-compte et --smb-secret sont exigés ensemble"
-    [[ "$SMB_PARTAGE" =~ ^//[^/[:space:]]+/[^/[:space:]]+$ ]] \
-        || echec "partage SMB invalide : « $SMB_PARTAGE » (forme attendue : //serveur/partage)"
+if [ -n "$SMB_PARTAGE" ] || [ "${#SOURCES_CIFS[@]}" -gt 0 ] || [ -n "$SMB_COMPTE" ] || [ -n "$SMB_SECRET" ]; then
+    if [ -n "$SMB_PARTAGE" ] || [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
+        [ -n "$SMB_COMPTE" ] && [ -n "$SMB_SECRET" ] \
+            || echec "partage SMB : --smb-compte et --smb-secret sont exigés pour --smb-partage et --source"
+    else
+        echec "partage SMB : --smb-partage, --smb-compte et --smb-secret sont exigés ensemble"
+    fi
     [[ "$SMB_SECRET" != *$'\n'* && "$SMB_SECRET" != *$'\r'* ]] || echec "secret SMB sur plusieurs lignes interdit"
     [[ "$SMB_COMPTE" != *$'\n'* && "$SMB_COMPTE" != *$'\r'* ]] || echec "compte SMB sur plusieurs lignes interdit"
-    [[ "$SMB_POINT" == /* && "$SMB_POINT" != "/" ]] || echec "point de montage SMB invalide : « $SMB_POINT »"
+    if [ -n "$SMB_PARTAGE" ]; then
+        [[ "$SMB_PARTAGE" =~ ^//[^/[:space:]]+/[^/[:space:]]+$ ]] \
+            || echec "partage SMB invalide : « $SMB_PARTAGE » (forme attendue : //serveur/partage)"
+        [[ "$SMB_POINT" == /* && "$SMB_POINT" != "/" ]] || echec "point de montage SMB invalide : « $SMB_POINT »"
+    fi
+fi
+if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
+    declare -A _sources_noms=() _sources_partages=()
+    for entree in "${SOURCES_CIFS[@]}"; do
+        [[ "$entree" =~ ^([A-Za-z0-9][A-Za-z0-9._-]*)=(//[^/[:space:]]+/[^/[:space:]]+)$ ]] \
+            || echec "dossier source invalide : « $entree » (forme attendue : nom=//serveur/partage)"
+        nom="${BASH_REMATCH[1]}"
+        partage="${BASH_REMATCH[2]}"
+        slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+        [ -z "${_sources_noms[$slug]:-}" ] || echec "dossier source en double : « $nom »"
+        [ -z "${_sources_partages[$partage]:-}" ] || echec "partage source en double : « $partage »"
+        _sources_noms[$slug]=1
+        _sources_partages[$partage]=1
+    done
+    unset _sources_noms _sources_partages
 fi
 if [ "$AD" -eq 1 ]; then
     if [ -n "$AD_DOMAINE" ]; then
@@ -1159,8 +1189,10 @@ EOF
     journal "Vhost HTTPS posé : $APACHE_CONF (redirection http → https)."
 }
 
-# ------------------------------------------------------------------ 10. partage SMB
-configurer_smb() {
+# ------------------------------------------------------------------ 10. partages SMB et dossiers sources
+# Écrit (ou conserve à l'identique) le fichier d'identifiants du compte de service SMB en 0600.
+# Utilisé par le partage d'ingestion ET par chaque dossier source CIFS.
+ecrire_identifiants_smb() {
     local creds="$ETC/smb-credentials"
     local tmp
     tmp=$(mktemp "$ETC/.smb-credentials.XXXXXX")
@@ -1175,6 +1207,13 @@ configurer_smb() {
     chown root:root "$creds"
     chmod 600 "$creds"
     journal "Identifiants SMB écrits dans $creds (0600)."
+    SMB_CREDS="$creds"
+}
+
+configurer_smb() {
+    ecrire_identifiants_smb
+    local creds="$SMB_CREDS"
+    local tmpfstab
 
     mkdir -p "$SMB_POINT"
     chown "$WSUSER:$WSGROUP" "$SMB_POINT"
@@ -1182,7 +1221,6 @@ configurer_smb() {
     if [ ! -f /etc/fstab.kged-avant ]; then
         cp -a /etc/fstab /etc/fstab.kged-avant
     fi
-    local tmpfstab
     tmpfstab=$(mktemp /etc/.fstab.kged.XXXXXX)
     awk -v point="$SMB_POINT" -v marque="# kged-depot-smb" '$0 != marque && $2 != point { print }' /etc/fstab > "$tmpfstab"
     printf '%s\n' "# kged-depot-smb" >> "$tmpfstab"
@@ -1214,6 +1252,70 @@ configurer_smb() {
             echec "déclaration du dossier de réception SMB $SMB_POINT en échec"
         fi
     fi
+}
+
+# Dossiers sources documentaires (`--source "nom=//serveur/partage"`, répétable) : chaque partage est
+# monté sous /srv/kged/sources/<nom> avec le compte de service et le même fichier credentials 0600.
+# Les points de montage sont ensuite déclarés dans Application › Stockage › Dossiers sources.
+configurer_sources_cifs() {
+    [ "${#SOURCES_CIFS[@]}" -gt 0 ] || return 0
+    ecrire_identifiants_smb
+    local creds="$SMB_CREDS"
+    mkdir -p "$DATA/sources"
+    chown "$WSUSER:$WSGROUP" "$DATA/sources"
+    chmod 0750 "$DATA/sources"
+    if [ ! -f /etc/fstab.kged-avant ]; then
+        cp -a /etc/fstab /etc/fstab.kged-avant
+    fi
+
+    local tmpfstab exclusions entree nom partage slug point
+    tmpfstab=$(mktemp /etc/.fstab.kged.XXXXXX)
+    exclusions=$(mktemp)
+    for entree in "${SOURCES_CIFS[@]}"; do
+        nom="${entree%%=*}"
+        slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+        point="$DATA/sources/$slug"
+        printf '%s\n%s\n' "# kged-source-$slug" "$point" >> "$exclusions"
+    done
+    grep -v -F -f "$exclusions" /etc/fstab > "$tmpfstab" || true
+    rm -f "$exclusions"
+
+    for entree in "${SOURCES_CIFS[@]}"; do
+        nom="${entree%%=*}"
+        partage="${entree#*=}"
+        slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+        point="$DATA/sources/$slug"
+        mkdir -p "$point"
+        chown "$WSUSER:$WSGROUP" "$point"
+        chmod 0750 "$point"
+        printf '%s\n' "# kged-source-$slug" >> "$tmpfstab"
+        printf '%s %s cifs credentials=%s,uid=%s,gid=%s,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev 0 0\n' \
+            "$partage" "$point" "$creds" "$WSUSER" "$WSGROUP" >> "$tmpfstab"
+        journal "Dossier source CIFS déclaré : $nom → $partage sur $point (credentials $creds, 0600)."
+    done
+
+    chmod 0644 "$tmpfstab"
+    chown root:root "$tmpfstab"
+    if cmp -s "$tmpfstab" /etc/fstab; then
+        rm -f "$tmpfstab"
+    else
+        mv -f "$tmpfstab" /etc/fstab
+    fi
+
+    for entree in "${SOURCES_CIFS[@]}"; do
+        nom="${entree%%=*}"
+        partage="${entree#*=}"
+        slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+        point="$DATA/sources/$slug"
+        if mountpoint -q "$point"; then
+            journal "Dossier source CIFS déjà monté sur $point."
+        else
+            if ! mount "$point" >/dev/null 2>&1; then
+                echec "montage du dossier source CIFS $partage sur $point impossible (vérifiez partage, compte et réseau)"
+            fi
+            journal "Dossier source CIFS $partage monté sur $point."
+        fi
+    done
 }
 
 # ------------------------------------------------------------------ 11. AD
@@ -1441,6 +1543,14 @@ recapitulatif() {
             journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT"
         fi
     fi
+    if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
+        for entree in "${SOURCES_CIFS[@]}"; do
+            nom="${entree%%=*}"
+            partage="${entree#*=}"
+            slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+            journal "Dossier source CIFS   : $nom → $partage monté sur $DATA/sources/$slug (à déclarer dans Application › Stockage › Dossiers sources)"
+        done
+    fi
     if [ "$AD" -eq 1 ]; then
         journal "Annuaire             : Active Directory activé sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}"
     else
@@ -1478,6 +1588,9 @@ configurer_apache
 demarrer_cron
 if [ -n "$SMB_PARTAGE" ]; then
     configurer_smb
+fi
+if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
+    configurer_sources_cifs
 fi
 
 if [ -L "$COURANT" ]; then
