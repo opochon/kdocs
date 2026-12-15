@@ -62,6 +62,25 @@ final class Module
                 return self::rediriger($rep, ['erreur' => 'Démontage du coffre : ' . $e->getMessage()]);
             }
         });
+
+        $app->post('/coffre/configuration', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $brut = $corps['purge_heures'] ?? null;
+            if (!is_numeric($brut)) {
+                return self::rediriger($rep, ['erreur' => 'Durée de purge : indiquez un nombre d’heures entre '
+                    . CoffreLocal::PURGE_HEURES_MIN . ' et ' . CoffreLocal::PURGE_HEURES_MAX . '.']);
+            }
+            try {
+                $etat = (new CoffreLocal($config))->enregistrerPurge((int) $brut);
+
+                return self::rediriger($rep, ['succes' => 'Durée de purge enregistrée : ' . $etat['purge_libelle']
+                    . '. L’agent K-Docs l’applique sur le poste après fermeture et confirmation ; le serveur ne peut pas purger à distance le dossier d’un autre poste.']);
+            } catch (Throwable $e) {
+                error_log('[GEDv2 coffre] POST /coffre/configuration : ' . $e->getMessage());
+
+                return self::rediriger($rep, ['erreur' => 'Configuration du coffre : ' . $e->getMessage()]);
+            }
+        });
     }
 
     /** @param array<string, string> $parametres */

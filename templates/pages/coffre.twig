@@ -1,17 +1,17 @@
-{# Écran « Coffre local » (HE-059) : mode monté, secondaire (Dokany), documents de travail en clair.
-   Aucune valeur inventée : tout vient de Ged\Coffre\CoffreLocal (state du registre + disque). #}
+{# Écran « Coffre local » (HE-059) : mode monté secondaire (Dokany), configuration réelle du poste
+   et documents de travail en clair. Aucune valeur inventée : tout vient de Ged\Coffre\CoffreLocal. #}
 <div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
   <h1 class="kg-m-0 kg-fs-24px kg-fw-600" data-testid="coffre-titre">Coffre local</h1>
   {% if succes != '' %}<p class="kg-card kg-card--pad kg-m-0" role="status" data-testid="coffre-succes">{{ succes }}</p>{% endif %}
   {% if erreur != '' %}<p class="kg-card kg-card--pad kg-m-0" role="alert" data-testid="coffre-erreur">{{ erreur }}</p>{% endif %}
 
   {% if not etat.dokan %}
-  <div class="kg-card kg-card--pad" data-testid="coffre-etat" data-monte="0" data-dokan="0">
+  <div class="kg-card kg-card--pad" data-testid="coffre-etat" data-monte="0" data-dokan="0" data-configure="{{ etat.configure ? '1' : '0' }}">
     <p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2" data-testid="coffre-message">Lecteur virtuel : non installé (facultatif) — l’édition dans Word passe par kdocs:// sans lui</p>
     <span hidden data-testid="coffre-cible">{{ etat.cible != '' ? etat.cible : '—' }}</span>
   </div>
   {% else %}
-  <div class="kg-card kg-card--pad" data-testid="coffre-etat" data-monte="{{ etat.monte ? '1' : '0' }}" data-dokan="1">
+  <div class="kg-card kg-card--pad" data-testid="coffre-etat" data-monte="{{ etat.monte ? '1' : '0' }}" data-dokan="1" data-configure="{{ etat.configure ? '1' : '0' }}">
     <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
       <span class="kg-badge {{ etat.monte ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}" data-testid="coffre-badge">{{ etat.monte ? 'monté' : 'non monté' }}</span>
       <span class="kg-fs-13px" data-testid="coffre-message">{{ etat.message }}</span>
@@ -39,6 +39,44 @@
     </div>
   </div>
   {% endif %}
+
+  <section class="kg-card kg-card--pad" data-testid="coffre-configuration">
+    <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Configuration</h2>
+    <p class="kg-m-6px-0-0 kg-fs-13px" data-testid="coffre-configuration-etat">
+      État du coffre : <strong>{{ etat.configure ? 'configuré' : 'non configuré' }}</strong>
+      {% if etat.monte %}· monté sur <code>{{ etat.cible }}</code>{% elseif etat.cible != '' %}· cible enregistrée <code>{{ etat.cible }}</code> (pilote non détecté){% endif %}
+    </p>
+    <dl class="kg-d-grid kg-cols-110px-1fr kg-gap-6px-10px kg-mt-10px kg-mb-0 kg-fs-13px">
+      <dt class="kg-c-var-kg-text-2">Dossier / emplacement</dt>
+      <dd class="kg-m-0 kg-minw-0" data-testid="coffre-emplacement"><code>{{ etat.travail }}</code></dd>
+      <dt class="kg-c-var-kg-text-2">Cible du lecteur virtuel</dt>
+      <dd class="kg-m-0" data-testid="coffre-cible-config"><code>{{ etat.cible != '' ? etat.cible : 'aucune cible montée (facultatif)' }}</code></dd>
+      <dt class="kg-c-var-kg-text-2">Durée de purge des documents de travail</dt>
+      <dd class="kg-m-0" data-testid="coffre-purge-duree"><strong>{{ etat.purge_libelle }}</strong></dd>
+    </dl>
+
+    <form method="post" action="/coffre/configuration" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap kg-mt-10px" data-testid="coffre-formulaire-purge">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="k-f">Durée de purge (heures)<input type="number" name="purge_heures" min="{{ 1 }}" max="{{ 720 }}" required value="{{ etat.purge_heures|default(24) }}" class="kg-h-32px" data-testid="coffre-purge-heures"></label>
+      <button class="k-btn" type="submit" data-testid="coffre-purge-enregistrer">Enregistrer la durée de purge</button>
+    </form>
+    <p class="kg-fs-12px kg-c-var-kg-text-2 kg-m-8px-0-0" data-testid="coffre-purge-limite">
+      Le serveur enregistre cette durée pour l’agent K-Docs ; il ne peut pas purger à distance le dossier de travail d’un autre poste. L’agent purge après fermeture de l’application et confirmation de la version ; sans agent, supprimez le dossier de travail à la main sur le poste.
+    </p>
+
+    <h3 class="kg-mt-12px kg-mb-0 kg-fs-14px kg-fw-600">Installer le lecteur virtuel ou appairer ce poste (kdocs://)</h3>
+    <ol class="kg-fs-13px kg-m-6px-0-0 kg-pl-18px">
+      <li>Ouvrez <a href="/reglages/appareils" data-testid="coffre-lien-appareils">Outils du poste</a> : créez un code d’appairage puis lancez la commande affichée. Elle installe le connecteur K-Docs et enregistre le protocole <code>kdocs://</code>, sans droit administrateur.</li>
+      <li>Dans Word, Excel ou PowerPoint, « Ouvrir dans … » appelle <code>kdocs://ouvrir/&lt;id&gt;</code> : le document est téléchargé dans le dossier de travail et chaque enregistrement crée une version dans la GED.</li>
+      <li>Le mode monté (lecteur virtuel, lettre ou dossier) est facultatif et exige le pilote <strong>Dokany</strong> (LGPL) sur le poste Windows. K-GED ne peut pas installer un pilote depuis le serveur : téléchargez Dokany sur dokany.github.io, installez-le sur le poste, puis revenez saisir la lettre cible et cliquer « Monter ».
+        {% if not etat.dokan %}Dokany n’est pas détecté ici : l’édition par <code>kdocs://</code> reste la voie normale.{% endif %}
+      </li>
+    </ol>
+    <div class="kg-d-flex kg-gap-8px kg-wrap-wrap kg-mt-10px">
+      <a class="k-btn k-pri" href="/reglages/appareils" data-testid="coffre-lien-appairage">Appairer ce poste (kdocs://)</a>
+      <a class="k-btn" href="/profil" data-testid="coffre-lien-profil">Mon profil et mes appareils</a>
+    </div>
+  </section>
 
   <section class="kg-card kg-card--pad" data-testid="coffre-travail">
     <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Documents de travail</h2>

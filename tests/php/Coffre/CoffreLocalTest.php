@@ -144,6 +144,58 @@ final class CoffreLocalTest extends TestCase
         self::assertStringNotContainsString('>non monté<', $html);
     }
 
+    public function testLaDureeDePurgeEstEnregistreeEtPersistee(): void
+    {
+        $coffre = new CoffreLocal($this->config, static fn (): bool => false);
+        $etat = $coffre->etat();
+        self::assertSame(24, $etat['purge_heures'], 'la durée de purge par défaut est réelle');
+        self::assertStringContainsString('24 h', $etat['purge_libelle']);
+
+        $apres = $coffre->enregistrerPurge(48);
+        self::assertSame(48, $apres['purge_heures']);
+        self::assertStringContainsString('2 jours', $apres['purge_libelle']);
+        self::assertSame(48, (new CoffreLocal($this->config, static fn (): bool => false))->etat()['purge_heures']);
+
+        $this->expectExceptionMessage('durée de purge invalide');
+        $coffre->enregistrerPurge(0);
+    }
+
+    public function testLEcranCoffreExposeLeBlocDeConfigurationEtDesLiensReels(): void
+    {
+        [$code, $html] = $this->get('/coffre');
+
+        self::assertSame(200, $code);
+        self::assertStringContainsString('data-testid="coffre-configuration"', $html);
+        self::assertStringContainsString('État du coffre', $html);
+        self::assertStringContainsString('non configuré', $html);
+        self::assertStringContainsString('data-testid="coffre-emplacement"', $html);
+        self::assertStringContainsString($this->bac . '/travail', $html);
+        self::assertStringContainsString('data-testid="coffre-purge-duree"', $html);
+        self::assertStringContainsString('24 h', $html);
+        self::assertStringContainsString('data-testid="coffre-formulaire-purge"', $html);
+        self::assertStringContainsString('action="/coffre/configuration"', $html);
+        self::assertStringContainsString('href="/reglages/appareils"', $html);
+        self::assertStringContainsString('href="/profil"', $html);
+        self::assertStringContainsString('kdocs://', $html);
+        self::assertStringContainsString('Dokany', $html);
+    }
+
+    public function testEnregistrerLaPurgeParPostPuisRelireLEcran(): void
+    {
+        $reponse = $this->poster('/coffre/configuration', ['purge_heures' => '36']);
+        self::assertSame(303, $reponse->getStatusCode());
+        self::assertStringContainsString('succes=', $reponse->getHeaderLine('Location'));
+        $registre = json_decode((string) file_get_contents($this->bac . '/fonds/.ged/coffre.json'), true);
+        self::assertSame(36, $registre['purge_heures'] ?? null);
+
+        [, $html] = $this->get('/coffre');
+        self::assertStringContainsString('36 h', $html);
+
+        $refus = $this->poster('/coffre/configuration', ['purge_heures' => 'beaucoup']);
+        self::assertSame(303, $refus->getStatusCode());
+        self::assertStringContainsString('erreur=', $refus->getHeaderLine('Location'));
+    }
+
     /** @return array{int, string} */
     private function get(string $chemin): array
     {
@@ -160,6 +212,23 @@ final class CoffreLocalTest extends TestCase
         $reponse = $app->handle($requete);
 
         return [$reponse->getStatusCode(), (string) $reponse->getBody()];
+    }
+
+    /** @param array<string, mixed> $corps */
+    private function poster(string $chemin, array $corps): \Psr\Http\Message\ResponseInterface
+    {
+        $app = Kernel::creer(dirname(__DIR__, 3));
+
+        return $app->handle((new ServerRequestFactory())->createServerRequest('POST', $chemin)
+            ->withParsedBody($corps)
+            ->withAttribute('ged.session', [
+                'utilisateur' => 'testeur@gedv2.test',
+                'compte' => null,
+                'permissions' => ['*'],
+                'csrf' => 'jeton-test',
+                'cree_le' => 0,
+                'expire_le' => PHP_INT_MAX,
+            ]));
     }
 
     private function supprimer(string $chemin): void
