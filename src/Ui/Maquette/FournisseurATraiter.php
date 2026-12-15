@@ -58,13 +58,14 @@ final class FournisseurATraiter implements Fournisseur
         $filtre = (string) ($donnees['filtre'] ?? 'Tous');
         $comptesFiltres = is_array($donnees['comptes_filtres'] ?? null) ? $donnees['comptes_filtres'] : [];
         $filtreImport = (int) ($donnees['filtre_import'] ?? 0);
+        $tri = (string) ($donnees['tri'] ?? 'anciens');
 
         $docs = [];
         foreach ((array) ($donnees['file'] ?? []) as $ligne) {
             if (!is_array($ligne)) {
                 continue;
             }
-            $docs[] = $this->doc($ligne, $courantId, $filtreImport, $filtre);
+            $docs[] = $this->doc($ligne, $courantId, $filtreImport, $filtre, $tri);
         }
 
         $bilan = is_array($donnees['bilan'] ?? null) ? $donnees['bilan'] : [];
@@ -73,7 +74,9 @@ final class FournisseurATraiter implements Fournisseur
         $enCours = (int) ($bilan['en_cours'] ?? 0);
 
         return [
-            'filtres' => $this->filtres($filtre, $filtreImport, $comptesFiltres),
+            'filtres' => $this->filtres($filtre, $filtreImport, $comptesFiltres, $tri),
+            'tris' => $this->tris($tri, $filtre, $filtreImport),
+            'tri' => $tri,
             'docs' => $docs,
             'cur' => $this->courant($courant, self::suivantUrl($docs, $courantId),
                 (array) ($donnees['fusion'] ?? [])),
@@ -92,24 +95,48 @@ final class FournisseurATraiter implements Fournisseur
         ];
     }
 
+    /** Adresse de la file : seuls les réglages non par défaut figurent dans l'URL (lien propre). */
+    private static function adresse(string $filtre, int $import, string $tri): string
+    {
+        $requete = [];
+        if ($filtre !== 'Tous') {
+            $requete[] = 'filtre=' . rawurlencode($filtre);
+        }
+        if ($import > 0) {
+            $requete[] = 'import=' . $import;
+        }
+        if ($tri !== 'anciens' && isset(ATraiter::TRIS[$tri])) {
+            $requete[] = 'tri=' . $tri;
+        }
+
+        return '/a-traiter' . ($requete !== [] ? '?' . implode('&', $requete) : '');
+    }
+
+    /**
+     * Boutons de tri : chacun garde le filtre et l'import courants.
+     *
+     * @return list<array{label:string, url:string, actif:bool, cle:string}>
+     */
+    private function tris(string $choisi, string $filtre, int $import): array
+    {
+        $tris = [];
+        foreach (ATraiter::TRIS as $cle => $label) {
+            $tris[] = ['cle' => $cle, 'label' => $label, 'url' => self::adresse($filtre, $import, $cle), 'actif' => $cle === $choisi];
+        }
+
+        return $tris;
+    }
+
     /**
      * @param array<string, int> $comptes
      * @return list<array{label:string, url:string, pick:null, style:string, actif:bool, compte:int}>
      */
-    private function filtres(string $choisi, int $import, array $comptes): array
+    private function filtres(string $choisi, int $import, array $comptes, string $tri = 'anciens'): array
     {
         $filtres = [];
         foreach (ATraiter::FILTRES as $label) {
             // « Tous » retire le filtre de l'URL : le retour à la file entière est un lien propre.
-            $url = '/a-traiter';
-            if ($label !== 'Tous') {
-                $url .= '?filtre=' . rawurlencode($label);
-                if ($import > 0) {
-                    $url .= '&import=' . $import;
-                }
-            } elseif ($import > 0) {
-                $url .= '?import=' . $import;
-            }
+            $url = self::adresse($label, $import, $tri);
             $actif = $label === $choisi;
             $filtres[] = [
                 'label' => $label,
@@ -128,7 +155,7 @@ final class FournisseurATraiter implements Fournisseur
      * @param array<string, mixed> $ligne
      * @return array<string, mixed>
      */
-    private function doc(array $ligne, int $courantId, int $import, string $filtre = 'Tous'): array
+    private function doc(array $ligne, int $courantId, int $import, string $filtre = 'Tous', string $tri = 'anciens'): array
     {
         $id = (int) ($ligne['id'] ?? 0);
         $date = self::dateCourte((string) ($ligne['date'] ?? ''));
@@ -153,6 +180,9 @@ final class FournisseurATraiter implements Fournisseur
         }
         if ($import > 0) {
             $url .= '&import=' . $import;
+        }
+        if ($tri !== 'anciens' && isset(ATraiter::TRIS[$tri])) {
+            $url .= '&tri=' . $tri;
         }
 
         return [

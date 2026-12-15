@@ -128,6 +128,11 @@ if (racine) {
     });
   }
 
+  // Les boutons de tri rechargent la file triée par le serveur (leur URL garde filtre et import).
+  for (const tri of $$('[data-testid^="tri-a-traiter-"]')) {
+    tri.addEventListener('click', () => navigation(tri.dataset.url || ''));
+  }
+
   const formulaire = $('[data-testid="formulaire-validation"]');
   const formulaireLot = $('[data-testid="formulaire-validation-lot"]');
   const commandeLot = $('[data-testid="action-valider-lot"]');

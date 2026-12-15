@@ -47,6 +47,17 @@ final class ATraiter
     /** Pastilles de filtre de l'écran, dans leur ordre d'affichage (source unique du serveur). */
     public const FILTRES = ['Tous', 'Factures', 'Relevés', 'Courriers', 'Confiance faible', 'Erreurs de lecture'];
 
+    /**
+     * Boutons de tri de la file (?tri=…) : clé d'URL => libellé. `anciens` est l'ordre historique de la
+     * file (les plus anciennes d'abord, donc rien ne dort) ; il reste le défaut.
+     */
+    public const TRIS = [
+        'anciens' => 'Plus anciennes',
+        'recents' => 'Plus récentes',
+        'confiance' => 'Moins sûres d’abord',
+        'emetteur' => 'Émetteur A–Z',
+    ];
+
     private readonly ?Depot $depot;
     private readonly ?Habitudes $habitudes;
     private readonly JournalAudit $audit;
@@ -60,6 +71,9 @@ final class ATraiter
      * l'écran : le badge du rail et les compteurs de fond restent sur la file entière.
      */
     private string $filtre = 'Tous';
+
+    /** Tri courant (?tri=…), normalisé dans `donnees()` : une clé inconnue retombe sur `anciens`. */
+    private string $tri = 'anciens';
 
     /**
      * Liste des répertoires déjà lus pour la preuve de présence, le temps d'un rendu : une lecture
@@ -106,6 +120,8 @@ final class ATraiter
         // « Vérifier les N » du bilan d'import ouvre la file FILTRÉE sur ce même import.
         $this->filtreImport = max(0, (int) ($parametres['import'] ?? 0));
         $this->filtre = self::normaliserFiltre($parametres['filtre'] ?? null);
+        $tri = $parametres['tri'] ?? null;
+        $this->tri = is_string($tri) && isset(self::TRIS[$tri]) ? $tri : 'anciens';
         // Le bilan se compte dans l'index (COUNT borné par statut), jamais en reparcourant le fonds.
         $auto = $this->compterValides();
         $base = $this->file();
@@ -113,7 +129,7 @@ final class ATraiter
         // appliqués) : une pastille annonce exactement le nombre de pièces que son clic affiche.
         $seuil = Seuil::depuis($this->config);
         $comptes = $this->compterFiltres($base, $seuil);
-        $file = $this->appliquerFiltre($base, $seuil);
+        $file = self::trier($this->appliquerFiltre($base, $seuil), $this->tri);
 
         $choisi = (int) ($parametres['doc'] ?? 0);
         $courant = null;
@@ -168,6 +184,7 @@ final class ATraiter
             'lotRefus' => is_array($refusLot) ? $refusLot : [],
             'filtre_import' => $this->filtreImport,
             'filtre' => $this->filtre,
+            'tri' => $this->tri,
             'comptes_filtres' => $comptes,
         ];
     }
@@ -453,10 +470,10 @@ final class ATraiter
     }
 
     /** Identifiant du document qui suit celui-ci dans la file (recalculée après validation), ou null. */
-    public function suivant(int $id): ?int
+    public function suivant(int $id, string $tri = 'anciens'): ?int
     {
         $ids = [];
-        foreach ($this->file() as $ligne) {
+        foreach (self::trier($this->file(), isset(self::TRIS[$tri]) ? $tri : 'anciens') as $ligne) {
             $ids[] = $ligne['id'];
         }
         $rang = array_search($id, $ids, true);
@@ -1029,6 +1046,36 @@ final class ATraiter
     private function seuilPourcent(): int
     {
         return Seuil::pourcent($this->config);
+    }
+
+    /**
+     * Ordonne la file affichée. Le tri est STABLE : à clé égale, l'ordre de base (plus anciennes d'abord)
+     * décide, donc deux affichages successifs montrent la même suite.
+     *
+     * @param list<array<string, mixed>> $file
+     * @return list<array<string, mixed>>
+     */
+    private static function trier(array $file, string $tri): array
+    {
+        if ($tri === 'anciens') {
+            return $file;
+        }
+        $rang = array_flip(array_map(static fn (array $ligne): int => (int) $ligne['id'], $file));
+        $minuscule = static fn (mixed $v): string => mb_strtolower(trim((string) $v), 'UTF-8');
+        usort($file, static function (array $a, array $b) use ($tri, $rang, $minuscule): int {
+            $ordre = match ($tri) {
+                'recents' => $rang[(int) $b['id']] <=> $rang[(int) $a['id']],
+                'confiance' => (float) ($a['score'] ?? 0) <=> (float) ($b['score'] ?? 0),
+                // Les pièces sans émetteur passent en dernier : ce sont celles qu'il reste à identifier.
+                'emetteur' => [$minuscule($a['emetteur']) === '' ? 1 : 0, $minuscule($a['emetteur'])]
+                    <=> [$minuscule($b['emetteur']) === '' ? 1 : 0, $minuscule($b['emetteur'])],
+                default => 0,
+            };
+
+            return $ordre !== 0 ? $ordre : $rang[(int) $a['id']] <=> $rang[(int) $b['id']];
+        });
+
+        return $file;
     }
 
     /** Normalise le paramètre d'URL : une pastille inconnue retombe sur « Tous », jamais une erreur. */

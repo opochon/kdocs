@@ -118,6 +118,55 @@ final class ATraiterFiltresTest extends TestCase
         self::assertSame(6, (new ATraiter($this->configArchivage(), $this->pdo))->compterAControler());
     }
 
+    /**
+     * Persona : la file s'ordonne par des boutons placés en haut (plus anciennes, plus récentes, moins sûres,
+     * émetteur) ; le bouton actif est marqué, le tri se garde d'une pièce à l'autre et d'un filtre à l'autre.
+     */
+    public function testLesBoutonsDeTriOrdonnentLaFileEtGardentLeFiltre(): void
+    {
+        $ids = $this->fondsSynthetique();
+        $fournisseur = new FournisseurATraiter($this->racine);
+
+        $anciens = $fournisseur->valeurs($this->requete([]));
+        $ordreBase = array_column($anciens['docs'], 'id');
+        self::assertSame('anciens', $anciens['tri']);
+        self::assertSame(['anciens', 'recents', 'confiance', 'emetteur'], array_column($anciens['tris'], 'cle'));
+        self::assertSame(['anciens'], array_column(array_filter($anciens['tris'], static fn (array $t): bool => $t['actif']), 'cle'));
+
+        $recents = $fournisseur->valeurs($this->requete(['tri' => 'recents']));
+        self::assertSame(array_reverse($ordreBase), array_column($recents['docs'], 'id'), 'les plus récentes d’abord');
+        self::assertSame(array_reverse($ordreBase)[0], $recents['cur']['id'], 'l’aperçu suit la première pièce triée');
+
+        $confiance = array_column($fournisseur->valeurs($this->requete(['tri' => 'confiance']))['docs'], 'id');
+        $position = static fn (int $id): int => (int) array_search($id, $confiance, true);
+        self::assertLessThan($position($ids['courrier']), $position($ids['facture_basse']), '60 % avant 74 %');
+        self::assertLessThan($position($ids['releve']), $position($ids['courrier']), '74 % avant 90 %');
+        self::assertLessThan($position($ids['facture_haute']), $position($ids['releve']), '90 % avant 92 %');
+
+        // Le tri et le filtre se cumulent : les adresses des boutons et des pièces gardent l'un et l'autre.
+        $factures = $fournisseur->valeurs($this->requete(['filtre' => 'Factures', 'tri' => 'recents']));
+        self::assertSame([$ids['facture_basse'], $ids['facture_haute']], array_column($factures['docs'], 'id'));
+        $urlsTri = array_column($factures['tris'], 'url', 'cle');
+        self::assertSame('/a-traiter?filtre=Factures', $urlsTri['anciens'], 'le tri par défaut ne s’écrit pas dans l’URL');
+        self::assertSame('/a-traiter?filtre=Factures&tri=confiance', $urlsTri['confiance']);
+        self::assertStringContainsString('tri=recents', (string) $factures['docs'][0]['url']);
+        $urlsFiltre = array_column($factures['filtres'], 'url', 'label');
+        self::assertSame('/a-traiter?tri=recents', $urlsFiltre['Tous'], 'changer de filtre garde le tri');
+
+        // Une clé de tri inconnue retombe sur l'ordre par défaut, jamais une erreur.
+        self::assertSame($ordreBase, array_column($fournisseur->valeurs($this->requete(['tri' => 'n-importe-quoi']))['docs'], 'id'));
+
+        // L'écran rend les boutons en haut, avec le bouton actif marqué.
+        $requete = $this->requete(['tri' => 'recents']);
+        $html = Ecran::depuisRacine($this->racine)->html('ATraiter', $fournisseur->valeurs($requete), $requete);
+        self::assertMatchesRegularExpression(
+            '/<button[^>]*aria-pressed="true"[^>]*data-testid="tri-a-traiter-recents"[^>]*>Plus récentes<\/button>/u', $html);
+        self::assertMatchesRegularExpression(
+            '/<button[^>]*aria-pressed="false"[^>]*data-testid="tri-a-traiter-confiance"[^>]*>Moins sûres d’abord<\/button>/u', $html);
+        self::assertLessThan(strpos($html, 'data-testid="file-a-traiter"'), strpos($html, 'data-testid="tri-a-traiter-recents"'),
+            'les boutons de tri sont au-dessus de la file');
+    }
+
     public function testLeFiltreDeConfianceSuitLeSeuilConfigure(): void
     {
         foreach ([

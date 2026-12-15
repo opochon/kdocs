@@ -23,6 +23,10 @@
 <div id="filtres-traitement" class="kg-d-flex kg-gap-6px kg-wrap-wrap">
 {% for f in filtres %}<button class="k-chip {{ f.style|classes }}" type="button" data-url="{{f.url}}" data-filtre="{{f.label}}" aria-pressed="{{ f.actif|default(false) ? 'true' : 'false' }}" data-testid="filtre-a-traiter-{{loop.index}}">{{f.label}}{% if f.compte is defined %} {{f.compte}}{% endif %}</button>{% endfor %}
 </div>
+<div id="tri-traitement" class="kg-atraiter-tri" role="group" aria-label="Trier la file">
+<span class="kg-fs-12px kg-c-var-kg-text-2">Trier</span>
+{% for t in tris %}<button class="k-chip {{ t.actif ? 'kg-chip--actif' : '' }}" type="button" data-url="{{t.url}}" data-tri="{{t.cle}}" aria-pressed="{{ t.actif ? 'true' : 'false' }}" data-testid="tri-a-traiter-{{t.cle}}">{{t.label}}</button>{% endfor %}
+</div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" disabled data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
 <span data-raccourcis class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>
 </div>
@@ -54,7 +58,7 @@
 </div>
 <div class="k-split" role="separator" aria-label="Largeur du volet de classement"></div>
 <aside class="volet-proposition kg-w-340px kg-flex-none kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px kg-border-l-1px-solid-var-kg-border" aria-label="Classement proposé" >
-<form method="{{ gestes['atraiter.formulaire-validation'].method|default('post') }}" action="{{cur.valider_url}}" data-testid="{{ gestes['atraiter.formulaire-validation'].testid|default('formulaire-validation') }}" data-doc="{{cur.id}}" data-suivant-url="{{cur.suivant_url}}" class="kg-d-flex kg-dir-column kg-gap-12px kg-w-100p"><input type="hidden" name="csrf" value="{{csrf}}">
+<form method="{{ gestes['atraiter.formulaire-validation'].method|default('post') }}" action="{{cur.valider_url}}" data-testid="{{ gestes['atraiter.formulaire-validation'].testid|default('formulaire-validation') }}" data-doc="{{cur.id}}" data-suivant-url="{{cur.suivant_url}}" class="kg-d-flex kg-dir-column kg-gap-12px kg-w-100p"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="tri" value="{{tri}}">
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap"><h2 class="kg-m-0 kg-fs-16px kg-fw-600">Classement proposé</h2></div>
 <div class="kg-d-flex kg-items-center kg-gap-8px">{% if cur.source != '' %}<span class="source kg-fs-12px kg-c-var-kg-text-2" >{{cur.source}}</span>{% endif %}<span class="kg-ml-auto kg-fs-12px kg-c-var-kg-text-2">confiance {{cur.score}}</span></div>
 <div class="kg-fs-12px kg-bg-var-kg-surface-3 kg-r-4px kg-p-8px-10px kg-d-flex kg-dir-column kg-gap-4px" data-testid="bloc-suggere" aria-label="Suggéré">

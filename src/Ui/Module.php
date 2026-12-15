@@ -160,7 +160,8 @@ final class Module
                 // « Et suivant » se calcule AVANT la validation : après, la pièce a quitté la file et
                 // `suivant()` ne la trouvait plus, si bien que l'écran revenait à la PREMIÈRE pièce
                 // (constat 8 : une pièce bloquée en tête arrêtait la chaîne).
-                $suivant = $atraiter->suivant((int) $args['id']);
+                $tri = (string) ($corps['tri'] ?? 'anciens');
+                $suivant = $atraiter->suivant((int) $args['id'], $tri);
                 $atraiter->valider((int) $args['id'], $corps, $auteur);
             } catch (Throwable $e) {
                 return $vue->rendre($rep, 'erreur.twig', [
@@ -178,7 +179,9 @@ final class Module
                 return $rep->withHeader('Location', '/tableau-de-bord?valide=1')->withStatus(303);
             }
 
-            return $rep->withHeader('Location', $suivant !== null ? '/a-traiter?doc=' . $suivant : '/a-traiter')->withStatus(303);
+            $suite = isset(ATraiter::TRIS[$tri]) && $tri !== 'anciens' ? '&tri=' . $tri : '';
+
+            return $rep->withHeader('Location', $suivant !== null ? '/a-traiter?doc=' . $suivant . $suite : '/a-traiter' . ($suite !== '' ? '?tri=' . $tri : ''))->withStatus(303);
         });
 
         $app->post('/a-traiter/valider-lot', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
