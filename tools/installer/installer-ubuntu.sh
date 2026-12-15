@@ -73,6 +73,18 @@ AD_TLS_EXPLICITE=0
 AD_CERTIFICAT="1"
 AD_DROITS_MAX="0"
 AD_CORRESPONDANCES=()
+IA_URL=""
+IA_MODELE=""
+IA_CLE="${KGED_IA_CLE:-}"
+IA_CLE_FOURNIE=0
+[ -n "$IA_CLE" ] && IA_CLE_FOURNIE=1
+IA_DELAI=""
+OCR_VISION_URL=""
+OCR_VISION_MODELE=""
+OCR_VISION_CLE="${KGED_OCR_VISION_CLE:-}"
+OCR_VISION_CLE_FOURNIE=0
+[ -n "$OCR_VISION_CLE" ] && OCR_VISION_CLE_FOURNIE=1
+OCR_VISION_DELAI=""
 
 TLS_CA=""
 PREVIOUS=""
@@ -119,6 +131,18 @@ Annuaire Active Directory / LDAP (facultatif) :
   --ad-correspondance=AD=GED        correspondance groupe AD → rôle/groupe K-GED (répétable)
   Sans --ad-secret-fichier, le mot de passe est lu sur l'ENTRÉE STANDARD (jamais en argument).
   Sans option AD, aucun annuaire n'est activé : l'écran web détecte au premier accès.
+
+IA locale compatible OpenAI (facultatif, niveau 1) :
+  --ia-url=http://hote:port/v1       point d'entrée du serveur de classement (ou …/chat/completions)
+  --ia-modele=<modele>               modèle de classement (exige --ia-url)
+  --ia-cle=<secret>                  clé éventuelle (ou variable KGED_IA_CLE)
+  --ia-delai=<secondes>              délai d'un appel de classement (défaut : 20)
+  --ocr-vision-url=http://hote:port/v1  point d'entrée du moteur de vision (OCR niveau 1)
+  --ocr-vision-modele=<modele>       modèle de vision (exige --ocr-vision-url)
+  --ocr-vision-cle=<secret>          clé éventuelle (ou variable KGED_OCR_VISION_CLE)
+  --ocr-vision-delai=<secondes>      délai d'un appel de vision (défaut : 120)
+  Sans --ia-url/--ia-modele, aucun moteur de classement n'est configuré : les règles seules
+  continuent de proposer les pièces, sans appel réseau.
 
   --help                            affiche cette aide
 
@@ -457,7 +481,9 @@ while [ $# -gt 0 ]; do
         || "$opt" == "--smb-partage" || "$opt" == "--smb-compte" || "$opt" == "--smb-secret" || "$opt" == "--smb-point" \
         || "$opt" == "--ad-domaine" || "$opt" == "--ad-serveur" || "$opt" == "--ad-base-dn" || "$opt" == "--ad-compte" \
         || "$opt" == "--ad-secret-fichier" || "$opt" == "--ad-secret" \
-        || "$opt" == "--ad-tls" || "$opt" == "--ad-certificat" || "$opt" == "--ad-droits-max" || "$opt" == "--ad-correspondance" ]]; then
+        || "$opt" == "--ad-tls" || "$opt" == "--ad-certificat" || "$opt" == "--ad-droits-max" || "$opt" == "--ad-correspondance" \
+        || "$opt" == "--ia-url" || "$opt" == "--ia-modele" || "$opt" == "--ia-cle" || "$opt" == "--ia-delai" \
+        || "$opt" == "--ocr-vision-url" || "$opt" == "--ocr-vision-modele" || "$opt" == "--ocr-vision-cle" || "$opt" == "--ocr-vision-delai" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
         shift
@@ -488,6 +514,14 @@ while [ $# -gt 0 ]; do
         --ad-certificat) AD_CERTIFICAT="$val"; AD=1 ;;
         --ad-droits-max) AD_DROITS_MAX="$val"; AD=1 ;;
         --ad-correspondance) AD_CORRESPONDANCES+=("$val"); AD=1 ;;
+        --ia-url) IA_URL="$val" ;;
+        --ia-modele) IA_MODELE="$val" ;;
+        --ia-cle) IA_CLE="$val"; IA_CLE_FOURNIE=1 ;;
+        --ia-delai) IA_DELAI="$val" ;;
+        --ocr-vision-url) OCR_VISION_URL="$val" ;;
+        --ocr-vision-modele) OCR_VISION_MODELE="$val" ;;
+        --ocr-vision-cle) OCR_VISION_CLE="$val"; OCR_VISION_CLE_FOURNIE=1 ;;
+        --ocr-vision-delai) OCR_VISION_DELAI="$val" ;;
         --help|-h) usage; exit 0 ;;
         *) echo "installateur : option inconnue « $opt » (voir --help)" >&2; exit 1 ;;
     esac
@@ -586,6 +620,24 @@ if [ "$AD" -eq 1 ]; then
     [[ "$AD_TLS" == "ldaps" || "$AD_TLS" == "starttls" ]] || echec "--ad-tls attend ldaps ou starttls"
     [[ "$AD_CERTIFICAT" == "0" || "$AD_CERTIFICAT" == "1" ]] || echec "--ad-certificat attend 0 ou 1"
     [[ "$AD_DROITS_MAX" == "0" || "$AD_DROITS_MAX" == "1" ]] || echec "--ad-droits-max attend 0 ou 1"
+fi
+if [ -n "$IA_URL" ] || [ -n "$IA_MODELE" ] || [ "$IA_CLE_FOURNIE" -eq 1 ] || [ -n "$IA_DELAI" ]; then
+    [ -n "$IA_URL" ] && [ -n "$IA_MODELE" ] \
+        || echec "IA : --ia-url et --ia-modele sont exigés ensemble"
+    [[ "$IA_URL" =~ ^https?://[^[:space:]]+$ ]] || echec "IA : URL invalide « $IA_URL » (http:// ou https:// attendu)"
+    [[ "$IA_MODELE" != *$'\n'* && "$IA_MODELE" != *$'\r'* ]] || echec "IA : nom de modèle sur plusieurs lignes interdit"
+    if [ -n "$IA_DELAI" ]; then
+        [[ "$IA_DELAI" =~ ^[0-9]+$ ]] && [ "$IA_DELAI" -ge 5 ] || echec "IA : --ia-delai attend un entier ≥ 5 secondes"
+    fi
+fi
+if [ -n "$OCR_VISION_URL" ] || [ -n "$OCR_VISION_MODELE" ] || [ "$OCR_VISION_CLE_FOURNIE" -eq 1 ] || [ -n "$OCR_VISION_DELAI" ]; then
+    [ -n "$OCR_VISION_URL" ] && [ -n "$OCR_VISION_MODELE" ] \
+        || echec "OCR vision : --ocr-vision-url et --ocr-vision-modele sont exigés ensemble"
+    [[ "$OCR_VISION_URL" =~ ^https?://[^[:space:]]+$ ]] || echec "OCR vision : URL invalide « $OCR_VISION_URL » (http:// ou https:// attendu)"
+    [[ "$OCR_VISION_MODELE" != *$'\n'* && "$OCR_VISION_MODELE" != *$'\r'* ]] || echec "OCR vision : nom de modèle sur plusieurs lignes interdit"
+    if [ -n "$OCR_VISION_DELAI" ]; then
+        [[ "$OCR_VISION_DELAI" =~ ^[0-9]+$ ]] && [ "$OCR_VISION_DELAI" -ge 5 ] || echec "OCR vision : --ocr-vision-delai attend un entier ≥ 5 secondes"
+    fi
 fi
 
 journal "Source : $SOURCE"
@@ -784,6 +836,28 @@ EOF
     if [ -n "$SMB_PARTAGE" ]; then
         managed[INGESTION_DOSSIER]="$SMB_POINT"
         ordre+=(INGESTION_DOSSIER)
+    fi
+    if [ -n "$IA_URL" ]; then
+        managed[IA_URL]="$IA_URL"
+        managed[IA_MODELE]="$IA_MODELE"
+        ordre+=(IA_URL IA_MODELE)
+        if [ "$IA_CLE_FOURNIE" -eq 1 ]; then
+            managed[IA_CLE]="$IA_CLE"
+            ordre+=(IA_CLE)
+        fi
+        managed[IA_DELAI]="${IA_DELAI:-20}"
+        ordre+=(IA_DELAI)
+    fi
+    if [ -n "$OCR_VISION_URL" ]; then
+        managed[OCR_VISION_URL]="$OCR_VISION_URL"
+        managed[OCR_VISION_MODELE]="$OCR_VISION_MODELE"
+        ordre+=(OCR_VISION_URL OCR_VISION_MODELE)
+        if [ "$OCR_VISION_CLE_FOURNIE" -eq 1 ]; then
+            managed[OCR_VISION_CLE]="$OCR_VISION_CLE"
+            ordre+=(OCR_VISION_CLE)
+        fi
+        managed[OCR_VISION_DELAI_S]="${OCR_VISION_DELAI:-120}"
+        ordre+=(OCR_VISION_DELAI_S)
     fi
 
     declare -A vu=()
@@ -1321,6 +1395,16 @@ recapitulatif() {
         journal "Annuaire             : Active Directory activé sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}"
     else
         journal "Annuaire             : non activé"
+    fi
+    if [ -n "$IA_URL" ]; then
+        journal "IA classement         : $IA_URL (modèle $IA_MODELE, délai ${IA_DELAI:-20} s)"
+    else
+        journal "IA classement         : non configurée (règles seules)"
+    fi
+    if [ -n "$OCR_VISION_URL" ]; then
+        journal "IA vision (OCR)       : $OCR_VISION_URL (modèle $OCR_VISION_MODELE, délai ${OCR_VISION_DELAI:-120} s)"
+    else
+        journal "IA vision (OCR)       : non configurée (texte natif + Tesseract)"
     fi
     if [ -n "$ADMIN_A_AFFICHER" ]; then
         printf 'Compte administrateur initial : %s\nMot de passe (affiché une seule fois, non journalisé) : %s\n' \

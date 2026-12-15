@@ -49,6 +49,14 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--ad-certificat=0\|1` | `1` | Vérification du certificat du serveur LDAP. |
 | `--ad-droits-max=0\|1` | `0` | Exige les droits maximaux du compte de service (contrôle `DroitsPartages`). |
 | `--ad-correspondance=AD=GED` | — | Correspondance groupe AD → rôle ou groupe K-GED (répétable). |
+| `--ia-url=http://hote:port/v1` | — | Serveur compatible OpenAI pour le classement (niveau 1, facultatif). |
+| `--ia-modele=<modele>` | — | Modèle de classement (exige `--ia-url`). |
+| `--ia-cle=<secret>` | — | Clé éventuelle du serveur de classement (ou variable `KGED_IA_CLE`). |
+| `--ia-delai=<secondes>` | `20` | Délai maximal d'un appel de classement. |
+| `--ocr-vision-url=http://hote:port/v1` | — | Serveur compatible OpenAI pour l'OCR vision (niveau 1, facultatif). |
+| `--ocr-vision-modele=<modele>` | — | Modèle de vision (exige `--ocr-vision-url`). |
+| `--ocr-vision-cle=<secret>` | — | Clé éventuelle du moteur de vision (ou variable `KGED_OCR_VISION_CLE`). |
+| `--ocr-vision-delai=<secondes>` | `120` | Délai maximal d'un appel de vision. |
 | `--help` | — | Affiche l'aide. |
 
 Exemple minimal (autorité TLS locale, base `kged_prod`, compte `admin@kged.localhost`) :
@@ -116,7 +124,12 @@ les valeurs à enregistrer.
     entrée idempotente dans `/etc/fstab` (sauvegarde initiale dans `/etc/fstab.kged-avant`), montage
     immédiat et `INGESTION_DOSSIER=<point de montage>`. Le montage utilise `nofail,_netdev` et
     `uid=www-data,gid=www-data`.
-11. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
+11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
+    écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` dans
+    `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele` font de même pour
+    `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE` et `OCR_VISION_DELAI_S`. Sans ces
+    options, aucun appel réseau n'est fait : les règles seules proposent les pièces.
+12. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
     (`Annuaire`, `Configuration`, `DetecteurAd`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
     `tools/installer/configurer-ad.php`. Avec `--ad-domaine`, les contrôleurs sont découverts par DNS
     SRV puis le rootDSE (`defaultNamingContext`, `dnsHostName`, `supportedLDAPVersion`) est lu en
@@ -127,11 +140,11 @@ les valeurs à enregistrer.
     `/etc/kged/instance.env` 0600, ou fichier local 0600 hors public) et n'est jamais réaffiché ni
     journalisé. Une correspondance peut viser un groupe ou un rôle GED. Sans paramètres AD, aucun
     annuaire n'est activé ; l'écran web effectue la détection au premier accès.
-12. **Compte administrateur initial** : créé par `tools/installer.php` sur base neuve. Le mot de passe
+13. **Compte administrateur initial** : créé par `tools/installer.php` sur base neuve. Le mot de passe
     est aléatoire (20 caractères hexadécimaux) s'il n'est pas fourni ; il est affiché **une seule fois**
     sur la console et n'est jamais écrit dans le journal. Si une exécution précédente a posé le schéma
     sans créer le compte, la relance le crée via `tools/installer/creer-admin.php` sans écraser de compte.
-13. **Contrôle final** :
+14. **Contrôle final** :
     - `GET https://<domaine>/sante` → HTTP 200, JSON `app=gedv2`, aucun niveau `indisponible` ;
     - redirection `http://` → `https://` en 301/302/308 ;
     - `/etc/kged/instance.env` en `0600` et absence de `.env` dans `public/` ;
