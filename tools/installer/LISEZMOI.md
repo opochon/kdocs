@@ -57,7 +57,7 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--ia-url=http://hote:port/v1` | — | Serveur compatible OpenAI pour le classement (niveau 1, facultatif). |
 | `--ia-modele=<modele>` | — | Modèle de classement (exige `--ia-url`). |
 | `--ia-cle=<secret>` | — | Clé éventuelle du serveur de classement (ou variable `KGED_IA_CLE`). |
-| `--ia-delai=<secondes>` | `20` | Délai maximal d'un appel de classement. |
+| `--ia-delai=<secondes>` | `180` | Délai maximal d'un appel de classement (adapté à un modèle local raisonneur). |
 | `--ocr-vision-url=http://hote:port/v1` | — | Serveur compatible OpenAI pour l'OCR vision (niveau 1, facultatif). |
 | `--ocr-vision-modele=<modele>` | — | Modèle de vision (exige `--ocr-vision-url`). |
 | `--ocr-vision-cle=<secret>` | — | Clé éventuelle du moteur de vision (ou variable `KGED_OCR_VISION_CLE`). |
@@ -138,7 +138,9 @@ les valeurs à enregistrer.
 9. **Sauvegarde nocturne** : `tools/sauvegarde.php --poser` est exécuté en tant que `www-data`, ce qui
    pose la tâche cron vérifiée (réveil horaire, sauvegarde à 02:00 heure Europe/Zurich) dans le crontab
    de `www-data`. La veille du dépôt fichier et les instantanés sont posés par l'installation/mise à
-   niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`).
+   niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`) avec un
+   budget de 900 s et jusqu'à 35 tours par passage, de quoi traiter un lot copieur complet avec un
+   modèle local raisonneur.
 10. **SMB et dossiers sources (facultatif)** : identifiants dans `/etc/kged/smb-credentials`
     (**0600**, `root:root`, jamais journalisé), entrée idempotente dans `/etc/fstab` (sauvegarde
     initiale dans `/etc/fstab.kged-avant`), montage immédiat.
@@ -156,10 +158,10 @@ les valeurs à enregistrer.
       Dossiers sources** (nom affiché, chemin monté, lecture seule, groupes AD/GED).
     Tous les montages utilisent `nofail,_netdev,iocharset=utf8`, `uid=www-data,gid=www-data`.
 11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
-    écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` dans
-    `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele` font de même pour
-    `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE` et `OCR_VISION_DELAI_S`. Sans ces
-    options, aucun appel réseau n'est fait : les règles seules proposent les pièces.
+    écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` (180 s par défaut, adapté à
+    un modèle local raisonneur) dans `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele`
+    font de même pour `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE` et `OCR_VISION_DELAI_S`.
+    Sans ces options, aucun appel réseau n'est fait : les règles seules proposent les pièces.
 12. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
     (`Annuaire`, `Configuration`, `DetecteurAd`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
     `tools/installer/configurer-ad.php`. Avec `--ad-domaine`, les contrôleurs sont découverts par DNS

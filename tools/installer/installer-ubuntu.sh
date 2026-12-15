@@ -144,7 +144,7 @@ IA locale compatible OpenAI (facultatif, niveau 1) :
   --ia-url=http://hote:port/v1       point d'entrée du serveur de classement (ou …/chat/completions)
   --ia-modele=<modele>               modèle de classement (exige --ia-url)
   --ia-cle=<secret>                  clé éventuelle (ou variable KGED_IA_CLE)
-  --ia-delai=<secondes>              délai d'un appel de classement (défaut : 20)
+  --ia-delai=<secondes>              délai d'un appel de classement (défaut : 180)
   --ocr-vision-url=http://hote:port/v1  point d'entrée du moteur de vision (OCR niveau 1)
   --ocr-vision-modele=<modele>       modèle de vision (exige --ocr-vision-url)
   --ocr-vision-cle=<secret>          clé éventuelle (ou variable KGED_OCR_VISION_CLE)
@@ -901,7 +901,7 @@ EOF
             managed[IA_CLE]="$IA_CLE"
             ordre+=(IA_CLE)
         fi
-        managed[IA_DELAI]="${IA_DELAI:-20}"
+        managed[IA_DELAI]="${IA_DELAI:-180}"
         ordre+=(IA_DELAI)
     fi
     if [ -n "$OCR_VISION_URL" ]; then
@@ -1496,14 +1496,17 @@ poser_cron_ingestion() {
     tmp2=$(mktemp)
     runuser -u "$WSUSER" -- crontab -l >"$tmp" 2>/dev/null || true
     grep -v '# K-GED ingestion' "$tmp" > "$tmp2" || true
-    printf '*/2 * * * * GED_ENV=%s %s %s/tools/tache.php ingestion --env=%s # K-GED ingestion\n' \
+    # Lot copieur : le budget d'un tour (900 s) et le nombre de tours (35) laissent traiter un lot
+    # entier de plusieurs dizaines de pièces avec un modèle local raisonneur (~42 s/pièce), le verrou
+    # d'ingestion empêchant deux passages de se chevaucher.
+    printf '*/2 * * * * GED_ENV=%s %s %s/tools/tache.php ingestion --budget=900 --tours=35 --env=%s # K-GED ingestion\n' \
         "$ENVFILE" "$PHP" "$COURANT" "$ENVFILE" >> "$tmp2"
     if ! runuser -u "$WSUSER" -- crontab - < "$tmp2" >/dev/null 2>&1; then
         rm -f "$tmp" "$tmp2"
         echec "pose de la tâche cron d'ingestion pour $WSUSER impossible"
     fi
     rm -f "$tmp" "$tmp2"
-    journal "Tâche cron d'ingestion posée pour $WSUSER (toutes les 2 minutes)."
+    journal "Tâche cron d'ingestion posée pour $WSUSER (toutes les 2 minutes, budget 900 s, 35 tours)."
 }
 
 poser_sauvegarde() {
@@ -1707,7 +1710,7 @@ recapitulatif() {
         journal "Annuaire             : non activé"
     fi
     if [ -n "$IA_URL" ]; then
-        journal "IA classement         : $IA_URL (modèle $IA_MODELE, délai ${IA_DELAI:-20} s)"
+        journal "IA classement         : $IA_URL (modèle $IA_MODELE, délai ${IA_DELAI:-180} s)"
     else
         journal "IA classement         : non configurée (règles seules)"
     fi

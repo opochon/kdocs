@@ -144,6 +144,8 @@ cron_www=$(exec_c runuser -u www-data -- crontab -l 2>/dev/null || true)
 printf '%s\n' "$cron_www" | grep -q "$BASE-sauvegarde" || echec_test "cron de sauvegarde absent"
 printf '%s\n' "$cron_www" | grep -q "$BASE-veille" || echec_test "cron de veille absent"
 printf '%s\n' "$cron_www" | grep -q '# K-GED ingestion' || echec_test "cron d'ingestion absent"
+printf '%s\n' "$cron_www" | grep -Eq 'tache\.php ingestion .*--budget=900 .*--tours=35' \
+    || echec_test "cron d'ingestion sans budget ni tours suffisants pour un lot copieur"
 
 echo "== 2/6 Seconde exécution (idempotence)"
 empreinte_env_1=$(exec_c sha256sum /etc/kged/instance.env | cut -d' ' -f1)

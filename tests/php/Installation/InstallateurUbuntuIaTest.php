@@ -44,4 +44,28 @@ final class InstallateurUbuntuIaTest extends TestCase
             self::assertStringContainsString($cle, $source, 'clé non gérée par l’installateur : ' . $cle);
         }
     }
+
+    public function testLeDelaiIaParDefautEstDe180SecondesDansLAideLInstallateurEtLaDoc(): void
+    {
+        $script = $this->racine() . '/tools/installer/installer-ubuntu.sh';
+        $sortie = [];
+        $code = 0;
+        exec('bash ' . escapeshellarg($script) . ' --help 2>&1', $sortie, $code);
+        $texte = implode("\n", $sortie);
+        self::assertSame(0, $code, '--help doit répondre sans erreur');
+        self::assertStringContainsString('--ia-delai=<secondes>', $texte);
+        self::assertStringContainsString('défaut : 180', $texte, 'l’aide doit annoncer 180 s par défaut');
+
+        $source = (string) file_get_contents($script);
+        self::assertStringContainsString('managed[IA_DELAI]="${IA_DELAI:-180}"', $source,
+            'l’installateur écrit IA_DELAI=180 quand l’option est omise');
+        self::assertStringContainsString('délai ${IA_DELAI:-180} s', $source,
+            'le récapitulatif annonce le même défaut');
+
+        $doc = (string) file_get_contents($this->racine() . '/tools/installer/LISEZMOI.md');
+        self::assertMatchesRegularExpression('/`--ia-delai=<secondes>` \| `180`/', $doc,
+            'la documentation de l’installateur annonce 180 s par défaut');
+        $exemple = (string) file_get_contents($this->racine() . '/.env.example');
+        self::assertStringContainsString('IA_DELAI=180', $exemple, '.env.example annonce le défaut 180 s');
+    }
 }

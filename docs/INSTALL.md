@@ -103,7 +103,7 @@ posent les tâches créées par le produit, et celle à employer dans une tâche
 environnement :
 
 ```cron
-*/2 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php ingestion --env=/var/www/gedv2/instance.env
+*/2 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php ingestion --budget=900 --tours=35 --env=/var/www/gedv2/instance.env
 */5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/instantanes/relever.php --env=/var/www/gedv2/instance.env
 0 * * * *   cd /var/www/gedv2 && /usr/bin/php tools/instantanes/prendre.php --env=/var/www/gedv2/instance.env
 */5 * * * * cd /var/www/gedv2 && /usr/bin/php tools/tache.php veille --base=gedv2 --env=/var/www/gedv2/instance.env
@@ -219,6 +219,8 @@ OCR_VISION_CLE=la-meme-cle
 IA_URL=http://192.168.1.10:9091/v1
 IA_MODELE=qwen3-30b-a3b
 IA_CLE=la-meme-cle
+# Modèle local raisonneur : 180 s par défaut (latence observée ~42 s par pièce).
+IA_DELAI=180
 TESSERACT_LANGUES=fra+deu+ita+eng
 ```
 
