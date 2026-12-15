@@ -30,9 +30,12 @@ annuaire : les droits sont entièrement gérés par la GED et le serveur de fich
 - `tools/installer/installer-ubuntu.sh` + `LISEZMOI.md` : paquet `libapache2-mod-auth-gssapi`,
   `krb5.conf` détecté depuis le domaine, keytab `/etc/kged/kged.keytab` en 0600, Location Apache
   `/connexion/sso`, commandes AD `setspn`/`ktpass`.
-- `tools/banc-ad.sh` : banc Samba AD jetable (GEDTEST.LAN, alice/bob/carol désactivée, svc-ged).
-- `tests/php/Annuaire/` : configuration/chiffrement, refus, repli, écran, dossier verrouillé ; le test
-  `BancAdE2eTest` (groupe `lent`) exige le banc.
+- `tools/banc-ad.sh` : banc Samba AD jetable (GEDTEST.LAN, alice/bob/carol désactivée, svc-ged), avec
+  KDC exposé sur `BANC_AD_PORT_KRB`, SPN `HTTP/ged.gedtest.lan` et keytab exporté en 0600
+  (`BANC_AD_KEYTAB`, `BANC_AD_KRB5_CONFIG`).
+- `tests/php/Annuaire/` : configuration/chiffrement, refus, repli, écran, dossier verrouillé ; les tests
+  `BancAdE2eTest` (bind LDAPS/groupe réel) et `BancAdKerberosTest` (ticket réel `kinit`/`kvno`, keytab,
+  profil SSO sans mot de passe) sont du groupe `lent` et exigent le banc.
 - `tests/e2e/annuaire-ad.spec.ts` : connexion AD simulée, repli hors ligne et bandeau mode secours.
 
 ## Règles

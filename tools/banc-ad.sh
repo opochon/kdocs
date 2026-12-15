@@ -7,12 +7,13 @@
 # après `stop`.
 #
 # Usage :
-#   tools/banc-ad.sh start     # construit l'image au besoin, démarre, attend LDAPS, affiche les accès
-#   tools/banc-ad.sh stop      # arrête ET supprime le conteneur (banc neuf au prochain start)
+#   tools/banc-ad.sh start     # construit l'image au besoin, démarre, attend LDAPS, expose SPN + KDC
+#   tools/banc-ad.sh stop      # arrête ET supprime le conteneur et ses fichiers temporaires
 #   tools/banc-ad.sh status    # conteneur en marche ?
 #   tools/banc-ad.sh env       # exporte les variables pour les tests (à `eval`)
 #
 # Variables : BANC_AD_NOM (défaut kged-banc-ad), BANC_AD_PORT_LDAPS (1636), BANC_AD_PORT_LDAP (1389),
+#             BANC_AD_PORT_KRB (1088 -> 88), BANC_AD_PORT_KPASSWD (1464 -> 464),
 #             BANC_AD_IMAGE (localhost/kged-banc-ad:latest).
 set -uo pipefail
 
@@ -20,6 +21,8 @@ RACINE=$(cd "$(dirname "$0")/.." && pwd)
 NOM=${BANC_AD_NOM:-kged-banc-ad}
 PORT_LDAPS=${BANC_AD_PORT_LDAPS:-1636}
 PORT_LDAP=${BANC_AD_PORT_LDAP:-1389}
+PORT_KRB=${BANC_AD_PORT_KRB:-1088}
+PORT_KPASSWD=${BANC_AD_PORT_KPASSWD:-1464}
 IMAGE=${BANC_AD_IMAGE:-localhost/kged-banc-ad:latest}
 URL="ldaps://127.0.0.1:${PORT_LDAPS}"
 BASE_DN='DC=GEDTEST,DC=LAN'
@@ -28,6 +31,9 @@ ADMIN='Administrator@GEDTEST.LAN'
 ADMIN_MDP='Banc-Admin-2026!'
 SERVICE='svc-ged@GEDTEST.LAN'
 SERVICE_MDP='Svc-Ged-2026!'
+SPN='HTTP/ged.gedtest.lan'
+KRB5_CONF="${TMPDIR:-/tmp}/kged-${NOM}-krb5.conf"
+KEYTAB="${TMPDIR:-/tmp}/kged-${NOM}.keytab"
 
 echec() { echo "BANC AD : ÉCHEC — $*" >&2; exit 1; }
 
@@ -102,9 +108,33 @@ case "${1:-start}" in
         podman run -d --name "$NOM" --hostname dc1 \
             --privileged --security-opt label=disable --userns=host \
             -p "127.0.0.1:${PORT_LDAPS}:636" -p "127.0.0.1:${PORT_LDAP}:389" \
+            -p "127.0.0.1:${PORT_KRB}:88" -p "127.0.0.1:${PORT_KPASSWD}:464" \
             "$IMAGE" >/dev/null 2>&1 || echec "démarrage du conteneur impossible"
         echo "Samba AD démarre (domaine $DOMAINE)…"
         attendre
+        # SPN du service de la GED de test et keytab exporté, pour un vrai ticket Kerberos.
+        podman exec "$NOM" samba-tool spn add "$SPN" svc-ged >/dev/null 2>&1 || true
+        podman exec "$NOM" samba-tool domain exportkeytab /etc/kged.keytab \
+            --principal="$SPN@$DOMAINE" >/dev/null 2>&1 || true
+        podman cp "$NOM:/etc/kged.keytab" "$KEYTAB" >/dev/null 2>&1 || true
+        if [ -f "$KEYTAB" ]; then chmod 600 "$KEYTAB"; fi
+        cat > "$KRB5_CONF" <<EOF
+[libdefaults]
+    default_realm = $DOMAINE
+    dns_lookup_kdc = false
+    dns_lookup_realm = false
+    rdns = false
+    dns_canonicalize_hostname = false
+    forwardable = true
+[realms]
+    $DOMAINE = {
+        kdc = 127.0.0.1:$PORT_KRB
+    }
+[domain_realm]
+    .gedtest.lan = $DOMAINE
+    gedtest.lan = $DOMAINE
+EOF
+        chmod 600 "$KRB5_CONF"
         echo "BANC AD : PRÊT — $URL"
         echo "  admin      : $ADMIN / $ADMIN_MDP"
         echo "  alice      : alice@GEDTEST.LAN / Alice-2026!  (Comptabilité, Direction par imbrication)"
@@ -112,10 +142,12 @@ case "${1:-start}" in
         echo "  carol      : DÉSACTIVÉE                      (refus attendu)"
         echo "  service    : $SERVICE / $SERVICE_MDP"
         echo "  base DN    : $BASE_DN"
+        echo "  SSO Kerberos: SPN $SPN, KDC 127.0.0.1:$PORT_KRB, krb5.conf $KRB5_CONF, keytab $KEYTAB"
         echo "Pour les tests : eval \"\$(tools/banc-ad.sh env)\""
         ;;
     stop)
         podman rm -f "$NOM" >/dev/null 2>&1 || true
+        rm -f "$KRB5_CONF" "$KEYTAB" "${TMPDIR:-/tmp}/kged-${NOM}.ccache"
         echo "BANC AD : arrêté et supprimé (aucune donnée conservée)."
         ;;
     status)
@@ -139,6 +171,10 @@ export BANC_AD_BOB='bob@GEDTEST.LAN'
 export BANC_AD_BOB_MDP='Bob-2026!'
 export BANC_AD_CAROL='carol@GEDTEST.LAN'
 export BANC_AD_CAROL_MDP='Carol-2026!'
+export BANC_AD_SPN='$SPN'
+export BANC_AD_KRB5_CONFIG='$KRB5_CONF'
+export BANC_AD_KEYTAB='$KEYTAB'
+export BANC_AD_KRB_PORT='$PORT_KRB'
 ENV
         ;;
     *)
