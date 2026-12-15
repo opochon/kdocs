@@ -49,12 +49,20 @@ final class IndexPleinTexte
         return hash('sha256', ($this->sourceId > 1 ? $this->sourceId . '|' : '') . $chemin);
     }
 
-    /** Condition SQL (paramétrée) bornant les lignes de recherche à CETTE source. */
-    private function conditionSource(string $alias = 'recherche_textes'): string
+    /**
+     * Condition SQL bornant les lignes de recherche à CETTE source. Les paramètres nommés
+     * `source_defaut` et `source_id` sont liés par `parametresSource()` : aucune valeur n'est
+     * concaténée dans la requête. Une ligne historique sans document d'index appartient à la
+     * source par défaut.
+     */
+    private const CONDITION_SOURCE = '((recherche_textes.document_id IS NULL AND :source_defaut = 1)'
+        . ' OR EXISTS (SELECT 1 FROM documents d_src WHERE d_src.id = recherche_textes.document_id'
+        . ' AND d_src.source_id = :source_id))';
+
+    /** @return array<string, int> */
+    private function parametresSource(): array
     {
-        return '((' . $alias . '.document_id IS NULL AND ' . ($this->sourceId === 1 ? '1 = 1' : '1 = 0') . ')'
-            . ' OR EXISTS (SELECT 1 FROM documents d_src WHERE d_src.id = ' . $alias . '.document_id'
-            . ' AND d_src.source_id = ' . $this->sourceId . '))';
+        return ['source_defaut' => $this->sourceId, 'source_id' => $this->sourceId];
     }
 
     /**
@@ -203,9 +211,15 @@ final class IndexPleinTexte
                     $document->chemin, $erreur->getMessage()));
             }
         }
-        $sourceCondition = $this->conditionSource('recherche_textes');
-        $indexes = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL AND ' . $sourceCondition)->queryScalar();
-        $absents = (int) $this->db->createCommand('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL AND ' . $sourceCondition)->queryScalar();
+        $parametresSource = $this->parametresSource();
+        $indexes = (int) $this->db->createCommand(
+            sprintf('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NULL AND %s', self::CONDITION_SOURCE),
+            $parametresSource,
+        )->queryScalar();
+        $absents = (int) $this->db->createCommand(
+            sprintf('SELECT COUNT(*) FROM recherche_textes WHERE absent_le IS NOT NULL AND %s', self::CONDITION_SOURCE),
+            $parametresSource,
+        )->queryScalar();
 
         return [
             'documents' => count($documents),
@@ -232,15 +246,19 @@ final class IndexPleinTexte
     /** Marque tout l'index absent : la prochaine synchronisation le reconstruit depuis le dossier. */
     public function vider(): void
     {
-        $this->db->createCommand('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL AND '
-            . $this->conditionSource('recherche_textes'))->execute();
+        $this->db->createCommand(
+            sprintf('UPDATE recherche_textes SET absent_le = NOW() WHERE absent_le IS NULL AND %s', self::CONDITION_SOURCE),
+            $this->parametresSource(),
+        )->execute();
     }
 
     /** @return array<string, array{signature:string, absent:bool}> cle => état de la ligne */
     private function signatures(): array
     {
-        $lignes = $this->db->createCommand('SELECT cle, signature, absent_le FROM recherche_textes WHERE '
-            . $this->conditionSource())->queryAll();
+        $lignes = $this->db->createCommand(
+            sprintf('SELECT cle, signature, absent_le FROM recherche_textes WHERE %s', self::CONDITION_SOURCE),
+            $this->parametresSource(),
+        )->queryAll();
         $etats = [];
         foreach ($lignes as $ligne) {
             $etats[(string) $ligne['cle']] = [

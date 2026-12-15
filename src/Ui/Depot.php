@@ -503,14 +503,15 @@ final class Depot
     {
         $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : null;
         try {
-            $sql = 'SELECT id, titre, nom, chemin_relatif FROM documents WHERE empreinte = ? AND supprime_le IS NULL';
-            $parametres = [$empreinte];
             if ($sourceId !== null) {
-                $sql .= ' AND source_id = ?';
-                $parametres[] = $sourceId;
+                $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents'
+                    . ' WHERE empreinte = ? AND supprime_le IS NULL AND source_id = ? ORDER BY id DESC LIMIT 1');
+                $requete->execute([$empreinte, $sourceId]);
+            } else {
+                $requete = $pdo->prepare('SELECT id, titre, nom, chemin_relatif FROM documents'
+                    . ' WHERE empreinte = ? AND supprime_le IS NULL ORDER BY id DESC LIMIT 1');
+                $requete->execute([$empreinte]);
             }
-            $requete = $pdo->prepare($sql . ' ORDER BY id DESC LIMIT 1');
-            $requete->execute($parametres);
             $ligne = $requete->fetch(PDO::FETCH_ASSOC);
         } catch (\PDOException) {
             return [null, ''];   // index absent : le dossier fait foi
