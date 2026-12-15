@@ -58,13 +58,13 @@ final class Indexeur
      */
     public function passer(int $budgetS = 20): array
     {
-        // Fonds introuvable alors que l'index connaît des documents : montage perdu, pas dossier vide.
-        // Aucune écriture (ni `.index/` recréé sous le point de montage), aucun document daté « absent » :
-        // l'erreur est nommée et le passage suivant reprend dès que le partage est revenu.
-        if (!is_dir($this->racine)) {
-            if ((new \Ged\Sources\Sources($this->config))->indexConnaitDesDocuments($this->depot->sourceId())) {
-                throw new \RuntimeException('indexeur : fonds indisponible (' . $this->racine . ' est introuvable), aucun document n\'est daté absent et rien n\'est écrit');
-            }
+        // Fonds qui a existé puis disparu : montage perdu, pas dossier vide. Aucune écriture (ni `.index/`
+        // recréé sous le point de montage), aucun document daté « absent » : l'erreur est nommée et le
+        // passage suivant reprend dès que le partage est revenu.
+        $sources = new \Ged\Sources\Sources($this->config);
+        $sources->noterFondsPresent($this->depot->sourceId(), $this->racine);
+        if (!$sources->disponible($this->depot->sourceId())) {
+            throw new \RuntimeException('indexeur : fonds indisponible (' . $this->racine . ' est introuvable), aucun document n\'est daté absent et rien n\'est écrit');
         }
         $fin = microtime(true) + $budgetS;
         $stats = ['complet' => true, 'nouveaux' => 0, 'versions' => 0, 'deplaces' => 0, 'metas' => 0, 'intouches' => 0, 'absents' => 0, 'scelles_alteres' => 0];

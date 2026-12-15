@@ -109,20 +109,47 @@ final class Sources
         return $sources;
     }
 
-    /** L'index a-t-il déjà des documents (corbeille comprise) dans cette source ? Faux si la base ne répond pas. */
-    public function indexConnaitDesDocuments(int $sourceId): bool
+    /**
+     * Le fonds par défaut a-t-il DÉJÀ existé à ce chemin ? Mémoire posée par `noterFondsPresent()` dans la
+     * table `installation` (jamais dans le fonds lui-même : elle doit survivre à la perte du montage).
+     */
+    public function fondsDejaVu(int $sourceId, string $racine): bool
     {
         $pdo = $this->pdo();
         if ($pdo === null) {
             return false;
         }
         try {
-            $requete = $pdo->prepare('SELECT 1 FROM documents WHERE source_id = ? LIMIT 1');
-            $requete->execute([$sourceId]);
+            $requete = $pdo->prepare('SELECT valeur FROM installation WHERE cle = ?');
+            $requete->execute(['fonds_vu:' . $sourceId]);
 
-            return $requete->fetchColumn() !== false;
+            return $requete->fetchColumn() === $racine;
         } catch (Throwable) {
-            return false;   // schéma des documents pas encore posé : installation neuve
+            return false;   // schéma pas encore posé : installation neuve
+        }
+    }
+
+    /**
+     * Retient qu'un fonds existe à ce chemin (appelé quand le dossier est là : dépôt réussi, passage de
+     * l'indexeur ou de la reconstruction). Une seule écriture par processus et par chemin.
+     */
+    public function noterFondsPresent(int $sourceId, string $racine): void
+    {
+        static $notes = [];
+        $racine = rtrim(str_replace('\\', '/', $racine), '/');
+        if (($notes[$sourceId] ?? null) === $racine || !is_dir($racine)) {
+            return;
+        }
+        $pdo = $this->pdo();
+        if ($pdo === null) {
+            return;
+        }
+        try {
+            $pdo->prepare('INSERT INTO installation (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
+                ->execute(['fonds_vu:' . $sourceId, $racine]);
+            $notes[$sourceId] = $racine;
+        } catch (Throwable) {
+            // Schéma pas encore posé : la mémoire sera prise au prochain geste.
         }
     }
 
@@ -153,11 +180,11 @@ final class Sources
             $groupes = array_values(array_filter(array_map('strval', $brut), static fn (string $g): bool => trim($g) !== ''));
         }
         // La source par défaut (STORAGE_ROOT local, chemin NULL) est créée à la demande par le dépôt :
-        // son absence INITIALE (aucun document connu) n'est pas un montage hors ligne. Mais un fonds qui
-        // disparaît alors que l'index connaît déjà ses documents est un montage perdu : y écrire recréerait
-        // le dossier sur le disque local, sous le point de montage, et l'y laisserait quand le partage
-        // revient. Un dossier monté explicite absent est, lui, toujours signalé indisponible.
-        $disponible = is_dir($racine) || ($chemin === null && !$this->indexConnaitDesDocuments($id));
+        // son absence INITIALE (fonds jamais vu à ce chemin) n'est pas un montage hors ligne. Mais un fonds
+        // qui a existé puis disparaît est un montage perdu : y écrire recréerait le dossier sur le disque
+        // local, sous le point de montage, et l'y laisserait quand le partage revient. Un dossier monté
+        // explicite absent est, lui, toujours signalé indisponible.
+        $disponible = is_dir($racine) || ($chemin === null && !$this->fondsDejaVu($id, $racine));
 
         return [
             'id' => $id,

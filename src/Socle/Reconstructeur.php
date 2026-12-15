@@ -37,9 +37,12 @@ final class Reconstructeur
     /** @return array{documents:int, corbeille:int, versions:int} */
     public function reconstruire(bool $forcer = false): array
     {
-        // Un fonds introuvable (montage perdu) n'est pas un fonds vide : le relire viderait l'index et le
-        // journal des déplacements. Même avec `--forcer`, rien n'est touché tant que le dossier n'est pas revenu.
-        if (!is_dir($this->racine) && (new \Ged\Sources\Sources($this->config))->indexConnaitDesDocuments($this->depot->sourceId())) {
+        // Un fonds qui a existé puis disparu (montage perdu) n'est pas un fonds vide : le relire viderait
+        // l'index et le journal des déplacements. Même avec `--forcer`, rien n'est touché tant que le
+        // dossier n'est pas revenu.
+        $sources = new \Ged\Sources\Sources($this->config);
+        $sources->noterFondsPresent($this->depot->sourceId(), $this->racine);
+        if (!$sources->disponible($this->depot->sourceId())) {
             throw new \RuntimeException('reconstruction : fonds indisponible (' . $this->racine . ' est introuvable), l\'index n\'est pas touché');
         }
         $absents = $this->db->createCommand('SELECT chemin_relatif FROM documents WHERE supprime_le IS NULL'

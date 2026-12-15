@@ -161,6 +161,8 @@ final class DepotFichiers implements Depot
         // planificateur reste le filet de sécurité (reconstruction complète), mais il ne doit plus
         // exister de fenêtre où un document du fonds manque à l'index.
         $this->indexerRecherche($relatif);
+        // Le fonds existe à ce chemin : s'il disparaît plus tard, ce sera un montage perdu, pas une installation neuve.
+        $this->sources->noterFondsPresent($this->sourceId, $this->racine);
 
         $this->auditer('depot_document', $auteur, [
             'objet' => 'document:' . $id, 'document' => $id, 'chemin' => $relatif,
