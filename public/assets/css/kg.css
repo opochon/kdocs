@@ -2340,7 +2340,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Documents : une barre permanente et un panneau de commandes à la demande. */
-[data-testid="ecran-documents"] .kg-header__build,
 [data-testid="ecran-documents"] [data-fil][hidden],
 #actions-mobile[hidden] { display: none; }
 [data-testid="ecran-documents"] main > div:first-child {
@@ -2449,7 +2448,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 /* Fiche : chaque panneau défile dans son cadre. */
 [data-testid="ecran-document"] { height: 100dvh; min-height: 0; }
 [data-testid="ecran-document"] main { min-height: 0; overflow-wrap: anywhere; }
-[data-testid="ecran-document"] .kg-header__build { display: none; }
 [data-corps-fiche] > div, [data-corps-fiche] > aside { min-height: 0; }
 [data-corps-fiche] .visionneuse-pages { align-items: safe center; }
 [data-corps-fiche] .visionneuse-feuille-ajustee,
@@ -2546,7 +2544,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Recherche : requête dans l’en-tête, outils de liste puis critères. */
-[data-testid="ecran-recherche"] .kg-header__build { display: none; }
 .recherche-lancer {
   display: grid; place-items: center; width: 40px; border: 0; cursor: pointer;
   color: var(--kg-accent); background: var(--kg-surface); border-radius: 4px 0 0 4px;
@@ -2622,7 +2619,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Partages : mêmes pistes pour les titres et les valeurs sur grand écran. */
-[data-testid="ecran-partages"] .kg-header__build { display: none; }
 .kg-partages-infos { display: contents; }
 .kg-cols-partages .kg-avatar--s { flex: none; }
 .kg-cols-partages.k-row { cursor: pointer; padding-block: var(--kg-esp-2); }
@@ -2663,7 +2659,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-partages-actions > span button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: var(--kg-ligne-sm); }
 
 /* Mon espace */
-[data-testid="ecran-monespace"] .kg-header__build { display: none; }
 .kg-espace-actions { flex-wrap: wrap; }
 .kg-espace-cartes > section { min-width: 0; overflow-wrap: anywhere; }
 .kg-espace-cartes > section > div:first-child {
@@ -2720,7 +2715,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Corbeille */
-[data-testid="ecran-corbeille"] .kg-header__build { display: none; }
 .kg-corbeille-regles summary { color: var(--kg-accent); cursor: pointer; padding-block: 6px; }
 .kg-corbeille-regles ul { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
 
@@ -2756,7 +2750,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Métadonnées */
-[data-testid="ecran-metadonnees"] .kg-header__build { display: none; }
 @media (min-width: 901px) {
   [data-testid="ecran-metadonnees"] .kg-rail { height: auto; min-height: calc(100vh - var(--kg-header)); }
 }
@@ -2841,7 +2834,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Personnes et groupes */
-[data-testid="ecran-personnes"] .kg-header__build { display: none; }
 [data-testid="ecran-personnes"] [role="tablist"] { flex-wrap: wrap; row-gap: 0; }
 .personnes-actions, [data-testid="volet-creation-compte"] { padding: 12px 24px; }
 .personnes-filtre { position: relative; display: flex; align-items: center; color: var(--kg-text-2); }
@@ -2885,7 +2877,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Journaux */
-[data-testid="ecran-journaux"] .kg-header__build { display: none; }
 .journal-titre .k-btn { gap: 6px; }
 .journal-titre h1 { flex: none; }
 .journal-titre .k-btn { gap: 0; }
@@ -2953,7 +2944,6 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 }
 
 /* Mes réglages */
-[data-testid="ecran-reglages"] .kg-header__build { display: none; }
 .reglages { margin-inline: auto; }
 .reglages:has(.reglages-sections) > nav[aria-label="Sections des réglages"] { display: none; }
 .reglages-sections { margin-bottom: 24px; }
