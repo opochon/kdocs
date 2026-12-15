@@ -1,9 +1,11 @@
 {# Administration réelle de l'Application, portée dans le cadre unique.
    Mêmes routes et mêmes gestes que l'ancien écran (supprimé) : configuration du fonds,
-   émetteurs, emplacements, reconstruction de l'index et sauvegardes. Aucun style en ligne. #}
+   émetteurs, emplacements, reconstruction de l'index et sauvegardes. Aucun style en ligne.
+   Chaque section est une zone repliable native (<details>/<summary>), ouverte par le menu. #}
 {% set c = _meta.csrf|default(csrf|default('')) %}
-<section id="s-2" data-testid="reglage-referentiels" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Général</h2>
+<details id="s-2" data-ancre="general" data-testid="reglage-referentiels" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Général</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px">
 <div class="kg-fw-600">Identité de l’application</div>
 <form method="post" action="/application/configuration" data-testid="formulaire-configuration" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-12px">
@@ -63,10 +65,12 @@
 <button class="k-btn k-pri" type="submit" data-testid="emplacement-ajouter">Ajouter l’emplacement</button>
 </form>
 </div>
-</section>
+</div>
+</details>
 
-<section id="s-3" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-14px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Stockage et sauvegardes</h2>
+<details id="s-3" data-ancre="stockage" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Stockage et sauvegardes</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px" data-testid="reglage-stockage">
 <div><span class="kg-c-var-kg-text-2">Racine documentaire : </span><span class="kg-font-consolas-monospace" data-testid="reglage-racine">{{ _meta.stockage.racine|default('-') }} — le dossier fait foi</span></div>
 <div><span class="kg-c-var-kg-text-2">Rangement : </span><span class="kg-font-consolas-monospace" data-testid="reglage-rangement">{{ _meta.stockage.rangement|default('—') }} · sans type : {{ _meta.stockage.sans_type|default('—') }}</span></div>
@@ -138,43 +142,55 @@
 <small class="kg-fs-12px kg-c-var-kg-text-2">Si le fichier vivant existe encore, la copie restaurée va sous .restaurations/ ; il n’est jamais remplacé.</small>
 </form>
 </div>
-</section>
+</div>
+</details>
 
-<section id="s-4" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Reconnaissance (OCR, classement)</h2>
+<details id="s-4" data-ancre="reconnaissance" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Reconnaissance (OCR, classement)</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
 <div><span class="kg-c-var-kg-text-2">Fournisseur : </span>{{ _meta.ia.fournisseur|default('—') }} <span class="kg-badge {{ _meta.ia.actif|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}">{{ _meta.ia.actif|default(false) ? 'actif' : 'non activé' }}</span></div>
 <div><span class="kg-c-var-kg-text-2">Modèle : </span><span class="kg-font-consolas-monospace" data-testid="reglage-modele-ia">{{ _meta.ia.modele|default('-') }}</span> · délai {{ _meta.ia.delai|default('—') }} s</div>
 <div><span class="kg-c-var-kg-text-2">Seuil de classement automatique : </span><strong>{{ _meta.ia.seuil|default('—') }} %</strong></div>
 <div><span class="kg-c-var-kg-text-2">Édition PDF : </span><span data-testid="reglage-editeur-pdf">{{ _meta.edition_pdf.message|default('-') }}{% if _meta.edition_pdf.moteur|default('') != '' %} · <span class="kg-font-consolas-monospace">{{ _meta.edition_pdf.moteur }} {{ _meta.edition_pdf.version|default('') }}</span>{% endif %}</span></div>
 </div>
-</section>
+</div>
+</details>
 
-<section id="s-5" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">E-mail entrant et sortant</h2>
+<details id="s-5" data-ancre="email" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">E-mail entrant et sortant</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
 <div data-testid="reglage-ingestion"><span class="kg-c-var-kg-text-2">Dossier d’ingestion : </span><span data-testid="reglage-dossier-ingestion">{{ _meta.ingestion.dossier_configure|default(false) ? 'configuré' : 'non configuré' }}</span></div>
 <div><span class="kg-c-var-kg-text-2">Adresse d’ingestion : </span><span data-testid="reglage-adresse-ingestion">{{ _meta.ingestion.adresse_configuree|default(false) ? _meta.ingestion.adresse : 'non configurée' }}</span></div>
 <div><span class="kg-c-var-kg-text-2">Dernière tâche : </span><span data-testid="reglage-derniere-tache">{{ _meta.ingestion.derniere_tache.nom|default('') }}{% if _meta.ingestion.derniere_tache.nom|default('') != '' %} — {% endif %}{{ _meta.ingestion.derniere_tache.affichage|default('—') }}</span></div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/courrier">Configurer les comptes de courrier</a>
 </div>
-</section>
+</div>
+</details>
 
-<section id="s-6" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Sécurité et connexion</h2>
+<details id="s-6" data-ancre="securite" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Sécurité et connexion</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-fs-13px">Les réglages de sécurité et de sessions du compte se règlent dans <a class="kg-c-var-kg-accent" href="/reglages/securite">Réglages › Sécurité</a>.</div>
-<div class="kg-d-flex kg-gap-10px kg-wrap-wrap kg-mt-4px"><a class="kg-btn kg-btn--sm" href="/reglages/securite">Réglages de sécurité</a><a class="kg-btn kg-btn--sm" href="/permissions" data-testid="lien-section-permissions">Règles de permission</a></div></section>
+<div class="kg-d-flex kg-gap-10px kg-wrap-wrap kg-mt-4px"><a class="kg-btn kg-btn--sm" href="/reglages/securite">Réglages de sécurité</a><a class="kg-btn kg-btn--sm" href="/permissions" data-testid="lien-section-permissions">Règles de permission</a></div>
+</div>
+</details>
 
-<section id="s-7" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Partages externes</h2>
+<details id="s-7" data-ancre="partages" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Partages externes</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-fs-13px">Les liens publics et les partages en cours se consultent dans <a class="kg-c-var-kg-accent" href="/partages-avec-moi?onglet=liens-publics">Partages › Liens publics</a>.</div>
-</section>
+</div>
+</details>
 
-<section id="s-8" class="kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-10px kg-border-t-1px-solid-var-kg-border">
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">Intégrations et API</h2>
+<details id="s-8" data-ancre="integrations" class="kg-app-groupe">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">Intégrations et API</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="k-card kg-d-flex kg-dir-column kg-gap-6px kg-fs-13px">
 <div data-testid="etat-ktime"><span class="kg-c-var-kg-text-2">K-Time : </span><span class="chip kg-badge {{ _meta.connecteurs.ktime.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.ktime.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.ktime.appareils }} appareil(s)</span>{% endif %}</div>
 <div data-testid="etat-cmm"><span class="kg-c-var-kg-text-2">ClearMyMails : </span><span class="chip kg-badge {{ _meta.connecteurs.cmm.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.cmm.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.cmm.appareils }} appareil(s)</span>{% endif %}</div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/appareils-relies">Gérer les appareils reliés</a>
 </div>
-</section>
+</div>
+</details>

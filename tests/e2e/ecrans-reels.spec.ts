@@ -151,23 +151,31 @@ test('Application : chaque valeur vient de la configuration et de l’état rée
     expect(corps).not.toContain('storage/documents');
 
     // Décision de maquette (verdict v5-cadre) : « Stockage et sauvegardes » ouvre la
-    // section réelle ; c'est le même écran Application, avec ses valeurs de configuration.
+    // section réelle ; chaque zone repliable s'ouvre par son entrée du sommaire.
     await page.getByTestId('section-3').click();
     await expect(page).toHaveURL(/\/application\#s-3$/);
 
-    // Racine réelle, dossier d'ingestion configuré, adresse réelle (jamais le dossier d'ingestion montré).
+    // Racine réelle (zone Stockage).
     await expect(page.getByTestId('reglage-racine')).toContainText(prep.racine);
+
+    // Modèle IA réel de la configuration (zone Reconnaissance).
+    await page.getByTestId('section-4').click();
+    await expect(page).toHaveURL(/\/application\#s-4$/);
+    await expect(page.getByTestId('reglage-modele-ia')).toContainText(prep.modele);
+
+    // Zone E-mail : dossier d'ingestion configuré, adresse réelle (jamais le dossier montré),
+    // dernière tâche RÉELLE et son horodatage (pas un « connecté il y a 12 s » inventé).
+    await page.getByTestId('section-5').click();
+    await expect(page).toHaveURL(/\/application\#s-5$/);
     await expect(page.getByTestId('reglage-dossier-ingestion')).toContainText('configuré');
     await expect(page.getByTestId('reglage-adresse-ingestion')).toContainText('ingestion-oracle@mail.test');
-
-    // Dernière tâche d'ingestion RÉELLE et son horodatage (pas un « connecté il y a 12 s » inventé).
     await expect(page.getByTestId('reglage-derniere-tache')).toContainText(prep.tache);
     await expect(page.getByTestId('reglage-derniere-tache')).toContainText(/\d{2}\.\d{2}\.\d{4}/);
 
-    // Modèle IA réel de la configuration.
-    await expect(page.getByTestId('reglage-modele-ia')).toContainText(prep.modele);
-
-    // État réel des appairages Jonctions : ClearMyMails relié, K-Time non (chip exact, pas une sous-chaîne).
+    // État réel des appairages Jonctions (zone Intégrations) : ClearMyMails relié, K-Time non
+    // (chip exact, pas une sous-chaîne).
+    await page.getByTestId('section-8').click();
+    await expect(page).toHaveURL(/\/application\#s-8$/);
     await expect(page.getByTestId('etat-cmm').locator('.chip')).toHaveText('relié');
     await expect(page.getByTestId('etat-ktime').locator('.chip')).toHaveText('non relié');
   } finally {

@@ -1,8 +1,8 @@
 {# Gabarit de l'écran Application : source de l'interface, à modifier directement (aucun générateur). #}
 
-<div data-testid="ecran-application" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
+<div data-testid="ecran-application" class="kg-h-100vh kg-overflow-hidden kg-d-flex kg-dir-column kg-minh-0 kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
-<div class="kg-flex-1 kg-d-flex kg-wrap-wrap kg-minh-0">
+<div class="kg-flex-1 kg-d-flex kg-minh-0">
 {% include 'composants/Rail.twig' with _inc[1] only %}
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-minh-0">
 {# Écran conçu pour l'ORDINATEUR : sur téléphone il reste servi, mais il le DIT (bandeau nommé).
@@ -12,9 +12,11 @@
 <h1 class="kg-m-0-10px-10px kg-fs-20px kg-fw-600">Application</h1>
 {% for s in secs %}<a href="{{ s.pick|default('#s-1') }}" data-cible="{{ s.pick|default('#s-1') }}" class="{{ s.style|classes }} kg-deco-none" data-testid="section-{{ loop.index }}">{{s.l}}</a>{% endfor %}
 </nav>
-<div class="kg-flex-1 kg-minw-0 kg-overflow-auto kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-16px">
+<div class="kg-flex-1 kg-minw-0 kg-minh-0 kg-overflow-auto kg-p-20px-24px kg-d-flex kg-dir-column kg-gap-16px" data-panneau-sections data-testid="application-panneau">
 {% if sEtat %}
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">État et version</h2>
+<details id="s-1" class="kg-app-groupe" data-ancre="etat" data-testid="zone-s-1" open>
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">État et version</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-220px-1fr kg-gap-12px">
 {% for e in etat %}<div class="k-card application-etat-carte"><div class="kg-fs-12px kg-c-var-kg-text-2">{{e.l}}</div><div class="kg-fs-18px kg-fw-600 kg-mt-2px"{% if loop.index == 1 %} data-testid="application-build"{% endif %}>{{e.v}}</div><div class="kg-fs-12px {{ e.c|encre }}">{{e.s}}</div></div>{% endfor %}
 </div>
@@ -34,14 +36,20 @@
 </div>
 {% endif %}
 {% if _meta.sauvegarde_echec is defined and _meta.sauvegarde_echec %}<div class="k-card" data-testid="sauvegarde-alerte">Sauvegarde en échec le {{ _meta.sauvegarde_echec_date }} : {{ _meta.sauvegarde_echec }}</div>{% endif %}
+</div>
+</details>
 {% include 'partiels/application-administration.twig' %}
 {% endif %}
 {% if sAutre %}
-<h2 class="kg-m-0 kg-fs-18px kg-fw-600">{{cur}}</h2>
+<details class="kg-app-groupe" data-ancre="autre">
+<summary class="kg-app-groupe__titre"><h2 class="kg-m-0 kg-fs-18px kg-fw-600">{{cur}}</h2></summary>
+<div class="kg-app-groupe__corps">
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-280px-1fr kg-gap-14px kg-maxw-900px">
 <label class="k-f">Nom de l’instance<input value="K-GED"></label><label class="k-f">Fuseau horaire<select><option>Europe/Zurich</option></select></label><label class="k-f">Langue par défaut<select><option>Français (Suisse)</option></select></label><label class="k-f">Format de date<select><option>JJ.MM.AAAA</option></select></label>
 </div>
 <div class="kg-d-flex kg-gap-8px"><button class="k-btn k-pri" data-testid="{{ gestes['application.enregistrer'].testid|default('enregistrer') }}">Enregistrer</button></div>
+</div>
+</details>
 {% endif %}
 </div>
 </main>

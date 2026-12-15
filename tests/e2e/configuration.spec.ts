@@ -28,17 +28,19 @@ test('un administrateur lit la configuration et les chemins de stockage', async 
   await expect(page.getByTestId('ecran-application')).toBeVisible();
 
   // Décision de maquette (verdict v5-cadre) : la maquette garde « État et version » ;
-  // la section « Stockage et sauvegardes » ouvre le réglage réel correspondant.
+  // chaque entrée ouvre sa zone repliable (stockage, reconnaissance).
   await page.getByTestId('section-3').click();
   await expect(page).toHaveURL(/\/application#s-3$/);
 
-  // Configuration globale : la racine documentaire et le modèle de classement sont réels.
+  // Chemins de stockage : la racine documentaire et la règle de rangement sont réelles.
   await expect(page.getByTestId('reglage-racine')).toContainText('le dossier fait foi');
-  await expect(page.getByTestId('reglage-modele-ia')).toBeVisible();
-
-  // Chemins de stockage : la règle de rangement du fonds est celle du moteur.
   await expect(page.getByTestId('reglage-stockage')).toBeVisible();
   await expect(page.getByTestId('reglage-rangement')).toContainText('année / type / émetteur');
+
+  // Modèle de classement réel : sa zone « Reconnaissance » s'ouvre par son entrée.
+  await page.getByTestId('section-4').click();
+  await expect(page).toHaveURL(/\/application#s-4$/);
+  await expect(page.getByTestId('reglage-modele-ia')).toBeVisible();
 
   expect(erreurs).toEqual([]);
 });
