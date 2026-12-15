@@ -13,6 +13,13 @@ declare(strict_types=1);
  *       extrait l'archive dans un dossier temporaire, rejoue le manifeste (tailles + SHA-256) et
  *       vérifie la présence du dump SQL, de la configuration et du fonds.
  *
+ *   php tools/installer/controler.php reception <dossier> <nom>
+ *       déclare un partage monté comme dossier de RÉCEPTION (reception=true) : les originaux n'y
+ *       sont jamais déplacés ni supprimés, la GED en copie une pièce stable pour l'ingestion.
+ *
+ *   php tools/installer/controler.php etat-reception <dossier>
+ *       vérifie en lecture seule que ce dossier est bien déclaré dossier de réception actif.
+ *
  * La configuration de l'instance vient de `GED_ENV` (ou du `.env` de l'instance). Sortie : une ligne
  * JSON ; code 0 si le contrôle a réussi, 1 avec une cause nommée sinon.
  */
@@ -21,6 +28,7 @@ $racine = dirname(__DIR__, 2);
 require $racine . '/vendor/autoload.php';
 
 use Ged\Config;
+use Ged\DepotFileserver\Sources;
 use Ged\Sauvegarde\Archive;
 use Ged\Sauvegarde\Manifeste;
 use Ged\Socle\DepotFichiers;
@@ -174,7 +182,60 @@ try {
         }
     }
 
-    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz>');
+    if ($commande === 'reception') {
+        $dossier = rtrim(str_replace('\\', '/', (string) ($argv[2] ?? '')), '/');
+        $nom = trim((string) ($argv[3] ?? 'Partage SMB (réception)'));
+        if ($dossier === '' || !is_dir($dossier)) {
+            controle_echec('dossier de réception introuvable : ' . $dossier);
+        }
+        $sources = new Sources($config);
+        $liste = $sources->enregistrer([
+            'id' => 'smb-reception',
+            'nom' => $nom !== '' ? $nom : 'Partage SMB (réception)',
+            'chemin' => $dossier,
+            'destination' => 'a_traiter',
+            'doublons' => 'signaler',
+            'ocr' => true,
+            'separer' => false,
+            'reception' => true,
+            'actif' => true,
+        ]);
+        $source = null;
+        foreach ($liste as $candidat) {
+            if (($candidat['id'] ?? '') === 'smb-reception') {
+                $source = $candidat;
+                break;
+            }
+        }
+        if ($source === null) {
+            controle_echec('dossier de réception non relu après enregistrement : ' . $dossier);
+        }
+        echo controle_json(['ok' => true, 'action' => 'reception', 'source' => $source]);
+        exit(0);
+    }
+
+    if ($commande === 'etat-reception') {
+        $dossier = rtrim(str_replace('\\', '/', (string) ($argv[2] ?? '')), '/');
+        if ($dossier === '') {
+            controle_echec('dossier de réception non précisé');
+        }
+        $trouve = null;
+        foreach ((new Sources($config))->lister() as $source) {
+            if (trim(str_replace('\\', '/', (string) ($source['chemin'] ?? ''))) === $dossier
+                && (bool) ($source['reception'] ?? false)
+                && (bool) ($source['actif'] ?? true)) {
+                $trouve = $source;
+                break;
+            }
+        }
+        if ($trouve === null) {
+            controle_echec('dossier de réception non déclaré ou inactif : ' . $dossier);
+        }
+        echo controle_json(['ok' => true, 'action' => 'etat-reception', 'source' => $trouve]);
+        exit(0);
+    }
+
+    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz> | reception <dossier> <nom> | etat-reception <dossier>');
 } catch (Throwable $e) {
     controle_echec($e->getMessage());
 }

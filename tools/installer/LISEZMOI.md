@@ -35,10 +35,11 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--motdepasse=<secret>` | aléatoire, affiché une fois | Mot de passe initial (ou variable `KGED_ADMIN_PASSWORD`). |
 | `--certificat=<fichier.pem>` | autorité locale générée | Certificat TLS fourni (chaîne PEM, peut contenir la clé). |
 | `--cle=<fichier.key>` | — | Clé privée TLS si elle n'est pas dans le fichier du certificat. |
-| `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé. |
+| `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé ou de réception. |
 | `--smb-compte=<compte>` | — | Compte de service SMB. |
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
-| `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER`). |
+| `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER` ou dossier de réception). |
+| `--smb-reception` | désactivé | Déclare le partage monté comme dossier de réception : les originaux restent dans le partage (copie seule, ni déplacement ni suppression) et le dossier n'est pas `INGESTION_DOSSIER`. |
 | `--ad` | désactivé | Active l'annuaire Active Directory / LDAP. |
 | `--ad-domaine=exemple.lan` | — | Domaine AD : détecte les contrôleurs par DNS SRV `_ldap._tcp.dc._msdcs.<domaine>`, lit le rootDSE et propose LDAPS 636 puis StartTLS 389. Préremplit aussi serveur, base DN, port et TLS. |
 | `--ad-compte=svc-ged@exemple.lan` | — | Compte de service de l'annuaire. Avec `--ad-domaine`, la détection puis le test de connexion réel sont lancés avant enregistrement. |
@@ -122,8 +123,11 @@ les valeurs à enregistrer.
    niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`).
 10. **SMB (facultatif)** : identifiants dans `/etc/kged/smb-credentials` (**0600**, `root:root`),
     entrée idempotente dans `/etc/fstab` (sauvegarde initiale dans `/etc/fstab.kged-avant`), montage
-    immédiat et `INGESTION_DOSSIER=<point de montage>`. Le montage utilise `nofail,_netdev` et
-    `uid=www-data,gid=www-data`.
+    immédiat. Par défaut le point de montage devient `INGESTION_DOSSIER=<point de montage>` (dossier
+    surveillé : les fichiers pris sont déplacés dans la zone de travail). Avec `--smb-reception`, il
+    est déclaré dans `.ged/depot-sources.json` comme dossier de réception (`reception=true`) et
+    `INGESTION_DOSSIER` n'est pas posé : les originaux restent dans le partage, la GED en copie une
+    pièce stable. Le montage utilise `nofail,_netdev` et `uid=www-data,gid=www-data`.
 11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
     écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie) et `IA_DELAI` dans
     `/etc/kged/instance.env` ; `--ocr-vision-url`/`--ocr-vision-modele` font de même pour

@@ -61,6 +61,7 @@ SMB_PARTAGE=""
 SMB_COMPTE=""
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
+SMB_RECEPTION=0
 AD=0
 AD_DOMAINE=""
 AD_SERVEUR=""
@@ -113,11 +114,13 @@ Options principales :
   --cle=<fichier.key>        clé privée TLS (nécessaire si le certificat ne la contient pas)
                              Sans certificat fourni : autorité locale générée sous /etc/ssl/kged.
 
-Partage SMB (facultatif, dossier d'ingestion surveillé) :
+Partage SMB (facultatif, dossier d'ingestion surveillé ou de réception) :
   --smb-partage=//serveur/partage   partage à monter
   --smb-compte=<compte>             compte de service SMB
   --smb-secret=<mot de passe>       mot de passe SMB (ou variable KGED_SMB_SECRET)
   --smb-point=<dossier>             point de montage (défaut : /srv/kged/depot-surveille)
+  --smb-reception                   dossier de réception : les originaux restent dans le partage
+                                    (la GED en copie une pièce stable ; ni déplacement ni suppression)
 
 Annuaire Active Directory / LDAP (facultatif) :
   --ad-domaine=exemple.lan          domaine AD : détecte DNS SRV + rootDSE (LDAPS 636 puis StartTLS 389)
@@ -501,6 +504,7 @@ while [ $# -gt 0 ]; do
         --smb-compte) SMB_COMPTE="$val" ;;
         --smb-secret) SMB_SECRET="$val" ;;
         --smb-point) SMB_POINT="$val" ;;
+        --smb-reception) SMB_RECEPTION=1 ;;
         --ad) AD=1 ;;
         --ad-domaine) AD_DOMAINE="$val"; AD=1 ;;
         --ad-serveur) AD_SERVEUR="$val"; AD=1 ;;
@@ -585,6 +589,9 @@ if [ -n "$CERT" ]; then
     fi
 elif [ -n "$CLE" ]; then
     echec "--cle exige --certificat"
+fi
+if [ "$SMB_RECEPTION" -eq 1 ] && [ -z "$SMB_PARTAGE" ]; then
+    echec "--smb-reception exige --smb-partage"
 fi
 if [ -n "$SMB_PARTAGE" ] || [ -n "$SMB_COMPTE" ] || [ -n "$SMB_SECRET" ]; then
     [ -n "$SMB_PARTAGE" ] && [ -n "$SMB_COMPTE" ] && [ -n "$SMB_SECRET" ] \
@@ -833,9 +840,16 @@ TESSERACT_LANGUES|fra+deu
 LIBREOFFICE_CHEMIN|$LIBREOFFICE_BIN
 ANNUAIRE_CLE|$ANNUAIRE_CLE
 EOF
+    declare -A retirer=()
     if [ -n "$SMB_PARTAGE" ]; then
-        managed[INGESTION_DOSSIER]="$SMB_POINT"
-        ordre+=(INGESTION_DOSSIER)
+        if [ "$SMB_RECEPTION" -eq 1 ]; then
+            # Dossier de réception : la source est déclarée dans .ged/depot-sources.json
+            # (reception=true) et aucun INGESTION_DOSSIER ne doit consommer/déplacer les originaux.
+            retirer[INGESTION_DOSSIER]=1
+        else
+            managed[INGESTION_DOSSIER]="$SMB_POINT"
+            ordre+=(INGESTION_DOSSIER)
+        fi
     fi
     if [ -n "$IA_URL" ]; then
         managed[IA_URL]="$IA_URL"
@@ -868,6 +882,9 @@ EOF
         while IFS= read -r ligne || [ -n "$ligne" ]; do
             if [[ "$ligne" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
                 cle="${BASH_REMATCH[1]}"
+                if [ -n "${retirer[$cle]+x}" ]; then
+                    continue
+                fi
                 if [ -n "${managed[$cle]+x}" ]; then
                     if [ -z "${vu[$cle]+x}" ]; then
                         printf '%s=%s\n' "$cle" "${managed[$cle]}" >> "$tmp"
@@ -1178,7 +1195,11 @@ configurer_smb() {
     else
         mv -f "$tmpfstab" /etc/fstab
     fi
-    journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier surveillé INGESTION_DOSSIER)."
+    if [ "$SMB_RECEPTION" -eq 1 ]; then
+        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier de réception SMB)."
+    else
+        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier surveillé INGESTION_DOSSIER)."
+    fi
     if mountpoint -q "$SMB_POINT"; then
         journal "Partage SMB déjà monté sur $SMB_POINT."
     else
@@ -1186,6 +1207,12 @@ configurer_smb() {
             echec "montage du partage SMB $SMB_PARTAGE sur $SMB_POINT impossible (vérifiez partage, compte et réseau)"
         fi
         journal "Partage SMB monté sur $SMB_POINT."
+    fi
+    if [ "$SMB_RECEPTION" -eq 1 ]; then
+        if ! executer_www "déclaration du partage SMB $SMB_PARTAGE comme dossier de réception (originaux conservés)" \
+            "$VERSION_DIR/tools/installer/controler.php" reception "$SMB_POINT" "Partage SMB (réception)"; then
+            echec "déclaration du dossier de réception SMB $SMB_POINT en échec"
+        fi
     fi
 }
 
@@ -1366,6 +1393,25 @@ controle_final() {
     else
         journal "Contrôle annuaire : non activé (aucun annuaire, droits gérés dans la GED)."
     fi
+
+    if [ -n "$SMB_PARTAGE" ] && [ "$SMB_RECEPTION" -eq 1 ]; then
+        if grep -Fqx "INGESTION_DOSSIER=$SMB_POINT" "$ENVFILE"; then
+            echec "contrôle final : le partage de réception $SMB_POINT est aussi déclaré comme dossier surveillé (INGESTION_DOSSIER)"
+        fi
+        sortie=$(mktemp)
+        if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/installer/controler.php" \
+            etat-reception "$SMB_POINT" >"$sortie" 2>&1; then
+            code=0
+        else
+            code=$?
+        fi
+        journaliser_fichier "$sortie"
+        rm -f "$sortie"
+        if [ "$code" -ne 0 ]; then
+            echec "contrôle final : dossier de réception SMB $SMB_POINT non déclaré dans le fonds"
+        fi
+        journal "Contrôle partage SMB : $SMB_POINT déclaré dossier de réception (originaux conservés)."
+    fi
 }
 
 # ------------------------------------------------------------------ 14. récapitulatif
@@ -1389,7 +1435,11 @@ recapitulatif() {
         journal "TLS                  : autorité locale $TLS_DIR/autorite-locale.crt (à installer sur les postes)"
     fi
     if [ -n "$SMB_PARTAGE" ]; then
-        journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT"
+        if [ "$SMB_RECEPTION" -eq 1 ]; then
+            journal "Partage SMB réception: $SMB_PARTAGE monté sur $SMB_POINT (originaux conservés)"
+        else
+            journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT"
+        fi
     fi
     if [ "$AD" -eq 1 ]; then
         journal "Annuaire             : Active Directory activé sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}"
