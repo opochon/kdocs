@@ -73,7 +73,9 @@ class ClientCompatibleOpenAi implements ClientIa
         $modele = $this->modele();
         $corps = (string) json_encode([
             'model' => $modele,
-            'max_tokens' => 1500,
+            // Un modèle raisonneur peut consommer plus de 1500 jetons dans reasoning_content
+            // avant d'écrire le JSON final ; 3000 laisse la place au raisonnement ET à la réponse.
+            'max_tokens' => 3000,
             'temperature' => 0.1,
             'messages' => [
                 ['role' => 'system', 'content' => 'Tu analyses des documents pour une GED fiduciaire suisse. Réponds UNIQUEMENT en JSON valide.'],
@@ -188,9 +190,72 @@ class ClientCompatibleOpenAi implements ClientIa
             return null;
         }
         $donnees = json_decode((string) ($reponse['corps'] ?? ''), true);
-        $contenu = $donnees['choices'][0]['message']['content'] ?? null;
+        $message = is_array($donnees) ? ($donnees['choices'][0]['message'] ?? null) : null;
+        if (!is_array($message)) {
+            return null;
+        }
+        $contenu = $message['content'] ?? null;
+        if (is_string($contenu) && trim($contenu) !== '') {
+            return trim($contenu);
+        }
+        // Certains serveurs (llama.cpp, modèles raisonneurs) renvoient le raisonnement à part dans
+        // `reasoning_content`. Si `content` est vide (budget épuisé avant la réponse finale), on
+        // récupère le dernier objet JSON de classement complet écrit dans le raisonnement, au lieu
+        // de déclarer l'IA indisponible et de perdre montant/étiquettes.
+        $raisonnement = $message['reasoning_content'] ?? null;
+        if (is_string($raisonnement) && trim($raisonnement) !== '') {
+            return self::dernierJsonClassement($raisonnement);
+        }
 
-        return is_string($contenu) && trim($contenu) !== '' ? trim($contenu) : null;
+        return null;
+    }
+
+    /** Dernier objet JSON complet ressemblant à une réponse de classement trouvé dans un texte. */
+    private static function dernierJsonClassement(string $texte): ?string
+    {
+        $longueur = strlen($texte);
+        $dernier = null;
+        for ($i = 0; $i < $longueur; $i++) {
+            if ($texte[$i] !== '{') {
+                continue;
+            }
+            $profondeur = 0;
+            $enChaine = false;
+            $echappe = false;
+            for ($j = $i; $j < $longueur; $j++) {
+                $caractere = $texte[$j];
+                if ($enChaine) {
+                    if ($echappe) {
+                        $echappe = false;
+                    } elseif ($caractere === '\\') {
+                        $echappe = true;
+                    } elseif ($caractere === '"') {
+                        $enChaine = false;
+                    }
+                    continue;
+                }
+                if ($caractere === '"') {
+                    $enChaine = true;
+                } elseif ($caractere === '{') {
+                    $profondeur++;
+                } elseif ($caractere === '}') {
+                    $profondeur--;
+                    if ($profondeur === 0) {
+                        $bloc = substr($texte, $i, $j - $i + 1);
+                        $decode = json_decode($bloc, true);
+                        if (is_array($decode) && (array_key_exists('document_type_name', $decode)
+                            || array_key_exists('correspondent_name', $decode)
+                            || array_key_exists('title', $decode))) {
+                            $dernier = $bloc;
+                        }
+                        $i = $j;
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $dernier;
     }
 
     /**
