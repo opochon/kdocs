@@ -25,6 +25,14 @@ interface ClientLdap
      */
     public function rechercher(string $base, string $filtre, array $attributs, int $limite = 2): array;
 
+    /**
+     * Lit le rootDSE du contrôleur (base vide, portée « base ») : defaultNamingContext, dnsHostName,
+     * supportedLDAPVersion. Rend un tableau vide si le serveur ne le expose pas.
+     *
+     * @return array<string, list<string>>
+     */
+    public function rootDse(): array;
+
     public function erreur(): string;
 
     public function fermer(): void;

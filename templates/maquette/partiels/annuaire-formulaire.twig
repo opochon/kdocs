@@ -1,0 +1,85 @@
+{# Écran Active Directory partagé entre Personnes et groupes et Application › Sécurité et connexion. #}
+{% set a = a|default({}) %}
+{% set portAffiche = a.reglages.port|default(0) > 0 ? a.reglages.port : (a.reglages.tls|default('ldaps') == 'starttls' ? 389 : 636) %}
+<div data-testid="annuaire-ad">
+<h3 class="kg-m-0-0-6px kg-fs-18px kg-fw-600">{{ 'Active Directory (facultatif)' }}</h3>
+<p class="kg-m-0-0-8px kg-fs-13px kg-c-var-kg-text-2">{{ 'Par défaut, aucun annuaire n’est utilisé : les droits sont gérés uniquement dans la GED. L’activation et la désactivation se font ici, sans réinstallation.' }}</p>
+{% if a.erreur|default('') != '' %}<div class="kg-mb-12px kg-p-10px-14px kg-r-6px kg-bg-var-kg-warn-soft kg-c-var-kg-warn kg-fs-13px kg-fw-600" role="alert" data-testid="annuaire-erreur">{{ a.erreur }}</div>{% endif %}
+{% if a.enregistre|default(false) %}<div class="kg-mb-12px kg-p-10px-14px kg-r-6px kg-bg-var-kg-success-soft kg-c-var-kg-success kg-fs-13px kg-fw-600" role="status" data-testid="annuaire-enregistre">{{ 'Réglages de l’annuaire enregistrés.' }}</div>{% endif %}
+<div class="kg-mb-12px kg-p-10px-14px kg-r-6px kg-bg-var-kg-accent-soft kg-fs-13px" data-testid="annuaire-domaine">
+<span class="kg-fw-600">{{ 'Appartenance au domaine :' }}</span> {{ a.domaine.message|default('Information indisponible.') }}
+</div>
+{% if a.detection is defined and a.detection %}
+{% set classeDetection = a.detection.ok|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' %}
+<div class="kg-mb-12px kg-p-10px-14px kg-r-6px {{ classeDetection }} kg-fs-13px" role="status" data-testid="annuaire-detection">
+<div class="kg-fw-600">{{ 'Détection automatique Active Directory' }}{% if a.detection_automatique|default(false) %} {{ '(premier accès)' }}{% endif %}</div>
+<div data-testid="annuaire-detection-message">{{ a.detection.message|default('') }}</div>
+{% if a.detection.controleurs|default([])|length > 0 %}<div class="kg-mt-4px">{{ 'Contrôleurs détectés :' }} {{ a.detection.controleurs|join(', ') }}</div>{% endif %}
+{% if a.detection.base_dn|default('') != '' %}<div>{{ 'Base DN proposée :' }} {{ a.detection.base_dn }}</div>{% endif %}
+</div>
+{% endif %}
+<form method="post" action="/administration/annuaire" data-testid="formulaire-annuaire" class="kg-d-flex kg-dir-column kg-gap-10px kg-maxw-900px">
+<input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+<input type="hidden" name="retour" value="{{ retour|default('personnes') }}">
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="actif" value="1" data-testid="annuaire-actif"{% if a.reglages.actif|default(false) %} checked{% endif %}> {{ 'Activer la connexion par Active Directory (décoché = aucun annuaire)' }}</label>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="k-f">{{ 'Domaine Active Directory' }}<input name="domaine" value="{{ a.reglages.domaine|default('') }}" placeholder="exemple.lan" data-testid="annuaire-domaine-champ" class="kg-w-320px"></label>
+<label class="k-f">{{ 'Contrôleur(s) de domaine' }}<input name="controleurs" value="{{ a.reglages.controleurs|default([])|join(', ') }}" placeholder="dc1.exemple.lan, dc2.exemple.lan" data-testid="annuaire-controleurs" class="kg-w-320px"></label>
+</div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="k-f">{{ 'Serveur (ldaps://… ou ldap://…)' }}<input name="serveur" value="{{ a.reglages.serveur|default('') }}" placeholder="ldaps://dc.exemple.lan:636" data-testid="annuaire-serveur" class="kg-w-320px"></label>
+<label class="k-f">{{ 'Port' }}<input type="number" name="port" value="{{ portAffiche }}" min="1" max="65535" data-testid="annuaire-port" class="kg-w-120px"></label>
+<label class="k-f">{{ 'Base DN' }}<input name="base_dn" value="{{ a.reglages.base_dn|default('') }}" placeholder="DC=exemple,DC=lan" data-testid="annuaire-base-dn" class="kg-w-320px"></label>
+</div>
+<div class="kg-d-flex kg-wrap-wrap kg-gap-10px">
+<label class="k-f">{{ 'Compte de service' }}<input name="compte_service" value="{{ a.reglages.compte_service|default('') }}" placeholder="svc-ged@exemple.lan" data-testid="annuaire-compte-service" class="kg-w-320px"></label>
+<label class="k-f">{{ 'Mot de passe du compte de service' }}<input type="password" name="secret" value="" placeholder="{{ a.reglages.secret_present|default(false) ? 'Conservé (chiffré) — laisser vide pour ne pas changer' : 'À saisir' }}" data-testid="annuaire-secret" class="kg-w-320px" autocomplete="new-password"></label>
+<label class="k-f">{{ 'Sécurité' }}<select name="tls" data-testid="annuaire-tls"><option value="ldaps"{% if a.reglages.tls|default('ldaps') == 'ldaps' %} selected{% endif %}>LDAPS (636)</option><option value="starttls"{% if a.reglages.tls|default('ldaps') == 'starttls' %} selected{% endif %}>StartTLS (389)</option></select></label>
+</div>
+<label class="kg-d-flex kg-gap-8px kg-items-center kg-fs-13px"><input type="checkbox" name="verifier_certificat" value="1" data-testid="annuaire-verifier-certificat"{% if a.reglages.verifier_certificat|default(true) %} checked{% endif %}> {{ 'Vérifier le certificat du contrôleur de domaine (recommandé ; décocher seulement pour un banc de test)' }}</label>
+<label class="kg-d-flex kg-gap-8px kg-items-start kg-fs-13px"><input type="checkbox" name="droits_max" value="1" data-testid="annuaire-droits-max"{% if a.reglages.droits_max|default(false) %} checked{% endif %}> <span>{{ 'Le compte de service doit-il avoir les droits les plus élevés sur les partages pour servir tous les fichiers ?' }}<span class="kg-d-block kg-fs-12px kg-c-var-kg-text-2">{{ 'Oui implique que le service peut parcourir tous les dossiers du serveur de fichiers. Les droits fins restent ceux de la GED ; un dossier inaccessible au compte du service sera affiché « Accès réservé » et ne s’ouvrira pas.' }}</span></span></label>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
+<button type="submit" name="action" value="detecter" class="k-btn" data-testid="annuaire-detecter">{{ 'Détecter automatiquement' }}</button>
+<button type="submit" name="action" value="tester" class="k-btn" data-testid="annuaire-tester">{{ 'Tester la connexion' }}</button>
+<button type="submit" name="action" value="enregistrer" class="k-btn k-pri" data-testid="annuaire-enregistrer">{{ 'Enregistrer et appliquer' }}</button>
+</div>
+</form>
+{% if a.test is not null %}
+{% set classeTest = a.test.ok ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' %}
+<div class="kg-mt-12px kg-p-10px-14px kg-r-6px {{ classeTest }} kg-fs-13px" role="status" data-testid="annuaire-test-resultat">
+<div class="kg-fw-600" data-testid="annuaire-test-message">{{ a.test.message }}</div>
+{% if a.test.utilisateurs|default('') != '' %}<div class="kg-mt-4px">{{ 'Utilisateurs vus :' }} {{ a.test.utilisateurs }}</div>{% endif %}
+{% if a.test.groupes|default('') != '' %}<div>{{ 'Groupes vus :' }} {{ a.test.groupes }}</div>{% endif %}
+{% if a.test.droits_message|default('') != '' %}<div class="kg-mt-4px">{{ a.test.droits_message }}</div>{% endif %}
+</div>
+{% endif %}
+<div class="kg-mt-14px kg-p-10px-14px kg-r-6px kg-bg-var-kg-surface-2 kg-fs-13px" data-testid="annuaire-droits-effectifs">
+<span class="kg-fw-600">{{ 'Contrôle effectif du compte du service :' }}</span> {{ a.droits.message|default('Contrôle indisponible.') }}
+</div>
+<h3 class="kg-mt-18px kg-mb-6px kg-fs-15px kg-fw-600">{{ 'Correspondance des groupes AD → rôles GED' }}</h3>
+<p class="kg-m-0-0-8px kg-fs-12px kg-c-var-kg-text-2">{{ 'Un groupe AD (nom, sAMAccountName ou DN) donne un groupe ou un rôle K-GED (par exemple administrateur, gestionnaire, lecteur). À chaque connexion, l’appartenance est resynchronisée ; une appartenance retirée est marquée inactive, jamais supprimée.' }}</p>
+<form method="post" action="/administration/annuaire" data-testid="formulaire-correspondances" class="kg-d-flex kg-dir-column kg-gap-6px kg-maxw-900px">
+<input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+<input type="hidden" name="action" value="enregistrer">
+<input type="hidden" name="retour" value="{{ retour|default('personnes') }}">
+<input type="hidden" name="actif" value="{{ a.reglages.actif|default(false) ? '1' : '' }}">
+<input type="hidden" name="domaine" value="{{ a.reglages.domaine|default('') }}">
+<input type="hidden" name="controleurs" value="{{ a.reglages.controleurs|default([])|join(', ') }}">
+<input type="hidden" name="serveur" value="{{ a.reglages.serveur|default('') }}">
+<input type="hidden" name="port" value="{{ portAffiche }}">
+<input type="hidden" name="base_dn" value="{{ a.reglages.base_dn|default('') }}">
+<input type="hidden" name="compte_service" value="{{ a.reglages.compte_service|default('') }}">
+<input type="hidden" name="tls" value="{{ a.reglages.tls|default('ldaps') }}">
+<input type="hidden" name="verifier_certificat" value="{{ a.reglages.verifier_certificat|default(true) ? '1' : '' }}">
+<input type="hidden" name="droits_max" value="{{ a.reglages.droits_max|default(false) ? '1' : '' }}">
+<datalist id="cibles-ged">{% for cible in a.cibles_ged|default(a.groupes_ged|default([])) %}<option value="{{ cible }}">{% endfor %}</datalist>
+<div class="kg-row kg-d-flex kg-gap-8px kg-items-center kg-fs-12px kg-fw-600"><span class="kg-w-320px">{{ 'Groupe AD' }}</span><span class="kg-w-260px">{{ 'Rôle / groupe K-GED' }}</span></div>
+{% for paire in a.reglages.correspondances|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center"><input name="correspondance_ad[]" value="{{ paire.ad }}" class="kg-w-320px" data-testid="correspondance-ad"><input name="correspondance_ged[]" value="{{ paire.ged }}" list="cibles-ged" class="kg-w-260px" data-testid="correspondance-ged"></div>
+{% endfor %}
+{% for i in 1..3 %}
+<div class="kg-d-flex kg-gap-8px kg-items-center"><input name="correspondance_ad[]" value="" placeholder="GG-GED-Comptabilite" class="kg-w-320px" data-testid="correspondance-ad-vide"><input name="correspondance_ged[]" value="" list="cibles-ged" class="kg-w-260px" placeholder="administrateur" data-testid="correspondance-ged-vide"></div>
+{% endfor %}
+<button type="submit" class="k-btn kg-self-flex-start" data-testid="annuaire-enregistrer-correspondances">{{ 'Enregistrer la correspondance' }}</button>
+</form>
+</div>

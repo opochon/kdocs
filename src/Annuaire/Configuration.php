@@ -23,7 +23,10 @@ final class Configuration
     /** @var array<string, mixed> */
     private const DEFAUT = [
         'actif' => false,
+        'domaine' => '',
+        'controleurs' => [],
         'serveur' => '',
+        'port' => 0,
         'base_dn' => '',
         'compte_service' => '',
         'secret_chiffre' => '',
@@ -51,7 +54,8 @@ final class Configuration
     }
 
     /**
-     * @return array{actif:bool,serveur:string,base_dn:string,compte_service:string,secret_chiffre:string,
+     * @return array{actif:bool,domaine:string,controleurs:list<string>,serveur:string,port:int,
+     *               base_dn:string,compte_service:string,secret_chiffre:string,
      *               tls:string,verifier_certificat:bool,droits_max:bool,
      *               correspondances:list<array{ad:string,ged:string}>}
      */
@@ -73,7 +77,10 @@ final class Configuration
 
         return [
             'actif' => (bool) ($reglages['actif'] ?? false),
+            'domaine' => DetecteurAd::normaliserDomaine((string) ($reglages['domaine'] ?? '')),
+            'controleurs' => self::controleurs($reglages['controleurs'] ?? []),
             'serveur' => self::serveur((string) ($reglages['serveur'] ?? '')),
+            'port' => self::port($reglages['port'] ?? 0),
             'base_dn' => self::dn((string) ($reglages['base_dn'] ?? '')),
             'compte_service' => self::texte($reglages['compte_service'] ?? '', 255),
             'secret_chiffre' => (string) ($reglages['secret_chiffre'] ?? ''),
@@ -114,8 +121,24 @@ final class Configuration
                 $actuel[$cle] = $conversion($modifications[$cle]);
             }
         }
+        if (array_key_exists('domaine', $modifications)) {
+            $actuel['domaine'] = DetecteurAd::normaliserDomaine((string) $modifications['domaine']);
+        }
+        if (array_key_exists('controleurs', $modifications)) {
+            $actuel['controleurs'] = self::controleurs($modifications['controleurs']);
+        }
+        if (array_key_exists('port', $modifications)) {
+            $actuel['port'] = self::port($modifications['port']);
+        }
         if (array_key_exists('serveur', $modifications)) {
             $actuel['serveur'] = self::serveur((string) $modifications['serveur']);
+        }
+        if ($actuel['serveur'] === '' && $actuel['controleurs'] !== []) {
+            // Le contrôleur détecté et le port/TLS suffisent à composer l'adresse quand l'écran n'a
+            // pas saisi d'URI explicite.
+            $port = $actuel['port'] > 0 ? $actuel['port'] : ($actuel['tls'] === 'starttls' ? 389 : 636);
+            $actuel['serveur'] = self::serveur(($actuel['tls'] === 'starttls' ? 'ldap://' : 'ldaps://')
+                . $actuel['controleurs'][0] . ':' . $port);
         }
         if (array_key_exists('base_dn', $modifications)) {
             $actuel['base_dn'] = self::dn((string) $modifications['base_dn']);
@@ -228,6 +251,38 @@ final class Configuration
         }
 
         return $serveur;
+    }
+
+    /** @return list<string> contrôleurs (noms DNS ou adresses), bornés et dédupliqués */
+    private static function controleurs(mixed $valeur): array
+    {
+        $bruts = [];
+        if (is_array($valeur)) {
+            foreach ($valeur as $element) {
+                if (is_scalar($element)) {
+                    $bruts[] = (string) $element;
+                }
+            }
+        } elseif (is_scalar($valeur)) {
+            $bruts = preg_split('/[\s,;]+/', (string) $valeur) ?: [];
+        }
+        $propres = [];
+        foreach ($bruts as $brut) {
+            $hote = strtolower(trim((string) $brut, " \t\n\r\0\x0B.[]"));
+            if ($hote !== '' && preg_match('/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/', $hote) === 1
+                && !in_array($hote, $propres, true)) {
+                $propres[] = $hote;
+            }
+        }
+
+        return array_slice($propres, 0, 20);
+    }
+
+    private static function port(mixed $valeur): int
+    {
+        $port = (int) $valeur;
+
+        return $port >= 1 && $port <= 65535 ? $port : 0;
     }
 
     private static function dn(string $dn): string

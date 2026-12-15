@@ -54,7 +54,10 @@ final class SynchronisationGroupes
         $groupes = new Groupes($this->pdo);
         $roles = [];
         foreach ($nomsGed as $nom) {
-            if (!$groupes->assurer($nom)) {
+            // La cible peut être un groupe K-GED existant OU un rôle GED (ex. administrateur) : dans
+            // ce dernier cas le groupe est créé avec ce rôle au lieu du rôle par défaut.
+            $roleCible = $this->roleExiste($nom) ? $nom : Groupes::ROLE_DEFAUT;
+            if (!$groupes->assurer($nom, $roleCible)) {
                 continue;
             }
             $groupe = $this->db->createCommand('SELECT id, role_code FROM securite_groupes WHERE nom = ? LIMIT 1', [1 => $nom])->queryOne();
@@ -85,5 +88,25 @@ final class SynchronisationGroupes
         $role = $this->db->createCommand('SELECT role_code FROM securite_groupes WHERE nom = ? LIMIT 1', [1 => $nom])->queryScalar();
 
         return is_string($role) ? $role : 'utilisateur';
+    }
+
+    /** Vrai si la cible est un rôle GED connu (table RBAC ou table de rôles du fonds). */
+    private function roleExiste(string $nom): bool
+    {
+        foreach ([
+            'SELECT 1 FROM securite_roles WHERE code = ? LIMIT 1',
+            'SELECT 1 FROM yii_rbac_item WHERE name = ? AND type = 1 LIMIT 1',
+        ] as $sql) {
+            try {
+                $trouve = $this->db->createCommand($sql, [1 => $nom])->queryScalar();
+                if ($trouve !== false && $trouve !== null) {
+                    return true;
+                }
+            } catch (\Throwable) {
+                // table absente selon le moteur de droits : on essaie l'autre
+            }
+        }
+
+        return false;
     }
 }

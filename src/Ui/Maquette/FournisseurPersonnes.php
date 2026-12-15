@@ -308,42 +308,13 @@ final class FournisseurPersonnes implements Fournisseur
     {
         $parametres = $requete->getQueryParams();
         try {
-            $configuration = new ConfigurationAnnuaire($config);
-            $reglages = $configuration->lire();
-            $secretPresent = $reglages['secret_chiffre'] !== '';
-            unset($reglages['secret_chiffre']);
-            $reglages['secret_present'] = $secretPresent;
-            $domaine = (new DetecteurDomaine())->detecter();
-            $droits = (new DroitsPartages($config))->controler((bool) $reglages['droits_max']);
-            $noms = [];
-            foreach ($groupesGed as $groupe) {
-                $nom = trim((string) ($groupe['nom'] ?? ''));
-                if ($nom !== '') {
-                    $noms[] = $nom;
-                }
+            $roles = [];
+            foreach ((new Droits($config))->roles() as $role) {
+                $roles[] = ['code' => (string) $role['code'], 'libelle' => (string) $role['libelle']];
             }
-            $test = null;
-            if (array_key_exists('test_ok', $parametres)) {
-                $test = [
-                    'ok' => (string) $parametres['test_ok'] === '1',
-                    'message' => (string) ($parametres['test_message'] ?? ''),
-                    'utilisateurs' => (string) ($parametres['test_utilisateurs'] ?? ''),
-                    'groupes' => (string) ($parametres['test_groupes'] ?? ''),
-                    'droits_ok' => (string) ($parametres['droits_ok'] ?? '') === '1',
-                    'droits_message' => (string) ($parametres['droits_message'] ?? ''),
-                ];
-            }
+            $ecran = new \Ged\Annuaire\Ecran($config);
 
-            return [
-                'reglages' => $reglages,
-                'domaine' => $domaine,
-                'droits' => $droits,
-                'groupes_ged' => $noms,
-                'test' => $test,
-                'enregistre' => (string) ($parametres['enregistre'] ?? '') === '1',
-                'erreur' => (string) ($parametres['erreur'] ?? ''),
-                'configuration_fichier' => $configuration->fichier(),
-            ];
+            return $ecran->donnees($parametres, $groupesGed, $roles);
         } catch (\Throwable $e) {
             return ['erreur' => 'Réglages d’annuaire indisponibles : ' . $e->getMessage()];
         }

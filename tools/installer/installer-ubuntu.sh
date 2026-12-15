@@ -62,11 +62,14 @@ SMB_COMPTE=""
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
 AD=0
+AD_DOMAINE=""
 AD_SERVEUR=""
 AD_BASE_DN=""
 AD_COMPTE=""
-AD_SECRET="${KGED_AD_SECRET:-}"
+AD_SECRET=""
+AD_SECRET_FICHIER=""
 AD_TLS="ldaps"
+AD_TLS_EXPLICITE=0
 AD_CERTIFICAT="1"
 AD_DROITS_MAX="0"
 AD_CORRESPONDANCES=()
@@ -105,15 +108,17 @@ Partage SMB (facultatif, dossier d'ingestion surveillé) :
   --smb-point=<dossier>             point de montage (défaut : /srv/kged/depot-surveille)
 
 Annuaire Active Directory / LDAP (facultatif) :
-  --ad                              active l'annuaire (exige les quatre paramètres suivants)
-  --ad-serveur=ldaps://hote:636     serveur LDAP/LDAPS
-  --ad-base-dn=DC=exemple,DC=lan    base DN
-  --ad-compte=svc-ged@exemple.lan   compte de service
-  --ad-secret=<mot de passe>        secret du compte de service (ou variable KGED_AD_SECRET)
+  --ad-domaine=exemple.lan          domaine AD : détecte DNS SRV + rootDSE (LDAPS 636 puis StartTLS 389)
+  --ad-compte=svc-ged@exemple.lan   compte de service (avec --ad-domaine, préremplit et teste la connexion)
+  --ad-secret-fichier=<fichier>     lit le mot de passe depuis ce fichier (0600 conseillé)
+  --ad-serveur=ldaps://hote:636     serveur LDAP/LDAPS explicite (facultatif si --ad-domaine)
+  --ad-base-dn=DC=exemple,DC=lan    base DN explicite (facultatif si --ad-domaine)
   --ad-tls=ldaps|starttls           mode TLS (défaut : ldaps)
   --ad-certificat=0|1               vérification du certificat serveur (défaut : 1)
   --ad-droits-max=0|1               exiger les droits maximaux du compte de service (défaut : 0)
-  --ad-correspondance=AD=GED        correspondance groupe AD → groupe K-GED (répétable)
+  --ad-correspondance=AD=GED        correspondance groupe AD → rôle/groupe K-GED (répétable)
+  Sans --ad-secret-fichier, le mot de passe est lu sur l'ENTRÉE STANDARD (jamais en argument).
+  Sans option AD, aucun annuaire n'est activé : l'écran web détecte au premier accès.
 
   --help                            affiche cette aide
 
@@ -450,7 +455,8 @@ while [ $# -gt 0 ]; do
     elif [[ "$opt" == "--version" || "$opt" == "--source" || "$opt" == "--domaine" || "$opt" == "--base" \
         || "$opt" == "--admin" || "$opt" == "--motdepasse" || "$opt" == "--certificat" || "$opt" == "--cle" \
         || "$opt" == "--smb-partage" || "$opt" == "--smb-compte" || "$opt" == "--smb-secret" || "$opt" == "--smb-point" \
-        || "$opt" == "--ad-serveur" || "$opt" == "--ad-base-dn" || "$opt" == "--ad-compte" || "$opt" == "--ad-secret" \
+        || "$opt" == "--ad-domaine" || "$opt" == "--ad-serveur" || "$opt" == "--ad-base-dn" || "$opt" == "--ad-compte" \
+        || "$opt" == "--ad-secret-fichier" || "$opt" == "--ad-secret" \
         || "$opt" == "--ad-tls" || "$opt" == "--ad-certificat" || "$opt" == "--ad-droits-max" || "$opt" == "--ad-correspondance" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
@@ -470,11 +476,15 @@ while [ $# -gt 0 ]; do
         --smb-secret) SMB_SECRET="$val" ;;
         --smb-point) SMB_POINT="$val" ;;
         --ad) AD=1 ;;
+        --ad-domaine) AD_DOMAINE="$val"; AD=1 ;;
         --ad-serveur) AD_SERVEUR="$val"; AD=1 ;;
         --ad-base-dn) AD_BASE_DN="$val"; AD=1 ;;
         --ad-compte) AD_COMPTE="$val"; AD=1 ;;
-        --ad-secret) AD_SECRET="$val"; AD=1 ;;
-        --ad-tls) AD_TLS="$val"; AD=1 ;;
+        --ad-secret-fichier) AD_SECRET_FICHIER="$val"; AD=1 ;;
+        --ad-secret)
+            echo "installateur : le mot de passe Active Directory ne doit jamais être passé en argument ; utilisez --ad-secret-fichier ou l’entrée standard." >&2
+            exit 1 ;;
+        --ad-tls) AD_TLS="$val"; AD_TLS_EXPLICITE=1; AD=1 ;;
         --ad-certificat) AD_CERTIFICAT="$val"; AD=1 ;;
         --ad-droits-max) AD_DROITS_MAX="$val"; AD=1 ;;
         --ad-correspondance) AD_CORRESPONDANCES+=("$val"); AD=1 ;;
@@ -552,8 +562,27 @@ if [ -n "$SMB_PARTAGE" ] || [ -n "$SMB_COMPTE" ] || [ -n "$SMB_SECRET" ]; then
     [[ "$SMB_POINT" == /* && "$SMB_POINT" != "/" ]] || echec "point de montage SMB invalide : « $SMB_POINT »"
 fi
 if [ "$AD" -eq 1 ]; then
-    [ -n "$AD_SERVEUR" ] && [ -n "$AD_BASE_DN" ] && [ -n "$AD_COMPTE" ] && [ -n "$AD_SECRET" ] \
-        || echec "annuaire : --ad-serveur, --ad-base-dn, --ad-compte et --ad-secret sont exigés"
+    if [ -n "$AD_DOMAINE" ]; then
+        [ -n "$AD_COMPTE" ] || echec "annuaire : --ad-compte est exigé avec --ad-domaine pour tester la connexion"
+    else
+        [ -n "$AD_SERVEUR" ] && [ -n "$AD_BASE_DN" ] && [ -n "$AD_COMPTE" ] \
+            || echec "annuaire : --ad-domaine et --ad-compte, ou --ad-serveur, --ad-base-dn et --ad-compte, sont exigés"
+    fi
+    if [ -n "$AD_SECRET_FICHIER" ]; then
+        [ -r "$AD_SECRET_FICHIER" ] || echec "annuaire : fichier du mot de passe illisible : $AD_SECRET_FICHIER"
+        IFS= read -r AD_SECRET < "$AD_SECRET_FICHIER" || true
+        AD_SECRET="${AD_SECRET%$'\r'}"
+    fi
+    if [ -z "$AD_SECRET" ]; then
+        if [ -t 0 ]; then
+            read -r -s -p "Mot de passe du compte de service Active Directory : " AD_SECRET
+            printf '\n' >&2
+        else
+            IFS= read -r AD_SECRET || true
+            AD_SECRET="${AD_SECRET%$'\r'}"
+        fi
+    fi
+    [ -n "$AD_SECRET" ] || echec "annuaire : mot de passe du compte de service exigé (entrée standard ou --ad-secret-fichier)"
     [[ "$AD_TLS" == "ldaps" || "$AD_TLS" == "starttls" ]] || echec "--ad-tls attend ldaps ou starttls"
     [[ "$AD_CERTIFICAT" == "0" || "$AD_CERTIFICAT" == "1" ]] || echec "--ad-certificat attend 0 ou 1"
     [[ "$AD_DROITS_MAX" == "0" || "$AD_DROITS_MAX" == "1" ]] || echec "--ad-droits-max attend 0 ou 1"
@@ -1089,13 +1118,16 @@ configurer_smb() {
 # ------------------------------------------------------------------ 11. AD
 configurer_ad() {
     local args=(
-        "--ad-serveur=$AD_SERVEUR"
-        "--ad-base-dn=$AD_BASE_DN"
         "--ad-compte=$AD_COMPTE"
-        "--ad-tls=$AD_TLS"
         "--ad-certificat=$AD_CERTIFICAT"
         "--ad-droits-max=$AD_DROITS_MAX"
     )
+    [ -n "$AD_DOMAINE" ] && args+=("--ad-domaine=$AD_DOMAINE")
+    [ -n "$AD_SERVEUR" ] && args+=("--ad-serveur=$AD_SERVEUR")
+    [ -n "$AD_BASE_DN" ] && args+=("--ad-base-dn=$AD_BASE_DN")
+    if [ "$AD_TLS_EXPLICITE" -eq 1 ]; then
+        args+=("--ad-tls=$AD_TLS")
+    fi
     local paire
     for paire in "${AD_CORRESPONDANCES[@]}"; do
         args+=("--ad-correspondance=$paire")
@@ -1103,18 +1135,21 @@ configurer_ad() {
     journal "→ Configuration de l'annuaire Active Directory / LDAP (connecteur src/Annuaire)…"
     local sortie code=0
     sortie=$(mktemp)
-    if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" KGED_AD_SECRET="$AD_SECRET" \
+    # Le secret passe par l'ENTRÉE STANDARD du script PHP, jamais par argv ni par l'environnement.
+    if printf '%s\n' "$AD_SECRET" | runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" \
         "$PHP" "$COURANT/tools/installer/configurer-ad.php" "${args[@]}" >"$sortie" 2>&1; then
         code=0
     else
         code=$?
     fi
+    unset AD_SECRET
     journaliser_fichier "$sortie"
     rm -f "$sortie"
     if [ "$code" -ne 0 ]; then
         echec "configuration de l'annuaire Active Directory impossible (code $code)"
     fi
-    journal "Annuaire Active Directory activé sur $AD_SERVEUR ($AD_TLS)."
+    local cible="${AD_SERVEUR:-${AD_DOMAINE:-détecté}}"
+    journal "Annuaire Active Directory activé sur $cible ($AD_TLS)."
 }
 
 # ------------------------------------------------------------------ 12. cron ingestion et sauvegarde
@@ -1253,7 +1288,7 @@ controle_final() {
     journal "Contrôle planificateur : veille, instantanés, sauvegarde et ingestion posés pour $WSUSER."
 
     if [ "$AD" -eq 1 ]; then
-        journal "Contrôle annuaire : actif sur $AD_SERVEUR."
+        journal "Contrôle annuaire : actif sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}."
     else
         journal "Contrôle annuaire : non activé (aucun annuaire, droits gérés dans la GED)."
     fi
@@ -1283,7 +1318,7 @@ recapitulatif() {
         journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT"
     fi
     if [ "$AD" -eq 1 ]; then
-        journal "Annuaire             : Active Directory activé sur $AD_SERVEUR"
+        journal "Annuaire             : Active Directory activé sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}"
     else
         journal "Annuaire             : non activé"
     fi

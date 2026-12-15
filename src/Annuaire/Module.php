@@ -41,8 +41,23 @@ final class Module
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $action = (string) ($corps['action'] ?? 'enregistrer');
             $annuaire = new Annuaire(new Configuration($config));
-            $retour = '/administration/annuaire';
+            $retour = ($corps['retour'] ?? '') === 'application' ? '/application' : '/administration/annuaire';
+            $ancre = $retour === '/application' ? '#s-6' : '';
             try {
+                if ($action === 'detecter') {
+                    $configuration = new Configuration($config);
+                    $compte = trim((string) ($corps['compte_service'] ?? ''));
+                    $secret = trim((string) ($corps['secret'] ?? ''));
+                    if ($secret === '') {
+                        $secret = (string) ($configuration->secret() ?? '');
+                    }
+                    $verifier = self::booleen($corps['verifier_certificat'] ?? true);
+                    $ecran = new Ecran($config);
+                    $ecran->detecter(trim((string) ($corps['domaine'] ?? '')) ?: null,
+                        $compte !== '' ? $compte : null, $secret !== '' ? $secret : null, $verifier);
+
+                    return $rep->withHeader('Location', $retour . '?detecte=1' . $ancre)->withStatus(303);
+                }
                 if ($action === 'tester') {
                     $resultat = $annuaire->testerConnexion(self::reglagesSaisis($corps, false));
                     $droits = (new DroitsPartages($config))->controler(self::booleen($corps['droits_max'] ?? false));
@@ -53,7 +68,7 @@ final class Module
                         . '&droits_ok=' . ($droits['ok'] ? '1' : '0')
                         . '&droits_message=' . rawurlencode($droits['message']);
 
-                    return $rep->withHeader('Location', $retour)->withStatus(303);
+                    return $rep->withHeader('Location', $retour . $ancre)->withStatus(303);
                 }
 
                 $configuration = new Configuration($config);
@@ -61,13 +76,14 @@ final class Module
                 $actif = self::booleen($corps['actif'] ?? false);
                 self::journaliser($config, self::auteur($req), [
                     'objet' => 'annuaire', 'actif' => $actif,
+                    'domaine' => trim((string) ($corps['domaine'] ?? '')),
                     'serveur' => trim((string) ($corps['serveur'] ?? '')),
                     'correspondances' => count((array) ($corps['correspondance_ad'] ?? [])),
                 ]);
 
-                return $rep->withHeader('Location', $retour . '?enregistre=1')->withStatus(303);
+                return $rep->withHeader('Location', $retour . '?enregistre=1' . $ancre)->withStatus(303);
             } catch (Throwable $e) {
-                return $rep->withHeader('Location', $retour . '?erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
+                return $rep->withHeader('Location', $retour . '?erreur=' . rawurlencode($e->getMessage()) . $ancre)->withStatus(303);
             }
         });
     }
@@ -78,9 +94,14 @@ final class Module
      */
     private static function reglagesSaisis(array $corps, bool $avecCorrespondances): array
     {
+        $controleurs = preg_split('/[\s,;]+/', trim((string) ($corps['controleurs'] ?? ''))) ?: [];
+        $port = (int) ($corps['port'] ?? 0);
         $reglages = [
             'actif' => self::booleen($corps['actif'] ?? false),
+            'domaine' => trim((string) ($corps['domaine'] ?? '')),
+            'controleurs' => array_values(array_filter(array_map('trim', $controleurs))),
             'serveur' => trim((string) ($corps['serveur'] ?? '')),
+            'port' => $port >= 1 && $port <= 65535 ? $port : 0,
             'base_dn' => trim((string) ($corps['base_dn'] ?? '')),
             'compte_service' => trim((string) ($corps['compte_service'] ?? '')),
             'secret' => (string) ($corps['secret'] ?? ''),

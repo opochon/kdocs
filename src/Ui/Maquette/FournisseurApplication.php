@@ -125,6 +125,33 @@ final class FournisseurApplication implements Fournisseur
         $build = Build::depuisRacine($racine);
         $produit = Produit::depuisRacine($racine);
 
+        // Application › Sécurité et connexion : même écran Active Directory que Personnes et groupes.
+        $annuaire = [];
+        try {
+            $groupesGed = [];
+            $rolesGed = [];
+            $pdo = null;
+            try {
+                $pdo = \Ged\Base::pdo($config);
+                foreach ($pdo->query('SELECT nom FROM securite_groupes WHERE actif = 1 ORDER BY nom')->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+                    $groupesGed[] = ['nom' => (string) ($ligne['nom'] ?? '')];
+                }
+            } catch (Throwable) {
+                // table des groupes absente : la correspondance reste saisissable librement
+            }
+            try {
+                $pdo ??= \Ged\Base::pdo($config);
+                foreach ($pdo->query('SELECT code, libelle FROM securite_roles ORDER BY code')->fetchAll(\PDO::FETCH_ASSOC) as $ligne) {
+                    $rolesGed[] = ['code' => (string) ($ligne['code'] ?? ''), 'libelle' => (string) ($ligne['libelle'] ?? '')];
+                }
+            } catch (Throwable) {
+                // rôles lus par Ecran::donnees en repli
+            }
+            $annuaire = (new \Ged\Annuaire\Ecran($config))->donnees($requete->getQueryParams(), $groupesGed, $rolesGed);
+        } catch (Throwable $e) {
+            $annuaire = ['erreur' => 'Réglages d’annuaire indisponibles : ' . $e->getMessage()];
+        }
+
         return [
             'secs' => $secs,
             'sEtat' => true,
@@ -154,6 +181,8 @@ final class FournisseurApplication implements Fournisseur
                 'stockage' => is_array($donnees['stockage'] ?? null) ? $donnees['stockage'] : [],
                 'reconstruction' => is_array($donnees['reconstruction'] ?? null) ? $donnees['reconstruction'] : null,
                 'sauvegardes' => is_array($donnees['sauvegardes'] ?? null) ? $donnees['sauvegardes'] : [],
+                'dossiers_reception' => is_array($donnees['dossiers_reception'] ?? null) ? $donnees['dossiers_reception'] : [],
+                'annuaire' => $annuaire,
                 'ia' => is_array($donnees['ia'] ?? null) ? $donnees['ia'] : [],
                 'ingestion' => is_array($donnees['ingestion'] ?? null) ? $donnees['ingestion'] : [],
                 'edition_pdf' => is_array($donnees['edition_pdf'] ?? null) ? $donnees['edition_pdf'] : [],

@@ -76,6 +76,15 @@
 <div><span class="kg-c-var-kg-text-2">Rangement : </span><span class="kg-font-consolas-monospace" data-testid="reglage-rangement">{{ _meta.stockage.rangement|default('—') }} · sans type : {{ _meta.stockage.sans_type|default('—') }}</span></div>
 </div>
 
+<div class="k-card kg-d-flex kg-dir-column kg-gap-6px" data-testid="application-dossiers-reception">
+<div class="kg-fw-600">Dossiers de réception</div>
+{% for r in _meta.dossiers_reception|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap kg-fs-13px" data-testid="application-reception-{{ loop.index }}"><span class="kg-font-consolas-monospace">{{ r.chemin }}</span><span class="kg-badge kg-badge--info">dossier de réception (masqué)</span>{% if not r.actif %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn">en veille</span>{% endif %}</div>
+{% else %}
+<div class="kg-fs-13px kg-c-var-kg-text-2" data-testid="application-receptions-vide">Aucun dossier de réception désigné. Un sous-dossier du fonds peut être marqué « dossier de réception (masqué) » dans Dépôt surveillé.</div>
+{% endfor %}
+</div>
+
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="reconstruction-index">
 <div class="kg-fw-600">Reconstruire l'index depuis le dossier</div>
 {% if _meta.reconstruction %}
@@ -174,6 +183,9 @@
 <div class="kg-app-groupe__corps">
 <div class="k-card kg-fs-13px">Les réglages de sécurité et de sessions du compte se règlent dans <a class="kg-c-var-kg-accent" href="/reglages/securite">Réglages › Sécurité</a>.</div>
 <div class="kg-d-flex kg-gap-10px kg-wrap-wrap kg-mt-4px"><a class="kg-btn kg-btn--sm" href="/reglages/securite">Réglages de sécurité</a><a class="kg-btn kg-btn--sm" href="/permissions" data-testid="lien-section-permissions">Règles de permission</a></div>
+<div class="k-card kg-fs-13px kg-mt-10px" data-testid="application-annuaire">
+{% include 'partiels/annuaire-formulaire.twig' with {'a': _meta.annuaire|default({}), 'csrf': _meta.csrf|default(''), 'retour': 'application'} only %}
+</div>
 </div>
 </details>
 

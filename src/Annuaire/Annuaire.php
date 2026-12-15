@@ -112,31 +112,46 @@ final class Annuaire
     public function testerConnexion(?array $remplacement = null): array
     {
         $reglages = $this->configuration->lire();
-        foreach (['serveur', 'base_dn', 'compte_service', 'tls', 'verifier_certificat'] as $cle) {
+        foreach (['serveur', 'base_dn', 'compte_service', 'tls', 'verifier_certificat', 'domaine', 'controleurs', 'port'] as $cle) {
             if ($remplacement !== null && array_key_exists($cle, $remplacement)) {
                 $reglages[$cle] = $remplacement[$cle];
             }
         }
+        if (trim((string) $reglages['serveur']) === '' && is_array($reglages['controleurs'] ?? null)
+            && $reglages['controleurs'] !== []) {
+            $port = (int) ($reglages['port'] ?? 0);
+            $port = $port > 0 ? $port : ((string) ($reglages['tls'] ?? 'ldaps') === 'starttls' ? 389 : 636);
+            $reglages['serveur'] = ((string) ($reglages['tls'] ?? 'ldaps') === 'starttls' ? 'ldap://' : 'ldaps://')
+                . (string) $reglages['controleurs'][0] . ':' . $port;
+        }
         if (trim((string) $reglages['serveur']) === '' || trim((string) $reglages['base_dn']) === '') {
-            return self::echec('Renseignez l’adresse du serveur et la base DN avant de tester.');
+            return self::echec('Échec configuration : renseignez l’adresse du serveur (ou un contrôleur détecté) et la base DN avant de tester.');
         }
         $secret = $this->configuration->secret();
         if ($remplacement !== null && trim((string) ($remplacement['secret'] ?? '')) !== '') {
             $secret = (string) $remplacement['secret'];
         }
         if (trim((string) $reglages['compte_service']) === '' || $secret === null || $secret === '') {
-            return self::echec('Renseignez le compte de service et son mot de passe avant de tester.');
+            return self::echec('Échec identifiants : renseignez le compte de service et son mot de passe avant de tester.');
         }
         $client = $this->client ?? new LdapPhp();
         try {
-            $this->ouvrir($client, $reglages);
-            if (!$client->bind((string) $reglages['compte_service'], $secret)) {
-                return self::echec('Le contrôleur de domaine a refusé le compte de service : vérifiez son identifiant, son mot de passe et ses droits de lecture.');
+            try {
+                $this->ouvrir($client, $reglages);
+            } catch (Throwable $e) {
+                return self::echec(self::nommerOuverture($e, $reglages));
             }
-            $utilisateurs = $client->rechercher((string) $reglages['base_dn'],
-                '(&(objectClass=user)(objectCategory=person))', ['sAMAccountName', 'userPrincipalName'], 5);
-            $groupes = $client->rechercher((string) $reglages['base_dn'],
-                '(objectClass=group)', ['cn', 'sAMAccountName'], 5);
+            if (!$client->bind((string) $reglages['compte_service'], $secret)) {
+                return self::echec(self::nommerBind($client, $reglages));
+            }
+            try {
+                $utilisateurs = $client->rechercher((string) $reglages['base_dn'],
+                    '(&(objectClass=user)(objectCategory=person))', ['sAMAccountName', 'userPrincipalName'], 5);
+                $groupes = $client->rechercher((string) $reglages['base_dn'],
+                    '(objectClass=group)', ['cn', 'sAMAccountName'], 5);
+            } catch (Throwable $e) {
+                return self::echec(self::nommerRecherche($e, $reglages));
+            }
             $nomsUtilisateurs = [];
             foreach ($utilisateurs as $utilisateur) {
                 $nom = (string) self::premier($utilisateur['attributs'], 'samaccountname');
@@ -165,11 +180,77 @@ final class Annuaire
                 'utilisateurs' => $nomsUtilisateurs,
                 'groupes' => $nomsGroupes,
             ];
-        } catch (Throwable $e) {
-            return self::echec(self::messagePublic($e));
         } finally {
             $client->fermer();
         }
+    }
+
+    /**
+     * Nomme la cause d'un échec d'ouverture : DNS, port, certificat ou TLS.
+     *
+     * @param array<string, mixed> $reglages
+     */
+    private static function nommerOuverture(Throwable $e, array $reglages): string
+    {
+        $message = trim((string) $e->getMessage());
+        $serveur = (string) ($reglages['serveur'] ?? '');
+        if (preg_match('/dns|introuvable/i', $message) === 1) {
+            return 'Échec DNS : le contrôleur « ' . $serveur . ' » est introuvable. Vérifiez le nom DNS '
+                . 'ou l’enregistrement SRV _ldap._tcp.dc._msdcs.';
+        }
+        if (preg_match('/certificat|certificate/i', $message) === 1) {
+            return 'Échec certificat : le certificat TLS de « ' . $serveur . ' » est refusé. Installez '
+                . 'l’autorité de certification AD sur ce serveur ou contrôlez la date et le nom d’hôte.';
+        }
+        if (preg_match('/starttls|tls/i', $message) === 1) {
+            return 'Échec TLS : la négociation StartTLS avec « ' . $serveur . ' » a échoué. '
+                . 'Vérifiez le port 389 et le certificat du contrôleur.';
+        }
+        if (preg_match('/port|injoignable|refus|connexion/i', $message) === 1) {
+            return 'Échec port : le contrôleur « ' . $serveur . ' » ne répond pas. Vérifiez le port '
+                . '(636 pour LDAPS, 389 pour StartTLS) et le pare-feu.';
+        }
+
+        return self::messagePublic($e);
+    }
+
+    /**
+     * Nomme l'échec d'authentification du compte de service (certificat ou identifiants).
+     *
+     * @param array<string, mixed> $reglages
+     */
+    private static function nommerBind(ClientLdap $client, array $reglages): string
+    {
+        $erreur = $client->erreur();
+        if (preg_match('/certificat|certificate/i', $erreur) === 1) {
+            return 'Échec certificat : le certificat TLS du contrôleur est refusé (' . $erreur . ').';
+        }
+        $serveur = (string) ($reglages['serveur'] ?? '');
+        if (preg_match('/dns|introuvable/i', $erreur) === 1) {
+            return 'Échec DNS : ' . $erreur;
+        }
+
+        return 'Échec identifiants : le contrôleur de domaine a refusé le compte de service « '
+            . (string) ($reglages['compte_service'] ?? '') . ' » sur ' . $serveur
+            . '. Vérifiez son identifiant, son mot de passe et ses droits de lecture.';
+    }
+
+    /**
+     * Nomme l'échec de recherche : base DN inexistante ou droits insuffisants.
+     *
+     * @param array<string, mixed> $reglages
+     */
+    private static function nommerRecherche(Throwable $e, array $reglages): string
+    {
+        $message = trim((string) $e->getMessage());
+        $base = (string) ($reglages['base_dn'] ?? '');
+        if (preg_match('/no such object|base dn|32|nom d’objet|introuvable/i', $message) === 1) {
+            return 'Échec base DN : la base « ' . $base . ' » est introuvable sur le contrôleur. '
+                . 'Vérifiez le defaultNamingContext ou la base DN.';
+        }
+
+        return 'Échec base DN ou droits de lecture : la recherche dans « ' . $base
+            . ' » a été refusée. Vérifiez la base DN et les droits du compte de service.';
     }
 
     /**

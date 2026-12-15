@@ -16,6 +16,21 @@ final class ClientLdapFactice implements ClientLdap
     public int $recherchesGroupes = 0;
     public bool $injoignable = false;
     public bool $serviceRefuse = false;
+    public bool $certificatInvalide = false;
+    public bool $tlsRefuse = false;
+    public ?string $exceptionConnexion = null;
+    public ?string $erreurRecherche = null;
+    public string $diagnostic = '';
+    /** @var list<string> */
+    public array $echecsUri = [];
+    /** @var list<array{uri:string, verifier:bool}> */
+    public array $tentatives = [];
+    /** @var array<string, list<string>> */
+    public array $rootDse = [
+        'defaultnamingcontext' => ['DC=GEDTEST,DC=LAN'],
+        'dnshostname' => ['dc1.gedtest.lan'],
+        'supportedldapversion' => ['3'],
+    ];
     /** @var list<array{base:string,filtre:string,limite:int}> */
     public array $recherches = [];
 
@@ -42,12 +57,31 @@ final class ClientLdapFactice implements ClientLdap
 
     public function connecter(string $uri, bool $verifierCertificat): bool
     {
-        return !$this->injoignable;
+        $this->tentatives[] = ['uri' => $uri, 'verifier' => $verifierCertificat];
+        if ($this->exceptionConnexion !== null) {
+            throw new \RuntimeException($this->exceptionConnexion);
+        }
+        if ($this->injoignable || in_array($uri, $this->echecsUri, true)) {
+            return false;
+        }
+        if ($this->certificatInvalide && $verifierCertificat && str_starts_with(strtolower($uri), 'ldaps://')) {
+            $this->diagnostic = 'certificat TLS refusé';
+
+            return false;
+        }
+
+        return true;
     }
 
     public function demarrerTls(): bool
     {
-        return !$this->injoignable;
+        return !$this->injoignable && !$this->tlsRefuse;
+    }
+
+    /** @return array<string, list<string>> */
+    public function rootDse(): array
+    {
+        return $this->rootDse;
     }
 
     public function bind(?string $dn, ?string $motDePasse): bool
@@ -70,6 +104,9 @@ final class ClientLdapFactice implements ClientLdap
     public function rechercher(string $base, string $filtre, array $attributs, int $limite = 2): array
     {
         $this->recherches[] = ['base' => $base, 'filtre' => $filtre, 'limite' => $limite];
+        if ($this->erreurRecherche !== null) {
+            throw new \RuntimeException($this->erreurRecherche);
+        }
         if (str_contains($filtre, 'member:')) {
             ++$this->recherchesGroupes;
             preg_match('/:=([^)]+)\)/', $filtre, $trouve);
@@ -147,6 +184,10 @@ final class ClientLdapFactice implements ClientLdap
 
     public function erreur(): string
     {
+        if ($this->diagnostic !== '') {
+            return $this->diagnostic;
+        }
+
         return $this->injoignable ? 'Can’t contact LDAP server' : '';
     }
 

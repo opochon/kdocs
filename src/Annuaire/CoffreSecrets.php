@@ -78,6 +78,7 @@ final class CoffreSecrets
             return $this->cle = $brut;
         }
         if (is_file($this->fichierCle)) {
+            @chmod($this->fichierCle, 0600);
             $brut = file_get_contents($this->fichierCle);
             if (!is_string($brut) || strlen($brut) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
                 throw new RuntimeException('annuaire : fichier de clé illisible ou de mauvaise taille');

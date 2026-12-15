@@ -40,14 +40,15 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
 | `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER`). |
 | `--ad` | désactivé | Active l'annuaire Active Directory / LDAP. |
-| `--ad-serveur=ldaps://hote:636` | — | Serveur LDAP/LDAPS. |
-| `--ad-base-dn=DC=exemple,DC=lan` | — | Base DN de l'annuaire. |
-| `--ad-compte=svc-ged@exemple.lan` | — | Compte de service de l'annuaire. |
-| `--ad-secret=<secret>` | — | Secret du compte (ou variable `KGED_AD_SECRET`, préférable). |
+| `--ad-domaine=exemple.lan` | — | Domaine AD : détecte les contrôleurs par DNS SRV `_ldap._tcp.dc._msdcs.<domaine>`, lit le rootDSE et propose LDAPS 636 puis StartTLS 389. Préremplit aussi serveur, base DN, port et TLS. |
+| `--ad-compte=svc-ged@exemple.lan` | — | Compte de service de l'annuaire. Avec `--ad-domaine`, la détection puis le test de connexion réel sont lancés avant enregistrement. |
+| `--ad-secret-fichier=<fichier>` | — | Lit le mot de passe du compte de service dans le fichier (première ligne ; `0600` conseillé). |
+| `--ad-serveur=ldaps://hote:636` | — | Serveur LDAP/LDAPS explicite (facultatif si `--ad-domaine`). |
+| `--ad-base-dn=DC=exemple,DC=lan` | — | Base DN explicite (facultatif si `--ad-domaine`). |
 | `--ad-tls=ldaps\|starttls` | `ldaps` | Mode TLS de la connexion. |
 | `--ad-certificat=0\|1` | `1` | Vérification du certificat du serveur LDAP. |
 | `--ad-droits-max=0\|1` | `0` | Exige les droits maximaux du compte de service (contrôle `DroitsPartages`). |
-| `--ad-correspondance=AD=GED` | — | Correspondance groupe AD → groupe K-GED (répétable). |
+| `--ad-correspondance=AD=GED` | — | Correspondance groupe AD → rôle ou groupe K-GED (répétable). |
 | `--help` | — | Affiche l'aide. |
 
 Exemple minimal (autorité TLS locale, base `kged_prod`, compte `admin@kged.localhost`) :
@@ -56,16 +57,29 @@ Exemple minimal (autorité TLS locale, base `kged_prod`, compte `admin@kged.loca
 sudo tools/installer/installer-ubuntu.sh --domaine=kged.localhost --admin=admin@kged.localhost
 ```
 
-Exemple avec certificat fourni, SMB et Active Directory :
+Exemple avec certificat fourni, SMB et Active Directory (mot de passe lu sur l'entrée standard) :
 
 ```bash
-sudo KGED_SMB_SECRET='…' KGED_AD_SECRET='…' tools/installer/installer-ubuntu.sh \
+sudo KGED_SMB_SECRET='…' tools/installer/installer-ubuntu.sh \
   --domaine=ged.exemple.lan --admin=admin@exemple.lan \
   --certificat=/etc/ssl/certs/ged-fullchain.pem --cle=/etc/ssl/private/ged.key \
   --smb-partage=//nas01/ged-depot --smb-compte=svc-ged \
-  --ad --ad-serveur=ldaps://dc01.exemple.lan:636 --ad-base-dn=DC=exemple,DC=lan \
-  --ad-compte=svc-ged@exemple.lan --ad-correspondance=GG-GED-Comptabilite=Comptabilité
+  --ad-domaine=exemple.lan --ad-compte=svc-ged@exemple.lan \
+  --ad-correspondance=GG-GED-Comptabilite=administrateur
+# Le mot de passe du compte de service est demandé sur le terminal (ou piped sur stdin).
 ```
+
+Variante non interactive avec un fichier `0600` (jamais `--ad-secret=…` en argument) :
+
+```bash
+sudo tools/installer/installer-ubuntu.sh --domaine=ged.exemple.lan --admin=admin@exemple.lan \
+  --ad-domaine=exemple.lan --ad-compte=svc-ged@exemple.lan \
+  --ad-secret-fichier=/root/ad-secret
+```
+
+Sans aucune option AD, aucun annuaire n'est activé : l'écran `Application › Sécurité et connexion`
+(ou `Personnes et groupes › Annuaire`) effectue la détection DNS/rootDSE au premier accès et propose
+les valeurs à enregistrer.
 
 ## 3. Ce que l'installateur fait
 
@@ -103,9 +117,16 @@ sudo KGED_SMB_SECRET='…' KGED_AD_SECRET='…' tools/installer/installer-ubuntu
     immédiat et `INGESTION_DOSSIER=<point de montage>`. Le montage utilise `nofail,_netdev` et
     `uid=www-data,gid=www-data`.
 11. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
-    (`Annuaire`, `Configuration`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
-    `tools/installer/configurer-ad.php`. Test de connexion réel avant enregistrement ; le secret n'est
-    jamais journalisé. Sans paramètres AD, aucun annuaire n'est activé.
+    (`Annuaire`, `Configuration`, `DetecteurAd`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
+    `tools/installer/configurer-ad.php`. Avec `--ad-domaine`, les contrôleurs sont découverts par DNS
+    SRV puis le rootDSE (`defaultNamingContext`, `dnsHostName`, `supportedLDAPVersion`) est lu en
+    essayant LDAPS 636 puis StartTLS 389 ; les valeurs détectées préremplissent la configuration et
+    un test de connexion réel (bind du compte de service + recherche) est exécuté avant enregistrement.
+    Le mot de passe est lu sur l'entrée standard ou via `--ad-secret-fichier`, jamais en argument de
+    ligne de commande ; il est chiffré avec une clé hors base (`ANNUAIRE_CLE` dans
+    `/etc/kged/instance.env` 0600, ou fichier local 0600 hors public) et n'est jamais réaffiché ni
+    journalisé. Une correspondance peut viser un groupe ou un rôle GED. Sans paramètres AD, aucun
+    annuaire n'est activé ; l'écran web effectue la détection au premier accès.
 12. **Compte administrateur initial** : créé par `tools/installer.php` sur base neuve. Le mot de passe
     est aléatoire (20 caractères hexadécimaux) s'il n'est pas fourni ; il est affiché **une seule fois**
     sur la console et n'est jamais écrit dans le journal. Si une exécution précédente a posé le schéma

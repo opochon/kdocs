@@ -8,9 +8,11 @@ declare(strict_types=1);
  *
  *   php tools/installer.php [base] --admin=<adresse de courriel> [--motdepasse=<...>] [--remplacer] [--tache-planifiee]
  *   php tools/installer.php [base] --migrer
- *   php tools/installer.php [base] --admin=… --ad --ad-serveur=ldaps://… --ad-base-dn=DC=… \
- *       --ad-compte=svc-ged@… --ad-secret=… [--ad-tls=ldaps|starttls] [--ad-certificat=0|1] \
- *       [--ad-droits-max=0|1] [--ad-correspondance=GG-GED-Comptabilite=Comptabilité]
+ *   php tools/installer.php [base] --admin=… --ad-domaine=exemple.lan --ad-compte=svc-ged@exemple.lan \
+ *       [--ad-secret-fichier=…] [--ad-serveur=ldaps://…] [--ad-base-dn=DC=…]
+ *       [--ad-tls=ldaps|starttls] [--ad-certificat=0|1] [--ad-droits-max=0|1]
+ *       [--ad-correspondance=GG-GED-Comptabilite=Comptabilité]
+ *       Le mot de passe est lu sur l'entrée standard ou via --ad-secret-fichier, jamais en argument.
  *
  * Sans `--ad`, AUCUN annuaire n'est activé : l'installation est « blanche » et les droits restent
  * entièrement gérés par la GED. Même sans AD, l'appartenance éventuelle du serveur à un domaine est
@@ -58,6 +60,7 @@ require $racine . '/vendor/autoload.php';
 
 use Ged\Annuaire\Annuaire;
 use Ged\Annuaire\Configuration as ConfigurationAnnuaire;
+use Ged\Annuaire\DetecteurAd;
 use Ged\Annuaire\DetecteurDomaine;
 use Ged\Annuaire\DroitsPartages;
 use Ged\Base;
@@ -89,10 +92,12 @@ $migrer = false;
 // Étape Active Directory : FACULTATIVE et désactivée par défaut. Aucune installation ne dépend de
 // l'AD si `--ad` n'est pas donné.
 $ad = false;
+$adDomaine = '';
 $adServeur = '';
 $adBaseDn = '';
 $adCompte = '';
 $adSecret = '';
+$adSecretFichier = '';
 $adTls = 'ldaps';
 $adCertificat = true;
 $adDroitsMax = false;
@@ -110,14 +115,24 @@ foreach (array_slice($argv, 1) as $arg) {
         $migrer = true;
     } elseif ($arg === '--ad') {
         $ad = true;
+    } elseif (str_starts_with($arg, '--ad-domaine=')) {
+        $adDomaine = substr($arg, 13);
+        $ad = true;
     } elseif (str_starts_with($arg, '--ad-serveur=')) {
         $adServeur = substr($arg, 13);
+        $ad = true;
     } elseif (str_starts_with($arg, '--ad-base-dn=')) {
         $adBaseDn = substr($arg, 13);
+        $ad = true;
     } elseif (str_starts_with($arg, '--ad-compte=')) {
         $adCompte = substr($arg, 12);
-    } elseif (str_starts_with($arg, '--ad-secret=')) {
-        $adSecret = substr($arg, 12);
+        $ad = true;
+    } elseif (str_starts_with($arg, '--ad-secret-fichier=')) {
+        $adSecretFichier = substr($arg, 21);
+        $ad = true;
+    } elseif ($arg === '--ad-secret' || str_starts_with($arg, '--ad-secret=')) {
+        fwrite(STDERR, "installation : le mot de passe Active Directory ne doit jamais être passé en argument ; utilisez l’entrée standard ou --ad-secret-fichier.\n");
+        exit(1);
     } elseif (str_starts_with($arg, '--ad-tls=')) {
         $adTls = substr($arg, 9);
     } elseif (str_starts_with($arg, '--ad-certificat=')) {
@@ -289,13 +304,45 @@ try {
     $domaine = (new DetecteurDomaine())->detecter();
     echo 'Domaine : ' . $domaine['message'] . "\n";
     if ($ad) {
+        if ($adSecretFichier !== '') {
+            if (!is_file($adSecretFichier) || !is_readable($adSecretFichier)) {
+                throw new RuntimeException('Active Directory : fichier du mot de passe illisible.');
+            }
+            $adSecret = rtrim((string) file_get_contents($adSecretFichier), "\r\n");
+        } elseif ($adSecret === '') {
+            if (defined('STDIN')) {
+                if (function_exists('stream_isatty') && @stream_isatty(STDIN)) {
+                    fwrite(STDERR, 'Mot de passe du compte de service Active Directory : ');
+                }
+                $ligne = fgets(STDIN);
+                if ($ligne !== false) {
+                    $adSecret = rtrim($ligne, "\r\n");
+                }
+            }
+        }
+        $controleurs = [];
+        $port = 0;
+        if (trim($adDomaine) !== '' && (trim($adServeur) === '' || trim($adBaseDn) === '')) {
+            $detection = (new DetecteurAd())->detecter($adDomaine, trim($adCompte) ?: null,
+                $adSecret !== '' ? $adSecret : null, $adCertificat);
+            if (!$detection['ok']) {
+                throw new RuntimeException('Active Directory : ' . $detection['message']);
+            }
+            $adDomaine = (string) $detection['domaine'];
+            $adServeur = trim($adServeur) !== '' ? $adServeur : (string) $detection['serveur'];
+            $adBaseDn = trim($adBaseDn) !== '' ? $adBaseDn : (string) $detection['base_dn'];
+            $adTls = (string) $detection['tls'] !== '' ? (string) $detection['tls'] : $adTls;
+            $controleurs = is_array($detection['controleurs'] ?? null) ? $detection['controleurs'] : [];
+            $port = (int) $detection['port'];
+        }
         if (trim($adServeur) === '' || trim($adBaseDn) === '' || trim($adCompte) === '' || $adSecret === '') {
-            throw new RuntimeException('Active Directory : serveur, base DN, compte de service et mot de passe sont exigés pour activer l’annuaire.');
+            throw new RuntimeException('Active Directory : domaine détecté ou serveur, base DN, compte de service et mot de passe sont exigés pour activer l’annuaire.');
         }
         $configurationAnnuaire = new ConfigurationAnnuaire($config);
         $resultat = (new Annuaire($configurationAnnuaire))->testerConnexion([
             'serveur' => $adServeur, 'base_dn' => $adBaseDn, 'compte_service' => $adCompte,
             'secret' => $adSecret, 'tls' => $adTls, 'verifier_certificat' => $adCertificat,
+            'domaine' => $adDomaine, 'controleurs' => $controleurs, 'port' => $port,
         ]);
         if (!$resultat['ok']) {
             throw new RuntimeException('Active Directory : ' . $resultat['message']);
@@ -305,7 +352,8 @@ try {
             throw new RuntimeException('Active Directory : ' . $droitsPartages['message']);
         }
         $configurationAnnuaire->enregistrer([
-            'actif' => true, 'serveur' => $adServeur, 'base_dn' => $adBaseDn,
+            'actif' => true, 'domaine' => $adDomaine, 'controleurs' => $controleurs,
+            'serveur' => $adServeur, 'port' => $port, 'base_dn' => $adBaseDn,
             'compte_service' => $adCompte, 'secret' => $adSecret, 'tls' => $adTls,
             'verifier_certificat' => $adCertificat, 'droits_max' => $adDroitsMax,
             'correspondances' => $adCorrespondances,
