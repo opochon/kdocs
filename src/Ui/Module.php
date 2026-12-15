@@ -911,6 +911,33 @@ final class Module
             }
         });
 
+        // Écran Documents : mode du volet d'aperçu choisi par le compte (« droite » ou « par-dessus »).
+        // Préférence personnelle dans le fonds (même service `Preferences` que la page d'ouverture).
+        // La garde centrale a déjà consommé le jeton CSRF ; la réponse rend le jeton RENOUVELÉ pour
+        // que les gestes suivants de l'écran (formulaires, dialogues) restent valides sans recharger.
+        $app->post('/documents/apercu-mode', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $mode = (string) ($corps['mode'] ?? '');
+            try {
+                if (!in_array($mode, ['droite', 'par-dessus'], true)) {
+                    throw new \RuntimeException('mode d’aperçu inconnu : ' . $mode);
+                }
+                $utilisateur = self::auteur($req);
+                $preferences = new \Ged\Socle\Preferences($config);
+                $reglages = $preferences->lire($utilisateur);
+                $reglages['apercu_mode'] = $mode;
+                $preferences->enregistrer($utilisateur, $reglages);
+
+                return self::json($rep, [
+                    'ok' => true,
+                    'mode' => $mode,
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
+                ]);
+            } catch (\Throwable $e) {
+                return self::json($rep, ['ok' => false, 'cause' => $e->getMessage()], 422);
+            }
+        });
+
         $app->get('/asn', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $numero = (int) ($req->getQueryParams()['numero'] ?? 0);
             if ($numero < 1) {

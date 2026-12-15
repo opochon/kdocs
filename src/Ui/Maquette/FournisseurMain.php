@@ -204,6 +204,20 @@ final class FournisseurMain implements Fournisseur
         // `agent_appaire` permet au script de ne jamais offrir un lien kdocs:// mort.
         $session = $requete->getAttribute('ged.session');
         $identifiant = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
+        // Mode d'aperçu mémorisé par le compte (défaut : volet à droite). Le script de l'écran le
+        // confronte à la largeur réelle : sous ~1100 px de contenu, il bascule seul en superposition.
+        $modeApercu = 'droite';
+        if ($identifiant !== '') {
+            try {
+                $preference = (string) ((new \Ged\Socle\Preferences($config))->lire($identifiant)['apercu_mode'] ?? 'droite');
+                if (in_array($preference, ['droite', 'par-dessus'], true)) {
+                    $modeApercu = $preference;
+                }
+            } catch (Throwable $e) {
+                error_log('[GEDv2 maquette Main] préférence d’aperçu indisponible : ' . $e->getMessage());
+            }
+        }
+        $this->meta['apercu_mode'] = $modeApercu;
         $agentAppaire = false;
         $editions = [];
         try {

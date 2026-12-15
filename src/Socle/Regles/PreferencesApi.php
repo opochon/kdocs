@@ -52,6 +52,7 @@ final class PreferencesApi
                 'theme' => [new In(Reglages::THEMES)],
                 'mode_affichage' => [new In(Vues::MODES)],
                 'tri' => [new In(Vues::TRIS)],
+                'apercu_mode' => [new In(['droite', 'par-dessus'])],
                 'taille_page' => [new Number(min: 1, max: 1000)],
                 'colonnes' => [new Callback(
                     static function (mixed $valeur): Result {

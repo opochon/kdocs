@@ -42,6 +42,9 @@ final class Preferences
         'absence_delegue' => 'string',
         'absence_du' => 'string',
         'absence_au' => 'string',
+        // Écran Documents : mode du volet d'aperçu choisi par l'utilisateur (`droite` ou `par-dessus`).
+        // Le choix est personnel et suit le compte, comme la page d'ouverture.
+        'apercu_mode' => 'string',
     ];
 
     private readonly Registre $registre;
@@ -85,6 +88,7 @@ final class Preferences
         $utilisateur = trim($utilisateur);
         $etat = $this->registre->lire(self::FICHIER);
         $brut = is_array($etat[$utilisateur] ?? null) ? $etat[$utilisateur] : [];
+        $apercuMode = (string) ($brut['apercu_mode'] ?? 'droite');
 
         return [
             'mode_affichage' => (string) ($brut['mode_affichage'] ?? 'table'),
@@ -105,6 +109,7 @@ final class Preferences
             'absence_delegue' => (string) ($brut['absence_delegue'] ?? ''),
             'absence_du' => (string) ($brut['absence_du'] ?? ''),
             'absence_au' => (string) ($brut['absence_au'] ?? ''),
+            'apercu_mode' => in_array($apercuMode, ['droite', 'par-dessus'], true) ? $apercuMode : 'droite',
         ];
     }
 
