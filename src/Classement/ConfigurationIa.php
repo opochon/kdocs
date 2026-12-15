@@ -14,7 +14,7 @@ final class ConfigurationIa
         public readonly string $url,
         public readonly string $modele,
         public readonly string $cle = '',
-        public readonly int $delai = 20,
+        public readonly int $delai = 180,
         public readonly bool $actif = true,
     ) {
     }

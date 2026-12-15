@@ -165,6 +165,26 @@ final class ClientCompatibleOpenAiTest extends TestCase
         self::assertSame(0, $appels);
     }
 
+    public function testLeDelaiParDefautCouvreUnModeleLocalRaisonneur(): void
+    {
+        self::assertSame(180, ClientCompatibleOpenAi::DELAI_DEFAUT,
+            'un modèle local raisonneur dépasse 20 s (~42 s mesurés) : le défaut doit être 180 s');
+        $ia = new \Ged\Classement\ConfigurationIa('http://127.0.0.1:8/v1', 'modele-fictif');
+        self::assertSame(180, $ia->delai, 'le réglage IA par défaut suit le client');
+
+        putenv('IA_DELAI');
+        $appels = [];
+        $client = ClientCompatibleOpenAi::depuisConfig(new Config(dirname(__DIR__, 3)),
+            function (string $url, array $entetes, string $corps, int $delai) use (&$appels): array {
+                $appels[] = $delai;
+
+                return ['code' => 200, 'corps' => (string) json_encode(['choices' => [['message' => ['content' => '{}']]]]), 'expire' => false];
+            });
+        $client->classer('FACTURE 1', 'f.pdf', ['Facture']);
+
+        self::assertSame(180, $appels[0] ?? null, 'sans IA_DELAI, le client depuis la configuration utilise 180 s');
+    }
+
     protected function tearDown(): void
     {
         putenv('IA_URL');

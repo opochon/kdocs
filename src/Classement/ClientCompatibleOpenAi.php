@@ -10,7 +10,7 @@ use Ged\Config;
 /**
  * Client générique pour tout service compatible OpenAI (llama-server local, Infomaniak, autre).
  *
- * - configuration : `IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI` (défaut 20 s) ;
+ * - configuration : `IA_URL`, `IA_MODELE`, `IA_CLE`, `IA_DELAI` (défaut 180 s) ;
  * - une pièce déclenche UNE requête, délai borné ;
  * - repli sans blocage : panne, expiration ou réponse illisible rendent `null` ; le classeur se
  *   rabat sur les règles et les habitudes ;
@@ -18,7 +18,7 @@ use Ged\Config;
  */
 class ClientCompatibleOpenAi implements ClientIa
 {
-    public const DELAI_DEFAUT = 20;
+    public const DELAI_DEFAUT = 180;
 
     private readonly ?Closure $transport;
     private bool $dernierExpire = false;
