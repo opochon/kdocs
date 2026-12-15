@@ -209,6 +209,11 @@ final class Fichiers
      * et les versions encore présentes réservent le nom même si le document manque.
      * Un DOSSIER qui porte déjà le nom l'occupe aussi (objet multi-fichiers : la restauration ne
      * renomme jamais le dossier d'un autre document).
+     *
+     * L'index `documents.chemin_relatif` est en `utf8mb4_unicode_ci` (insensible à la casse et aux
+     * accents), alors que le système de fichiers Linux distingue « Septembre » de « septembre » :
+     * un nom qui ne diffère que par la casse ou les accents occupe donc aussi la place, sinon
+     * l'insertion échoue en 1062 après la copie du fichier.
      */
     public static function nomDisponible(string $dossier, string $nom, bool $deplacement = false): string
     {
@@ -230,6 +235,38 @@ final class Fichiers
         if (file_exists($chemin) || is_link($chemin) || is_file("$chemin.meta.json") || is_link("$chemin.meta.json")) {
             return true;
         }
+        $dossier = dirname($chemin);
+        $candidat = self::cleCollation(basename($chemin));
+        $entrees = @scandir($dossier);
+        if (is_array($entrees)) {
+            foreach ($entrees as $entree) {
+                if ($entree === '.' || $entree === '..' || str_starts_with($entree, '.')) {
+                    continue;
+                }
+                $cle = self::cleCollation($entree);
+                if ($cle === $candidat || $cle === $candidat . '.meta.json') {
+                    return true;
+                }
+            }
+        }
+        $dossierVersions = $dossier . '/.versions';
+        $versionsEntrees = @scandir($dossierVersions);
+        if (is_array($versionsEntrees)) {
+            foreach ($versionsEntrees as $entree) {
+                if ($entree === '.' || $entree === '..' || str_starts_with($entree, '.')) {
+                    continue;
+                }
+                if (self::cleCollation($entree) === $candidat) {
+                    $versions = self::dossierVersions($chemin);
+                    // Au déplacement, signaler un historique isolé avant de toucher au fichier source.
+                    if ($deplacement) {
+                        throw new \RuntimeException("déplacement : historique déjà présent dans $versions");
+                    }
+
+                    return true;
+                }
+            }
+        }
         $versions = self::dossierVersions($chemin);
         if (!file_exists($versions) && !is_link($versions)) {
             return false;
@@ -239,6 +276,14 @@ final class Fichiers
             throw new \RuntimeException("déplacement : historique déjà présent dans $versions");
         }
         return true;
+    }
+
+    /** Clé comparable à la collation utf8mb4_unicode_ci de l'index (casse et accents pliés). */
+    private static function cleCollation(string $nom): string
+    {
+        $nom = strtr(mb_strtolower(trim($nom), 'UTF-8'), self::PLIAGE);
+
+        return (string) preg_replace('/\p{Mn}+/u', '', $nom);
     }
 
     /**
