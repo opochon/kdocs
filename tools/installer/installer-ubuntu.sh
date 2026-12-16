@@ -1307,6 +1307,11 @@ detecter_realm_ad() {
     if [ -z "$realm" ] && [ -f /etc/samba/smb.conf ]; then
         realm=$(sed -n 's/^[[:space:]]*realm[[:space:]]*=[[:space:]]*//Ip' /etc/samba/smb.conf | head -n 1 | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
     fi
+    # Le domaine fourni (`--ad-domaine=waeltisa.lan`) suffit à nommer le realm Kerberos ; la
+    # détection DNS SRV / rootDSE du contrôleur reste faite plus loin par configurer-ad.php.
+    if [ -z "$realm" ] && [ "$AD" -eq 1 ] && [ -n "$AD_DOMAINE" ]; then
+        realm=$(printf '%s' "$AD_DOMAINE" | tr '[:lower:]' '[:upper:]')
+    fi
     printf '%s' "$realm"
 }
 
@@ -1431,6 +1436,8 @@ $sso_bloc
         AllowOverride All
         Require all granted
         FallbackResource /index.php
+        # API REST : le jeton Bearer arrive par l'en-tête Authorization, que CGI/FPM masque sinon.
+        CGIPassAuth On
     </Directory>
     <FilesMatch "\\.php$">
         SetHandler "proxy:unix:/run/php/php8.4-fpm-kged.sock|fcgi://localhost"
@@ -1471,6 +1478,8 @@ $sso_bloc
         AllowOverride All
         Require all granted
         FallbackResource /index.php
+        # API REST : le jeton Bearer arrive par l'en-tête Authorization, que CGI/FPM masque sinon.
+        CGIPassAuth On
     </Directory>
     <FilesMatch "\.php$">
         SetHandler "proxy:unix:/run/php/php8.4-fpm-kged.sock|fcgi://localhost"
