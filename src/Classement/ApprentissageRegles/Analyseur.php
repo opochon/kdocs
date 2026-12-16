@@ -115,9 +115,13 @@ final class Analyseur
             . ' (SELECT t.contenu FROM recherche_textes t WHERE t.document_id = d.id AND t.absent_le IS NULL'
             . '  ORDER BY t.maj_le DESC LIMIT 1) AS texte'
             . ' FROM documents d WHERE d.source_id = ? AND d.supprime_le IS NULL AND d.absent_depuis IS NULL'
-            . ' ORDER BY d.chemin_relatif ASC LIMIT ' . (self::MAX_PIECES + 1)
+            . ' ORDER BY d.chemin_relatif ASC LIMIT ?'
         );
-        $requete->execute([$sourceId]);
+        // LIMIT lié en entier : les préparés émulés citeraient un entier passé par execute() comme une
+        // chaîne (« LIMIT '5001' »), refusé par MariaDB.
+        $requete->bindValue(1, $sourceId, PDO::PARAM_INT);
+        $requete->bindValue(2, self::MAX_PIECES + 1, PDO::PARAM_INT);
+        $requete->execute();
         $lignes = $requete->fetchAll(PDO::FETCH_ASSOC);
         $tronque = count($lignes) > self::MAX_PIECES;
         if ($tronque) {
