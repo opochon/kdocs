@@ -54,7 +54,7 @@ final class CoherenceClassementTest extends TestCase
         $this->tearDownCorpus();
     }
 
-    /** @return array<string, mixed> */
+    /** @param array<string, mixed> $meta */
     private function deposer(array $meta): int
     {
         $source = $this->racine . '/depots/piece-' . bin2hex(random_bytes(4)) . '.pdf';
@@ -75,6 +75,40 @@ final class CoherenceClassementTest extends TestCase
     private function atraiter(): ATraiter
     {
         return new ATraiter($this->config, $this->pdo, $this->depot, new Habitudes($this->pdo), $this->compte, true, $this->audit);
+    }
+
+    public function testValiderAvecUnDossierCorrigeDeplaceLaPieceMemeEnSurPlace(): void
+    {
+        $id = $this->deposer([
+            'titre' => 'Facture à reclasser',
+            'type' => 'Facture',
+            'emetteur' => 'Brico Dépôt SA',
+            'date' => '2026-01-12',
+            'statut' => 'a_controler',
+            'raison' => 'proposition initiale',
+        ]);
+        $avant = $this->depot->fiche($id);
+        self::assertNotNull($avant);
+        $ancienChemin = (string) $avant['chemin_relatif'];
+        $ancienAbsolu = $this->racine . '/fonds/' . $ancienChemin;
+
+        $this->atraiter()->valider($id, [
+            'type' => 'Facture',
+            'emetteur' => 'Brico Dépôt SA',
+            'date' => '2026-01-12',
+            'dossier' => '01 Fournisseurs/Brico Dépôt',
+        ], 'testeur-coherence@gedv2.test');
+
+        $apres = $this->depot->fiche($id);
+        self::assertNotNull($apres);
+        $nouveauChemin = (string) $apres['chemin_relatif'];
+        self::assertSame('01 Fournisseurs/Brico Dépôt/' . basename($ancienChemin), $nouveauChemin,
+            'la validation qui vise un autre dossier fait suivre la pièce, même en mode sur place');
+        self::assertFileExists($this->racine . '/fonds/' . $nouveauChemin);
+        self::assertFileDoesNotExist($ancienAbsolu, 'aucun doublon laissé dans l’ancien dossier');
+        $meta = json_decode((string) file_get_contents($this->racine . '/fonds/' . $nouveauChemin . '.meta.json'), true);
+        self::assertIsArray($meta);
+        self::assertArrayNotHasKey('suivre_rangement', $meta, 'le marqueur interne ne salit pas le dossier');
     }
 
     public function testATraiterLeWidgetLaFicheEtLApiRendentLaMemeProposition(): void

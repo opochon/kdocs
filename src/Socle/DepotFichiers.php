@@ -330,12 +330,17 @@ final class DepotFichiers implements Depot
         // l'index seulement si le .meta.json manque ou est illisible.
         [$meta, $nouveauRel] = Fichiers::sousVerrouMeta($ancienAbsolu, function () use ($ligne, $metadonnees, $ancienRel, $ancienAbsolu, $idDocument, $auteur, $compte, $administrateur, $racineDocument): array {
             $meta = $this->fusionner(Fichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'], $metadonnees);
+            // Une validation dans À traiter qui vise explicitement un autre dossier (correction ou
+            // ré-proposition issue d'une règle) demande que la pièce suive ce dossier. C'est un
+            // marqueur interne, retiré avant d'écrire le `.meta.json` (le dossier fait foi).
+            $suivreDossier = ($meta['suivre_rangement'] ?? false) === true;
+            unset($meta['suivre_rangement']);
             // Sur un serveur existant, l'arborescence du client fait foi : le chemin ne bouge pas, même
             // si le type, l'émetteur ou la date changent. Exception : une pièce que la GED a elle-même
             // posée sous `Emetteur_a_identifier` n'est PAS un choix du client ; dès que son émetteur
             // est connu ou corrigé, son rangement doit suivre (voir doitSuivreRangement()).
             // En mode gabarit, seul le rangement peut changer (le nom du fichier reste celui du dépôt).
-            $nouveauRel = $this->doitSuivreRangement($ancienRel)
+            $nouveauRel = ($this->doitSuivreRangement($ancienRel) || $suivreDossier)
                 ? $this->cheminRangement($meta) . '/' . basename($ancienRel)
                 : $ancienRel;
 
@@ -390,8 +395,10 @@ final class DepotFichiers implements Depot
         $actuel = MultiFichiers::lireMeta($ancienAbsolu) ?? $ligne['meta'];
         unset($actuel['fichier'], $actuel['pieces'], $actuel['signature']);
         $meta = $this->fusionner($actuel, $metadonnees);
+        $suivreDossier = ($meta['suivre_rangement'] ?? false) === true;
+        unset($meta['suivre_rangement']);
         // Le dossier de l'objet porte son nom (`multi.<piece>`) : seul son PARENT peut changer.
-        $nouveauRel = $this->doitSuivreRangement($ancienRel)
+        $nouveauRel = ($this->doitSuivreRangement($ancienRel) || $suivreDossier)
             ? $this->cheminRangement($meta) . '/' . basename($ancienRel)
             : $ancienRel;
         if ($nouveauRel !== $ancienRel) {

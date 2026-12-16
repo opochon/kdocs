@@ -294,6 +294,13 @@ final class ATraiter
         // Sans saisie, aucune clé `dossier` n'est posée : le dépôt range selon le type/émetteur corrigés.
         if ($dossierSaisi !== null) {
             $meta['dossier'] = $dossierSaisi;
+            // Une validation dans À traiter peut viser un dossier corrigé ou ré-proposé après une
+            // règle : la pièce suit ce dossier dès la validation, même en mode « sur place » —
+            // sinon la correction resterait sans effet sur la pièce elle-même.
+            $dossierVise = trim(str_replace('\\', '/', $dossierSaisi), '/');
+            if ($dossierVise !== '' && $dossierVise !== $this->dossierAvant($fiche)) {
+                $meta['suivre_rangement'] = true;
+            }
         }
 
         $this->depot->mettreAJour($id, $meta, $auteur, $this->compte, $this->administrateur);
@@ -323,6 +330,7 @@ final class ATraiter
                     $apres,
                     isset($champs['regle_motif']) ? (string) $champs['regle_motif'] : null,
                     $auteur,
+                    (string) ($metaAvant['emetteur'] ?? ''),
                 );
                 // Les pièces encore dans « À traiter » sont ré-proposées sans être rangées ni déplacées.
                 if ($regles !== [] && $this->pdo !== null) {
