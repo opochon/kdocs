@@ -48,6 +48,30 @@ final class InstallateurUbuntuIngestionTest extends TestCase
         self::assertSame(0, $code, 'syntaxe Bash invalide : ' . implode("\n", $sortie));
     }
 
+    /**
+     * La pose d'installation doit laisser assez de temps à l'indexation sur place d'un partage de
+     * plus de 3 000 fichiers variés : à 300 s, 3 100 documents étaient indexés mais 100 textes
+     * restaient à traiter et la santé des sources affichait « indexation en cours ».
+     */
+    public function testLaPoseDInstallationLaisseLeTempsDInexerUnPartageDeTroisMilleFichiers(): void
+    {
+        $source = (string) file_get_contents($this->racine() . '/tools/installer/installer-ubuntu.sh');
+        $debut = strpos($source, 'poser_pose() {');
+        self::assertIsInt($debut, 'la fonction poser_pose doit exister');
+        $fin = strpos($source, "\n}", $debut);
+        self::assertIsInt($fin, 'la fonction poser_pose doit être fermée');
+        $fonction = substr($source, $debut, $fin - $debut);
+
+        self::assertMatchesRegularExpression(
+            '/poser-pose\\.php.*--duree-max=(\\d+)/s',
+            $fonction,
+            'la pose d’installation doit borner sa durée par --duree-max',
+        );
+        preg_match('/poser-pose\\.php.*--duree-max=(\\d+)/s', $fonction, $mesures);
+        self::assertGreaterThanOrEqual(900, (int) ($mesures[1] ?? 0),
+            'la pose d’installation doit laisser au moins 900 s pour un partage de 3 000 fichiers');
+    }
+
     public function testLInstallateurEcritLesReglagesDeRaisonnementEtDeJetonsIA(): void
     {
         $source = (string) file_get_contents($this->racine() . '/tools/installer/installer-ubuntu.sh');

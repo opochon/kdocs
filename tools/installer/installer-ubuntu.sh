@@ -1764,8 +1764,10 @@ poser_pose() {
     journal "→ Pose complète : indexation sur place des sources, veille, instantané, sauvegarde vérifiée…"
     local sortie code=0
     sortie=$(mktemp)
+    # 900 s : même enveloppe que la preuve de pose ; un partage réel de 3 000 fichiers variés
+    # (bureautique, PDF, images, sous-dossiers profonds) terminait à 300 s avec 100 textes restants.
     if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/poser-pose.php" \
-        --base="$BASE" --duree-max=300 --budget=15 >"$sortie" 2>&1; then
+        --base="$BASE" --duree-max=900 --budget=15 >"$sortie" 2>&1; then
         code=0
     else
         code=$?
