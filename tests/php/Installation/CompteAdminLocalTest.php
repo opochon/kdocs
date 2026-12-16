@@ -59,8 +59,8 @@ final class CompteAdminLocalTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->compteId > 0) {
-            $this->pdo->exec('DELETE FROM yii_rbac_assignment WHERE user_id = ' . $this->compteId);
-            $this->pdo->exec('DELETE FROM comptes WHERE id = ' . $this->compteId);
+            $this->pdo->prepare('DELETE FROM yii_rbac_assignment WHERE user_id = ?')->execute([$this->compteId]);
+            $this->pdo->prepare('DELETE FROM comptes WHERE id = ?')->execute([$this->compteId]);
         }
         $this->securiteAvant === false ? putenv('SECURITE_DOSSIER') : putenv('SECURITE_DOSSIER=' . $this->securiteAvant);
         BaseYii::oublier();
