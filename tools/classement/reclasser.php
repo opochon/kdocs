@@ -35,7 +35,7 @@ use Ged\Socle\Nomenclature;
 $racine = dirname(__DIR__, 2);
 require $racine . '/vendor/autoload.php';
 
-$options = ['appliquer' => false, 'json' => false, 'auteur' => 'reclassement', 'ia' => false];
+$options = ['appliquer' => false, 'json' => false, 'auteur' => 'reclassement', 'ia' => false, 'a_controler' => false];
 foreach (array_slice($argv, 1) as $argument) {
     if ($argument === '--appliquer') {
         $options['appliquer'] = true;
@@ -43,10 +43,14 @@ foreach (array_slice($argv, 1) as $argument) {
         $options['json'] = true;
     } elseif ($argument === '--ia') {
         $options['ia'] = true;
+    } elseif ($argument === '--a-controler') {
+        // Seulement les pièces encore « à contrôler » (boîte À traiter) : ce qui est déjà validé,
+        // par un humain ou automatiquement, n'est ni relu ni déplacé.
+        $options['a_controler'] = true;
     } elseif (str_starts_with($argument, '--auteur=')) {
         $options['auteur'] = substr($argument, 9);
     } elseif ($argument === '--aide' || $argument === '-h') {
-        fwrite(STDOUT, "Usage : php tools/classement/reclasser.php [--appliquer] [--json] [--auteur=NOM]\n");
+        fwrite(STDOUT, "Usage : php tools/classement/reclasser.php [--appliquer] [--json] [--ia] [--a-controler] [--auteur=NOM]\n");
         exit(0);
     } else {
         fwrite(STDERR, "Option inconnue : $argument\n");
@@ -83,7 +87,7 @@ $lots = [];
 
 // PREMIÈRE PASSE : lire la pièce et obtenir la proposition. On garde tout en mémoire pour résoudre
 // ensuite l'émetteur au niveau du fichier source (lot), sans relire ni réécrire le fonds.
-foreach ($depot->lister() as $ligne) {
+foreach (($options['a_controler'] ? $depot->listerParStatut('a_controler', 100_000) : $depot->lister()) as $ligne) {
     $compte['documents']++;
     $id = (int) $ligne['id'];
     $chemin = (string) $ligne['chemin_relatif'];
