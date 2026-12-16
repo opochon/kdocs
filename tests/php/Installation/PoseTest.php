@@ -17,6 +17,7 @@ use Ged\Sources\Indexation;
 use Ged\Sources\Sante;
 use Ged\Sources\Schema as SchemaSources;
 use Ged\Sources\Sources;
+use Ged\Tests\DepotFileserver\OrdonnanceurEspion;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -134,6 +135,34 @@ final class PoseTest extends TestCase
         self::assertNotSame('—', $ligne['prochaine_execution_affichage']);
         self::assertArrayHasKey('alerte', $ligne);
         self::assertSame(1, (new Indexation($this->config, $this->pdo))->etat($sourceId)['documents']);
+    }
+
+    public function testLaPosePlanifieLaVeilleLesInstantanesEtLaSauvegarde(): void
+    {
+        file_put_contents($this->source . '/planifie.txt', 'contenu planifié');
+        (new Sources($this->config, $this->pdo))->enregistrer([
+            'nom' => $this->prefixe . ' Source planifiée',
+            'chemin' => $this->source,
+            'lecture_seule' => false,
+            'ordre' => 100,
+        ]);
+        $espion = new OrdonnanceurEspion();
+        $bilan = Pose::depuisConfig($this->config, $this->pdo, $espion)->poser(30, 5, null, false);
+        self::assertTrue($bilan['ok'], implode(' ; ', $bilan['erreurs']));
+        self::assertSame(3, $espion->nombre(), 'veille, instantané et sauvegarde sont posés sans geste manuel');
+        $taches = [];
+        foreach ($espion->appels as $appel) {
+            if (str_starts_with($appel, 'poser ')) {
+                $nom = substr($appel, 6);
+                $taches[] = ['nom' => $nom, 'tache' => $espion->tache($nom)];
+            }
+        }
+        self::assertStringContainsString('veille', strtolower($taches[0]['nom']));
+        self::assertStringContainsString('tache.php', (string) ($taches[0]['tache']['commande'] ?? ''));
+        self::assertStringContainsString('instantanes/prendre.php', (string) ($taches[1]['tache']['commande'] ?? ''));
+        self::assertStringContainsString('sauvegarde', strtolower($taches[2]['nom']));
+        self::assertStringContainsString('sauvegarde.php', (string) ($taches[2]['tache']['commande'] ?? ''));
+        self::assertStringContainsString('--auto', (string) ($taches[2]['tache']['commande'] ?? ''));
     }
 
     private static function supprimer(string $dossier): void

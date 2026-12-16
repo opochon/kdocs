@@ -32,7 +32,7 @@ sudo tools/installer/installer-ubuntu.sh [options]
 |---|---|---|
 | `--version=<version>` | `version` de `produit.json` | Nom du dossier déployé sous `/opt/kged/<version>`. |
 | `--source=<dossier>` | racine du dépôt du script | Code source à déployer (doit contenir `composer.json`, `public/`, `src/`…). |
-| `--source "nom=//serveur/partage"` | — | Dossier source documentaire CIFS, **répétable** : monté sous `/srv/kged/sources/<nom>` avec le compte de service SMB. Le nom ne contient que lettres/chiffres/`. _ -` ; les noms sont mis en minuscules pour le point de montage. |
+| `--source "nom=//serveur/partage"` | — | Dossier source documentaire CIFS, **répétable** : monté sous `/srv/kged/sources/<nom>` avec le compte de service SMB, déclaré dans `sources_dossiers`, indexé sur place (empreintes, métadonnées, texte) et surveillé hors GED par la pose automatique. Le nom ne contient que lettres/chiffres/`. _ -` ; les noms sont mis en minuscules pour le point de montage. |
 | `--domaine=<fqdn>` | `kged.localhost` | Nom public du serveur (vhost Apache, `APP_URL`, certificat local). |
 | `--base=<kged_xxxx>` | `kged_prod` | Base MariaDB, forme obligatoire `kged_<nom>` en minuscules/chiffres/`_`. |
 | `--admin=<courriel>` | `admin@<domaine>` | Compte administrateur initial (adresse de courriel obligatoire). |
@@ -45,6 +45,13 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
 | `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER` ou dossier de réception). |
 | `--smb-reception` | désactivé | Déclare le partage monté comme dossier de réception : les originaux restent dans le partage (copie seule, ni déplacement ni suppression) et le dossier n'est pas `INGESTION_DOSSIER`. |
+| `--sauvegarde-destination=<dossier>` | `/srv/kged/sauvegardes` | Dossier local de sauvegarde (ou dossier de transit SFTP). |
+| `--sauvegarde-smb=//serveur/partage` | — | Partage SMB/NAS de sauvegarde, monté sous `/srv/kged/sauvegardes-smb` avec le compte de service SMB (`--smb-compte`, `--smb-secret`). |
+| `--sauvegarde-sftp-hote=<hote>` | — | Hôte SFTP ; active la destination SFTP avec `--sauvegarde-sftp-compte` et `--sauvegarde-sftp-cle`. |
+| `--sauvegarde-sftp-port=<port>` | `22` | Port SFTP. |
+| `--sauvegarde-sftp-compte=<compte>` | — | Compte SFTP. |
+| `--sauvegarde-sftp-chemin=<dossier>` | `/` | Dossier distant SFTP. |
+| `--sauvegarde-sftp-cle=<fichier>` | — | Clé privée SFTP, copiée en `0600` sous `/etc/kged/sauvegarde-sftp.key`. |
 | `--ad` | désactivé | Active l'annuaire Active Directory / LDAP. |
 | `--ad-domaine=exemple.lan` | — | Domaine AD : détecte les contrôleurs par DNS SRV `_ldap._tcp.dc._msdcs.<domaine>`, lit le rootDSE et propose LDAPS 636 puis StartTLS 389. Préremplit aussi serveur, base DN, port et TLS. |
 | `--ad-compte=svc-ged@exemple.lan` | — | Compte de service de l'annuaire. Avec `--ad-domaine`, la détection puis le test de connexion réel sont lancés avant enregistrement. |
