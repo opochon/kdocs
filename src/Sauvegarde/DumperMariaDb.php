@@ -72,6 +72,10 @@ final class DumperMariaDb implements Dumper
         if ($motDePasse !== '') {
             $lignes[] = 'password=' . self::valeurOption($motDePasse);
         }
+        // MariaDB 11.8+ exige TLS par défaut ; un serveur local sans TLS se déclare par DB_SSL=0.
+        if ($config->get('DB_SSL', '') === '0') {
+            $lignes[] = 'ssl=0';
+        }
         if (file_put_contents($fichier, implode("\n", $lignes) . "\n") === false) {
             @unlink($fichier);
             throw new ErreurSauvegarde('mariadb-dump : identifiants temporaires non écrits');

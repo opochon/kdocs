@@ -17,6 +17,9 @@ use Ged\Config;
 final class Destination
 {
     private readonly Reglages $reglages;
+    /** @var array{destination:string, type:string, smb_partage:string, sftp_hote:string, sftp_port:int,
+     *   sftp_utilisateur:string, sftp_chemin:string, sftp_cle:string, quotidiennes:int, hebdomadaires:int,
+     *   mensuelles:int, heure:int, seuil_disque:float} */
     private readonly array $lire;
     private readonly string $racineLocale;
 

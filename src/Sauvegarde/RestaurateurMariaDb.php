@@ -72,6 +72,9 @@ final class RestaurateurMariaDb implements RestaurateurBase
         if ($motDePasse !== '') {
             $lignes[] = 'password="' . str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $motDePasse) . '"';
         }
+        if ($config->get('DB_SSL', '') === '0') {
+            $lignes[] = 'ssl=0';
+        }
         if (file_put_contents($fichier, implode("\n", $lignes) . "\n") === false) {
             @unlink($fichier);
             throw new ErreurSauvegarde('restauration de la base : identifiants temporaires non écrits');

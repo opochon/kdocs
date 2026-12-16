@@ -97,7 +97,13 @@ final class Reglages
         return self::resoudre($lire['destination'], $this->config->racine());
     }
 
-    /** Libellé de la destination tel que l'écran et les journaux le montrent (jamais de secret). */
+    /**
+     * Libellé de la destination tel que l'écran et les journaux le montrent (jamais de secret).
+     *
+     * @param array{destination:string, type:string, smb_partage:string, sftp_hote:string, sftp_port:int,
+     *   sftp_utilisateur:string, sftp_chemin:string, sftp_cle:string, quotidiennes:int, hebdomadaires:int,
+     *   mensuelles:int, heure:int, seuil_disque:float}|null $lire
+     */
     public function destinationAffichee(?array $lire = null): string
     {
         $lire ??= $this->lire();
