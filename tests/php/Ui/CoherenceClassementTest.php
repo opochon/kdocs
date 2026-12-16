@@ -111,6 +111,37 @@ final class CoherenceClassementTest extends TestCase
         self::assertArrayNotHasKey('suivre_rangement', $meta, 'le marqueur interne ne salit pas le dossier');
     }
 
+    public function testCorrectionAvecPorteeReproposeLesAutresPiecesDeLEmetteur(): void
+    {
+        $piece1 = $this->deposer([
+            'titre' => 'Facture W-S19', 'type' => 'Facture', 'emetteur' => 'Meier GmbH',
+            'date' => '2026-01-25', 'statut' => 'a_controler', 'texte' => "Meier GmbH\nFACTURE N° W-S19\n",
+            'raison' => 'proposition initiale',
+        ]);
+        $piece2 = $this->deposer([
+            'titre' => 'Facture W-S21', 'type' => 'Facture', 'emetteur' => 'Meier GmbH',
+            'date' => '2026-03-29', 'statut' => 'a_controler', 'texte' => "Meier GmbH\nFACTURE N° W-S21\n",
+            'raison' => 'proposition initiale',
+        ]);
+        $fiche2Avant = $this->depot->fiche($piece2);
+        self::assertNotNull($fiche2Avant);
+        $chemin2Avant = (string) $fiche2Avant['chemin_relatif'];
+
+        $this->atraiter()->valider($piece1, [
+            'type' => 'Facture', 'emetteur' => 'Meier GmbH', 'date' => '2026-01-25',
+            'dossier' => '01 Fournisseurs/Meier/2026', 'retenir_regle' => '1', 'portee' => 'emetteur',
+        ], 'testeur-coherence@gedv2.test');
+
+        $fiche2 = $this->depot->fiche($piece2);
+        self::assertNotNull($fiche2);
+        $meta2 = is_array($fiche2['meta'] ?? null) ? $fiche2['meta']
+            : (json_decode((string) ($fiche2['meta'] ?? '{}'), true) ?: []);
+        self::assertSame('01 Fournisseurs/Meier/2026', $meta2['dossier'] ?? null,
+            'la règle de portée générale est en place avant la ré-proposition des autres pièces');
+        self::assertSame('a_controler', (string) $fiche2['statut'], 'ré-proposer ne valide pas');
+        self::assertSame($chemin2Avant, (string) $fiche2['chemin_relatif'], 'ré-proposer ne déplace pas');
+    }
+
     public function testATraiterLeWidgetLaFicheEtLApiRendentLaMemeProposition(): void
     {
         $id = $this->deposer([

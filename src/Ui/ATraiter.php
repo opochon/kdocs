@@ -308,6 +308,8 @@ final class ATraiter
         // Correction => règle explicite (lot v5-suggestion-regles). La règle n'est créée QUE si
         // l'utilisateur a coché « Retenir comme règle » ET qu'une valeur de la suggestion a changé.
         // Les habitudes et l'apprentissage continuent d'être alimentés plus bas, comme avant.
+        $correctionRetenue = $this->drapeau($champs['retenir_regle'] ?? null)
+            || (string) ($champs['portee'] ?? 'document') === 'emetteur';
         if ($this->drapeau($champs['retenir_regle'] ?? null)) {
             try {
                 $avant = [
@@ -332,11 +334,6 @@ final class ATraiter
                     $auteur,
                     (string) ($metaAvant['emetteur'] ?? ''),
                 );
-                // Les pièces encore dans « À traiter » sont ré-proposées sans être rangées ni déplacées.
-                if ($regles !== [] && $this->pdo !== null) {
-                    (new \Ged\Classement\Reproposition($this->config, $this->pdo))
-                        ->appliquerAuxAControler($auteur, $id);
-                }
             } catch (Throwable $e) {
                 // La validation reste acquise ; la cause de la règle non créée est nommée.
                 error_log(sprintf('[GEDv2 règles] correction du document %d non transformée en règle : %s',
@@ -365,6 +362,14 @@ final class ATraiter
         // métadonnées. Un choix « ce document seulement » n'écrit aucune règle.
         if (($champs['portee'] ?? 'document') === 'emetteur') {
             $this->enregistrerPortee($fiche, $meta, $emetteur);
+        }
+        // Les pièces encore dans « À traiter » sont ré-proposées sans être rangées ni déplacées.
+        // Ce passage vient APRÈS l'enregistrement de la portée : sinon la règle générale
+        // « prochains documents de l'émetteur » n'existe pas encore et les autres pièces ne
+        // reçoivent que la règle propre au numéro corrigé.
+        if ($correctionRetenue && $this->pdo !== null) {
+            (new \Ged\Classement\Reproposition($this->config, $this->pdo))
+                ->appliquerAuxAControler($auteur, $id);
         }
         if ($this->habitudes !== null && $emetteur !== '' && $type !== '') {
             $this->habitudes->retenirChoix($emetteur, Habitudes::CHAMP_TYPE, $type, (string) $id);
