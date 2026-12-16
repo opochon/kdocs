@@ -192,13 +192,14 @@ de la tâche (`derniere_execution` : code, date, cause nommée si le code n'est 
 ## 4. Niveau 1 : modèles locaux (llama.cpp)
 
 Les serveurs sont des services sans état, joignables par HTTP compatible OpenAI. Sur la machine qui
-les héberge, dans la toolbox/le conteneur qui possède les modèles :
+les héberge, dans la toolbox/le conteneur qui possède les modèles (cascade décidée, GMKtec) :
 
 ```bash
 llama-server -m /chemin/LightOnOCR-2-1B-Q8_0.gguf --mmproj /chemin/mmproj-F16.gguf \
-  -a lightonocr-2-1b --host 0.0.0.0 --port 9092 --api-key-file "$HOME/.config/llama/ged-api-key"
-llama-server -m /chemin/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf \
-  -a qwen3-30b-a3b --host 0.0.0.0 --port 9091 --jinja --metrics \
+  -a kged-ocr2 --host 0.0.0.0 --port 8095 --ctx-size 8192 --parallel 1 --no-webui \
+  --api-key-file "$HOME/.config/llama/ged-api-key"
+llama-server -m /chemin/gemma-4-26B-A4B-it-UD-Q6_K_XL.gguf --mmproj /chemin/mmproj-BF16.gguf \
+  -a kged-classement --host 0.0.0.0 --port 8091 --ctx-size 16384 --jinja --no-webui \
   --api-key-file "$HOME/.config/llama/ged-api-key"
 ```
 
@@ -206,22 +207,31 @@ llama-server -m /chemin/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf \
 équivalent. Vérifier l'authentification :
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9092/v1/models          # 401 attendu
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8095/v1/models          # 401 attendu
 curl -sS -H "Authorization: Bearer $CLE" -o /dev/null -w '%{http_code}\n' \
-  http://127.0.0.1:9092/v1/models                                                   # 200 attendu
+  http://127.0.0.1:8095/v1/models                                                   # 200 attendu
 ```
 
-Côté GED, dans `instance.env` (ou `.env`) :
+Côté GED, dans `instance.env` (ou `.env`) — ces valeurs sont aussi posées par l'installateur avec
+`--ia-url/--ia-modele/--ia-raisonnement=off` et `--ocr-vision-url/--ocr-vision-modele` :
 
 ```dotenv
-OCR_VISION_URL=http://192.168.1.10:9092/v1
-OCR_VISION_MODELE=lightonocr-2-1b
+# Cascade F8 : texte natif → Tesseract → LightOnOCR-2 si la qualité est insuffisante.
+OCR_VISION_URL=http://192.168.1.10:8095/v1
+OCR_VISION_MODELE=kged-ocr2
 OCR_VISION_CLE=la-meme-cle
-IA_URL=http://192.168.1.10:9091/v1
-IA_MODELE=qwen3-30b-a3b
+OCR_VISION_RAISONNEMENT=off
+OCR_VISION_MAX_TOKENS=2048
+OCR_QUALITE_MIN_CARACTERES=20
+OCR_QUALITE_RATIO_MOTS=0.65
+OCR_QUALITE_RATIO_LIGNES_UNIQUES=0.65
+# Classement : Gemma 26B sans raisonnement.
+IA_URL=http://192.168.1.10:8091/v1
+IA_MODELE=kged-classement
 IA_CLE=la-meme-cle
-# Modèle local raisonneur : 180 s par défaut (latence observée ~42 s par pièce).
 IA_DELAI=180
+IA_RAISONNEMENT=off
+IA_MAX_TOKENS=3000
 TESSERACT_LANGUES=fra+deu+ita+eng
 ```
 

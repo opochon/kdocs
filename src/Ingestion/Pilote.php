@@ -158,31 +158,53 @@ final class Pilote
     }
 
     /**
-     * Complète le texte d'une pièce quand le découpeur n'en a rendu aucun. Le résultat est tracé dans
-     * l'analyse (`ocr`) pour que le `.meta.json` dise quel moteur a lu la pièce.
+     * Complète le texte d'une pièce : texte natif du PDF (déjà lu par le découpeur) → Tesseract →
+     * LightOnOCR-2 si la qualité est insuffisante (cascade F8, `Chaine::lire`). Le résultat est tracé
+     * dans l'analyse (`ocr`) pour que le `.meta.json` dise quels moteurs ont lu la pièce, combien de
+     * pages sont passées en vision et le temps de chaque étage.
      *
      * @param array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>} $piece
      * @return array{fichier:string, pages:list<int>, texte:string, analyse:array<string,mixed>}
      */
     private function completerTexteNiveau0(array $piece): array
     {
-        if ($this->ocr === null || trim((string) $piece['texte']) !== '') {
+        if ($this->ocr === null) {
             return $piece;
         }
-        $lecture = $this->ocr->niveau0((string) $piece['fichier']);
-        $piece['texte'] = $lecture['texte'];
+        $textePiece = trim((string) $piece['texte']);
+        // Un texte natif du découpeur dont la qualité est suffisante n'est jamais relu : la vision
+        // ne doit pas remplacer une lecture fiable par un appel modèle (constat RC locale).
+        if ($textePiece !== '' && $this->ocr->qualite()->evaluer($textePiece)['suffisante']) {
+            return $piece;
+        }
+        $lecture = $this->ocr->lire((string) $piece['fichier']);
+        $texteLu = trim($lecture['texte']);
+        if ($texteLu === '' && $textePiece !== '') {
+            // Jamais de perte : sans meilleur texte, celui du découpeur reste en place.
+            $texteLu = $textePiece;
+        }
+        $piece['texte'] = $texteLu;
         $piece['analyse']['ocr'] = [
             'moteur' => $lecture['moteur'],
             'pages' => $lecture['pages'],
             'le' => gmdate(DATE_ATOM),
+            'pages_vision' => $lecture['pages_vision'],
+            'pages_insuffisantes' => $lecture['pages_insuffisantes'],
+            'etages' => $lecture['etages'],
+            'qualite' => $lecture['qualite'],
         ];
+        $modele = $this->ocr->modeleVision();
+        if ($modele !== '') {
+            $piece['analyse']['ocr']['modele_vision'] = $modele;
+        }
 
         return $piece;
     }
 
     /**
-     * Un scan (texte absent ou lu par Tesseract) part en amélioration différée si un moteur de vision
-     * est configuré. Le document est déjà rangé et cherchable : cette file ne retarde jamais le dépôt.
+     * Un scan dont le texte local reste insuffisant part en amélioration différée si un moteur de
+     * vision est configuré. Le document est déjà rangé et cherchable : cette file ne retarde jamais
+     * le dépôt. Une page que LightOnOCR-2 a déjà relue pendant la cascade n'y retourne pas.
      *
      * @param array<string, mixed> $piece
      * @param array<string, mixed>|null $ocr
@@ -192,17 +214,21 @@ final class Pilote
         if ($id === null || $this->amelioration === null || $this->ocr === null || !$this->ocr->visionConfiguree()) {
             return;
         }
-        // `$ocr` n'est renseigné que lorsque le découpeur n'a rendu aucun texte et que le niveau 0
-        // a dû prendre le relais. Un PDF texte ou un document bureautique arrive ici avec `$ocr`
-        // à null : sa lecture est déjà fiable, la vision le relirait pour rien (et déclencherait
-        // un second appel de classement sur un texte dégradé).
+        // `$ocr` n'est renseigné que lorsque le découpeur n'a rendu aucun texte exploitable. Un PDF
+        // texte ou un document bureautique arrive ici avec `$ocr` à null : sa lecture est déjà fiable,
+        // la vision le relirait pour rien (et déclencherait un second appel de classement).
         if ($ocr === null || ($ocr['moteur'] ?? '') === 'texte du PDF') {
             return;
+        }
+        if (is_array($ocr['pages_insuffisantes'] ?? null) && $ocr['pages_insuffisantes'] === []) {
+            return;   // cascade complète : soit Tesseract suffisait, soit LightOnOCR-2 a répondu
         }
         try {
             $fiche = $this->depot?->fiche($id);
             $relatif = is_array($fiche) ? (string) ($fiche['chemin_relatif'] ?? '') : '';
             if ($relatif !== '') {
+                // La file différée remplace tout le texte de la pièce : on y met toutes ses pages
+                // pour ne jamais assembler un document tronqué.
                 $this->amelioration->mettreEnFile($id, $relatif, self::compterPages((string) $piece['pages']));
             }
         } catch (\Throwable $e) {

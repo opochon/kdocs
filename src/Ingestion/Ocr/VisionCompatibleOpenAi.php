@@ -166,7 +166,8 @@ final class VisionCompatibleOpenAi implements MoteurOcr
         return str_ends_with($url, '/chat/completions') ? $url : $url . '/chat/completions';
     }
 
-    private function modele(): string
+    /** Nom du modèle configuré (vide s'il ne l'est pas) : tracé dans le `.meta.json` de l'ingestion. */
+    public function modele(): string
     {
         return trim($this->config->get('OCR_VISION_MODELE'));
     }

@@ -171,6 +171,18 @@ les valeurs à enregistrer.
     pour `OCR_VISION_URL`, `OCR_VISION_MODELE`, `OCR_VISION_CLE`, `OCR_VISION_DELAI_S`,
     `OCR_VISION_RAISONNEMENT` (`off` par défaut) et `OCR_VISION_MAX_TOKENS` (2048 par défaut).
     Sans ces options, aucun appel réseau n'est fait : les règles seules proposent les pièces.
+    Cascade décidée (F8, GMKtec) : texte natif du PDF → Tesseract → LightOnOCR-2-1B uniquement si
+    la qualité du texte est insuffisante (`OCR_QUALITE_MIN_CARACTERES=20`,
+    `OCR_QUALITE_RATIO_MOTS=0.65`, `OCR_QUALITE_RATIO_LIGNES_UNIQUES=0.65`, réglables dans
+    `/etc/kged/instance.env`) → classement Gemma 26B sans raisonnement. Les deux URL se posent
+    d'un coup :
+    ```bash
+    sudo tools/installer/installer-ubuntu.sh --domaine=<fqdn> --admin=<courriel> \
+      --ia-url=http://127.0.0.1:8091/v1 --ia-modele=kged-classement \
+      --ia-delai=180 --ia-raisonnement=off --ia-max-tokens=3000 \
+      --ocr-vision-url=http://127.0.0.1:8095/v1 --ocr-vision-modele=kged-ocr2 \
+      --ocr-vision-delai=120 --ocr-vision-raisonnement=off --ocr-vision-max-tokens=2048
+    ```
 12. **Active Directory / LDAP (facultatif)** : réutilise le connecteur existant `src/Annuaire`
     (`Annuaire`, `Configuration`, `DetecteurAd`, `DroitsPartages`, chiffrement par `CoffreSecrets`) via
     `tools/installer/configurer-ad.php`. Avec `--ad-domaine`, les contrôleurs sont découverts par DNS
