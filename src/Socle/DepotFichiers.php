@@ -107,12 +107,12 @@ final class DepotFichiers implements Depot
     }
 
     /**
-     * Chemin absolu confiné d'une ligne d'index déjà lue, dans la racine de SA source.
-     * Évite une requête par document quand l'appelant tient déjà la ligne (`source_id` inclus).
+     * Chemin absolu confiné d'une ligne d'index déjà lue, dans la racine de SA source
+     * (partage monté ou fonds), sans relire la base ni refaire de requête par document.
      *
      * @param array<string, mixed> $ligne
      */
-    public function cheminAbsoluLigne(array $ligne, string $cheminRelatif): string
+    public function cheminAbsoluDeLigne(array $ligne, string $cheminRelatif): string
     {
         return $this->cheminDeLigne($ligne, $cheminRelatif);
     }

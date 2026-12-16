@@ -232,4 +232,26 @@ final class ReceptionMasqueeTest extends TestCase
             }
         }
     }
+
+    public function testUnSousDossierScansDUneSourceDocumentaireEstMasqueAussi(): void
+    {
+        \Ged\Sources\Schema::installer($this->pdo());
+        $sourceDir = $this->bac . '/source-partage-' . bin2hex(random_bytes(3));
+        @mkdir($sourceDir . '/Scans', 0775, true);
+        $sourceId = (new \Ged\Sources\Sources($this->config(), $this->pdo()))->enregistrer([
+            'nom' => 'Partage PME ' . $this->prefixe(),
+            'chemin' => $sourceDir,
+            'lecture_seule' => true,
+        ]);
+        $this->declarerReception($sourceDir . '/Scans', 'scans-source');
+        try {
+            $reception = new \Ged\DepotFileserver\DossiersReception($this->config());
+            self::assertContains('Scans', $reception->chemins(),
+                'un dossier de réception imbriqué dans une source montée est relatif à la racine de cette source');
+            self::assertTrue($reception->estMasque('Scans/scan-001.pdf'));
+            self::assertFalse($reception->estMasque('01 Fournisseurs/Hornbach/2026/facture.pdf'));
+        } finally {
+            $this->pdo()->prepare('DELETE FROM sources_dossiers WHERE id = ?')->execute([$sourceId]);
+        }
+    }
 }

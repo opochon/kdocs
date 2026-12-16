@@ -760,7 +760,7 @@ final class ATraiter
             // fonds par défaut : ouvrir /a-traiter sur une source externe (source_id > 1) marquait
             // sinon toutes ses pièces absentes faute de les trouver sous STORAGE_ROOT.
             $absolu = $this->depot instanceof DepotFichiers
-                ? $this->depot->cheminAbsoluLigne($ligne, $relatif)
+                ? $this->depot->cheminAbsoluDeLigne($ligne, $relatif)
                 : $this->depot->cheminAbsolu($relatif);
         } catch (Throwable) {
             return null;

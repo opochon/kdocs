@@ -257,6 +257,42 @@ final class ATraiterFiltresTest extends TestCase
         self::assertSame(1, $this->comptes($fournisseur->valeurs($this->requete([])))['Erreurs de lecture'] ?? null);
     }
 
+    public function testUnDocumentDUneSourceMonteeResteVivantDansATraiter(): void
+    {
+        \Ged\Sources\Schema::installer($this->pdo);
+        $sourceDir = dirname($this->racineArchivage()) . '/source-a-traiter-' . bin2hex(random_bytes(3));
+        @mkdir($sourceDir . '/01 Fournisseurs', 0775, true);
+        file_put_contents($sourceDir . '/01 Fournisseurs/facture-source.pdf', '%PDF-1.4 contenu synthétique');
+        $sources = new \Ged\Sources\Sources($this->configArchivage(), $this->pdo);
+        $sourceId = $sources->enregistrer([
+            'nom' => 'Source à traiter ' . bin2hex(random_bytes(3)),
+            'chemin' => $sourceDir,
+            'lecture_seule' => true,
+        ]);
+        $this->pdo->prepare('INSERT INTO documents (source_id, chemin_relatif, nom, titre, type, statut, empreinte, taille, mime, meta, cree_le, maj_le)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())')->execute([
+            $sourceId, '01 Fournisseurs/facture-source.pdf', 'facture-source.pdf', 'Facture source montée', 'Facture',
+            'a_controler', hash('sha256', 'facture-source'), 34, 'application/pdf', '{}',
+        ]);
+        $documentId = (int) $this->pdo->lastInsertId();
+        try {
+            $atraiter = new ATraiter($this->configArchivage(), $this->pdo);
+            $donnees = $atraiter->donnees([], 'jeton-test');
+            $ids = array_map('intval', array_column($donnees['file'], 'id'));
+            self::assertContains($documentId, $ids, 'un document d’une source montée reste proposé dans « À traiter »');
+            $absent = $this->pdo->prepare('SELECT absent_depuis FROM documents WHERE id = ?');
+            $absent->execute([$documentId]);
+            self::assertNull($absent->fetchColumn(),
+                'la présence se vérifie dans la racine de la source du document, pas dans le fonds Documents');
+        } finally {
+            $this->pdo->prepare('DELETE FROM documents WHERE id = ?')->execute([$documentId]);
+            $this->pdo->prepare('DELETE FROM sources_dossiers WHERE id = ?')->execute([$sourceId]);
+            @unlink($sourceDir . '/01 Fournisseurs/facture-source.pdf');
+            @rmdir($sourceDir . '/01 Fournisseurs');
+            @rmdir($sourceDir);
+        }
+    }
+
     /**
      * @return array{facture_haute:int, facture_basse:int, releve:int, courrier:int, scan:int, bureautique:int}
      */

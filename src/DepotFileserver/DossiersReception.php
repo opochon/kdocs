@@ -27,22 +27,36 @@ final class DossiersReception
     }
 
     /**
-     * Chemins RELATIFS au fonds des dossiers de réception. Un dossier hors du fonds (partage monté
-     * ailleurs) n'a aucun chemin relatif : il reste une source d'ingestion, mais ne masque rien.
+     * Chemins RELATIFS au fonds des dossiers de réception, et relatifs à la racine d'une source
+     * documentaire quand le dossier de réception est un de ses sous-dossiers (partage PME :
+     * « Commun/Scans »). Un dossier réellement hors de toute racine reste une source d'ingestion,
+     * mais ne masque rien.
      *
      * @return list<string>
      */
     public function chemins(): array
     {
-        $racine = $this->racine();
+        $racines = [$this->racine()];
+        try {
+            foreach ((new \Ged\Sources\Sources($this->config))->tous() as $sourceDocumentaire) {
+                $racineSource = trim(str_replace('\\', '/', (string) ($sourceDocumentaire['racine'] ?? '')));
+                if ($racineSource !== '' && !in_array($racineSource, $racines, true)) {
+                    $racines[] = $racineSource;
+                }
+            }
+        } catch (\Throwable) {
+            // Schéma ou base absents : le fonds par défaut reste la seule racine de référence.
+        }
         $chemins = [];
         foreach ($this->sources() as $source) {
             if (!(bool) ($source['reception'] ?? false)) {
                 continue;
             }
-            $relatif = self::relatifAuFonds($racine, (string) ($source['chemin'] ?? ''));
-            if ($relatif !== null && $relatif !== '' && !in_array($relatif, $chemins, true)) {
-                $chemins[] = $relatif;
+            foreach ($racines as $racine) {
+                $relatif = self::relatifAuFonds($racine, (string) ($source['chemin'] ?? ''));
+                if ($relatif !== null && $relatif !== '' && !in_array($relatif, $chemins, true)) {
+                    $chemins[] = $relatif;
+                }
             }
         }
 
