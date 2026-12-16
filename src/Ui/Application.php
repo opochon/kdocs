@@ -358,7 +358,9 @@ final class Application
             'dernier_echec' => $echec,
             'planification' => $planification,
             'disque' => $disque,
-            'disque_ok' => $disque !== null && $disque['pourcent_libre'] >= (float) $lire['seuil_disque'],
+            // Un seuil de 100 % refuse toujours la sauvegarde : l'écran ne doit pas l'annoncer « ok ».
+            'disque_ok' => $disque !== null && (float) $lire['seuil_disque'] < 100.0
+                && $disque['pourcent_libre'] >= (float) $lire['seuil_disque'],
             'instance_vide' => $instanceVide,
             'documents' => $this->documentsBase(),
             'cle_secrets' => trim($this->config->get('SAUVEGARDE_CLE')) !== '',

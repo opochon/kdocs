@@ -208,7 +208,7 @@
 <label class="k-f">Hebdomadaires<input type="number" min="0" max="520" name="hebdomadaires" value="{{ _meta.sauvegardes.hebdomadaires|default(0) }}" data-testid="sauvegarde-hebdomadaires"></label>
 <label class="k-f">Mensuelles<input type="number" min="0" max="120" name="mensuelles" value="{{ _meta.sauvegardes.mensuelles|default(0) }}" data-testid="sauvegarde-mensuelles"></label>
 <label class="k-f">Heure (Europe/Zurich)<input type="number" min="0" max="23" name="heure" value="{{ _meta.sauvegardes.heure|default(2) }}" data-testid="sauvegarde-heure"></label>
-<label class="k-f">Garde-fou disque (% libre minimum)<input type="number" min="1" max="99" name="seuil_disque" value="{{ _meta.sauvegardes.seuil_disque|default(10) }}" data-testid="sauvegarde-seuil"></label>
+<label class="k-f">Garde-fou disque (% libre minimum)<input type="number" min="1" max="100" name="seuil_disque" value="{{ _meta.sauvegardes.seuil_disque|default(10) }}" data-testid="sauvegarde-seuil"></label>
 </div>
 <div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
 <button class="k-btn k-pri" type="submit" data-testid="sauvegarde-enregistrer">Enregistrer</button>

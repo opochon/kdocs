@@ -43,7 +43,8 @@ final class Reglages
             'hebdomadaires' => self::entier($this->config->get('SAUVEGARDE_HEBDOMADAIRES'), 4, 0, 520),
             'mensuelles' => self::entier($this->config->get('SAUVEGARDE_MENSUELLES'), 12, 0, 120),
             'heure' => self::entier($this->config->get('SAUVEGARDE_HEURE'), 2, 0, 23),
-            'seuil_disque' => self::reel($this->config->get('SAUVEGARDE_DISQUE_MIN_POURCENT'), 20.0, 1.0, 99.0),
+            // 100 % est un seuil valide : il refuse toute sauvegarde (garantie du garde-fou).
+            'seuil_disque' => self::reel($this->config->get('SAUVEGARDE_DISQUE_MIN_POURCENT'), 20.0, 1.0, 100.0),
         ];
         $fichier = $this->fichier();
         if (!is_file($fichier)) {
@@ -76,7 +77,7 @@ final class Reglages
             }
         }
         if (isset($decode['seuil_disque']) && is_numeric($decode['seuil_disque'])) {
-            $valeurs['seuil_disque'] = self::reel((string) $decode['seuil_disque'], $valeurs['seuil_disque'], 1.0, 99.0);
+            $valeurs['seuil_disque'] = self::reel((string) $decode['seuil_disque'], $valeurs['seuil_disque'], 1.0, 100.0);
         }
 
         return $valeurs;
@@ -166,7 +167,7 @@ final class Reglages
             'hebdomadaires' => self::entier((string) ($valeurs['hebdomadaires'] ?? $actuels['hebdomadaires']), $actuels['hebdomadaires'], 0, 520),
             'mensuelles' => self::entier((string) ($valeurs['mensuelles'] ?? $actuels['mensuelles']), $actuels['mensuelles'], 0, 120),
             'heure' => self::entier((string) ($valeurs['heure'] ?? $actuels['heure']), $actuels['heure'], 0, 23),
-            'seuil_disque' => self::reel((string) ($valeurs['seuil_disque'] ?? $actuels['seuil_disque']), $actuels['seuil_disque'], 1.0, 99.0),
+            'seuil_disque' => self::reel((string) ($valeurs['seuil_disque'] ?? $actuels['seuil_disque']), $actuels['seuil_disque'], 1.0, 100.0),
         ];
         $fichier = $this->fichier();
         $dossier = dirname($fichier);
