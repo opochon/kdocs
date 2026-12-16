@@ -154,8 +154,9 @@ final class Arbre
     {
         $plats = [];
         $arbre = [];
+        $lignesParSource = $this->lignesDocuments($sources);
         foreach ($sources as $source) {
-            $resultat = $this->construireCompletSource($source);
+            $resultat = $this->construireCompletSource($source, $lignesParSource[(int) $source['id']] ?? []);
             foreach ($resultat['plats'] as $chemin => $noeud) {
                 $plats[$source['id'] . '|' . $chemin] = $noeud;
             }
@@ -179,27 +180,59 @@ final class Arbre
     }
 
     /**
-     * Arbre d'UNE source : index filtré par source, disque de la source, comptes par sous-arbre.
-     * Les nœuds portent `source_id`, `source_nom`, `lecture_seule` et `source_indisponible`.
+     * Une SEULE requête pour l'index de toutes les sources visibles : le périmètre ACL et la
+     * visibilité sont calculés une fois, puis les lignes sont réparties par source en PHP. Le
+     * plafond de requêtes de l'arbre reste constant, quel que soit le nombre de sources.
      *
-     * @param array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
-     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} $source
-     * @return array{plats:array<string,array<string,mixed>>, arbre:list<array<string,mixed>>}
+     * @param list<array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string}> $sources
+     * @return array<int, list<array<string,mixed>>>
      */
-    private function construireCompletSource(array $source): array
+    private function lignesDocuments(array $sources): array
     {
-        $plats = [];
-        $this->racineCourante = $source['racine'];
-        // Source déjà vérifiée par `sourcesAffichees()` : le périmètre n'a pas à relire ses droits.
-        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, $source['id'], true);
-
+        $parSource = [];
+        $ids = [];
+        foreach ($sources as $source) {
+            $id = (int) $source['id'];
+            $ids[] = $id;
+            $parSource[$id] = [];
+        }
+        if ($ids === []) {
+            return $parSource;
+        }
+        // Sources déjà vérifiées par `sourcesAffichees()` : le périmètre n'a pas à relire leurs droits.
+        $portee = new Portee($this->pdo(), $this->compte, $this->administrateur, $this->config, null, true, $ids);
         [$clauses, $params] = $portee->clauses('d');
-        $sql = 'SELECT d.chemin_relatif, d.date_document FROM documents d WHERE ' . implode(' AND ', $clauses);
+        $sql = 'SELECT d.source_id, d.chemin_relatif, d.date_document FROM documents d WHERE ' . implode(' AND ', $clauses);
         Portee::verifier($sql);
         $requete = $this->pdo()->prepare($sql);
         $requete->execute($params);
-
         foreach ($requete->fetchAll() as $ligne) {
+            $sourceId = (int) ($ligne['source_id'] ?? 1);
+            if (isset($parSource[$sourceId])) {
+                $parSource[$sourceId][] = $ligne;
+            }
+        }
+
+        return $parSource;
+    }
+
+    /**
+     * Arbre d'UNE source : index déjà filtré pour cette source, disque de la source, comptes par
+     * sous-arbre. Les nœuds portent `source_id`, `source_nom`, `lecture_seule` et
+     * `source_indisponible`.
+     *
+     * @param array{id:int, nom:string, chemin:?string, chemin_affiche:string, racine:string,
+     *   lecture_seule:bool, groupes:list<string>, est_defaut:bool, ordre:int, disponible:bool, statut:string} $source
+     * @param list<array<string,mixed>> $lignes
+     * @return array{plats:array<string,array<string,mixed>>, arbre:list<array<string,mixed>>}
+     */
+    private function construireCompletSource(array $source, array $lignes): array
+    {
+        $plats = [];
+        $this->racineCourante = $source['racine'];
+
+        foreach ($lignes as $ligne) {
             $chemin = trim(str_replace('\\', '/', (string) $ligne['chemin_relatif']), '/');
             $date = isset($ligne['date_document']) && is_string($ligne['date_document']) ? $ligne['date_document'] : '';
             $morceaux = explode('/', $chemin);

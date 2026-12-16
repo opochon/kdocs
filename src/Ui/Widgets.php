@@ -436,6 +436,8 @@ final class Widgets
                 'action' => $action === '' ? 'Activité' : \Ged\Ui\Libelles::pour($action),
                 'quand' => $this->dateLisible((string) ($entree['horodatage'] ?? '')),
                 'objet' => $nom !== '' ? $nom : $objet,
+                // Référence stable de la pièce pour les liens et les tests, jamais affichée seule.
+                'reference' => $document > 0 ? 'document:' . $document : '',
             ];
         }
 

@@ -244,7 +244,13 @@ final class Fichiers
                     continue;
                 }
                 $cle = self::cleCollation($entree);
-                if ($cle === $candidat || $cle === $candidat . '.meta.json') {
+                if ($cle === $candidat) {
+                    return true;
+                }
+                // Un dossier qui porte le nom du sidecar n'est pas un sidecar : le déplacement doit
+                // buter dessus et rendre le document à sa place, pas renommer la pièce en silence.
+                if (str_ends_with($cle, '.meta.json') && substr($cle, 0, -strlen('.meta.json')) === $candidat
+                    && (is_file($dossier . '/' . $entree) || is_link($dossier . '/' . $entree))) {
                     return true;
                 }
             }

@@ -144,6 +144,7 @@ final class FournisseurJournaux implements Fournisseur
         $apres = trim((string) ($entree['apres'] ?? ''));
         $empreinte = (string) ($entree['empreinte'] ?? '');
         $precedent = (string) ($entree['precedent'] ?? '');
+        $document = (int) ($entree['document'] ?? 0);
         if ($empreinte !== '') {
             $champs[] = ['libelle' => 'Empreinte', 'valeur' => substr($empreinte, 0, 12) . '…', 'mono' => true];
             $champs[] = ['libelle' => 'Précédent', 'valeur' => $precedent !== '' ? substr($precedent, 0, 12) . '…' : '—', 'mono' => true];
@@ -162,7 +163,9 @@ final class FournisseurJournaux implements Fournisseur
             'a_avant_apres' => $avant !== '' || $apres !== '',
             'empreinte' => $empreinte !== '' ? substr($empreinte, 0, 12) . '…' : '—',
             'precedent' => $precedent !== '' ? substr($precedent, 0, 12) . '…' : '—',
-            'lien' => (int) ($entree['document'] ?? 0) > 0 ? '/documents/' . (int) $entree['document'] : '',
+            'lien' => $document > 0 ? '/documents/' . $document : '',
+            // Référence stable de la pièce, conservée dans les données sans être affichée seule.
+            'reference' => $document > 0 ? 'document:' . $document : '',
             'vide' => false,
         ];
     }

@@ -34,6 +34,13 @@ final class Portee
         private readonly ?int $sourceId = null,
         /** L'appelant a déjà contrôlé l'accès à cette source : inutile de relire ses droits. */
         private readonly bool $sourceVerifiee = false,
+        /**
+         * Sources déjà validées par l'appelant (arbre complet : une seule requête pour toutes les
+         * sources visibles, sans relire la liste ni les droits source par source).
+         *
+         * @var list<int>|null
+         */
+        private readonly ?array $sourceIds = null,
     ) {
     }
 
@@ -84,6 +91,9 @@ final class Portee
      */
     private function clauseSource(string $alias): array
     {
+        if ($this->sourceIds !== null) {
+            return self::clauseIdentifiants($alias, $this->sourceIds);
+        }
         if ($this->sourceId !== null) {
             if ($this->config !== null && !$this->sourceVerifiee) {
                 $sources = new \Ged\Sources\Sources($this->config, $this->pdo);
@@ -109,12 +119,24 @@ final class Portee
         } else {
             $ids = (new \Ged\Sources\Sources($this->config, $this->pdo))->idsAccessibles($this->compte, false);
         }
+        return self::clauseIdentifiants($alias, $ids);
+    }
+
+    /**
+     * Clause `IN` sur une liste de sources déjà validées.
+     *
+     * @param list<int> $ids
+     * @return array{0:string, 1:array<string, int>}
+     */
+    private static function clauseIdentifiants(string $alias, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
         if ($ids === []) {
             return ['1 = 0', []];
         }
         $morceaux = [];
         $params = [];
-        foreach (array_values($ids) as $i => $id) {
+        foreach ($ids as $i => $id) {
             $cle = 'portee_source_' . $i;
             $morceaux[] = ':' . $cle;
             $params[$cle] = $id;
