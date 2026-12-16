@@ -127,7 +127,46 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
             error_log('[GEDv2 veille] index non réconcilié : ' . $e->getMessage());
             $index = ['erreur' => 'index non réconcilié : ' . $e->getMessage()];
         }
-        echo json_encode(['tache' => 'veille', 'index' => $index] + $stats, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+        // Chaque source montée a sa propre veille, son propre dépôt séparé et son état HORS du
+        // partage : la veille globale ne doit jamais écrire dans un dossier source.
+        $bilanSources = [];
+        try {
+            $pdoVeille = \Ged\Base::pdo($config);
+            foreach ((new \Ged\Sources\Sources($config, $pdoVeille))->tous() as $source) {
+                $sid = (int) $source['id'];
+                if ($sid <= 1) {
+                    continue;
+                }
+                $ligne = ['source' => $sid, 'nom' => (string) $source['nom']];
+                if (!$source['disponible']) {
+                    $ligne['etat'] = 'indisponible';
+                    $bilanSources[] = $ligne;
+                    continue;
+                }
+                try {
+                    $veilleSource = \Ged\DepotFileserver\Veille::depuisConfig(
+                        $config,
+                        $sid,
+                        \Ged\DepotFileserver\Veille::etatSource($config, $sid),
+                        false,
+                        $source,
+                    );
+                    $ligne['veille'] = $veilleSource->passer(null);
+                    $ligne['index'] = \Ged\DepotFileserver\Reconciliation::depuisConfig($config, $sid)->appliquer();
+                    $ligne['indexation'] = (new \Ged\Sources\Indexation($config, $pdoVeille))
+                        ->passer($sid, 5, max(50, (int) ($options['limite'] ?? 200)));
+                    $ligne['etat'] = 'ok';
+                } catch (Throwable $e) {
+                    $ligne['etat'] = 'erreur';
+                    $ligne['cause'] = $e->getMessage();
+                    fwrite(STDERR, 'veille source ' . $sid . ' : ' . $e->getMessage() . "\n");
+                }
+                $bilanSources[] = $ligne;
+            }
+        } catch (Throwable $e) {
+            $bilanSources[] = ['source' => 0, 'etat' => 'erreur', 'cause' => $e->getMessage()];
+        }
+        echo json_encode(['tache' => 'veille', 'index' => $index, 'sources' => $bilanSources] + $stats, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
     } catch (Throwable $e) {
         fwrite(STDERR, 'veille : ' . $e->getMessage() . "\n");
         exit(1);
@@ -350,7 +389,22 @@ if ($tache === 'indexation') {
         \Ged\Recherche\Schema::installer($pdo);
         $limite = max(1, (int) ($options['limite'] ?? 200));
         $poses = \Ged\Recherche\IndexPleinTexte::depuis($config, $pdo)->synchroniser($limite);
-        echo json_encode(['tache' => 'indexation', 'poses' => $poses, 'limite' => $limite], JSON_UNESCAPED_UNICODE), "\n";
+        // Sources montées : chaque passage court continue l'indexation sur place (empreintes,
+        // métadonnées, texte) sans jamais écrire dans le partage.
+        $sourcesBilan = [];
+        foreach ((new \Ged\Sources\Sources($config, $pdo))->tous() as $source) {
+            $sid = (int) $source['id'];
+            if ($sid <= 1) {
+                continue;
+            }
+            try {
+                $sourcesBilan[] = ['source' => $sid, 'nom' => (string) $source['nom']]
+                    + (new \Ged\Sources\Indexation($config, $pdo))->passer($sid, 5, $limite);
+            } catch (Throwable $e) {
+                $sourcesBilan[] = ['source' => $sid, 'nom' => (string) $source['nom'], 'etat' => 'erreur', 'erreur' => $e->getMessage()];
+            }
+        }
+        echo json_encode(['tache' => 'indexation', 'poses' => $poses, 'limite' => $limite, 'sources' => $sourcesBilan], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
     } catch (\Throwable $e) {
         fwrite(STDERR, 'indexation : ' . $e->getMessage() . "\n");
         exit(1);

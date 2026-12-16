@@ -20,6 +20,21 @@ declare(strict_types=1);
  *   php tools/installer/controler.php etat-reception <dossier>
  *       vérifie en lecture seule que ce dossier est bien déclaré dossier de réception actif.
  *
+ *   php tools/installer/controler.php source <nom> <dossier> [lecture-seule]
+ *       déclare (ou met à jour, sans doublon) un dossier source documentaire : il sera indexé
+ *       sur place et surveillé par la veille, sans rien écrire dans le partage.
+ *
+ *   php tools/installer/controler.php sante-sources
+ *       rend la santé par source (indexation, instantané, sauvegarde, destination, prochaine
+ *       exécution, alerte), telle que l'écran /sources/sante la lit.
+ *
+ *   php tools/installer/controler.php tester-sauvegarde
+ *       teste la connexion à la destination de sauvegarde configurée (dossier, SMB ou SFTP).
+ *
+ *   php tools/installer/controler.php verifier-sauvegarde <archive.tar.gz>
+ *       télécharge l'archive depuis la destination (SFTP compris), rejoue son manifeste SHA-256
+ *       et vérifie dump SQL, configuration et documents ; ne modifie jamais l'instance.
+ *
  * La configuration de l'instance vient de `GED_ENV` (ou du `.env` de l'instance). Sortie : une ligne
  * JSON ; code 0 si le contrôle a réussi, 1 avec une cause nommée sinon.
  */
@@ -182,6 +197,100 @@ try {
         }
     }
 
+    if ($commande === 'source') {
+        $nom = trim((string) ($argv[2] ?? ''));
+        $dossier = rtrim(str_replace('\\', '/', trim((string) ($argv[3] ?? ''))), '/');
+        $lectureSeule = in_array('--lecture-seule', $argv, true) || in_array('lecture-seule', $argv, true);
+        if ($nom === '' || $dossier === '' || !is_dir($dossier)) {
+            controle_echec('source : nom et dossier monté requis (dossier introuvable : ' . $dossier . ')');
+        }
+        $sources = new \Ged\Sources\Sources($config);
+        $sources->assurerDefaut();
+        $id = null;
+        foreach ($sources->tous() as $existante) {
+            if (mb_strtolower($existante['nom']) === mb_strtolower($nom)) {
+                $id = (int) $existante['id'];
+                break;
+            }
+        }
+        $enregistre = $sources->enregistrer([
+            'nom' => $nom,
+            'chemin' => $dossier,
+            'lecture_seule' => $lectureSeule,
+            'ordre' => 100,
+        ], $id);
+        $source = $sources->parId($enregistre);
+        if ($source === null) {
+            controle_echec('source non relue après enregistrement : ' . $nom);
+        }
+        echo controle_json(['ok' => true, 'action' => 'source', 'source' => $source]);
+        exit(0);
+    }
+
+    if ($commande === 'sante-sources') {
+        $sante = new \Ged\Sources\Sante($config);
+        echo controle_json(['ok' => true, 'action' => 'sante-sources'] + $sante->donnees());
+        exit(0);
+    }
+
+    if ($commande === 'tester-sauvegarde') {
+        $resultat = (new \Ged\Sauvegarde\Destination($config))->tester();
+        if (!$resultat['ok']) {
+            controle_echec($resultat['message']);
+        }
+        echo controle_json(['ok' => true, 'action' => 'tester-sauvegarde', 'message' => $resultat['message']]);
+        exit(0);
+    }
+
+    if ($commande === 'verifier-sauvegarde') {
+        $nom = basename(str_replace('\\', '/', trim((string) ($argv[2] ?? ''))));
+        if ($nom === '' || preg_match('/^[A-Za-z0-9_.-]+\.tar\.gz$/', $nom) !== 1) {
+            controle_echec('verifier-sauvegarde : nom d’archive requis');
+        }
+        $archive = \Ged\Sauvegarde\Destination::resoudreArchive($config, $nom);
+        $temporaire = rtrim(sys_get_temp_dir(), '/\\') . '/kged-controle-sauvegarde-' . bin2hex(random_bytes(6));
+        try {
+            Archive::extraire($archive, $temporaire);
+            $verification = Manifeste::verifier($temporaire);
+            if (!$verification['ok']) {
+                controle_echec('manifeste en écart : ' . implode(' ; ', array_slice($verification['ecarts'], 0, 8)));
+            }
+            $manifeste = $verification['manifeste'];
+            if (($manifeste['format'] ?? '') !== Manifeste::FORMAT) {
+                controle_echec('format de manifeste inattendu');
+            }
+            foreach (['base.sql', 'configuration/.env'] as $requis) {
+                $chemin = $temporaire . '/' . $requis;
+                if (!is_file($chemin) || filesize($chemin) === 0) {
+                    controle_echec('fichier requis absent ou vide dans l’archive : ' . $requis);
+                }
+            }
+            if (!is_dir($temporaire . '/documents')) {
+                controle_echec('dossier documents absent de l’archive');
+            }
+            $sql = (string) file_get_contents($temporaire . '/base.sql');
+            if (!str_contains($sql, 'CREATE TABLE') || !str_contains($sql, 'INSERT INTO')) {
+                controle_echec('dump SQL incomplet dans l’archive');
+            }
+            $empreinte = hash_file('sha256', $archive);
+            echo controle_json([
+                'ok' => true,
+                'action' => 'verifier-sauvegarde',
+                'archive' => $nom,
+                'destination' => (new \Ged\Sauvegarde\Destination($config))->libelle(),
+                'fichiers' => (int) $verification['fichiers'],
+                'documents' => (int) ($manifeste['documents'] ?? 0),
+                'base' => (string) ($manifeste['base'] ?? ''),
+                'version' => (string) ($manifeste['version'] ?? ''),
+                'secrets' => (string) ($manifeste['secrets'] ?? ''),
+                'sha256' => is_string($empreinte) ? $empreinte : '',
+            ]);
+            exit(0);
+        } finally {
+            controle_supprimer_temporaire($temporaire);
+        }
+    }
+
     if ($commande === 'reception') {
         $dossier = rtrim(str_replace('\\', '/', (string) ($argv[2] ?? '')), '/');
         $nom = trim((string) ($argv[3] ?? 'Partage SMB (réception)'));
@@ -235,7 +344,7 @@ try {
         exit(0);
     }
 
-    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz> | reception <dossier> <nom> | etat-reception <dossier>');
+    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz> | verifier-sauvegarde <archive.tar.gz> | tester-sauvegarde | source <nom> <dossier> [lecture-seule] | sante-sources | reception <dossier> <nom> | etat-reception <dossier>');
 } catch (Throwable $e) {
     controle_echec($e->getMessage());
 }

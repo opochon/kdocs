@@ -25,6 +25,11 @@ declare(strict_types=1);
  * --tache-planifiee pose l'exécutant de l'ingestion (Windows : tâche \GED\<base>-ingestion toutes les
  * 2 minutes ; ailleurs : affiche la ligne cron). Sans elle, la commande à planifier est affichée.
  *
+ * --sans-pose réserve la pose complète (indexation sur place des sources, veille, premier instantané,
+ * première sauvegarde vérifiée) à un appel ultérieur de tools/poser-pose.php — c'est ce que fait
+ * l'installateur Ubuntu après avoir déclaré les partages sources montés. Sinon, une installation
+ * réelle (hors environnement de test) lance la pose automatiquement, sans geste manuel.
+ *
  * La VEILLE du dépôt fichier est posée dans tous les cas (même sans --tache-planifiee) : manifeste
  * d'empreintes, premier relevé avec progression, puis tâche \GED\<base>-veille (Windows) ou ligne
  * crontab toutes les 5 minutes (Linux), idempotente. En environnement de test (APP_ENV=test ou base
@@ -91,6 +96,8 @@ $motdepasse = null;
 $remplacer = false;
 $tachePlanifiee = false;
 $migrer = false;
+$sansPose = false;
+$poserPose = false;
 // Étape Active Directory : FACULTATIVE et désactivée par défaut. Aucune installation ne dépend de
 // l'AD si `--ad` n'est pas donné.
 $ad = false;
@@ -113,6 +120,10 @@ foreach (array_slice($argv, 1) as $arg) {
         $motdepasse = substr($arg, 13);
     } elseif ($arg === '--tache-planifiee') {
         $tachePlanifiee = true;
+    } elseif ($arg === '--sans-pose') {
+        $sansPose = true;
+    } elseif ($arg === '--poser-pose') {
+        $poserPose = true;
     } elseif ($arg === '--migrer') {
         $migrer = true;
     } elseif ($arg === '--ad') {
@@ -378,6 +389,43 @@ try {
     echo $compte !== null
         ? "Compte admin « $compte », mot de passe : $motdepasse (à noter maintenant, il n’est pas récupérable)\n"
         : "Aucun compte posé (--admin absent)\n";
+
+    // POSE COMPLÈTE AUTOMATIQUE (hors environnement de test, sauf demande explicite) : indexation
+    // sur place de chaque source, veille hors GED, premier instantané, test de la destination,
+    // première sauvegarde vérifiée et planifications. `--sans-pose` la réserve à l'appel
+    // `tools/poser-pose.php` que l'installateur Ubuntu fait après avoir déclaré les partages montés.
+    if ($poserPose || (!$sansPose && getenv('APP_ENV') !== 'test' && $nomBase !== 'gedv2_test')) {
+        try {
+            $bilanPose = \Ged\Installation\Pose::depuisConfig($config, $pdo)->poser(0, 15, static function (string $message): void {
+                fwrite(STDERR, '[pose] ' . $message . "\n");
+            });
+            foreach ($bilanPose['sources'] as $sourcePosee) {
+                $index = is_array($sourcePosee['indexation'] ?? null) ? $sourcePosee['indexation'] : [];
+                echo sprintf(
+                    "Pose source « %s » : %d/%d document(s) indexé(s), %d texte(s)%s\n",
+                    (string) $sourcePosee['nom'],
+                    (int) ($index['documents'] ?? 0),
+                    (int) ($index['fichiers'] ?? 0),
+                    (int) ($index['avec_texte'] ?? 0),
+                    $sourcePosee['erreur'] !== null ? ' — erreur : ' . (string) $sourcePosee['erreur'] : '',
+                );
+            }
+            echo 'Pose instantané : ' . ((bool) ($bilanPose['instantane']['ok'] ?? false)
+                ? 'pris (' . (int) ($bilanPose['instantane']['fichiers'] ?? 0) . ' fichier(s))'
+                : 'échec — ' . (string) ($bilanPose['instantane']['message'] ?? '')) . "\n";
+            echo 'Pose sauvegarde : ' . ((bool) ($bilanPose['sauvegarde']['ok'] ?? false)
+                ? (string) ($bilanPose['sauvegarde']['fichier'] ?? '') . ' → ' . (string) ($bilanPose['sauvegarde']['destination'] ?? '')
+                    . ' (manifeste vérifié : ' . ((bool) ($bilanPose['verification']['ok'] ?? false) ? 'oui' : 'NON') . ')'
+                : 'échec — ' . (string) ($bilanPose['sauvegarde']['message'] ?? '')) . "\n";
+            if (!$bilanPose['ok']) {
+                fwrite(STDERR, 'pose incomplète : ' . implode(' ; ', $bilanPose['erreurs']) . "\n");
+                exit(1);
+            }
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'pose échouée : ' . $e->getMessage() . "\n");
+            exit(1);
+        }
+    }
 
     // L'ingestion n'avance que si un exécutant passe (recette rc1 : trois dépôts restés en attente).
     $commande = sprintf('"%s" "%s" ingestion', PHP_BINARY, str_replace('\\', '/', $racine . '/tools/tache.php'));

@@ -64,6 +64,17 @@ SMB_COMPTE="${KGED_SMB_COMPTE:-}"
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
 SMB_RECEPTION=0
+SAUVEGARDE_TYPE=""
+SAUVEGARDE_TYPE_EXPLICITE=0
+SAUVEGARDE_DESTINATION_EXPLICITE=0
+SAUVEGARDE_SMB_PARTAGE=""
+SAUVEGARDE_SMB_POINT="$DATA/sauvegardes-smb"
+SAUVEGARDE_SFTP_HOTE=""
+SAUVEGARDE_SFTP_PORT="22"
+SAUVEGARDE_SFTP_UTILISATEUR=""
+SAUVEGARDE_SFTP_CHEMIN="/"
+SAUVEGARDE_SFTP_CLE=""
+SAUVEGARDE_SFTP_CLE_FICHIER=""
 HTTP_CLAIR=0
 declare -a SOURCES_CIFS=()
 AD=0
@@ -134,6 +145,17 @@ Partage SMB (facultatif, dossier d'ingestion surveillé ou de réception) :
   --smb-point=<dossier>             point de montage (défaut : /srv/kged/depot-surveille)
   --smb-reception                   dossier de réception : les originaux restent dans le partage
                                     (la GED en copie une pièce stable ; ni déplacement ni suppression)
+
+Destination de sauvegarde (facultatif ; défaut : dossier local $SAUVEGARDES) :
+  --sauvegarde-destination=<dossier>  dossier local de sauvegarde
+  --sauvegarde-smb=//serveur/partage  partage SMB/NAS monté sous /srv/kged/sauvegardes-smb
+                                     (compte de service SMB : --smb-compte et --smb-secret)
+  --sauvegarde-sftp-hote=<hote>       hôte SFTP (active SFTP avec les options suivantes)
+  --sauvegarde-sftp-port=<port>       port SFTP (défaut : 22)
+  --sauvegarde-sftp-compte=<compte>   compte SFTP
+  --sauvegarde-sftp-chemin=<dossier>  dossier distant (défaut : /)
+  --sauvegarde-sftp-cle=<fichier>     clé privée SFTP, copiée en 0600 sous /etc/kged
+  (le test de connexion et la première restauration vérifiée sont faits automatiquement)
 
 Annuaire Active Directory / LDAP (facultatif) :
   --ad-domaine=exemple.lan          domaine AD : détecte DNS SRV + rootDSE (LDAPS 636 puis StartTLS 389)
@@ -515,7 +537,11 @@ while [ $# -gt 0 ]; do
         || "$opt" == "--ia-url" || "$opt" == "--ia-modele" || "$opt" == "--ia-cle" || "$opt" == "--ia-delai" \
         || "$opt" == "--ia-raisonnement" || "$opt" == "--ia-max-tokens" \
         || "$opt" == "--ocr-vision-url" || "$opt" == "--ocr-vision-modele" || "$opt" == "--ocr-vision-cle" || "$opt" == "--ocr-vision-delai" \
-        || "$opt" == "--ocr-vision-raisonnement" || "$opt" == "--ocr-vision-max-tokens" ]]; then
+        || "$opt" == "--ocr-vision-raisonnement" || "$opt" == "--ocr-vision-max-tokens" \
+        || "$opt" == "--sauvegarde-destination" || "$opt" == "--sauvegarde-smb" \
+        || "$opt" == "--sauvegarde-sftp-hote" || "$opt" == "--sauvegarde-sftp-port" \
+        || "$opt" == "--sauvegarde-sftp-compte" || "$opt" == "--sauvegarde-sftp-chemin" \
+        || "$opt" == "--sauvegarde-sftp-cle" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
         shift
@@ -540,6 +566,13 @@ while [ $# -gt 0 ]; do
         --smb-secret) SMB_SECRET="$val" ;;
         --smb-point) SMB_POINT="$val" ;;
         --smb-reception) SMB_RECEPTION=1 ;;
+        --sauvegarde-destination) SAUVEGARDES="$val"; SAUVEGARDE_DESTINATION_EXPLICITE=1 ;;
+        --sauvegarde-smb) SAUVEGARDE_SMB_PARTAGE="$val"; SAUVEGARDE_TYPE="smb"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
+        --sauvegarde-sftp-hote) SAUVEGARDE_SFTP_HOTE="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
+        --sauvegarde-sftp-port) SAUVEGARDE_SFTP_PORT="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
+        --sauvegarde-sftp-compte) SAUVEGARDE_SFTP_UTILISATEUR="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
+        --sauvegarde-sftp-chemin) SAUVEGARDE_SFTP_CHEMIN="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
+        --sauvegarde-sftp-cle) SAUVEGARDE_SFTP_CLE_FICHIER="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
         --http-clair) HTTP_CLAIR=1 ;;
         --ad) AD=1 ;;
         --ad-domaine) AD_DOMAINE="$val"; AD=1 ;;
@@ -736,7 +769,7 @@ installer_paquets() {
         apache2 libapache2-mod-auth-gssapi mariadb-server mariadb-client poppler-utils ghostscript
         tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu
         libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
-        cifs-utils wireguard-tools openssl curl ca-certificates gnupg software-properties-common
+        cifs-utils acl openssh-client wireguard-tools openssl curl ca-certificates gnupg software-properties-common
         cron python3 python3-venv unzip
         php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-gd php8.4-intl
         php8.4-zip php8.4-curl php8.4-ldap php8.4-opcache
@@ -856,6 +889,45 @@ installer_arborescence() {
 
 # ------------------------------------------------------------------ 5. valeurs d'instance
 preparer_valeurs_env() {
+    if [ "$SAUVEGARDE_DESTINATION_EXPLICITE" -eq 0 ]; then
+        local destination_existante
+        destination_existante=$(lire_env SAUVEGARDE_DESTINATION "$ENVFILE")
+        if [ -n "$destination_existante" ]; then
+            SAUVEGARDES="$destination_existante"
+        fi
+    fi
+    if [ "$SAUVEGARDE_TYPE_EXPLICITE" -eq 0 ]; then
+        SAUVEGARDE_TYPE=$(lire_env SAUVEGARDE_TYPE "$ENVFILE")
+    fi
+    SAUVEGARDE_TYPE="${SAUVEGARDE_TYPE:-dossier}"
+    case "$SAUVEGARDE_TYPE" in
+        dossier|smb|sftp) ;;
+        *) echo "installateur : type de sauvegarde invalide « $SAUVEGARDE_TYPE » (dossier, smb ou sftp)" >&2; exit 1 ;;
+    esac
+    if [ "$SAUVEGARDE_TYPE" = "smb" ]; then
+        [ -n "$SAUVEGARDE_SMB_PARTAGE" ] || SAUVEGARDE_SMB_PARTAGE=$(lire_env SAUVEGARDE_SMB_PARTAGE "$ENVFILE")
+        [[ "$SAUVEGARDE_SMB_PARTAGE" =~ ^//[^/[:space:]]+/[^/[:space:]]+$ ]] \
+            || { echo "installateur : --sauvegarde-smb attend //serveur/partage" >&2; exit 1; }
+        [ -n "$SMB_COMPTE" ] && [ -n "$SMB_SECRET" ] \
+            || { echo "installateur : --sauvegarde-smb exige --smb-compte et --smb-secret" >&2; exit 1; }
+    fi
+    if [ "$SAUVEGARDE_TYPE" = "sftp" ]; then
+        [ -n "$SAUVEGARDE_SFTP_HOTE" ] || SAUVEGARDE_SFTP_HOTE=$(lire_env SAUVEGARDE_SFTP_HOTE "$ENVFILE")
+        [ -n "$SAUVEGARDE_SFTP_UTILISATEUR" ] || SAUVEGARDE_SFTP_UTILISATEUR=$(lire_env SAUVEGARDE_SFTP_UTILISATEUR "$ENVFILE")
+        [ -n "$SAUVEGARDE_SFTP_CHEMIN" ] || SAUVEGARDE_SFTP_CHEMIN=$(lire_env SAUVEGARDE_SFTP_CHEMIN "$ENVFILE")
+        [ -n "$SAUVEGARDE_SFTP_CLE" ] || SAUVEGARDE_SFTP_CLE=$(lire_env SAUVEGARDE_SFTP_CLE "$ENVFILE")
+        [ -n "$SAUVEGARDE_SFTP_HOTE" ] && [ -n "$SAUVEGARDE_SFTP_UTILISATEUR" ] \
+            || { echo "installateur : SFTP exige --sauvegarde-sftp-hote et --sauvegarde-sftp-compte" >&2; exit 1; }
+        if [ -z "$SAUVEGARDE_SFTP_CLE_FICHIER" ] && [ -z "$SAUVEGARDE_SFTP_CLE" ]; then
+            echo "installateur : SFTP exige --sauvegarde-sftp-cle" >&2
+            exit 1
+        fi
+        if [ -n "$SAUVEGARDE_SFTP_CLE_FICHIER" ] && [ ! -r "$SAUVEGARDE_SFTP_CLE_FICHIER" ]; then
+            echo "installateur : clé privée SFTP illisible : $SAUVEGARDE_SFTP_CLE_FICHIER" >&2
+            exit 1
+        fi
+        [[ "$SAUVEGARDE_SFTP_PORT" =~ ^[0-9]+$ ]] || { echo "installateur : port SFTP invalide" >&2; exit 1; }
+    fi
     DB_PASS=$(lire_env DB_PASS "$ENVFILE")
     if [ -z "$DB_PASS" ]; then
         DB_PASS=$(openssl rand -hex 24)
@@ -907,6 +979,7 @@ INGESTION_TRAVAIL|$DATA/travail
 GED_MAIL_DOSSIER|$DATA/mails
 TWIG_CACHE|$DATA/cache/twig
 SAUVEGARDE_DESTINATION|$SAUVEGARDES
+SAUVEGARDE_TYPE|${SAUVEGARDE_TYPE:-dossier}
 SAUVEGARDE_CLE|$SAUVEGARDE_CLE
 SAUVEGARDE_HEURE|2
 SAUVEGARDE_QUOTIDIENNES|7
@@ -920,6 +993,18 @@ TESSERACT_LANGUES|fra+deu
 LIBREOFFICE_CHEMIN|$LIBREOFFICE_BIN
 ANNUAIRE_CLE|$ANNUAIRE_CLE
 EOF
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "smb" ]; then
+        managed[SAUVEGARDE_SMB_PARTAGE]="$SAUVEGARDE_SMB_PARTAGE"
+        ordre+=(SAUVEGARDE_SMB_PARTAGE)
+    fi
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "sftp" ]; then
+        managed[SAUVEGARDE_SFTP_HOTE]="$SAUVEGARDE_SFTP_HOTE"
+        managed[SAUVEGARDE_SFTP_PORT]="$SAUVEGARDE_SFTP_PORT"
+        managed[SAUVEGARDE_SFTP_UTILISATEUR]="$SAUVEGARDE_SFTP_UTILISATEUR"
+        managed[SAUVEGARDE_SFTP_CHEMIN]="/${SAUVEGARDE_SFTP_CHEMIN#/}"
+        managed[SAUVEGARDE_SFTP_CLE]="$SAUVEGARDE_SFTP_CLE"
+        ordre+=(SAUVEGARDE_SFTP_HOTE SAUVEGARDE_SFTP_PORT SAUVEGARDE_SFTP_UTILISATEUR SAUVEGARDE_SFTP_CHEMIN SAUVEGARDE_SFTP_CLE)
+    fi
     declare -A retirer=()
     if [ -n "$SMB_PARTAGE" ]; then
         if [ "$SMB_RECEPTION" -eq 1 ]; then
@@ -1534,6 +1619,55 @@ configurer_sources_cifs() {
     done
 }
 
+# ------------------------------------------------------------------ 10bis. destination de sauvegarde distante
+# Monte un partage SMB/NAS de sauvegarde ou installe la clé SFTP en 0600. Le dossier de transit
+# SFTP reste local ; l'archive vérifiée y est fabriquée puis envoyée par sftp (voir Destination).
+configurer_sauvegarde_distante() {
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "smb" ]; then
+        ecrire_identifiants_smb
+        local creds="$SMB_CREDS"
+        mkdir -p "$SAUVEGARDE_SMB_POINT"
+        chown "$WSUSER:$WSGROUP" "$SAUVEGARDE_SMB_POINT"
+        chmod 0750 "$SAUVEGARDE_SMB_POINT"
+        if [ ! -f /etc/fstab.kged-avant ]; then
+            cp -a /etc/fstab /etc/fstab.kged-avant
+        fi
+        local tmpfstab
+        tmpfstab=$(mktemp /etc/.fstab.kged.XXXXXX)
+        awk -v point="$SAUVEGARDE_SMB_POINT" -v marque="# kged-sauvegarde-smb" '$0 != marque && $2 != point { print }' /etc/fstab > "$tmpfstab"
+        printf '%s\n' "# kged-sauvegarde-smb" >> "$tmpfstab"
+        printf '%s %s cifs credentials=%s,uid=%s,gid=%s,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev 0 0\n' \
+            "$SAUVEGARDE_SMB_PARTAGE" "$SAUVEGARDE_SMB_POINT" "$creds" "$WSUSER" "$WSGROUP" >> "$tmpfstab"
+        chmod 0644 "$tmpfstab"
+        chown root:root "$tmpfstab"
+        if cmp -s "$tmpfstab" /etc/fstab; then rm -f "$tmpfstab"; else mv -f "$tmpfstab" /etc/fstab; fi
+        if mountpoint -q "$SAUVEGARDE_SMB_POINT"; then
+            journal "Sauvegarde SMB déjà montée sur $SAUVEGARDE_SMB_POINT."
+        else
+            mount "$SAUVEGARDE_SMB_POINT" >/dev/null 2>&1 \
+                || echec "montage du partage de sauvegarde SMB $SAUVEGARDE_SMB_PARTAGE sur $SAUVEGARDE_SMB_POINT impossible"
+            journal "Sauvegarde SMB montée sur $SAUVEGARDE_SMB_POINT ($SAUVEGARDE_SMB_PARTAGE)."
+        fi
+        SAUVEGARDES="$SAUVEGARDE_SMB_POINT"
+    fi
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "sftp" ]; then
+        local cle="$SAUVEGARDE_SFTP_CLE"
+        if [ -n "$SAUVEGARDE_SFTP_CLE_FICHIER" ]; then
+            cle="$ETC/sauvegarde-sftp.key"
+            local tmpcle
+            tmpcle=$(mktemp "$ETC/.sauvegarde-sftp.XXXXXX")
+            cat "$SAUVEGARDE_SFTP_CLE_FICHIER" > "$tmpcle"
+            chown "$WSUSER:$WSGROUP" "$tmpcle"
+            chmod 600 "$tmpcle"
+            mv -f "$tmpcle" "$cle"
+        fi
+        [ -r "$cle" ] || echec "clé privée SFTP illisible : $cle"
+        SAUVEGARDE_SFTP_CLE="$cle"
+        SAUVEGARDE_SFTP_CHEMIN="/${SAUVEGARDE_SFTP_CHEMIN#/}"
+        journal "Destination SFTP configurée : ${SAUVEGARDE_SFTP_UTILISATEUR}@${SAUVEGARDE_SFTP_HOTE}:${SAUVEGARDE_SFTP_PORT}${SAUVEGARDE_SFTP_CHEMIN} (clé $cle, 0600)."
+    fi
+}
+
 # ------------------------------------------------------------------ 11. AD
 configurer_ad() {
     local args=(
@@ -1608,6 +1742,44 @@ poser_sauvegarde() {
     journal "Sauvegarde nocturne planifiée pour $WSUSER (destination $SAUVEGARDES)."
 }
 
+# Déclare les dossiers sources CIFS montés (sans doublon) pour qu'ils soient indexés sur place et
+# surveillés ; l'état de la veille et le dépôt séparé vivent HORS du partage.
+declarer_sources_cifs() {
+    [ "${#SOURCES_CIFS[@]}" -gt 0 ] || return 0
+    local entree nom slug point
+    for entree in "${SOURCES_CIFS[@]}"; do
+        nom="${entree%%=*}"
+        slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
+        point="$DATA/sources/$slug"
+        if ! executer_www "déclaration de la source documentaire $nom ($point)" \
+            "$COURANT/tools/installer/controler.php" source "$nom" "$point"; then
+            echec "déclaration de la source CIFS $nom en échec"
+        fi
+    done
+}
+
+# POSE COMPLÈTE : indexation sur place de chaque source (boucles courtes reprenables), veille hors
+# GED, premier instantané, test de la destination, première sauvegarde vérifiée, planifications.
+poser_pose() {
+    journal "→ Pose complète : indexation sur place des sources, veille, instantané, sauvegarde vérifiée…"
+    local sortie code=0
+    sortie=$(mktemp)
+    if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/poser-pose.php" \
+        --base="$BASE" --duree-max=300 --budget=15 >"$sortie" 2>&1; then
+        code=0
+    else
+        code=$?
+    fi
+    journaliser_fichier "$sortie"
+    local resume
+    resume=$(tail -n 1 "$sortie" 2>/dev/null || true)
+    rm -f "$sortie"
+    if [ "$code" -ne 0 ]; then
+        echec "pose de l'installation en échec (code $code) : $resume"
+    fi
+    journal "Pose terminée : sources indexées sur place, veille posée, premier instantané et sauvegarde vérifiée."
+}
+
 # ------------------------------------------------------------------ 13. contrôle final
 controle_final() {
     journal "Contrôle final de l'installation…"
@@ -1678,22 +1850,33 @@ controle_final() {
     fi
     local archive
     archive=$("$PHP" -r '$j = json_decode(stream_get_contents(STDIN), true); echo is_array($j) ? (string) ($j["fichier"] ?? "") : "";' <<< "$sauvegarde_json")
-    if ! [[ "$archive" =~ ^[A-Za-z0-9_.-]+\.tar\.gz$ ]] || [ ! -f "$SAUVEGARDES/$archive" ]; then
-        echec "contrôle final : archive de sauvegarde introuvable ou nom invalide ($archive)"
+    if ! [[ "$archive" =~ ^[A-Za-z0-9_.-]+\.tar\.gz$ ]]; then
+        echec "contrôle final : nom d'archive de sauvegarde invalide ($archive)"
     fi
     local relecture code2=0
     relecture=$(mktemp)
-    if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/installer/controler.php" sauvegarde "$SAUVEGARDES/$archive" >"$relecture" 2>&1; then
-        code2=0
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "sftp" ]; then
+        if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/installer/controler.php" verifier-sauvegarde "$archive" >"$relecture" 2>&1; then
+            code2=0
+        else
+            code2=$?
+        fi
     else
-        code2=$?
+        if [ ! -f "$SAUVEGARDES/$archive" ]; then
+            echec "contrôle final : archive de sauvegarde introuvable ($archive)"
+        fi
+        if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/installer/controler.php" sauvegarde "$SAUVEGARDES/$archive" >"$relecture" 2>&1; then
+            code2=0
+        else
+            code2=$?
+        fi
     fi
     journaliser_fichier "$relecture"
     rm -f "$relecture"
     if [ "$code2" -ne 0 ]; then
         echec "contrôle final : relecture de la sauvegarde $archive en échec"
     fi
-    journal "Contrôle sauvegarde : $archive relue, manifeste SHA-256 valide."
+    journal "Contrôle sauvegarde : $archive relue depuis la destination, manifeste SHA-256 valide."
 
     sortie=$(mktemp)
     if ! runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/sauvegarde.php" --etat >"$sortie" 2>&1; then
@@ -1718,6 +1901,22 @@ controle_final() {
     fi
     rm -f "$cron_www"
     journal "Contrôle planificateur : veille, instantanés, sauvegarde et ingestion posés pour $WSUSER."
+
+    if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
+        sortie=$(mktemp)
+        if runuser -u "$WSUSER" -- env GED_ENV="$ENVFILE" "$PHP" "$COURANT/tools/installer/controler.php" sante-sources >"$sortie" 2>&1; then
+            code=0
+        else
+            code=$?
+        fi
+        journaliser_fichier "$sortie"
+        if [ "$code" -ne 0 ] || ! "$PHP" -r '$j = json_decode(stream_get_contents(STDIN), true); if (!is_array($j) || empty($j["sources"])) { exit(1); } foreach ($j["sources"] as $s) { if (($s["nom"] ?? "") === "Documents") { continue; } if (($s["etat_indexation"] ?? "jamais") === "jamais" || ($s["disponible"] ?? false) === false) { exit(1); } } exit(0);' < "$sortie"; then
+            rm -f "$sortie"
+            echec "contrôle final : une source CIFS n'est pas déclarée/indexée ou son montage est absent"
+        fi
+        rm -f "$sortie"
+        journal "Contrôle santé sources : sources déclarées, indexation sur place lancée, montages présents."
+    fi
 
     if [ "$AD" -eq 1 ]; then
         journal "Contrôle annuaire : actif sur ${AD_SERVEUR:-${AD_DOMAINE:-contrôleur détecté}}."
@@ -1776,7 +1975,13 @@ recapitulatif() {
     journal "Base MariaDB         : $BASE ($tables tables), utilisateur kged"
     journal "Configuration        : $ENVFILE (0600, hors public)"
     journal "Fonds documentaire   : $FONDS"
-    journal "Sauvegardes          : $SAUVEGARDES (planifiée chaque nuit à 02:00, heure Europe/Zurich)"
+    if [ "${SAUVEGARDE_TYPE:-dossier}" = "sftp" ]; then
+        journal "Sauvegardes          : sftp://${SAUVEGARDE_SFTP_UTILISATEUR}@${SAUVEGARDE_SFTP_HOTE}:${SAUVEGARDE_SFTP_PORT}${SAUVEGARDE_SFTP_CHEMIN} (planifiée chaque nuit à 02:00, heure Europe/Zurich)"
+    elif [ "${SAUVEGARDE_TYPE:-dossier}" = "smb" ]; then
+        journal "Sauvegardes          : $SAUVEGARDE_SMB_PARTAGE monté sur $SAUVEGARDES (planifiée chaque nuit à 02:00, heure Europe/Zurich)"
+    else
+        journal "Sauvegardes          : $SAUVEGARDES (planifiée chaque nuit à 02:00, heure Europe/Zurich)"
+    fi
     journal "Journal d'installation: $LOG"
     if [ -n "$CERT" ]; then
         journal "TLS                  : certificat fourni, installé sous $TLS_DIR"
@@ -1795,7 +2000,7 @@ recapitulatif() {
             nom="${entree%%=*}"
             partage="${entree#*=}"
             slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
-            journal "Dossier source CIFS   : $nom → $partage monté sur $DATA/sources/$slug (à déclarer dans Application › Stockage › Dossiers sources)"
+            journal "Dossier source CIFS   : $nom → $partage monté sur $DATA/sources/$slug (déclaré et indexé sur place, veille hors GED)"
         done
     fi
     if [ "$AD" -eq 1 ]; then
@@ -1828,6 +2033,7 @@ installer_composer
 installer_arborescence
 preparer_valeurs_env
 deployer_version
+configurer_sauvegarde_distante
 ecrire_env
 creer_base
 preparer_certificats
@@ -1881,7 +2087,7 @@ else
             afficher_admin_initial
         fi
         if ! executer_www "création du schéma, du compte administrateur et des droits" \
-            "$COURANT/tools/installer.php" "$BASE" "--admin=$ADMIN" "--motdepasse=$ADMIN_PASSWORD"; then
+            "$COURANT/tools/installer.php" "$BASE" "--admin=$ADMIN" "--motdepasse=$ADMIN_PASSWORD" "--sans-pose"; then
             echec "installation initiale de la base $BASE en échec"
         fi
         journal "Compte administrateur initial créé : $ADMIN."
@@ -1916,5 +2122,7 @@ if [ "$AD" -eq 1 ]; then
 fi
 poser_cron_ingestion
 poser_sauvegarde
+declarer_sources_cifs
+poser_pose
 controle_final
 recapitulatif
