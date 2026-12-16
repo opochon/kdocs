@@ -53,16 +53,24 @@ final class Pose
 
     /**
      * @param null|\Closure(string):void $progression
+     * @param null|list<int> $sourceIds restreint la pose à ces sources ; null = toutes les sources déclarées
      * @return array{ok:bool, sources:list<array<string, mixed>>, instantane:array<string, mixed>,
      *   sauvegarde:array<string, mixed>, verification:array<string, mixed>, planification:array<string, mixed>,
      *   erreurs:list<string>}
      */
-    public function poser(int $dureeMaxS = 0, int $budgetS = 15, ?\Closure $progression = null, bool $avecSauvegarde = true): array
+    public function poser(int $dureeMaxS = 0, int $budgetS = 15, ?\Closure $progression = null, bool $avecSauvegarde = true, ?array $sourceIds = null): array
     {
         $pdo = $this->pdo ?? Base::pdo($this->config);
         $erreurs = [];
         (new Sources($this->config, $pdo))->assurerDefaut();
         $sources = (new Sources($this->config, $pdo))->tous();
+        if ($sourceIds !== null) {
+            $autorisees = array_fill_keys(array_map('intval', $sourceIds), true);
+            $sources = array_values(array_filter(
+                $sources,
+                static fn (array $source): bool => isset($autorisees[(int) $source['id']]),
+            ));
+        }
 
         $bilanSources = [];
         foreach ($sources as $source) {

@@ -33,6 +33,8 @@ final class PoseTest extends TestCase
     private string $bac;
     private string $source;
     private string $prefixe;
+    /** @var list<int> */
+    private array $sourcesCreees = [];
     /** @var array<string, string|false> */
     private array $envAvant = [];
 
@@ -74,9 +76,15 @@ final class PoseTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            $this->pdo->exec('DELETE FROM recherche_textes WHERE document_id IN (SELECT id FROM documents WHERE source_id > 1 AND chemin_relatif LIKE "PoseTest-%")');
-            $this->pdo->exec('DELETE FROM documents WHERE source_id > 1 AND chemin_relatif LIKE "PoseTest-%"');
-            $this->pdo->prepare('DELETE FROM sources_dossiers WHERE nom LIKE ?')->execute([$this->prefixe . '%']);
+            if ($this->sourcesCreees !== []) {
+                $marques = implode(', ', array_fill(0, count($this->sourcesCreees), '?'));
+                $this->pdo->prepare('DELETE FROM recherche_textes WHERE document_id IN (SELECT id FROM documents WHERE source_id IN (' . $marques . '))')
+                    ->execute($this->sourcesCreees);
+                $this->pdo->prepare('DELETE FROM documents WHERE source_id IN (' . $marques . ')')
+                    ->execute($this->sourcesCreees);
+                $this->pdo->prepare('DELETE FROM sources_dossiers WHERE id IN (' . $marques . ')')
+                    ->execute($this->sourcesCreees);
+            }
         } catch (\Throwable) {
             // Nettoyage best-effort.
         }
@@ -95,13 +103,15 @@ final class PoseTest extends TestCase
             'lecture_seule' => false,
             'ordre' => 100,
         ]);
+        $this->sourcesCreees[] = $sourceId;
         $progression = [];
         $bilan = Pose::depuisConfig($this->config, $this->pdo, new OrdonnanceurNeutre())
             ->poser(30, 5, static function (string $message) use (&$progression): void {
                 $progression[] = $message;
-            }, false);
+            }, false, [$sourceId]);
 
         self::assertTrue($bilan['ok'], implode(' ; ', $bilan['erreurs']));
+        self::assertCount(1, $bilan['sources'], 'la pose restreinte ne touche que la source demandée');
         self::assertTrue($bilan['instantane']['ok'], (string) ($bilan['instantane']['message'] ?? ''));
         $sourcePosee = null;
         foreach ($bilan['sources'] as $source) {
@@ -140,15 +150,17 @@ final class PoseTest extends TestCase
     public function testLaPosePlanifieLaVeilleLesInstantanesEtLaSauvegarde(): void
     {
         file_put_contents($this->source . '/planifie.txt', 'contenu planifié');
-        (new Sources($this->config, $this->pdo))->enregistrer([
+        $sourceId = (new Sources($this->config, $this->pdo))->enregistrer([
             'nom' => $this->prefixe . ' Source planifiée',
             'chemin' => $this->source,
             'lecture_seule' => false,
             'ordre' => 100,
         ]);
+        $this->sourcesCreees[] = $sourceId;
         $espion = new OrdonnanceurEspion();
-        $bilan = Pose::depuisConfig($this->config, $this->pdo, $espion)->poser(30, 5, null, false);
+        $bilan = Pose::depuisConfig($this->config, $this->pdo, $espion)->poser(30, 5, null, false, [$sourceId]);
         self::assertTrue($bilan['ok'], implode(' ; ', $bilan['erreurs']));
+        self::assertCount(1, $bilan['sources'], 'la pose restreinte ignore les sources résiduelles');
         self::assertSame(3, $espion->nombre(), 'veille, instantané et sauvegarde sont posés sans geste manuel');
         $taches = [];
         foreach ($espion->appels as $appel) {

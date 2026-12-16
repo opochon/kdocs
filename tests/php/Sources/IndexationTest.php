@@ -36,6 +36,8 @@ final class IndexationTest extends TestCase
     private string $bac;
     private string $source;
     private string $prefixe;
+    /** @var list<int> */
+    private array $sourcesCreees = [];
     /** @var array<string, string|false> */
     private array $envAvant = [];
 
@@ -73,9 +75,15 @@ final class IndexationTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            $this->pdo->exec('DELETE FROM recherche_textes WHERE document_id IN (SELECT id FROM documents WHERE source_id > 1 AND chemin_relatif LIKE "IndexationTest-%")');
-            $this->pdo->exec('DELETE FROM documents WHERE source_id > 1 AND chemin_relatif LIKE "IndexationTest-%"');
-            $this->pdo->prepare('DELETE FROM sources_dossiers WHERE nom LIKE ?')->execute([$this->prefixe . '%']);
+            if ($this->sourcesCreees !== []) {
+                $marques = implode(', ', array_fill(0, count($this->sourcesCreees), '?'));
+                $this->pdo->prepare('DELETE FROM recherche_textes WHERE document_id IN (SELECT id FROM documents WHERE source_id IN (' . $marques . '))')
+                    ->execute($this->sourcesCreees);
+                $this->pdo->prepare('DELETE FROM documents WHERE source_id IN (' . $marques . ')')
+                    ->execute($this->sourcesCreees);
+                $this->pdo->prepare('DELETE FROM sources_dossiers WHERE id IN (' . $marques . ')')
+                    ->execute($this->sourcesCreees);
+            }
         } catch (\Throwable) {
             // Nettoyage best-effort.
         }
@@ -99,6 +107,7 @@ final class IndexationTest extends TestCase
             'lecture_seule' => false,
             'ordre' => 100,
         ]);
+        $this->sourcesCreees[] = $sourceId;
 
         $progression = [];
         $indexation = new Indexation($this->config, $this->pdo);
@@ -148,6 +157,7 @@ final class IndexationTest extends TestCase
             'lecture_seule' => false,
             'ordre' => 100,
         ]);
+        $this->sourcesCreees[] = $sourceId;
         $etat = $this->bac . '/etat-' . $sourceId;
         $depot = new DepotSepare($this->bac . '/depot-' . $sourceId);
         $veille = new Veille($this->source, $depot, new HorlogeFigee('2026-12-16T10:00:00+01:00'), false, $etat, false);
