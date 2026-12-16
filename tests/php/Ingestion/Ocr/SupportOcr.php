@@ -178,6 +178,48 @@ final class ClasseurFige implements \Ged\Contrats\Classeur
     }
 }
 
+/** Moteur OCR qui compte ses lectures page par page (aucun binaire réel). */
+final class MoteurCascade implements MoteurOcr
+{
+    public int $appels = 0;
+
+    /** @param list<string> $pages */
+    public function __construct(
+        private readonly string $nomMoteur,
+        private readonly array $pages,
+    ) {
+    }
+
+    public function nom(): string
+    {
+        return $this->nomMoteur;
+    }
+
+    public function disponible(): bool
+    {
+        return true;
+    }
+
+    public function lireFichier(string $fichier): ?array
+    {
+        $this->appels++;
+
+        return $this->pages;
+    }
+
+    public function lirePage(string $fichier, int $page): ?string
+    {
+        $this->appels++;
+
+        return $this->pages[$page - 1] ?? null;
+    }
+
+    public function pages(string $fichier): ?int
+    {
+        return count($this->pages);
+    }
+}
+
 /** Transport de vision variable : latence, panne et textes par page, sans réseau. */
 final class TransportVariable implements \Ged\Ingestion\Ocr\Transport
 {
