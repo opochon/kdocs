@@ -1,69 +1,96 @@
-# K-GED — reprise (mis à jour le 08.12.2026)
+# K-GED — reprise (16.12.2026, 17 h 30)
 
-Point d'entrée unique pour reprendre la GED. Les règles de travail sont dans `AGENTS.md`.
-**Plan de finalisation jusqu'à la RC : `docs/PLAN-FINALISATION.md`** (fait foi pour l'ordre des lots).
+Point d'entrée unique pour reprendre la GED. Règles de travail : `AGENTS.md`. Seuils RC : `docs/REGLES-RC.md`.
+Ce fichier remplace la version du 08.12 (moteur « classique », branche `v2`, fabrique M2/M3 : tout cela est terminé).
 
 ## Où est quoi
-- **Code** : `F:\DATA\DEVELOPPEMENT\GEDv2` (seul dépôt de travail), branche `main` locale = `origin/v2`
-  sur GitHub `opochon/kdocs`. `origin/main` est l'ancienne GEDv1, on n'y touche pas. Aucune autre branche.
-- **Test** : http://k-ged.localhost/ — WAMP sert **directement cette source** (vhost K-GED, PHP 8.4).
-  Une modification enregistrée est visible au rechargement. Base `kged_local`, documents `C:\ged-local\fonds`.
-- **Configuration** : `.env` = développement (base `gedv2`) ; `C:\ged-local\instance.env` = instance
-  k-ged.localhost, chargée par la variable `GED_ENV` (posée par le vhost et par les tâches).
-  Les tests (phpunit.xml) imposent `gedv2_test` et n'utilisent jamais l'instance.
-- **Tâches planifiées** : `\GED\kged-local-ingestion` (ingestion du dossier `C:\ged-local\entrant`),
-  `\GED\kged_local-veille`, `\GEDv2-sauvegarde-push` (pousse `main` sur `origin/v2` chaque heure).
-  Scripts et journaux : `C:\ged-local\` (`journal\`).
-- **Maquettes de référence** : `F:\DATA\DEVELOPPEMENT\_hors-depot\maquettes-kged`.
-- La fabrique automatique (pilote, superviseur, lots sur M2/M3/M4) est **arrêtée et retirée** depuis le 08.12.
+
+| Élément | Emplacement |
+|---|---|
+| Dépôt central | M4 (GMKtec) `/srv/ged.git` (nu), **une seule branche : `main`** |
+| Copie de référence | M1 `F:\DATA\DEVELOPPEMENT\GEDv2`, `main`, suit M4 en avance rapide puis pousse sur GitHub (tâche `\GEDv2-sauvegarde-push`, chaque heure) |
+| GitHub | `opochon/kdocs`, `main` seul (`v2` retirée le 16.12, entièrement contenue dans `main`) ; tâche `\GED\relais-v2-vers-M4` = GitHub → M4, `main` seulement |
+| Instance d'Olivier | http://k-ged.localhost/ (M1, WAMP sert directement la copie de référence), base `kged_local`, fonds `C:\ged-local\fonds`, réglages `C:\ged-local\instance.env` (variable `GED_ENV`) |
+| Instance M4 | `k-ged2.local` : `/srv/ged-k2`, redéployée depuis `/srv/ged.git` toutes les 5 min (`/usr/local/bin/k-ged2-deployer`), base `kged_m4`, `/srv/ged-k2.env` ; recette `k-ged2r.local`, base `kged_recette` |
+| IA locale | M4, derrière haproxy : 9091 = alias `kged-classement` (**Gemma 4 26B-A4B**, Q6), 9092 = `lightonocr-2-1b`. M1 les joint par tunnel en 127.0.0.1 (tâche `\GED\tunnels-gmktec`). Réglages de référence : `/srv/lots/rapport-bancreel.md` |
+| Lots | M4 `/srv/lots/<lot>`, lancés par `/usr/local/bin/dc-but <id> <port> <minutes> <objectif>` (DeepCode, mode objectif) ; état `ETAT-DC-<id>.md`, journal `/root/dc-<id>.log`, rapports `/srv/lots/rapport-*.md` |
+| Tests (base) | `gedv2_test` uniquement (`phpunit.xml`), jamais l'instance |
+
+**Porter un correctif depuis M1** : commit sur `main`, `git push gmktec:/srv/ged.git main`, puis `git push origin main`.
+Jamais de branche durable : un lot travaille sur `lot/<id>` dans son dossier, puis il est intégré dans `main` et son dossier est retiré.
 
 ## Contrôles
-- `php -d memory_limit=4G vendor\bin\phpstan analyse` : niveau 6, zéro erreur.
-- `php -d memory_limit=4G vendor\bin\phpunit` : base `gedv2_test`, un verrou évite deux passes simultanées.
-- Code mort : `php -d memory_limit=4G vendor\bin\phpstan analyse -c phpstan-mort.neon`.
 
-## Interface : deux moteurs de rendu, à réduire à un
-Chaque écran existe en double :
-1. **Écran maquette** (cible, servi par défaut sur ordinateur) : `templates/maquette/pages/*.twig`,
-   source de l'interface (modifiés directement, aucun générateur), remplis par
-   `src/Ui/Maquette/Fournisseur*.php`, JS `public/assets/js/ui/*-maquette.js`, CSS `fluent-ged.css`.
-   Point de bascule : `src/Ui/Maquette/Bascule.php`.
-2. **Écran classique** (à supprimer) : `templates/ecrans/*.twig`, `templates/explorateur.twig`, `src/Ui/Ecrans.php`,
-   JS `ged.js`, `widgets.js`, `liste-volet*.js`, `documents/documents.js`, CSS `ged.css`, `documents.css`,
-   Bootstrap (`bootstrap-ged.css` + vendor). Encore servi : sur **téléphone** (la maquette n'a pas de version
-   mobile), en repli, et par `?classique=1` / `?vue=classique`.
-
-Pour supprimer le classique, il faut : (a) une version mobile du cadre maquette ; (b) porter dans les écrans
-maquette les fonctions qui n'existent encore que dans le classique : 129 actions sur 12 écrans
-(Concepteur 31, Fiche 18, Main 18, Application 14, Metadonnees 13, Workflows 10, ATraiter 8 — édition des
-pages —, DepotSurveille 5, Instantanes 4, Recherche 3, Reglages 3, Archives 2). Liste détaillée :
-`C:\ged-local\reprise\a-porter.md`. Ensuite seulement on retire les fichiers classiques écran par écran.
-
-## État des fonctions (à compléter écran par écran)
-| Domaine | Testable sur k-ged.localhost | Remarque |
+| Contrôle | Commande | État au 16.12 |
 |---|---|---|
-| Documents, À traiter, Recherche, Fiche | oui | écrans maquette ; actions manquantes listées ci-dessus |
-| Classement automatique | oui | jugé insuffisant (objectif ≥ 50 % sans erreur grossière) |
-| Instantanés, corbeille, versions | oui | |
-| Workflows, concepteur | partiel | 41 actions encore seulement en classique |
-| Sources distantes (365, Google, kDrive) | non | à brancher |
-| Mobile | classique seulement | pas de maquette mobile |
+| Analyse statique | `php -d memory_limit=4G vendor\bin\phpstan analyse` (niveau 6) | **0 erreur** (`ac449af1`) |
+| Tests | `php -d memory_limit=4G vendor\bin\phpunit` | voir « Mesures du 16.12 » plus bas |
+| Code mort | `php -d memory_limit=4G vendor\bin\phpstan analyse -c phpstan-mort.neon` | à rejouer avant RC1 |
+| Interface | un seul moteur de rendu (`templates/maquette`, `templates/cadre`) ; une seule feuille `public/assets/css/kg.css` | l'écran classique est retiré ; 7 feuilles mortes retirées le 16.12 ; `fluent-ged.css` reste, car le seul utilisateur est la page de test de `tests/e2e/cadre-v5.spec.ts` (à basculer sur `kg.css`, puis à retirer) |
 
-## Lots et chantiers ouverts
-- Chantiers en cours (08.12 soir) : `chantier/interface` (M2, C:\gedv2), M3 libre (classement fusionné le 08.12 ; mesure niveau 1 à rejouer depuis M1),
-  M4 libre (chantiers socle Linux et sécurité fusionnés) ; état de chacun dans CHANTIER-ETAT.md sur sa machine ; centralisés toutes les
-  30 min sur M1 et GitHub (`C:\ged-local\centraliser-chantiers.ps1`).
-- Mode objectif : chaque chantier a un contrôle automatique (objectif.ps1 / objectif.sh, hors dépôt). Une boucle toutes les 10 min le rejoue ; tant qu'un critère est rouge et qu'aucune session ne tourne, elle ouvre une session `/goal` OpenCode 2.4 (modèle DeepSeek flash, serveur local 127.0.0.1:4097) dont l'objectif est « le contrôle sort avec 0 » ; au plus 25 relances. Journal objectif.log et goal-session.txt sur chaque machine.
-- `lot/l03-tests` (M1, C:\ged-wt\l03-tests) : boucle de tests < 10 min.
-- `lot/membres-morts` : fusionné le 08.12 (24 membres retirés).
-- Code mort encore à trier : 283 membres signalés par l'analyse mais cités ailleurs (à vérifier un par un).
-  Les classes jamais branchées `Ingestion\CodeBarres`, `Ingestion\Surcharges`, `Ingestion\GabaritTitre`,
-  `Classement\MesureEmetteur`, `Socle\ModeleDroits` ont été retirées du produit le 08.12 : elles ne
-  vivent plus que comme support des preuves de parité, sous `tests/php/*/Support/`.
+## Porte RC1
 
-## État du matin — 09.12.2026, 7 h 55
-- Fusionné dans v2 cette nuit : sécurité (D), classement (B), classement niveau 1 (B2 : vision + IA de la GMKtec, 131 pièces, catégorie 97 %, 55,7 % classés seuls, 0 erreur grossière, porte franchie), tour rapide (noms de fichiers téléchargés en UTF-8).
-- Interface (A, M2) : contrôle atteint à 00 h 00 après ajout du critère de parité (actions de a-porter.md hors concepteur). NON fusionné : les actions portées sont présentes dans les gabarits, mais leur fonctionnement réel (formulaires, routes, droits) n'est pas encore prouvé par un parcours e2e.
-- Lot L0.3 (tests < 10 min, M1) : à juger.
-- À trancher par Olivier : concepteur de workflows (retiré ou porté).
-- Propositions du tour : /sante public expose chemins et base ; version produit.json à aligner (0.7.0-rc2) ; un seul helper Content-Disposition.
+Une RC1, c'est « ça tourne chez moi correctement », sur installation neuve et sur des documents dont on connaît la réponse.
+
+- **Répétition n° 2** (`/srv/lots/rapport-rc2.md`, 16.12, 00 h 09) : **OUI** sur tous les seuils (0 perte, 0 doublon, 0 original déplacé, 0 erreur auto-validée, 81 % et 85 % d'auto-validation). Contre-expertise à l'aveugle concordante (`/srv/lots/contre-rc2.md`).
+- **Répétition n° 3** (`lot/dc-rc3`, lancée le 16.12 à 16 h 42, 240 min max.) : installation neuve par l'installateur seul ; 10 vraies factures (sans apprentissage), 69 PDF et 69 scans image ; **pose sur un serveur de fichiers de 3 000 fichiers** : indexation complète, premier instantané, sauvegarde SFTP vérifiée, suppression et modification côté serveur détectées (qui, quand) puis restaurées, restauration depuis SFTP vérifiée par SHA-256. Verdict attendu : `/srv/lots/rapport-rc3.md`.
+- **Si rc3 = OUI partout** : `produit.json` passe en RC1, puis tag de version sur `main`, puis contre-expertise à l'aveugle de rc3 (comme rc2).
+- Juste après rc3, la tâche `\GED\kged_local-reclasser-gemma` repasse les 56 pièces « À traiter » de k-ged.localhost par Gemma (essai à blanc, puis application), une seule fois. Rapports dans `C:\ged-local\gouvernance\`.
+
+## Reste avant RC1 — inspection externe du 16.12 confrontée au dépôt
+
+| Prio | Point de l'inspection | État réel |
+|---|---|---|
+| P0 | Restauration après destruction ou corruption | couvert par rc3 (suppression, modification et restauration SFTP vérifiées) |
+| P0 | Cloisonnement des droits sur les sources distantes | **à faire** : test dédié (règle unique `DroitsDossiers` déjà prouvée sur explorateur, recherche, aperçu, téléchargement et API) |
+| P0 | Mise à jour d'une installation existante sans perte | **à faire** : installer la version rc2, y déposer des documents, mettre à jour vers `main`, puis comparer empreintes, réglages et comptes |
+| P1 | Tests ignorés | 41 marques `skip`/`fixme` dans `tests/` : à trier (supprimer l'obsolète, réactiver le reste) |
+| P1 | Signature Authenticode des connecteurs Windows | nécessite un certificat de signature de code (achat) |
+| P1 | Microsoft 365, Google Drive, kDrive en réel | après RC1, sur ses gros lots réels, sans copie ni explosion du disque |
+| P1 | Mesure consolidée du classement | rc3 la produit sur les trois corpus (réel, PDF, scans) |
+| — | « 2 échecs PHPUnit, 7 erreurs PHPStan » (`LOT-ETAT.md`) | PHPStan : 0. PHPUnit : voir mesures |
+| — | « 9 feuilles CSS » | une seule chargée par l'application (`kg.css`) ; 7 mortes retirées ; `fluent-ged.css` ne sert plus qu'à un test e2e |
+| — | Documents de reprise désynchronisés | ce fichier fait foi ; les états de lots anciens sont rangés sous `docs/rapports/lots/` |
+
+Constat complémentaire : `public/assets/js/ui/accueil-maquette.js` pose des styles en ligne (`style.cssText`, couleurs codées en dur). Ces styles sont à ramener dans `kg.css` lors du chantier ergonomique.
+
+## Après RC1 — ergonomie vers 10/10 (avis externe du 16.12)
+
+Principe retenu : pas de refonte, pas de nouvelles fonctions visibles ; on fait évoluer les composants existants dans le framework.
+On garde l'identité actuelle (bleu, dossiers jaunes, arborescence, densité, sobriété).
+
+1. **Inspecteur documentaire unique**, commun à Documents, Recherche, Favoris et Corbeille : aperçu, métadonnées, versions, droits effectifs, liens.
+2. **Validation par exception dans À traiter** : un champ sûr ne demande rien, un champ incertain est mis en évidence et renvoie à sa zone dans le document. Raccourcis clavier (Ctrl+Entrée valider et suivant, Alt+flèches, Tab champ incertain suivant).
+3. **Mémoire du contexte** : retour à la même position, sélection conservée au rafraîchissement, colonnes (largeur, ordre, visibilité) mémorisées.
+4. **Recherche** : facettes avec compteurs, extraits, raison de la correspondance, accès à la page concernée.
+5. **Administration par responsabilité** (accès, organisation, ingestion, connexions, protection, maintenance) ; Instantanés à deux niveaux : synthèse pour le patron, détail technique replié.
+6. **Accueil orienté travail** (à faire, en cours, récents, dossiers habituels) ; l'état technique est réservé à l'administrateur.
+7. **Smartphone** : photo multipage, recherche, consultation, validation, et rien de plus.
+8. **Recette ergonomique mesurable** sur 1366 × 768 : retrouver un document connu en moins de 5 s, valider en une action, traiter un lot sans souris, restaurer une version en moins de 15 s.
+
+Deux points à arbitrer avant de lancer le chantier, car ils contredisent des décisions déjà prises :
+- **« Mes tâches »** dans Workflows : Olivier ne l'a jamais demandé (le flux voulu est ingestion → classement → classement automatique).
+- **Éditeur de workflows** : l'avis le place en dernier et sans éditeur nodal ; Olivier a demandé le 14.12 que l'éditeur visuel fonctionne et que les workflows soient déduits de l'existant.
+
+## Ménage en attente (M4 `/srv/lots`, 4 Go)
+
+Vérifié le 16.12 : tous les lots git sont intégrés dans `main` (y compris les 13 commits rebasés de `dc-apercu`, `dc-apprentissage`, `dc-auth`, `dc-contextuel`, `dc-editeur`, `dc-pose` et `dc-sources`).
+Les copies non git (`integ-*`, `fiabilite*`, `regles`, `ui-dc`, etc.) sont d'anciennes copies de code.
+`codex-ui` contient 34 modifications du 14.12 jamais commitées, déjà couvertes par le lot `dc-classes` intégré depuis.
+À conserver : `dc-rc3`, `rc3-work`, `corpus-reel`, `corpus-scans-image`, `contre-rc2`, les rapports et objectifs.
+
+## Mesures du 16.12
+- **PHPStan niveau 6** : 0 erreur après `ac449af1` (la seule erreur venait de l'annotation des instantanés du jour).
+- **PHPUnit sur M1 (Windows, WAMP PHP 8.4)** : 2 329 tests, 32 510 assertions, 40 erreurs, 43 échecs, 16 ignorés, en 12 min.
+  La grande majorité vient de l'environnement de M1 et non du code : extension `sodium` absente du PHP de WAMP (24 cas, annuaire),
+  tests de l'installateur Ubuntu qui exigent `bash` (une quinzaine), garde-fou disque (M1 n'a plus que 25 Go libres, 5,4 %),
+  liens symboliques et noms de fichiers interdits sous Windows, SFTP.
+  **La suite de référence se joue sous Linux sur M4.** Elle se rejoue sur `main` juste après rc3, qui utilise la même base de test.
+  Les cas qui resteront rouges sous Linux deviennent chacun un petit lot.
+  À regarder en priorité même sous Windows : `MaquetteFournisseurMainTest` (index absent), `DdlHorsHttpTest` (le schéma ne doit jamais
+  se poser depuis une requête), `PlafondRequetesTest`, `ModeleWorkflowsTest`, `DossiersVidesTest`.
+- **IA** : l'instance d'Olivier visait encore `qwen3-30b-a3b`, que M4 ne sert plus ; elle est réalignée sur M4 (`kged-classement` = Gemma,
+  délai 180 s, raisonnement coupé ; ancienne configuration gardée en `instance.env.avant-ia-*`). L'affichage « en attente » du moteur
+  local vient d'un défaut de `verifier-niveaux` corrigé par rc3 (`2aef22b9`), qui reste à intégrer dans `main`.
+- **Après le verdict rc3, dans l'ordre** : intégrer `lot/dc-rc3` dans `main` (rebase sur `main`, tests ciblés), suite PHPUnit complète sous
+  Linux, puis repassage Gemma des pièces « À traiter » (automatique), puis RC1 si tout est vert.
