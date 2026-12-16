@@ -33,6 +33,11 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 
 try {
+    // `--env=<fichier>` : configuration de l'instance (m??me effet que GED_ENV), pour la t??che
+    // planifi??e Windows qui n'a ni shell ni environnement. Lue AVANT toute construction de Config.
+    if (isset($options['env']) && $options['env'] !== '1') {
+        Config::declarerInstance(trim((string) $options['env'], '"'));
+    }
     if (isset($options['base'])) {
         $base = (string) $options['base'];
         \Ged\Socle\BasesAutorisees::exiger($base, 'la sauvegarde');

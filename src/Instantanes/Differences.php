@@ -30,14 +30,40 @@ final class Differences
     /**
      * @return list<array<string,mixed>>
      */
-    public function evenements(): array
+    /**
+     * Changements vus entre instantan??s successifs, du plus r??cent au plus ancien.
+     *
+     * Born?? : seuls les intervalles qui touchent la p??riode [$debut, $fin] (jours AAAA-MM-JJ) sont
+     * compar??s, en partant du plus r??cent, et le calcul s'arr??te ?? $limite ??v??nements. Sans borne,
+     * 240 instantan??s d'un fonds qui bouge produisaient 140 000 ??v??nements et ??puisaient la m??moire
+     * de l'??cran Instantan??s (500 muet). Les chemins internes de la GED (segments pr??fix??s d'un point :
+     * `.versions/`, `.ged/`???) ne sont pas des changements de l'utilisateur et sont ignor??s.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function evenements(?string $debut = null, ?string $fin = null, int $limite = 0): array
     {
-        // `registre()` rend du plus récent au plus ancien ; on remet dans l'ordre chronologique.
-        // À date égale (deux instantanés pris dans la même seconde), l'ordre d'insertion est
-        // conservé : l'instantané pris en premier reste le précédent.
+        // `registre()` rend du plus r??cent au plus ancien ; on remet dans l'ordre chronologique.
+        // ?? date ??gale (deux instantan??s pris dans la m??me seconde), l'ordre d'insertion est
+        // conserv?? : l'instantan?? pris en premier reste le pr??c??dent.
         $entrees = array_reverse($this->depot->registre());
         $entrees = array_values(array_filter($entrees, static fn (array $e): bool => (string) ($e['id'] ?? '') !== ''));
         usort($entrees, static fn (array $a, array $b): int => strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? '')));
+        $jour = static fn (array $e): string => substr((string) ($e['date'] ?? ''), 0, 10);
+        if ($fin !== null && $fin !== '') {
+            $entrees = array_values(array_filter($entrees, static fn (array $e): bool => $jour($e) <= $fin));
+        }
+        if ($debut !== null && $debut !== '') {
+            $premier = count($entrees);
+            foreach ($entrees as $i => $e) {
+                if ($jour($e) >= $debut) {
+                    $premier = $i;
+                    break;
+                }
+            }
+            // L'instantan?? qui pr??c??de la p??riode sert de point de comparaison au premier intervalle.
+            $entrees = array_slice($entrees, max(0, $premier - 1));
+        }
         if (count($entrees) < 2) {
             return [];
         }
@@ -47,42 +73,63 @@ final class Differences
         $auditCharge = false;
         $depuisAudit = (int) strtotime((string) ($entrees[0]['date'] ?? '')) ?: (time() - 30 * 86400);
         $evenements = [];
-        $precedent = null;
-        $precedentDate = '';
+        $courantEntree = null;
+        $courant = null;
 
-        foreach ($entrees as $entree) {
-            try {
-                $fichiers = $this->depot->parcourirEntree($entree, $this->limiteFichiers);
-            } catch (Throwable $e) {
-                error_log('[GEDv2 instantanes] différence impossible pour l’instantané ' . (string) ($entree['id'] ?? '') . ' : ' . $e->getMessage());
+        for ($i = count($entrees) - 1; $i >= 0; $i--) {
+            $entree = $entrees[$i];
+            $manifeste = $this->manifeste($entree);
+            if ($manifeste === null) {
                 continue;
             }
-            $courant = [];
-            foreach ($fichiers as $fichier) {
-                $chemin = $fichier['chemin'];
-                if ($chemin === '') {
-                    continue;
-                }
-                $courant[$chemin] = [
-                    'taille' => $fichier['taille'],
-                    'empreinte' => $fichier['empreinte'],
-                ];
-            }
-            if ($precedent !== null) {
+            if ($courant !== null && $courantEntree !== null) {
                 if (!$auditCharge) {
                     [$auditActif, $auditParChemin] = $this->chargerAudit($depuisAudit);
                     $auditCharge = true;
                 }
-                foreach ($this->comparer($precedent, $courant, $entree, $precedentDate, $auditParChemin, $auditActif) as $evenement) {
+                foreach ($this->comparer($manifeste, $courant, $courantEntree, (string) ($entree['date'] ?? ''), $auditParChemin, $auditActif) as $evenement) {
                     $evenements[] = $evenement;
                 }
+                if ($limite > 0 && count($evenements) >= $limite) {
+                    break;
+                }
             }
-            $precedent = $courant;
-            $precedentDate = (string) ($entree['date'] ?? '');
+            $courant = $manifeste;
+            $courantEntree = $entree;
         }
         usort($evenements, static fn (array $a, array $b): int => strcmp((string) ($b['quand_iso'] ?? ''), (string) ($a['quand_iso'] ?? '')));
 
-        return $evenements;
+        return $limite > 0 ? array_slice($evenements, 0, $limite) : $evenements;
+    }
+
+    /**
+     * Fichiers d'un instantan?? (chemin => taille, empreinte), sans les chemins internes de la GED.
+     *
+     * @param array<string,mixed> $entree
+     * @return array<string,array{taille:int,empreinte:string}>|null
+     */
+    private function manifeste(array $entree): ?array
+    {
+        try {
+            $fichiers = $this->depot->parcourirEntree($entree, $this->limiteFichiers);
+        } catch (Throwable $e) {
+            error_log('[GEDv2 instantanes] diff??rence impossible pour l???instantan?? ' . (string) ($entree['id'] ?? '') . ' : ' . $e->getMessage());
+
+            return null;
+        }
+        $courant = [];
+        foreach ($fichiers as $fichier) {
+            $chemin = $fichier['chemin'];
+            if ($chemin === '' || preg_match('#(^|/)\.#', $chemin) === 1) {
+                continue;
+            }
+            $courant[$chemin] = [
+                'taille' => $fichier['taille'],
+                'empreinte' => $fichier['empreinte'],
+            ];
+        }
+
+        return $courant;
     }
 
     /**

@@ -52,7 +52,13 @@ final class Planification
         $racine = rtrim(str_replace('\\', '/', $config->racine()), '/');
         $systeme = PHP_OS_FAMILY;
         $nom = ($systeme === 'Windows' ? '\\GED\\' : '') . $base . '-sauvegarde';
-        $commande = sprintf('"%s" "%s/tools/sauvegarde.php" --auto --base=%s', PHP_BINARY, $racine, $base);
+        // La configuration de l'instance (`GED_ENV`) voyage AVEC la commande, comme pour les instantan??s :
+        // une t??che cron h??rite d'un environnement minimal et lirait sinon le `.env` du d??p??t de code
+        // (autre base, autre compte), d'o?? un ?? Sauvegarde echec ?? chaque heure sans sauvegarde r??elle.
+        $prefixe = $systeme === 'Windows' ? '' : $config->prefixeEnvironnementCron();
+        $argument = $systeme === 'Windows' ? $config->argumentEnvironnement() : '';
+        $commande = $prefixe . sprintf('"%s" "%s/tools/sauvegarde.php" --auto --base=%s', PHP_BINARY, $racine, $base)
+            . ($argument !== '' ? ' ' . $argument : '');
         if ($ordonnanceur === null) {
             // Garde-fou : en test, aucune tâche système du poste n'est touchée.
             $ordonnanceur = ($config->get('APP_ENV', '') === 'test' || $base === 'gedv2_test')

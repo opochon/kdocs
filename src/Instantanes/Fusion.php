@@ -115,7 +115,7 @@ final class Fusion
         // que ni `audit.ndjson` ni un relevé de surveillance n'ont vus. Un changement déjà nommé par
         // l'application ou la surveillance dans le MÊME intervalle n'est pas répété.
         if ($this->depot !== null) {
-            foreach ((new Differences($this->depot, $this->audit))->evenements() as $e) {
+            foreach ((new Differences($this->depot, $this->audit))->evenements($filtres['debut'], $filtres['fin'], 10_000) as $e) {
                 if ($this->couvertPar($e, $connus)) {
                     continue;
                 }
