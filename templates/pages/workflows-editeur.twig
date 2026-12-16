@@ -129,6 +129,48 @@
       </div>
     </section>
 
+    <section class="kg-editeur-section" data-testid="editeur-section-apprises">
+      <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Règles apprises de l’arborescence (visibles et modifiables ici)</h2>
+      {% if regles_apprises|default([])|length == 0 %}
+        <p class="kg-muted kg-m-0" data-testid="editeur-apprises-vide">Aucune règle apprise. Lancez une analyse depuis Apprentissage.</p>
+      {% else %}
+        {% for r in regles_apprises %}
+          <div class="kg-editeur-chaine{{ r.etat == 'proposee' ? ' kg-editeur-chaine--proposee' : (r.etat == 'refusee' ? ' kg-editeur-chaine--veille' : '') }}" data-testid="editeur-apprise-{{ r.id }}">
+            <article class="kg-editeur-noeud kg-editeur-noeud--condition">
+              <div class="kg-editeur-noeud-tete">
+                <span>{{ r.nom }}</span>
+                <span class="kg-badge {{ r.etat == 'validee' ? 'kg-badge--ok' : (r.etat == 'refusee' ? 'kg-badge--danger' : 'kg-badge--warn') }}" data-testid="editeur-apprise-etat-{{ r.id }}">{{ r.etat }}</span>
+              </div>
+              <div class="kg-muted">{{ r.confirmations }} confirmation(s) · fiabilité {{ (r.fiabilite * 100)|round }} %</div>
+              <form method="post" action="/apprentissage/regle/{{ r.id }}/modifier" class="kg-d-flex kg-dir-column kg-gap-8px">
+                <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                <input type="hidden" name="retour" value="/workflows/circuits/{{ circuit.id }}/editeur">
+                <label class="kg-editeur-champ">Nom<input class="kg-editeur-saisie" name="nom" value="{{ r.nom }}" data-testid="apprise-nom-{{ r.id }}"></label>
+                <label class="kg-editeur-champ">Type<input class="kg-editeur-saisie" name="condition_type" value="{{ r.condition_type }}" data-testid="apprise-type-{{ r.id }}"></label>
+                <label class="kg-editeur-champ">Émetteur<input class="kg-editeur-saisie" name="condition_emetteur" value="{{ r.condition_emetteur }}" data-testid="apprise-emetteur-{{ r.id }}"></label>
+                <label class="kg-editeur-champ">Dossier cible<input class="kg-editeur-saisie" name="action_dossier" value="{{ r.action_dossier }}" data-testid="apprise-dossier-{{ r.id }}"></label>
+                <div class="kg-editeur-noeud-actions">
+                  <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="apprise-enregistrer-{{ r.id }}">Enregistrer</button>
+                </div>
+              </form>
+              <div class="kg-editeur-noeud-actions">
+                <form method="post" action="/apprentissage/regle/{{ r.id }}/valider">
+                  <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                  <input type="hidden" name="retour" value="/workflows/circuits/{{ circuit.id }}/editeur">
+                  <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="apprise-valider-{{ r.id }}">Valider</button>
+                </form>
+                <form method="post" action="/apprentissage/regle/{{ r.id }}/refuser">
+                  <input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+                  <input type="hidden" name="retour" value="/workflows/circuits/{{ circuit.id }}/editeur">
+                  <button class="kg-btn kg-btn--sm" type="submit" data-testid="apprise-refuser-{{ r.id }}">Refuser</button>
+                </form>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </section>
+
     {% if circuit.id > 0 %}
     <section class="kg-editeur-section" data-testid="editeur-essai">
       <h2 class="kg-m-0 kg-fs-16px kg-fw-600">Essai à blanc (lecture seule, zéro écriture)</h2>

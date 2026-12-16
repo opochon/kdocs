@@ -171,6 +171,23 @@ final class Ecran
             $reglesToutes = (new Regles($this->pdo))->toutes();
         }
         $reglesClassement = (new \Ged\Classement\ReglesClassement($this->config, $this->pdo))->lister();
+        $reglesApprises = [];
+        try {
+            foreach ((new \Ged\Classement\ApprentissageRegles\DepotRegles($this->config))->regles() as $apprise) {
+                $reglesApprises[] = [
+                    'id' => (string) ($apprise['id'] ?? ''),
+                    'nom' => (string) ($apprise['nom'] ?? ''),
+                    'etat' => (string) ($apprise['etat'] ?? 'proposee'),
+                    'condition_type' => \Ged\Classement\ApprentissageRegles\RegleApprise::condition($apprise, 'type'),
+                    'condition_emetteur' => \Ged\Classement\ApprentissageRegles\RegleApprise::condition($apprise, 'emetteur'),
+                    'action_dossier' => \Ged\Classement\ApprentissageRegles\RegleApprise::actionDossier($apprise),
+                    'confirmations' => (int) ($apprise['confirmations'] ?? 0),
+                    'fiabilite' => (float) ($apprise['fiabilite'] ?? 0.0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 workflows] règles apprises illisibles : ' . $e->getMessage());
+        }
         $cibleClassement = trim((string) ($parametres['classement'] ?? ''));
         $cibleRegle = (int) ($parametres['regle'] ?? 0);
 
@@ -190,6 +207,7 @@ final class Ecran
             'workflows' => $workflowsListe,
             'regles_workflow' => $reglesToutes,
             'regles_classement' => $reglesClassement,
+            'regles_apprises' => $reglesApprises,
             'champs_correspondance' => \Ged\Classement\Correspondances::CHAMPS,
             'algorithmes_correspondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
             'cible_classement' => $cibleClassement,
@@ -214,6 +232,7 @@ final class Ecran
             'workflows' => $workflowsListe,
             'regles_workflow' => $reglesToutes,
             'regles_classement' => $reglesClassement,
+            'regles_apprises' => $reglesApprises,
             'champs_correspondance' => \Ged\Classement\Correspondances::CHAMPS,
             'algorithmes_correspondance' => \Ged\Classement\Correspondance::ALGORITHMES_TEXTUELS,
             'champs_posables' => Moteur::CHAMPS_POSABLES,
