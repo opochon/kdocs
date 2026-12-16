@@ -291,7 +291,8 @@ final class EnteteDocument
                 continue;
             }
             $nom = $this->nettoyerNom($recollee['texte']);
-            if ($nom === null || $this->estProprietaire($nom, $proprietaire)) {
+            if ($nom === null || $this->estProprietaire($nom, $proprietaire)
+                || !Regles::emetteurCredible($nom, $proprietaire)) {
                 continue;
             }
             $score = $this->scoreOrganisation($nom, $position);
@@ -315,7 +316,8 @@ final class EnteteDocument
         $regle = Regles::lireEmetteur($texte, $proprietaire);
         if ($regle !== null) {
             $nom = $this->nettoyerNom($regle);
-            if ($nom !== null && !$this->estTitreDocument(Regles::normaliser($nom))) {
+            if ($nom !== null && !$this->estTitreDocument(Regles::normaliser($nom))
+                && Regles::emetteurCredible($nom, $proprietaire)) {
                 $candidats[] = ['nom' => $nom, 'score' => 6.0, 'preuve' => 'règle d’émetteur', 'fiable' => true];
             }
         }
@@ -326,7 +328,8 @@ final class EnteteDocument
                 $meilleur = $candidat;
             }
         }
-        if ($meilleur === null || $meilleur['score'] < 3.0) {
+        if ($meilleur === null || $meilleur['score'] < 3.0
+            || !Regles::emetteurCredible($meilleur['nom'], $proprietaire)) {
             return ['emetteur' => null, 'confiance' => 0.0, 'preuve' => null, 'fiable' => true];
         }
         // Une lecture plus courte déjà reconnue par les règles (« Brico Dépôt ») est préférée à une
@@ -438,16 +441,50 @@ final class EnteteDocument
         // 5 bis. Date placée juste après le numéro de facture (« N° facture : … » puis la date sur
         //        la ligne suivante). C'est la date d'émission, pas la date de commande ni l'échéance.
         if (preg_match('/n[°o]\s*facture\s*:?[^\n]*\n\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/iu', $entete, $m) === 1) {
-            return $this->dateRetenue(sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]), 'date après le numéro de facture');
+            $date = Regles::dateNumerique((int) $m[1], (int) $m[2], (int) $m[3], Regles::formatAmericain($entete));
+            if ($date !== null) {
+                return $this->dateRetenue($date, 'date après le numéro de facture');
+            }
         }
-        // 6. Libellé explicite (« Date : 30.12.2025 », « Date facture : » puis sa valeur, « Date du
-        //    contrat: … ») dans la zone haute. Le libellé peut être séparé de sa valeur par un saut
-        //    de ligne ; une date de naissance ou une période est écartée.
-        $haut = implode("\n", array_slice(preg_split('/\R/u', $entete) ?: [], 0, 40));
-        if (preg_match('/(?:date\s+(?:de\s+|du\s+|d[’\'`])?(?:facture|contrat|exp[ée]dition|échéance)|date|datum|data)\b[\s\S]{0,80}?(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/iu', $haut, $m) === 1) {
-            $contexte = mb_substr($haut, max(0, (int) (strpos($haut, $m[0]) ?: 0) - 40), 140);
-            if (preg_match('/\b(naissance|ne\s+le|n[ée]e?\s+le|p[ée]riode|du\s+\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4}\s+au)\b/iu', $contexte) !== 1) {
-                return $this->dateRetenue(sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]), 'libellé Date');
+        // 5 ter. Libellé documentaire explicite FR/DE/EN (« Date de la facture », « Date of issue »,
+        //        « Rechnungsdatum »…) : la valeur peut être sur la même ligne ou juste après.
+        $lignesHaut = array_slice(preg_split('/\R/u', $entete) ?: [], 0, 40);
+        $americain = Regles::formatAmericain($entete);
+        $libelleDoc = '/\b(date\s+de\s+la\s+facture|date\s+de\s+facture|date\s+facture|date\s+d[’\'`]?\s*[eé]mission|date\s+d[’\'`]?\s*exp[eé]dition|date\s+de\s+facturation|date\s+of\s+issue|date\s+of\s+invoice|invoice\s+date|issue\s+date|rechnungsdatum|fakturadatum|data\s+fattura)\b/iu';
+        foreach ($lignesHaut as $index => $ligne) {
+            if (preg_match($libelleDoc, $ligne, $m, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
+            }
+            $apres = substr($ligne, (int) $m[0][1] + strlen($m[0][0]));
+            if (preg_match('/\b(echeance|due date|date due|zahlbar|fallig)\b/iu', $apres) === 1) {
+                continue;
+            }
+            $date = Regles::dateDansLigne($apres, $americain);
+            if ($date === null && isset($lignesHaut[$index + 1])
+                && preg_match('/\b(echeance|due date|date due|zahlbar|fallig)\b/iu', $lignesHaut[$index + 1]) !== 1) {
+                $date = Regles::dateDansLigne($lignesHaut[$index + 1], $americain);
+            }
+            if ($date !== null && Regles::datePlausible($date)) {
+                return $this->dateRetenue($date, 'libellé date du document');
+            }
+        }
+        // 6. Libellé générique (« Date : 30.12.2025 », « Date facture : » puis sa valeur) dans la
+        //    zone haute. Une date de naissance, une période ou une échéance est écartée.
+        foreach ($lignesHaut as $index => $ligne) {
+            $n = Regles::normaliser($ligne);
+            if (preg_match('/\b(naissance|ne le|nee le|periode|prestation|echeance|due date|date due|date d echeance|zahlbar|fallig|commande|order|livraison)\b/', $n) === 1) {
+                continue;
+            }
+            if (preg_match('/\b(date|datum|data)\b/iu', $ligne) !== 1) {
+                continue;
+            }
+            $date = Regles::dateDansLigne($ligne, $americain);
+            if ($date === null && isset($lignesHaut[$index + 1])
+                && preg_match('/\b(naissance|echeance|due date|date due|zahlbar|fallig)\b/iu', $lignesHaut[$index + 1]) !== 1) {
+                $date = Regles::dateDansLigne($lignesHaut[$index + 1], $americain);
+            }
+            if ($date !== null && Regles::datePlausible($date)) {
+                return $this->dateRetenue($date, 'libellé Date');
             }
         }
         // 6 bis. Date en lettres sur une ligne seule (« 31 juillet 2025 »), fréquente en tête d'un
@@ -479,22 +516,14 @@ final class EnteteDocument
 
     private function dateLettres(int $jour, string $mois, string $annee): ?string
     {
-        $moisLettres = ['janvier' => 1, 'fevrier' => 2, 'mars' => 3, 'avril' => 4, 'mai' => 5,
-            'juin' => 6, 'juillet' => 7, 'aout' => 8, 'septembre' => 9, 'octobre' => 10,
-            'novembre' => 11, 'decembre' => 12];
-        $numero = $moisLettres[Regles::normaliser($mois)] ?? null;
-        if ($numero === null || !checkdate($numero, $jour, (int) $annee)) {
-            return null;
-        }
-
-        return sprintf('%04d-%02d-%02d', (int) $annee, $numero, $jour);
+        return Regles::dateDansLigne($jour . ' ' . $mois . ' ' . $annee);
     }
 
     /** Score d'une ligne candidate : organisation crédible, adresse et politesse écartées. */
     private function scoreOrganisation(string $nom, int $position): float
     {
         $n = Regles::normaliser($nom);
-        if ($n === '' || in_array($n, self::POLITESSES, true)) {
+        if ($n === '' || in_array($n, self::POLITESSES, true) || Regles::nomEmetteurInterdit($nom)) {
             return -10.0;
         }
         $mots = preg_split('/\s+/u', $n) ?: [];
@@ -504,7 +533,8 @@ final class EnteteDocument
             return -10.0;
         }
         // Un nom d'organisation ne se réduit pas à des fragments OCR (« re al ces papers SA »).
-        $formes = ['sa', 'sas', 'sasu', 'sarl', 'ag', 'gmbh', 'snc', 'sagl', 'sàrl'];
+        $formes = ['sa', 'sas', 'sasu', 'sarl', 'ag', 'gmbh', 'snc', 'sagl', 'sàrl', 'llc', 'ltd', 'limited',
+            'inc', 'corp', 'corporation', 'plc', 'srl', 'spa'];
         $courts = ['de', 'du', 'la', 'le', 'les', 'des', 'et', 'aux', 'sur', 'en', 'a', 'au', 'd',
             'l', 'ch', 'fr', 'eu', 'uk', 'us', 'nz', 'st', 'ste'];
         $significatifs = array_values(array_filter($mots, static fn (string $m): bool =>
@@ -525,7 +555,7 @@ final class EnteteDocument
         }
         // Les préfixes numériques de pdftotext (« 000904 0001 CREDIT AGRICOLE… ») ne sont pas le nom.
         $sansChiffres = (string) preg_replace('/^(?:\d+\s+)+/', '', $n);
-        $forme = preg_match('/\b(?:sa|sas|sasu|sarl|sàrl|ag|gmbh|snc|sagl)\b/u', $n) === 1;
+        $forme = preg_match('/\b(?:sa|sas|sasu|sarl|sàrl|ag|gmbh|snc|sagl|llc|ltd|limited|inc|corp|corporation|plc|srl|spa)\b/u', $n) === 1;
         $motsOrganisation = preg_split('/\s+/u', $sansChiffres) ?: [];
         $positionOrganisation = null;
         foreach ($motsOrganisation as $index => $mot) {
@@ -582,7 +612,7 @@ final class EnteteDocument
             return null;
         }
         $n = Regles::normaliser($nom);
-        if ($n === '' || in_array($n, self::POLITESSES, true)) {
+        if ($n === '' || in_array($n, self::POLITESSES, true) || Regles::nomEmetteurInterdit($nom)) {
             return null;
         }
         // Une phrase du corps n'est pas une organisation : « La Banque se réserve le droit… ».

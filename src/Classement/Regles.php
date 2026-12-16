@@ -66,7 +66,77 @@ final class Regles
     private const CONF_COURRIER = 0.82;
 
     /** Mots trop courts ou trop génériques pour identifier un émetteur. */
-    private const MOTS_VIDES = ['sa', 'sarl', 'sagl', 'ag', 'gmbh', 'snc', 'holding', 'les', 'des', 'du', 'de', 'la', 'le', 'the'];
+    private const MOTS_VIDES = ['sa', 'sas', 'sasu', 'sarl', 'sagl', 'ag', 'gmbh', 'snc', 'llc', 'ltd', 'limited',
+        'inc', 'corp', 'corporation', 'plc', 'srl', 'spa', 'eurl', 'sprl', 'sci', 'holding', 'les', 'des', 'du', 'de',
+        'la', 'le', 'the'];
+
+    /** Pays et territoires : un nom de pays n'est jamais une raison sociale. */
+    private const PAYS_EMETTEUR = ['suisse', 'switzerland', 'schweiz', 'svizzera', 'svizra', 'france', 'frankreich',
+        'germany', 'allemagne', 'deutschland', 'irlande', 'ireland', 'italie', 'italy', 'italia', 'autriche', 'austria',
+        'osterreich', 'belgique', 'belgium', 'belgien', 'pays bas', 'netherlands', 'nederland', 'holland',
+        'luxembourg', 'espagne', 'spain', 'espana', 'portugal', 'royaume uni', 'united kingdom', 'uk', 'england',
+        'angleterre', 'great britain', 'etats unis', 'united states', 'united states of america', 'usa', 'canada',
+        'europe', 'monaco', 'liechtenstein', 'andorre', 'andorra', 'suede', 'sweden', 'norvege', 'norway',
+        'danemark', 'denmark', 'finlande', 'finland', 'pologne', 'poland', 'hongrie', 'hungary', 'grece', 'greece',
+        'roumanie', 'romania', 'slovaquie', 'slovenie', 'croatie', 'serbie', 'turquie', 'turkey', 'russie', 'russia',
+        'chine', 'china', 'japon', 'japan', 'inde', 'india', 'bresil', 'brazil', 'mexique', 'mexico', 'australie',
+        'australia', 'nouvelle zelande', 'new zealand', 'afrique du sud', 'south africa'];
+
+    /** Villes seules : une localité d'adresse n'est jamais une raison sociale. */
+    private const VILLES_EMETTEUR = ['geneve', 'lausanne', 'zurich', 'berne', 'bern', 'bale', 'basel', 'lucerne',
+        'luzern', 'lugano', 'neuchatel', 'la chaux de fonds', 'le locle', 'crissier', 'renens', 'nyon', 'montreux',
+        'vevey', 'morges', 'yverdon', 'yverdon les bains', 'fribourg', 'sion', 'saint gallen', 'st gallen',
+        'winterthur', 'winterthour', 'bienne', 'biel', 'delemont', 'schaffhouse', 'schaffhausen', 'glattpark',
+        'opfikon', 'bachenbulach', 'goppingen', 'paris', 'lyon', 'marseille', 'bordeaux', 'toulouse', 'lille',
+        'nantes', 'strasbourg', 'nice', 'rennes', 'grenoble', 'annecy', 'annemasse', 'chamonix', 'berlin', 'munich',
+        'munchen', 'hamburg', 'francfort', 'frankfurt', 'cologne', 'koln', 'stuttgart', 'dusseldorf', 'duesseldorf',
+        'leipzig', 'dresde', 'dresden', 'vienne', 'wien', 'salzbourg', 'salzburg', 'milan', 'milano', 'rome', 'roma',
+        'turin', 'torino', 'florence', 'firenze', 'londres', 'london', 'manchester', 'dublin', 'new york',
+        'san francisco', 'los angeles', 'chicago', 'boston', 'seattle', 'amsterdam', 'bruxelles', 'brussels',
+        'madrid', 'barcelone', 'barcelona', 'lisbonne', 'lisbon', 'stockholm', 'oslo', 'copenhague', 'copenhagen',
+        'helsinki', 'varsovie', 'warsaw', 'prague', 'budapest', 'athenes', 'athens', 'istanbul', 'tokyo', 'pekin',
+        'beijing', 'shanghai', 'singapour', 'singapore', 'sydney', 'toronto', 'montreal', 'vancouver'];
+
+    /** Mots génériques qui ne désignent jamais une organisation à eux seuls. */
+    private const MOTS_GENERIQUES_INTERDITS = ['facture', 'factures', 'invoice', 'invoices', 'rechnung', 'rechnungen',
+        'fattura', 'fatture', 'quittung', 'recu', 'contrat', 'contrats', 'releve', 'decompte', 'attestation',
+        'decision', 'courrier', 'correspondance', 'document', 'documents', 'piece', 'pieces', 'dossier', 'fichier',
+        'page', 'pages', 'date', 'datum', 'data', 'total', 'subtotal', 'sous total', 'tva', 'vat', 'mwst', 'ust',
+        'taxe', 'taxes', 'tax', 'montant', 'amount', 'quantite', 'qty', 'quantity', 'prix', 'price', 'description',
+        'numero', 'number', 'reference', 'ref', 'client', 'customer', 'fournisseur', 'supplier', 'adresse', 'address',
+        'compte', 'account', 'iban', 'bic', 'swift', 'banque', 'service', 'assurance', 'assurances', 'information',
+        'informations', 'communication', 'message', 'avis', 'note', 'objet', 'concerne', 'merci', 'bonjour',
+        'cordialement', 'salutations', 'payable', 'payable par', 'payable a', 'payable au', 'payable by', 'payable to',
+        'bill to', 'ship to', 'sold to', 'invoice to', 'deliver to', 'remittance', 'payment', 'paiement',
+        'reglement', 'echeance', 'due', 'issue', 'destinataire', 'expediteur', 'emetteur', 'organisation',
+        'societe', 'entreprise', 'groupe', 'atelier', 'agence', 'cabinet', 'etude', 'office', 'direction',
+        'departement', 'division', 'equipe', 'contact', 'support', 'sales', 'ventes', 'achats', 'comptabilite',
+        'facturation', 'billing', 'livraison', 'delivery', 'commande', 'order', 'confirmation', 'note de credit',
+        'avoir', 'bon de commande', 'conditions generales', 'cgv', 'mentions legales', 'impression', 'printed',
+        'powered', 'www', 'http', 'email', 'e mail', 'telephone', 'tel', 'fax'];
+
+    /** Libellés de formulaire ou de section qui ne sont jamais un émetteur. */
+    private const LIBELLES_FORMULAIRE = ['payable par', 'payable a', 'payable au', 'payable by', 'payable to',
+        'compte payable a', 'compte payable', 'a payer par', 'a payer jusqu', 'date limite', 'bill to', 'ship to',
+        'sold to', 'invoice to', 'deliver to', 'adresse de facturation', 'adresse de livraison', 'facture a',
+        'facturer a', 'livrer a', 'livraison a', 'destinataire', 'client', 'customer', 'compte client',
+        'customer account', 'remaining balance due', 'remaining balance', 'balance due', 'amount due',
+        'amount payable', 'total due', 'montant du', 'montant a payer', 'net a payer', 'total a payer',
+        'total de la facture', 'total facture', 'total ttc', 'total ht', 'sous total', 'subtotal', 'sub total',
+        'tax total', 'taxe total', 'vat total', 'tva total', 'montant total', 'montant tva', 'montant ht',
+        'invoice', 'invoice number', 'invoice date', 'date of issue', 'date due', 'date de facture',
+        'date de la facture', 'date facture', 'date d echeance', 'date d emission', 'date d expedition',
+        'rechnungsdatum', 'falligkeitsdatum', 'rechnung', 'rechnung nr', 'facture n', 'facture no', 'numero de facture',
+        'no de facture', 'n de facture', 'no de client', 'votre no de client', 'numero de client',
+        'description', 'quantite', 'qty', 'prix', 'price', 'unit price', 'prix unitaire', 'pu ht', 'reference',
+        'numero', 'num', 'page', 'tva', 'vat', 'mwst', 'nummer', 'konto', 'kontonummer', 'kunde', 'kundennummer',
+        'zahlbar durch', 'zahlbar an', 'zahlbar bis', 'fallig', 'betrag', 'gesamtbetrag', 'rechnungsbetrag',
+        'empfangsschein', 'zahlteil', 'beschreibung', 'anzahl', 'preis', 'gesamt', 'zwischensumme', 'summe',
+        'data fattura', 'totale', 'imponibile', 'iva', 'descrizione', 'quantita', 'from', 'to', 'de', 'a', 'objet',
+        'subject', 'tel', 'telephone', 'fax', 'email', 'e mail', 'web', 'www', 'attn', 'attention',
+        'a l attention', 'for', 'vat registration', 'vat number', 'tva number', 'numero de tva', 'n de tva',
+        'che', 'ide', 'rcs', 'siret', 'iban', 'bic', 'swift', 'place', 'ship', 'bill', 'payment', 'paiement',
+        'terms', 'conditions', 'notes', 'memo', 'remarque', 'message'];
 
     /** Des mots de service n'identifient jamais à eux seuls une organisation. */
     private const MOTS_EMETTEUR_GENERIQUES = ['banque', 'service', 'assurance', 'assurances', 'relation', 'client',
@@ -81,14 +151,14 @@ final class Regles
     /** Un titre de pièce ne devient jamais un nom d'émetteur. */
     private const MOTS_TITRE_PIECE = ['ticket', 'quittance', 'attestation', 'certificat', 'decision', 'jugement',
         'ordonnance', 'avis', 'decompte', 'releve', 'contrat', 'convention', 'avenant', 'conditions', 'demande', 'police',
-        'confirmation de commande', 'facture', 'recu', 'note de credit', 'rechnung', 'abrechnung', 'fattura',
-        'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso'];
+        'confirmation de commande', 'facture', 'invoice', 'bill', 'recu', 'note de credit', 'rechnung', 'abrechnung',
+        'fattura', 'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso', 'payable', 'remittance'];
 
     /**
      * Formes juridiques complètes : SASU/SAS avant SA, sinon « S.A. » mangerait le début de « S.A.S.U ».
      * Une ligne qui en porte une est une organisation, jamais une phrase.
      */
-    private const FORMES_JURIDIQUES = '(?<![\p{L}])(?:s\.?\s?a\.?\s?s\.?\s?u|s\.?\s?a\.?\s?s|s\.?\s?a\.?\s?r\.?\s?l|sàrl|sarl|sagl|eurl|sprl|sci|snc|s\.?\s?a|ag|gmbh)(?![\p{L}])';
+    private const FORMES_JURIDIQUES = '(?<![\p{L}])(?:s\.?\s?a\.?\s?s\.?\s?u|s\.?\s?a\.?\s?s|s\.?\s?a\.?\s?r\.?\s?l|sàrl|sarl|sagl|eurl|sprl|sci|snc|s\.?\s?a|limited|ltd|llc|inc|corporation|corp|plc|srl|s\.?r\.?l|spa|s\.?p\.?a|gmbh|mbh|ag)(?![\p{L}])';
 
     /** Un libellé de produit ou de garantie n'est pas une organisation. */
     private const MOTS_PRODUIT = ['assurance habitation', 'assurance emprunteur', 'assurance maladie', 'assurance menage',
@@ -802,7 +872,10 @@ final class Regles
             return null;
         }
         $entete = array_slice($utiles, 0, 12);
-        $pied = count($utiles) > 12 ? array_slice($utiles, -8) : [];
+        // Un texte d'ingestion peut contenir plusieurs pages jointes par un simple saut de ligne :
+        // le pied de page utile (mentions légales, QR-facture, « Payable à ») peut être plus loin
+        // que les huit dernières lignes. On garde une zone basse bornée, hors en-tête.
+        $pied = count($utiles) > 12 ? array_values(array_diff(array_slice($utiles, -25), $entete)) : [];
         $destinataires = array_merge(self::lireDestinataires($page, $proprietaire), $destinatairesConnus);
 
         /** @var list<array{nom:string, cle:string, position:int, plein:bool, score:float, origine?:string}> $candidats */
@@ -846,6 +919,11 @@ final class Regles
             $choisi = self::emetteurDuDomaine($page, $proprietaire, $destinataires);
         }
 
+        // Garde de sortie : selon leur source (règle, en-tête, domaine, annuaire), un pays, une
+        // ville, un libellé de formulaire, un mot générique ou le propriétaire ne sort jamais.
+        if ($choisi !== null && !self::emetteurCredible($choisi, $proprietaire)) {
+            $choisi = null;
+        }
         if ($choisi !== null) {
             // Une forme juridique ajoutée à un nom d'annuaire ne crée pas une variante :
             // « MARQUE FICTIVE SAS » se rapporte à « Marque Fictive » déjà validé.
@@ -1435,7 +1513,9 @@ final class Regles
                     continue;   // extension
                 }
                 $jeton = str_replace(' ', '', self::normaliser(str_replace(['-', '_'], ' ', (string) $label)));
-                if (mb_strlen($jeton) < 6 || in_array($jeton, self::DOMAINES_FONCTION, true)) {
+                if (mb_strlen($jeton) < 4 || in_array($jeton, self::DOMAINES_FONCTION, true)
+                    || in_array($jeton, self::PAYS_EMETTEUR, true) || in_array($jeton, self::VILLES_EMETTEUR, true)
+                    || in_array($jeton, self::MOTS_GENERIQUES_INTERDITS, true)) {
                     continue;
                 }
                 $forme = self::formeLueDansTexte($page, $jeton);
@@ -1684,7 +1764,7 @@ final class Regles
             }
         }
         $n = self::normaliser($candidat);
-        if ($n === '' || in_array($n, ['france', 'suisse', 'belgique', 'italie', 'allemagne', 'europe'], true)
+        if ($n === '' || self::nomEmetteurInterdit($candidat)
             || self::estEnteteDeTableau($n)) {
             return false;
         }
@@ -1871,17 +1951,79 @@ final class Regles
     }
 
     /**
+     * Un nom qui n'est jamais un émetteur : pays, ville, libellé de formulaire, mot générique, ou
+     * combinaison de ces seuls mots avec une forme juridique (« Schweiz AG », « Switzerland »,
+     * « Payable par », « Invoice »). La règle est générale, sans liste de fournisseurs.
+     */
+    public static function nomEmetteurInterdit(string $nom): bool
+    {
+        $n = self::normaliser($nom);
+        if ($n === '') {
+            return true;
+        }
+        if (in_array($n, self::PAYS_EMETTEUR, true)
+            || in_array($n, self::VILLES_EMETTEUR, true)
+            || in_array($n, self::MOTS_GENERIQUES_INTERDITS, true)
+            || self::estLibelleFormulaire($n)) {
+            return true;
+        }
+        // Un fragment en minuscule sans forme juridique (« d'assurance proposée ») n'est pas une
+        // raison sociale. Une marque en minuscule suivie de sa forme (« marquefictive Schweiz AG »)
+        // reste acceptée.
+        if (!self::aUneFormeJuridique($nom) && preg_match('/^\p{Ll}/u', trim($nom)) === 1) {
+            return true;
+        }
+        $mots = preg_split('/\s+/', $n) ?: [];
+        $liaisons = ['et', 'and', 'und', 'e', 'y', 'of', 'the', 'der', 'die', 'das'];
+        $utiles = array_values(array_filter($mots, static fn (string $mot): bool =>
+            !in_array($mot, self::MOTS_VIDES, true) && !in_array($mot, $liaisons, true)));
+        if ($utiles === []) {
+            return true;
+        }
+        foreach ($utiles as $mot) {
+            if (in_array($mot, self::PAYS_EMETTEUR, true)
+                || in_array($mot, self::VILLES_EMETTEUR, true)
+                || in_array($mot, self::MOTS_GENERIQUES_INTERDITS, true)) {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static function estLibelleFormulaire(string $n): bool
+    {
+        foreach (self::LIBELLES_FORMULAIRE as $libelle) {
+            if ($n === $libelle || str_starts_with($n, $libelle . ' ')) {
+                return true;
+            }
+        }
+        if (preg_match('/\b(payable par|payable a|payable au|payable by|payable to|bill to|ship to|sold to|invoice to|deliver to|amount due|balance due|remaining balance|total due|date due|date of issue|date de la facture|date de facture|rechnungsdatum)\b/', $n) === 1
+            && !self::aUneFormeJuridique($n) && !self::contientMarqueInstitutionnelle($n)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Un émetteur DÉJÀ ENREGISTRÉ est-il crédible ? Oui pour une raison sociale, une forme juridique,
-     * un nom propre ou une marque ; non pour une phrase, une date ou un fragment de pied de page.
+     * un nom propre ou une marque ; non pour une phrase, une date, un pays, une ville, un libellé de
+     * formulaire, un mot générique, le propriétaire du fonds ou un fragment de pied de page.
      * Sert au reclassement : on ne remplace pas un nom crédible par rien.
      */
-    public static function emetteurCredible(?string $nom): bool
+    public static function emetteurCredible(?string $nom, string $proprietaire = ''): bool
     {
         $nom = trim((string) $nom);
         if ($nom === '' || mb_strlen($nom) < 2 || mb_strlen($nom) > 100) {
             return false;
         }
         if (preg_match('/\d|@|https?:/iu', $nom) === 1) {
+            return false;
+        }
+        if (self::nomEmetteurInterdit($nom) || self::estProprietaire($nom, $proprietaire)) {
             return false;
         }
         if (!self::emetteurRessemblePhrase($nom)) {
@@ -2084,7 +2226,7 @@ final class Regles
             return true;
         }
 
-        return str_contains($ligne, ',') && count($mots) >= 4;
+        return str_contains($ligne, ',') && count($mots) >= 4 && !self::aUneFormeJuridique($ligne);
     }
 
     private static function contientJetonDeMarque(string $nom): bool
@@ -2116,6 +2258,12 @@ final class Regles
         //    l'en-tête, ne devient jamais un dossier d'émetteur.
         foreach (self::identitesProprietaire($proprietaire) as $alias) {
             foreach ($lignes as $ligne) {
+                // Une ligne de contact (« support@… opochon@… ») cite le domaine du propriétaire
+                // sans être un bloc destinataire : la retenir comme nom ferait passer un fragment
+                // de cette ligne (« support », nom de l'émetteur voisin) pour un destinataire.
+                if (preg_match('/@|https?:\/\/|www\./iu', $ligne) === 1) {
+                    continue;
+                }
                 if (self::nomSeLit($ligne, $alias)) {
                     $forme = self::extraireOrganisation($ligne);
                     $resultat[] = $forme !== '' ? $forme : trim($ligne);
@@ -2144,6 +2292,41 @@ final class Regles
             $nom = self::nomDestinataire($lignes[$cible]);
             if ($nom !== '') {
                 $resultat[] = $nom;
+            }
+        }
+
+        // 2 bis. Blocs introduits par un libellé de formulaire (« Bill to », « Payable par »,
+        // « Zahlbar durch », « Destinataire »…) : le nom qui suit est le destinataire, jamais
+        // l'émetteur. « Payable à » / « Zahlbar an » désignent au contraire le bénéficiaire
+        // (l'émetteur dans une QR-facture) et ne sont donc pas des libellés de destinataire.
+        $libelleDestinataire = '/\b(bill\s+to|ship\s+to|sold\s+to|invoice\s+to|deliver\s+to|payable\s+par|payable\s+by|zahlbar\s+durch|rechnung\s+an|fatturare\s+a|facturer\s+a|facture\s+a|destinataire|adresse\s+de\s+facturation|adresse\s+de\s+livraison)\b/iu';
+        $toutesLignes = preg_split('/\R/', $texte) ?: [];
+        foreach ($toutesLignes as $i => $ligne) {
+            if (preg_match($libelleDestinataire, $ligne, $trouve, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
+            }
+            $apres = trim((string) substr($ligne, (int) $trouve[0][1] + strlen($trouve[0][0])));
+            $apres = trim($apres, " \t:;-–—");
+            $nom = '';
+            if ($apres !== '' && preg_match('/\d/', $apres) !== 1 && !self::nomEmetteurInterdit($apres)) {
+                $nom = $apres;
+            }
+            if ($nom === '') {
+                for ($j = $i + 1; $j < count($toutesLignes) && $j <= $i + 3; $j++) {
+                    $candidat = trim($toutesLignes[$j]);
+                    if ($candidat === '') {
+                        continue;
+                    }
+                    if (preg_match('/\d/', $candidat) === 1 || self::nomEmetteurInterdit($candidat)) {
+                        continue;
+                    }
+                    $nom = $candidat;
+                    break;
+                }
+            }
+            if ($nom !== '') {
+                $forme = self::extraireOrganisation($nom);
+                $resultat[] = $forme !== '' ? $forme : $nom;
             }
         }
 
@@ -2207,7 +2390,7 @@ final class Regles
     }
 
     /** Le nom désigne-t-il le propriétaire du fonds (ou l'une de ses identités configurées) ? */
-    private static function estProprietaire(string $nom, string $proprietaire): bool
+    public static function estProprietaire(string $nom, string $proprietaire): bool
     {
         $n = self::normaliser($nom);
         if ($n === '') {
@@ -2373,7 +2556,7 @@ final class Regles
         // et son domaine. Exiger encore un mot institutionnel ici rejetait alors la même
         // marque proposée par l'IA. La concordance doit être exacte ; aucun nom n'est inventé.
         $organisation = self::candidatEmetteur($candidat, $proprietaire);
-        if (!$organisation && self::emetteurCredible($candidat)) {
+        if (!$organisation && self::emetteurCredible($candidat, $proprietaire)) {
             $lu = self::lireEmetteur($texte, $proprietaire, $destinatairesConnus);
             $cle = static fn (string $nom): string => trim((string) preg_replace(
                 '/^(?:sa|sas|sasu|sarl|ag|gmbh|snc|sagl)\s+|\s+(?:sa|sas|sasu|sarl|ag|gmbh|snc|sagl)$/',
@@ -2407,6 +2590,13 @@ final class Regles
                 continue;
             }
             if ($candidat === $destinataire) {
+                return true;
+            }
+            // Un destinataire inscrit sans forme juridique (« bureau fictif » face à « Bureau Fictif Sàrl »)
+            // reste le même bloc : l'inclusion en mots entiers suffit pour l'exclure.
+            if (min(strlen($candidat), strlen($destinataire)) >= 4
+                && (str_contains(' ' . $candidat . ' ', ' ' . $destinataire . ' ')
+                    || str_contains(' ' . $destinataire . ' ', ' ' . $candidat . ' '))) {
                 return true;
             }
             // Deux substitutions OCR sur un nom d'entreprise suffisamment long ne créent pas un émetteur.
@@ -2521,10 +2711,13 @@ final class Regles
      */
     public static function dateEnTete(string $texte): ?string
     {
-        $lignes = preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [];
+        $extraitDate = mb_substr($texte, 0, 3500);
+        $lignes = preg_split('/\R/', $extraitDate) ?: [];
+        $americain = self::formatAmericain($extraitDate);
         $dernierIndiceFacture = -99;
         $ligneDocument = 0;
         $contexteDate = 0;
+        $contexteEcheance = 0;
         foreach ($lignes as $index => $ligne) {
             $normalise = self::normaliser($ligne);
             if (self::referenceSansDate($normalise)) {
@@ -2537,18 +2730,28 @@ final class Regles
                 && preg_match('/\d/', $normalise) === 1) {
                 continue;
             }
+            $decoupe = self::decouperEcheance($ligne, $americain);
+            if ($decoupe['echeance']) {
+                $contexteEcheance = 1;
+                continue;
+            }
+            $ligne = $decoupe['ligne'];
+            $normalise = self::normaliser($ligne);
+            if ($contexteEcheance > 0) {
+                $contexteEcheance--;
+                if (preg_match('/\b(date de facture|date de la facture|invoice date|date of issue|date of invoice|issue date|date d emission|rechnungsdatum|fakturadatum|date facture)\b/', $normalise) !== 1) {
+                    continue;
+                }
+            }
             if (trim($normalise) !== '') {
                 $ligneDocument++;
             }
             if (preg_match('/\b(facture|invoice|rechnung|fattura)\b|\bn[°o]\s*[a-z0-9]/iu', $ligne) === 1) {
                 $dernierIndiceFacture = $index;
             }
-            if (preg_match('/\b(date(?:\s+de\s+facture)?|datum|rechnungsdatum|data(?:\s+fattura)?)\b/ui', $ligne) === 1) {
+            if (preg_match('/\b(date(?:\s+(?:de\s+la\s+|de\s+)?facture)?|date\s+of\s+issue|date\s+of\s+invoice|invoice\s+date|issue\s+date|datum|rechnungsdatum|fakturadatum|data(?:\s+fattura)?)\b/ui', $ligne) === 1) {
                 // Dans les scans, le libellé est souvent dans une colonne et la valeur juste dessous.
                 $contexteDate = 2;
-            }
-            if (preg_match('/\b(echeance|échéance|due date|zahlbar|scadenza)\b/u', $ligne) === 1) {
-                continue;
             }
             if (preg_match('/\b(\d{4})-(\d{2})-(\d{2})(?!\d)/', $ligne, $mi) === 1
                 && preg_match('/\b(date|datum|data|rechnungsdatum)\b|\bcommande\b/iu', $ligne) === 1) {
@@ -2558,22 +2761,33 @@ final class Regles
                 }
             }
             if (preg_match('/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?!\d)/', $ligne, $m) === 1) {
-                $estDateDocument = preg_match('/\b(date|datum|data|rechnungsdatum|commande)\b|,\s*le\s+\d{1,2}[.\/-]|\b(?:le|den|il|du)\s+\d{1,2}[.\/-]|\(\s*\d{1,2}[.\/-]/iu', $ligne) === 1
+                $estDateDocument = preg_match('/\b(date|datum|data|rechnungsdatum|facture|invoice|commande)\b|,\s*le\s+\d{1,2}[.\/-]|\b(?:le|den|il|du)\s+\d{1,2}[.\/-]|\(\s*\d{1,2}[.\/-]/iu', $ligne) === 1
                     || $contexteDate > 0 || $ligneDocument <= 6 || $index - $dernierIndiceFacture <= 2;
                 if ($estDateDocument) {
-                    $date = sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
-                    if (checkdate((int) $m[2], (int) $m[1], (int) $m[3]) && self::datePlausible($date)) {
+                    $date = self::dateNumerique((int) $m[1], (int) $m[2], (int) $m[3], $americain);
+                    if ($date !== null && self::datePlausible($date)) {
                         return $date;
                     }
                 }
             }
-            if (preg_match('/(?:(?:,\s*|\b|\(\s*)(?:le|den|il|du)\s+)?(\d{1,2})(?:er|e|ème|eme|\.)?\s+([a-zà-ÿ]{3,})\.?\s+(\d{4})\b/iu', $ligne, $m) === 1
+            if (preg_match('/(?:(?:,\s*|\b|\(\s*)(?:le|den|il|du)\s+)?(\d{1,2})(?:er|e|ème|eme|\.)?\s+([a-zà-ÿ]{3,})\.?,?\s+(\d{4})\b/iu', $ligne, $m) === 1
                 && ($contexteDate > 0 || $index - $dernierIndiceFacture <= 2
                     || preg_match('/(?:,\s*|\b|\()(?:le|den|il|du)\s+/iu', $ligne) === 1)) {
                 $mois = self::mois($m[2]);
                 if ($mois !== null) {
                     $date = sprintf('%04d-%02d-%02d', (int) $m[3], $mois, (int) $m[1]);
                     if (checkdate($mois, (int) $m[1], (int) $m[3]) && self::datePlausible($date)) {
+                        return $date;
+                    }
+                }
+            }
+            if (preg_match('/\b([a-zà-ÿ]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th|er|e|ème|eme|\.)?,?\s+(\d{4})\b/iu', $ligne, $m) === 1
+                && ($contexteDate > 0 || $index - $dernierIndiceFacture <= 2
+                    || preg_match('/\b(?:date|datum|invoice|rechnung|facture)\b/iu', $ligne) === 1)) {
+                $mois = self::mois($m[1]);
+                if ($mois !== null) {
+                    $date = sprintf('%04d-%02d-%02d', (int) $m[3], $mois, (int) $m[2]);
+                    if (checkdate($mois, (int) $m[2], (int) $m[3]) && self::datePlausible($date)) {
                         return $date;
                     }
                 }
@@ -2773,12 +2987,15 @@ final class Regles
     /** Date explicitement qualifiée (« Date d'émission », « Rechnungsdatum », « <lieu>, le … »). */
     public static function dateEmission(string $texte): ?string
     {
+        $extrait = mb_substr($texte, 0, 3500);
+        $americain = self::formatAmericain($extrait);
         $meilleure = null;
         $meilleurScore = -1;
         $contexteScore = 0;
         $contexteRestant = 0;
+        $contexteEcheance = 0;
         $precedente = '';
-        foreach (preg_split('/\R/', mb_substr($texte, 0, 3500)) ?: [] as $ligne) {
+        foreach (preg_split('/\R/', $extrait) ?: [] as $ligne) {
             $normalise = self::normaliser($ligne);
             if ($normalise === '') {
                 continue;
@@ -2792,7 +3009,7 @@ final class Regles
             if (preg_match('/^date\s*:?$/', trim($normalise)) === 1
                 && preg_match('/^\d{1,2}[.\/-]\d{1,2}[.\/-](?:\d{4}|\d{2})$/', $precedente) === 1
                 && $meilleurScore < 2) {
-                $candidate = self::dateDansLigne($precedente);
+                $candidate = self::dateDansLigne($precedente, $americain);
                 if ($candidate !== null) {
                     $meilleure = $candidate;
                     $meilleurScore = 2;
@@ -2801,8 +3018,27 @@ final class Regles
             if (trim($ligne) !== '') {
                 $precedente = trim($ligne);
             }
-            if (preg_match('/\b(naissance|ne le|nee le|periode|prestation|depuis|archive|ancien(?:ne)?|echeance|due date|zahlbar|retrait|livraison prevue|prochaine echeance|originaire|marie|mariee|epoux|epouse)\b/', $normalise) === 1) {
+            $decoupe = self::decouperEcheance($ligne, $americain);
+            if ($decoupe['echeance']) {
+                $contexteEcheance = 1;
                 continue;
+            }
+            $ligne = $decoupe['ligne'];
+            $normalise = self::normaliser($ligne);
+            // En-têtes de tableau et périodes de prestation : ce ne sont pas des dates de document.
+            $libelleDocument = preg_match('/\b(date de facture|date de la facture|date facture|invoice date|date of issue|date of invoice|issue date|date d emission|date d expedition|rechnungsdatum|fakturadatum|date de facturation)\b/', $normalise) === 1;
+            if (!$libelleDocument && preg_match('/\b(start date|end date|date de debut|date de fin|periode|period|description|quantite|quantity|unit price|prix unitaire|livraison prevue)\b/', $normalise) === 1) {
+                $contexteRestant = 0;
+                continue;
+            }
+            if (preg_match('/\b(naissance|ne le|nee le|periode|prestation|depuis|archive|ancien(?:ne)?|retrait|livraison prevue|prochaine echeance|originaire|marie|mariee|epoux|epouse)\b/', $normalise) === 1) {
+                continue;
+            }
+            if ($contexteEcheance > 0) {
+                $contexteEcheance--;
+                if (preg_match('/\b(date de facture|date de la facture|invoice date|date of issue|date of invoice|issue date|date d emission|rechnungsdatum|fakturadatum|date facture)\b/', $normalise) !== 1) {
+                    continue;
+                }
             }
             // Une date citée par une norme (RGPD, loi, directive, code, règlement) n'est pas la date
             // de la pièce : « Règlement (UE) 2016/679 du 27 avril 2016 » ne date pas la commande.
@@ -2814,7 +3050,7 @@ final class Regles
             // Une date entre parenthèses (« (5 novembre 2024) ») est une date d'acte explicite.
             if (preg_match('/\(\s*\d{1,2}(?:er|e|\.)?\s+[a-zà-ÿ]{3,}\.?\s+\d{4}/iu', $ligne) === 1) {
                 $score = 2;
-            } elseif (preg_match('/\b(date\s*(?:d\s*expedition|(?:de\s*)?facture|d\s*emission|d\s*envoi)|rechnungsdatum|invoice date|data\s*fattura)\b/ui', $ligne) === 1) {
+            } elseif (preg_match('/\b(date\s*(?:d\s*expedition|(?:de\s*)?(?:la\s+)?facture|de\s+facturation|d\s*emission|d\s*envoi)|rechnungsdatum|fakturadatum|invoice\s+date|date\s+of\s+issue|date\s+of\s+invoice|issue\s+date|data\s+fattura|invoice\s+dated)\b/ui', $ligne) === 1) {
                 $score = 3;
             } elseif (preg_match('/\b(date du contrat|date de contrat|datum vertrag)\b/ui', $ligne) === 1) {
                 $score = 1;
@@ -2825,7 +3061,7 @@ final class Regles
             if ($score === 0 && $contexteRestant > 0) {
                 $score = $contexteScore;
                 $contexteRestant--;
-            } elseif ($score > 0 && self::dateDansLigne($ligne) === null) {
+            } elseif ($score > 0 && self::dateDansLigne($ligne, $americain) === null) {
                 $contexteScore = $score;
                 // Une colonne de facture peut intercaler « N° client » et le numéro
                 // de facture entre le libellé Date facture et sa valeur.
@@ -2835,7 +3071,7 @@ final class Regles
             if ($score === 0) {
                 continue;
             }
-            $date = self::dateDansLigne($ligne);
+            $date = self::dateDansLigne($ligne, $americain);
             if ($date !== null && $score > $meilleurScore) {
                 $meilleure = $date;
                 $meilleurScore = $score;
@@ -2852,8 +3088,30 @@ final class Regles
             && preg_match('/\b(date|datum|data)\b/', $ligne) !== 1;
     }
 
-    /** Première date plausible d'une ligne : ISO, JJ.MM.AAAA, JJ/MM/AAAA ou 5 novembre 2024. */
-    private static function dateDansLigne(string $ligne): ?string
+    /**
+     * Isole la partie d'une ligne antérieure à une mention d'échéance. Si la ligne porte d'abord
+     * une date de document (« Date : 05.01.2026 Échéance : 30 jours »), cette date reste lisible ;
+     * sinon la ligne entière est une échéance et ne doit pas dater le document.
+     *
+     * @return array{ligne:string, echeance:bool}
+     */
+    private static function decouperEcheance(string $ligne, bool $americain): array
+    {
+        $motif = '/\b(?:[eé]ch[eé]ance|due\s+date|date\s+due|date\s+d[’\'`]?\s*[eé]ch[eé]ance|zahlbar|f[äa]llig(?:keitsdatum)?|scadenza|payable\s+au|payable\s+jusqu|a\s+payer\s+jusqu|date\s+limite)\b/iu';
+        if (preg_match($motif, $ligne, $m, PREG_OFFSET_CAPTURE) !== 1) {
+            return ['ligne' => $ligne, 'echeance' => false];
+        }
+        $avant = substr($ligne, 0, (int) $m[0][1]);
+        if (preg_match('/\b(date|datum|data|rechnungsdatum|fakturadatum)\b/iu', $avant) === 1
+            && self::dateDansLigne($avant, $americain) !== null) {
+            return ['ligne' => $avant, 'echeance' => false];
+        }
+
+        return ['ligne' => $ligne, 'echeance' => true];
+    }
+
+    /** Première date plausible d'une ligne : ISO, JJ.MM.AAAA, JJ/MM/AAAA, MM/JJ/AAAA ou 5 novembre 2024. */
+    public static function dateDansLigne(string $ligne, bool $americain = false): ?string
     {
         if (preg_match('/\b(\d{4})-(\d{2})-(\d{2})(?!\d)/', $ligne, $m) === 1) {
             $date = sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]);
@@ -2862,8 +3120,8 @@ final class Regles
             }
         }
         if (preg_match('/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?!\d)/', $ligne, $m) === 1) {
-            $date = sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
-            if (checkdate((int) $m[2], (int) $m[1], (int) $m[3]) && self::datePlausible($date)) {
+            $date = self::dateNumerique((int) $m[1], (int) $m[2], (int) $m[3], $americain);
+            if ($date !== null && self::datePlausible($date)) {
                 return $date;
             }
         }
@@ -2871,16 +3129,26 @@ final class Regles
         if (preg_match('/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2})(?!\d)/', $ligne, $m) === 1) {
             $annee = (int) $m[3];
             $annee += $annee < 80 ? 2000 : 1900;
-            $date = sprintf('%04d-%02d-%02d', $annee, (int) $m[2], (int) $m[1]);
-            if (checkdate((int) $m[2], (int) $m[1], $annee) && self::datePlausible($date)) {
+            $date = self::dateNumerique((int) $m[1], (int) $m[2], $annee, $americain);
+            if ($date !== null && self::datePlausible($date)) {
                 return $date;
             }
         }
-        if (preg_match('/(\d{1,2})(?:er|e|ème|eme|\.)?\s+([a-zà-ÿ]{3,})\.?\s+(\d{4})\b/iu', $ligne, $m) === 1) {
+        if (preg_match('/(\d{1,2})(?:er|e|ème|eme|st|nd|rd|th|\.)?\s+([a-zà-ÿ]{3,})\.?,?\s+(\d{4})\b/iu', $ligne, $m) === 1) {
             $mois = self::mois($m[2]);
             if ($mois !== null) {
                 $date = sprintf('%04d-%02d-%02d', (int) $m[3], $mois, (int) $m[1]);
                 if (checkdate($mois, (int) $m[1], (int) $m[3]) && self::datePlausible($date)) {
+                    return $date;
+                }
+            }
+        }
+        // Mois d'abord (« November 9, 2026 », « Nov. 9th, 2026 ») : format américain ou européen.
+        if (preg_match('/\b([a-zà-ÿ]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th|er|e|ème|eme|\.)?,?\s+(\d{4})\b/iu', $ligne, $m) === 1) {
+            $mois = self::mois($m[1]);
+            if ($mois !== null) {
+                $date = sprintf('%04d-%02d-%02d', (int) $m[3], $mois, (int) $m[2]);
+                if (checkdate($mois, (int) $m[2], (int) $m[3]) && self::datePlausible($date)) {
                     return $date;
                 }
             }
@@ -2890,40 +3158,158 @@ final class Regles
     }
 
     /**
-     * Total TTC d'une facture lu dans le texte. Les lignes « sous-total », « TVA » et « acompte » ne
-     * sont jamais prises pour le total ; le dernier montant de la ligne « Total TTC » l'emporte.
+     * Le texte porte-t-il une date numérique sans ambiguïté au format américain (MM/JJ/AAAA, second
+     * nombre > 12) ? Sert à lire aussi les dates ambiguës du même document (« 10/1/2026 » = 1er oct.).
+     */
+    public static function formatAmericain(string $texte): bool
+    {
+        return preg_match('/\b(?:1[0-2]|0?[1-9])\/(?:1[3-9]|2\d|3[01])\/\d{4}\b/', $texte) === 1;
+    }
+
+    /**
+     * Interprète deux nombres d'une date numérique. Un second nombre > 12 bascule en MM/JJ ; un
+     * premier nombre > 12 reste en JJ/MM ; si les deux sont ≤ 12, le contexte américain décide,
+     * sinon l'usage européen (JJ/MM) s'applique.
+     */
+    public static function dateNumerique(int $premier, int $second, int $annee, bool $americain = false): ?string
+    {
+        if ($premier < 1 || $second < 1 || $annee < 1000 || $annee > 2999) {
+            return null;
+        }
+        if ($premier > 12 && $second <= 12) {
+            $jour = $premier;
+            $mois = $second;
+        } elseif ($second > 12 && $premier <= 12) {
+            $jour = $second;
+            $mois = $premier;
+        } elseif ($americain) {
+            $mois = $premier;
+            $jour = $second;
+        } else {
+            $jour = $premier;
+            $mois = $second;
+        }
+        if ($mois > 12 || !checkdate($mois, $jour, $annee)) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d-%02d', $annee, $mois, $jour);
+    }
+
+    /**
+     * Total TTC d'une facture lu dans le texte. Le libellé du total à payer (« Total TTC », « Montant
+     * dû », « Amount due », « Rechnungsbetrag », « Total CHF inkl. MwSt. »…) prime sur les sous-totaux,
+     * la TVA, les quantités et les prix unitaires, dans toutes les langues du corpus.
      */
     public static function montantTotalTtc(string $texte): ?float
     {
+        $lignes = preg_split('/\R/', $texte) ?: [];
         $meilleur = null;
-        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
-            $n = self::normaliser($ligne);
-            if (preg_match('/\b(sous total|sous-total|total ht|total hors taxe|tva|acompte|solde|rabais|remise)\b/', $n) === 1) {
+        $meilleurRang = 0;
+        foreach ($lignes as $ligne) {
+            if (self::ligneMontantExclue($ligne)) {
                 continue;
             }
-            if (preg_match('/\b(total ttc|montant total|total a payer|total general|net a payer|gesamtbetrag|totale)\b/', $n) !== 1) {
+            $rang = self::rangLigneTotal($ligne);
+            if ($rang === 0) {
                 continue;
             }
             $montants = self::montantsDeLigne($ligne);
-            if ($montants !== []) {
-                $meilleur = end($montants);
+            if ($montants === []) {
+                continue;
+            }
+            $valeur = $montants[count($montants) - 1];
+            if ($rang >= $meilleurRang) {
+                $meilleur = $valeur;
+                $meilleurRang = $rang;
             }
         }
-        if ($meilleur !== null) {
-            return $meilleur;
-        }
-        // Dernier repli : une ligne « Total » simple, hors sous-total et TVA.
-        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
-            $n = self::normaliser($ligne);
-            if (preg_match('/\btotal\b/', $n) === 1 && preg_match('/\b(sous total|sous-total|total ht|tva)\b/', $n) !== 1) {
-                $montants = self::montantsDeLigne($ligne);
-                if ($montants !== []) {
-                    return end($montants);
+        // Colonnes extraites montant puis libellé (« 368.90 » puis « Total CHF inkl. MwSt. ») :
+        // le montant est sur la dernière ligne non vide qui précède le libellé de total.
+        $precedente = '';
+        foreach ($lignes as $ligne) {
+            if (trim($ligne) === '') {
+                continue;
+            }
+            if (self::ligneMontantExclue($ligne)) {
+                $precedente = $ligne;
+                continue;
+            }
+            $rang = self::rangLigneTotal($ligne);
+            if ($rang > 0 && self::montantsDeLigne($ligne) === [] && self::ligneEstMontantSeul($precedente)) {
+                $montants = self::montantsDeLigne($precedente);
+                $valeur = $montants !== [] ? end($montants) : false;
+                if ($valeur !== false && $rang >= $meilleurRang) {
+                    $meilleur = $valeur;
+                    $meilleurRang = $rang;
                 }
             }
+            $precedente = $ligne;
         }
 
-        return null;
+        return $meilleur;
+    }
+
+    /** Une ligne de sous-total, de TVA, de remise ou de quantité n'est jamais le total à payer. */
+    private static function ligneMontantExclue(string $ligne): bool
+    {
+        $n = self::normaliser($ligne);
+        if ($n === '') {
+            return true;
+        }
+        $totalAvecTaxes = preg_match('/\b(total|montant|amount|prix|betrag|gesamt|importe|totale)\b/', $n) === 1
+            && preg_match('/\b(ttc|inkl|inklusive|incl|toutes taxes|avec tva|with tax|including tax|including vat|brutto|brut|all taxes)\b/', $n) === 1;
+        if ($totalAvecTaxes) {
+            return false;
+        }
+        // Un libellé de total explicite reste un total même si la ligne porte aussi une mention de
+        // TVA ou de numéro de TVA avant lui (« VAT Number: Total $172.80 »).
+        if (preg_match('/\btotal\b/', $n) === 1
+            && preg_match('/\b(sous total|subtotal|sub total|zwischensumme|total ht|total hors taxe|total excl|excluding tax|excl tax|total net|net total|montant ht|montant hors taxe|montant tva|total tva|total taxe|taxe total|tax total|vat total|tva total|total tax|total vat|montant de tva|dont tva)\b/', $n) !== 1) {
+            return false;
+        }
+        if (preg_match('/\b(sous total|subtotal|sub total|zwischensumme|total ht|total hors taxe|total excl|excluding tax|excl tax|total net|net total|montant ht|montant hors taxe|montant tva|total tva|total taxe|taxe total|tax total|vat total|tva total|total tax|total vat|montant de tva|dont tva|remise|rabais|discount|acompte|deposit|credit|solde|unit price|prix unitaire|pu ht)\b/', $n) === 1) {
+            return true;
+        }
+        if (preg_match('/^(?:tva|vat|mwst|ust|taxe|tax|iva)\b/', $n) === 1) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Rang d'un libellé de total : 4 = total à payer explicite, 2 = total ou montant simple. */
+    private static function rangLigneTotal(string $ligne): int
+    {
+        $n = self::normaliser($ligne);
+        if ($n === '') {
+            return 0;
+        }
+        if (preg_match('/\b(total|montant|amount|prix|betrag|gesamt|importe|totale)\b/', $n) === 1
+            && preg_match('/\b(ttc|inkl|inklusive|incl|toutes taxes|avec tva|with tax|including tax|including vat|brutto|brut)\b/', $n) === 1) {
+            return 4;
+        }
+        if (preg_match('/\b(total a payer|montant a payer|montant du|total du|net a payer|total de la facture|total facture|total de tous les|total general|total global|amount due|amount payable|total due|balance due|remaining balance due|remaining balance|total amount|grand total|invoice total|rechnungsbetrag|gesamtbetrag|endbetrag|zahlbetrag|totale fattura|importo totale|importo dovuto|total a pagar)\b/', $n) === 1) {
+            return 4;
+        }
+        if (preg_match('/\b(montant total|montant facture|prix total|total|totale|gesamt|summe|betrag|amount)\b/', $n) === 1
+            || preg_match('/\bmontant\b/', $n) === 1) {
+            return 2;
+        }
+
+        return 0;
+    }
+
+    /** La ligne ne porte qu'un montant, éventuellement précédé ou suivi de sa devise. */
+    private static function ligneEstMontantSeul(string $ligne): bool
+    {
+        if (trim($ligne) === '' || self::montantsDeLigne($ligne) === []) {
+            return false;
+        }
+        $reste = preg_replace('/\b(?:CHF|EUR|USD|GBP|Fr\.?|SFr\.?)\b/iu', '', $ligne) ?? $ligne;
+        $reste = str_replace(['€', '$', '£', " ", "\t", "\u{00A0}", "'", '’'], '', $reste);
+
+        return preg_match('/^\d[\d.,\-]*$/', trim($reste)) === 1;
     }
 
     /**
@@ -3002,7 +3388,7 @@ final class Regles
      */
     public static function passageDuMontant(string $texte, ?float $montant, int $longueur = 200): ?string
     {
-        if ($montant === null || $montant <= 0) {
+        if ($montant === null || abs($montant) < 0.005) {
             return null;
         }
         $formats = array_unique([
@@ -3028,13 +3414,13 @@ final class Regles
     /** @return list<float> */
     private static function montantsDeLigne(string $ligne): array
     {
-        if (preg_match_all('/(?:CHF|EUR|€)?\s*(\d{1,3}(?:[ \x{00A0}\'’.]\d{3})*(?:[.,]\d{2})|\d+[.,]\d{2})/u', $ligne, $m) === false) {
+        if (preg_match_all('/(?:CHF|EUR|€)?\s*(-?\d{1,3}(?:[ \x{00A0}\'’.]\d{3})*(?:[.,]\d{2})|-?\d+[.,]\d{2})/u', $ligne, $m) === false) {
             return [];
         }
         $montants = [];
         foreach ($m[1] as $brut) {
             $valeur = self::parseMontant((string) $brut);
-            if ($valeur !== null && $valeur > 0) {
+            if ($valeur !== null && abs($valeur) >= 0.005) {
                 $montants[] = $valeur;
             }
         }
@@ -3578,6 +3964,8 @@ final class Regles
     private static function extraireOrganisation(string $ligne): string
     {
         $ligne = self::nettoyer($ligne);
+        // « c/o Maison Fictive Sàrl Case postale… » : le pli « aux soins de » précède la raison sociale.
+        $ligne = trim((string) preg_replace('/^(?:c\s*\/\s*o|aux\s+soins\s+de|a\s+l\s+attention\s+de)\s+/iu', '', $ligne));
         if ($ligne === '' || preg_match('/\bpopulation\s+per\.?\b/ui', $ligne) === 1) {
             return '';
         }
@@ -3717,6 +4105,38 @@ final class Regles
                 continue;
             }
             $candidat = trim(implode(' ', $gardes) . ' ' . $forme);
+            // Raison sociale dont le nom distinctif commence par une minuscule (« marquefictive
+            // Schweiz AG ») : le mot de tête fait partie du nom quand la ligne est courte et
+            // qu'il n'est ni un mot de phrase ni un libellé.
+            $sansForme = trim(implode(' ', $gardes));
+            $positionSansForme = $sansForme === '' ? false : strrpos($avant, $sansForme);
+            if ($positionSansForme !== false) {
+                $prefixe = trim(substr($avant, 0, $positionSansForme));
+                $motsLigne = preg_split('/\s+/', trim($ligne)) ?: [];
+                if ($prefixe !== '' && !str_contains($prefixe, ',') && count($motsLigne) <= 7) {
+                    $motsPrefixe = preg_split('/\s+/', $prefixe) ?: [];
+                    $accepte = count($motsPrefixe) <= 2;
+                    foreach ($motsPrefixe as $motPrefixe) {
+                        $np = self::normaliser($motPrefixe);
+                        if ($np === '' || preg_match('/^\p{Ll}/u', $motPrefixe) !== 1
+                            || preg_match('/\d/', $motPrefixe) === 1
+                            || in_array($np, self::MOTS_VIDES, true)
+                            || in_array($np, self::MOTS_NATURE, true)
+                            || in_array($np, self::MOTS_PRODUIT, true)
+                            || in_array($np, self::MOTS_ADRESSE, true)
+                            || in_array($np, self::MOTS_GENERIQUES_INTERDITS, true)
+                            || in_array($np, ['le', 'la', 'les', 'de', 'du', 'des', 'et', 'pour', 'avec', 'chez',
+                                'votre', 'notre', 'nous', 'vous', 'contactez', 'veuillez', 'merci', 'service',
+                                'client', 'date', 'total'], true)) {
+                            $accepte = false;
+                            break;
+                        }
+                    }
+                    if ($accepte) {
+                        $candidat = trim($prefixe . ' ' . $candidat);
+                    }
+                }
+            }
             if (mb_strlen($candidat) > mb_strlen($meilleur)
                 && preg_match('/[^\p{L}\p{N}\s\'’\.\-&\/]/u', $candidat) !== 1) {
                 $meilleur = $candidat;
@@ -3748,7 +4168,8 @@ final class Regles
 
     private static function candidatEmetteur(string $candidat, string $proprietaire): bool
     {
-        if (mb_strlen($candidat) < 3 || mb_strlen($candidat) > 100 || self::emetteurRessemblePhrase($candidat)) {
+        if (mb_strlen($candidat) < 3 || mb_strlen($candidat) > 100 || self::emetteurRessemblePhrase($candidat)
+            || self::nomEmetteurInterdit($candidat)) {
             return false;
         }
         if (preg_match('/\d/', $candidat) === 1 || str_contains($candidat, ':') || str_contains($candidat, '@') || str_contains(mb_strtolower($candidat), 'http')) {
@@ -3773,7 +4194,8 @@ final class Regles
             return false;
         }
         $mots = preg_split('/\s+/', $n) ?: [];
-        $particules = ['de', 'du', 'des', 'la', 'le', 'd', 'van', 'von', 'del', 'di', 'et', 'sa', 'ag', 'sarl', 'sagl', 'gmbh'];
+        $particules = ['de', 'du', 'des', 'la', 'le', 'd', 'van', 'von', 'del', 'di', 'et', 'sa', 'ag', 'sarl', 'sagl',
+            'gmbh', 'llc', 'ltd', 'limited', 'inc', 'corp', 'plc', 'srl', 'spa', 'snc', 'sas', 'sasu'];
         if (in_array($mots[0] ?? '', ['en', 'de', 'des', 'ces'], true)
             || array_filter($mots, static fn (string $mot): bool => strlen($mot) <= 2 && !in_array($mot, $particules, true)) !== []) {
             return false;
@@ -3809,7 +4231,7 @@ final class Regles
         // Une raison sociale, une autorité ou une marque institutionnelle : sans ce signal, une ligne OCR
         // quelconque ne doit pas devenir un dossier du fonds. SAS/SASU/SNC sont des formes juridiques
         // au même titre que SA/Sàrl : les omettre effaçait les mentions légales « … , SAS au capital ».
-        if (preg_match('/\b(sa|sas|sasu|snc|sarl|sagl|ag|gmbh|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
+        if (preg_match('/\b(sa|sas|sasu|snc|sarl|sagl|ag|gmbh|mbh|llc|ltd|limited|inc|corp|corporation|plc|srl|spa|association|fondation|fondazione|commune|comune|canton|service|office|banque|assurance|credit|caisse|mutuelle|raiffeisen|cler|postfinance|ubs|bcv|energie|energies|poste|tribunal|cour|justice|etude|administration|departement|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/', $n) !== 1) {
             return false;
         }
 

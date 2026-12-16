@@ -281,9 +281,17 @@ class ClientCompatibleOpenAi implements ClientIa
     private function invite(string $texte, string $nomFichier, array $typesConnus): string
     {
         $liste = implode(', ', $typesConnus);
-        $organisation = trim($this->config->get('GED_ORGANISATION', ''));
-        $proprietaire = $organisation !== ''
-            ? "- « {$organisation} » est le propriétaire de la GED (destinataire) : jamais correspondant.\n" : '';
+        $identites = [];
+        foreach (['GED_ORGANISATION', 'GED_NOM', 'GED_MAIL_EXPEDITEUR_NOM', 'GED_ORGANISATION_ADRESSE',
+            'GED_ADRESSE', 'GED_ADRESSE_LIGNE'] as $cle) {
+            $valeur = trim((string) $this->config->get($cle, ''));
+            if ($valeur !== '') {
+                $identites[] = $valeur;
+            }
+        }
+        $proprietaire = $identites !== []
+            ? '- « ' . implode(' », « ', $identites) . " » désigne(nt) le propriétaire de la GED et ses adresses (destinataire) : jamais correspondant.\n"
+            : '';
         $apercu = mb_substr($texte, 0, 3000);
         $nomFichier = $nomFichier !== '' ? $nomFichier : 'piece';
 
@@ -298,10 +306,20 @@ class ClientCompatibleOpenAi implements ClientIa
 
         Règles :
         - Le correspondant est l'ÉMETTEUR du document (qui l'a écrit ou envoyé), jamais le destinataire.
+          Donne sa raison sociale COMPLÈTE (marque et forme juridique si elle figure). Jamais un pays, une
+          ville, un libellé de formulaire (« Invoice », « Payable par », « Bill to ») ni un mot générique.
           Ignore les lignes OCR illisibles, adresses et phrases de corps ; cherche aussi dans le logo ou pied de page.
         {$proprietaire}- document_type_name DOIT être un des types disponibles ; si aucun ne convient vraiment, null.
-        - document_date est la date D'ÉMISSION du document, jamais une date de naissance, une période de
-          prestation, une échéance ancienne ou une date seulement citée dans le corps. Si elle n'est pas sûre, null.
+        - document_date est la date D'ÉMISSION du document (libellés FR/DE/EN comme « Date de facture »,
+          « Rechnungsdatum », « Invoice date », « Date of issue »), aux formats européens et américains.
+          Pour un relevé ou extrait de compte, c'est la date d'arrêté ou la fin de la période couverte
+          (jamais une échéance de paiement). Jamais une date de naissance, une période de prestation,
+          une date d'échéance (« Due date », « Échéance », « Zahlbar bis ») ni une date seulement citée
+          dans le corps. Si elle n'est pas sûre, null.
+        - amount est le montant principal du document : pour une facture ou un avoir, le TOTAL À PAYER
+          (Total, Total TTC, Montant dû, Amount due, Total à payer, Betrag, Rechnungsbetrag, Gesamtbetrag…),
+          jamais un sous-total, la TVA, une quantité ou un prix unitaire ; pour un relevé, le solde
+          (« Solde au… ») ; pour une quittance, la somme reçue.
         - confidence : ta probabilité réelle d'avoir juste sur le TYPE ; baisse-la en cas de doute.
 
         Réponds UNIQUEMENT en JSON valide avec ce format :

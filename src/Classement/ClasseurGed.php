@@ -120,10 +120,11 @@ final class ClasseurGed implements Classeur
             ? $this->habitudes->habitude($emetteurAvantIa, Habitudes::CHAMP_TYPE) : null;
         $apprise = $habitude === null ? $this->apprentissage->classer($texte, $types) : null;
 
-        // L'IA n'est consultée que si aucune preuve apprise ne tranche (ou si le rejeu l'impose) ;
-        // toute panne se replie sans bloquer.
+        // L'IA est consultée dès qu'elle est disponible : même quand l'apprentissage ou une
+        // habitude connaît le type, l'émetteur, la date et le montant doivent être confirmés par
+        // une source indépendante (IA + lecture de l'en-tête/règles). Toute panne se replie sans bloquer.
         $reponseIa = null;
-        if (($this->forcerIa || ($habitude === null && $apprise === null)) && $this->ia->disponible() && trim($texte) !== '') {
+        if (($this->forcerIa || $this->ia->disponible()) && trim($texte) !== '') {
             try {
                 $reponseIa = $this->ia->classer($texte, $nomFichier, $types);
             } catch (Throwable $e) {
@@ -156,8 +157,16 @@ final class ClasseurGed implements Classeur
                 $emetteurSource = 'ia';
             }
         }
-        $emetteurCorrobore = $emetteurAppris !== null || ($emetteurIa !== null && $emetteurRegle !== null
-            && Regles::emetteursCorrespondent($emetteurIa, $emetteurRegle));
+        // L'émetteur n'est corroboré que par l'accord de l'IA avec la lecture de l'en-tête ou des
+        // règles : une mémoire d'apprentissage (nom validé, identifiant, champ appris) propose un
+        // nom, elle ne prouve jamais le champ à elle seule.
+        $emetteurIndependant = $emetteurRegle;
+        if ($emetteurIndependant === null && $enteteLecture['emetteur'] !== null
+            && Regles::emetteurCredible($enteteLecture['emetteur'], $proprietaire)) {
+            $emetteurIndependant = $enteteLecture['emetteur'];
+        }
+        $emetteurCorrobore = $emetteurIa !== null && $emetteurIndependant !== null
+            && Regles::emetteursCorrespondent($emetteurIa, $emetteurIndependant);
         $emetteurExplicite = false;
         if ($correspondanceEmetteur !== null) {
             $emetteur = $correspondanceEmetteur['valeur'];
@@ -169,14 +178,14 @@ final class ClasseurGed implements Classeur
         // n'est pas un émetteur) et remplace une lecture de règle qui ne correspond pas à la ligne
         // d'organisation réellement lue, quand cette ligne est sûre (score ≥ 0,8). Une correspondance
         // explicite et l'annuaire gardent la priorité.
-        $enteteRemplace = $emetteur === null || !Regles::emetteurCredible($emetteur)
+        $enteteRemplace = $emetteur === null || !Regles::emetteurCredible($emetteur, $proprietaire)
             || ($emetteurSource === 'regle' && $enteteLecture['emetteur_confiance'] >= 0.8
                 && !Regles::emetteursCorrespondent($emetteur, $enteteLecture['emetteur']));
         if ($correspondanceEmetteur === null && $enteteLecture['emetteur'] !== null
-            && $enteteRemplace && Regles::emetteurCredible($enteteLecture['emetteur'])) {
+            && $enteteRemplace && Regles::emetteurCredible($enteteLecture['emetteur'], $proprietaire)) {
             $emetteur = $enteteLecture['emetteur'];
             $emetteurSource = 'entete';
-            $emetteurCorrobore = true;
+            $emetteurCorrobore = $emetteurIa !== null && Regles::emetteursCorrespondent($emetteurIa, $emetteur);
         }
         // Résolution canonique : la source (règle, IA, en-tête, correspondance) peut avoir lu un alias
         // mémorisé à la fusion ; la pièce passe sous l'émetteur canonique.
@@ -186,7 +195,7 @@ final class ClasseurGed implements Classeur
         // Garde de SORTIE, quelle que soit la source : une règle peut encore rendre une ligne de pied
         // de page (« Bien cordialement ») ou une consigne (« Contactez notre service client… »). Une
         // phrase n'est jamais un émetteur ; mieux vaut un émetteur vide, que l'écran nommera.
-        if ($emetteur !== null && !Regles::emetteurCredible($emetteur)) {
+        if ($emetteur !== null && !Regles::emetteurCredible($emetteur, $proprietaire)) {
             $emetteur = null;
             $emetteurSource = 'aucun';
             $emetteurCorrobore = false;
@@ -414,6 +423,11 @@ final class ClasseurGed implements Classeur
         // Valider seul exige les DEUX sources : une date absente n'est pas une concordance. La date
         // lue reste proposée pour aider l'humain, mais ne suffit pas au rangement automatique.
         $dateCorroboree = $dateRegle !== null && $dateIa !== null && $dateRegle === $dateIa;
+        // Montant lu par les règles ou l'analyse structurée (QR/XML), indépendamment de l'IA et de
+        // l'apprentissage : c'est la seconde source qui confirme le total à payer.
+        $montantRegle = $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type);
+        $montantIa = $reponseIa?->montant;
+        $montantCorrobore = self::montantConfirme($montantIa, $montantRegle, $validationParApprentissage);
 
         // Trois validations humaines du même émetteur constituent la preuve métier d'apprentissage :
         // elles rendent cet émetteur crédible et autorisent la quatrième pièce même hors-ligne ou sans
@@ -424,10 +438,14 @@ final class ClasseurGed implements Classeur
             $emetteurCorrobore = true;
             $dateCorroboree = true;
         } elseif ($validationParApprentissage) {
-            // Le type est appris de validations humaines ; l'émetteur doit rester lisible et la date
-            // crédible pour que la quatrième pièce soit validée seule.
-            $emetteurCorrobore = $emetteur !== null;
-            $dateCorroboree = $dateRegle !== null;
+            // Le classifieur appris propose le TYPE (et le dossier) ; il ne valide jamais seul
+            // l'émetteur, la date ni le montant. Ces trois champs exigent l'accord de l'IA et de la
+            // lecture de l'en-tête/règles, indépendante de l'apprentissage.
+            $emetteurCorrobore = $emetteur !== null && $emetteurIa !== null && $emetteurIndependant !== null
+                && Regles::emetteursCorrespondent($emetteurIa, $emetteurIndependant)
+                && Regles::emetteursCorrespondent($emetteur, $emetteurIndependant);
+            $dateCorroboree = $dateDocument !== null && $dateIa !== null && $dateDocument === $dateIa
+                && $dateRegle !== null && $dateRegle === $dateIa;
         } elseif ($validationParCorrespondance) {
             // Une correspondance explicite est une décision de l'administrateur : le type et l'émetteur
             // sont prouvés par le motif ; la date doit rester lue dans la pièce.
@@ -461,6 +479,10 @@ final class ClasseurGed implements Classeur
             $raison = $dateRegle === null || $dateIa === null
                 ? 'date à contrôler : date crédible absente dans l’IA ou le document'
                 : 'date à contrôler : IA et document ne concordent pas';
+        }
+        if ($valide && !$montantCorrobore) {
+            $valide = false;
+            $raison = 'montant à contrôler : IA et document ne concordent pas';
         }
         if ($valide && ($emetteur === null || $dateDocument === null || !Regles::datePlausible($dateDocument))) {
             // Garde finale du lot v5 : aucune pièce n'est validable sans émetteur NI date crédible,
@@ -514,7 +536,7 @@ final class ClasseurGed implements Classeur
 
         // Montant proposé AVANT les justifications : le volet « Pourquoi ? » relie aussi le montant à
         // sa ligne réelle (« Total CHF 1 254.00 »), pas seulement le type, l'émetteur, la date, le titre.
-        $montant = $reponseIa->montant ?? $this->montantAnalyse($analyse) ?? $this->montantTexte($texte, $type);
+        $montant = $reponseIa->montant ?? $montantRegle;
         // Devise lue dans la pièce, jamais supposée : les relevés EUR s'affichaient « Montant CHF ».
         // L'analyse QR d'une facture peut la porter ; sinon la ligne du montant tranche.
         $devise = $this->deviseAnalyse($analyse) ?? Regles::deviseDuTexte($texte, $montant);
@@ -710,7 +732,35 @@ final class ClasseurGed implements Classeur
     }
 
     /**
-     * Date de facture lue par le moteur d'ingestion (invoice_date, due_date).
+     * Le montant est-il confirmé par une source indépendante de l'apprentissage ?
+     *
+     * - quand l'apprentissage a proposé le type, les deux sources (IA et lecture) doivent exister
+     *   et concorder (ou toutes deux être absentes : un document sans montant reste valide) ;
+     * - sinon, deux montants lus et divergents interdisent la validation ; un document sans
+     *   montant lisible reste classable (lettre, contrat, attestation).
+     */
+    private static function montantConfirme(?float $montantIa, ?float $montantRegle, bool $apprentissage): bool
+    {
+        if ($apprentissage) {
+            if ($montantIa === null && $montantRegle === null) {
+                return true;
+            }
+            if ($montantIa === null || $montantRegle === null) {
+                return false;
+            }
+
+            return abs($montantIa - $montantRegle) < 0.005;
+        }
+        if ($montantIa !== null && $montantRegle !== null) {
+            return abs($montantIa - $montantRegle) < 0.005;
+        }
+
+        return true;
+    }
+
+    /**
+     * Date de facture lue par le moteur d'ingestion (invoice_date). L'échéance (due_date) n'est
+     * jamais prise pour la date du document.
      *
      * @param array<string, mixed> $analyse
      */
@@ -720,7 +770,7 @@ final class ClasseurGed implements Classeur
         if (!is_array($facture)) {
             return null;
         }
-        foreach (['invoice_date', 'due_date'] as $cle) {
+        foreach (['invoice_date', 'issue_date'] as $cle) {
             if (is_string($facture[$cle] ?? null) && Regles::datePlausible($facture[$cle])) {
                 return $facture[$cle];
             }
@@ -824,7 +874,8 @@ final class ClasseurGed implements Classeur
     private function identitesProprietaire(): string
     {
         $identites = [];
-        foreach (['GED_ORGANISATION', 'GED_NOM'] as $cle) {
+        foreach (['GED_ORGANISATION', 'GED_NOM', 'GED_MAIL_EXPEDITEUR_NOM', 'GED_ORGANISATION_ADRESSE',
+            'GED_ADRESSE', 'GED_ADRESSE_LIGNE', 'GED_ADRESSE_LIGNE1', 'GED_ADRESSE_LIGNE2'] as $cle) {
             $valeur = trim((string) $this->config->get($cle, ''));
             if ($valeur !== '') {
                 $identites[] = $valeur;
