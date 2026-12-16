@@ -265,6 +265,17 @@ final class Application
         ];
     }
 
+    /** @return array<string, mixed> santé par source (indexée, instantané, sauvegarde, prochaine exécution, alerte) */
+    private function santeSources(): array
+    {
+        try {
+            return (new \Ged\Sources\Sante($this->config, $this->pdo))->donnees();
+        } catch (Throwable $e) {
+            return ['sources' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
+                'sauvegarde' => [], 'planification' => [], 'instantane' => null, 'le' => ''];
+        }
+    }
+
     /** @return list<array<string, mixed>> les instantanés réels, du plus récent au plus ancien */
     private function instantanes(): array
     {

@@ -59,14 +59,11 @@ final class Indexeur
         // Même connexion : le PDO reste pour DroitsDossiers ; les requêtes passent par $this->db.
         $this->pdo = BaseYii::pdo($config);
         $this->racine = $this->depot->racine();
-        $source = null;
-        if ($this->sourceId > 1) {
-            $source = (new \Ged\Sources\Sources($config, $this->pdo))->parId($this->sourceId);
-        }
+        $source = (new \Ged\Sources\Sources($config, $this->pdo))->parId($this->sourceId);
         $this->etatRoot = $etatRoot ?? ($this->sourceId === 1
             ? $this->racine . '/.index'
             : \Ged\DepotFileserver\Veille::etatSource($config, $this->sourceId) . '/index');
-        $lectureSeule = is_array($source) && (bool) ($source['lecture_seule'] ?? false);
+        $lectureSeule = $source !== null && $source['lecture_seule'];
         $this->ecrireDansSource = $ecrireDansSource ?? ($this->sourceId === 1 && !$lectureSeule);
         $this->reception = new \Ged\DepotFileserver\DossiersReception($config);
     }
@@ -104,7 +101,9 @@ final class Indexeur
             : null;
 
         [$vus, $stables] = $this->relever($fin);
-        $stats['complet'] = microtime(true) <= $fin;
+        // Le relevé des signatures est toujours complet (lecture de métadonnées seule) ; l'empreinte
+        // SHA-256 et l'écriture en base sont, elles, bornées par le budget et reprises au passage suivant.
+        $fin = microtime(true) + $budgetS;
 
         // L'état actuel de l'index, en mémoire : un fonds tient dans une passe de l'ordre du millier de documents.
         $lignes = [];
@@ -119,9 +118,22 @@ final class Indexeur
         $total = count($stables);
         $traites = 0;
         foreach ($stables as $relatif => [$absolu, $empreinte, $taille]) {
+            if (microtime(true) > $fin) {
+                $stats['complet'] = false;
+                break;
+            }
             ++$traites;
             if ($progression !== null) {
                 $progression($traites, $total);
+            }
+            if ($empreinte === '') {
+                if (MultiFichiers::estDossier($absolu)) {
+                    $principal = MultiFichiers::cheminPrincipal($absolu);
+                    $empreinte = $principal === null ? '' : Fichiers::empreinte($principal);
+                    $taille = $principal === null ? 0 : (int) @filesize($principal);
+                } else {
+                    $empreinte = Fichiers::empreinte($absolu);
+                }
             }
             $existant = $parChemin[$relatif] ?? null;
 
@@ -267,11 +279,7 @@ final class Indexeur
                     continue;   // vu pour la première fois ou encore en écriture : on attend le relevé suivant
                 }
                 $principal = MultiFichiers::cheminPrincipal($absolu);
-                $stables[$relatif] = [$absolu, $principal === null ? '' : Fichiers::empreinte($principal),
-                    $principal === null ? 0 : (int) filesize($principal)];
-                if (count($stables) % 50 === 0 && microtime(true) > $fin) {
-                    break;
-                }
+                $stables[$relatif] = [$absolu, '', $principal === null ? 0 : (int) @filesize($principal)];
                 continue;
             }
             $signature = (string) (@filesize($absolu) ?: 0) . ':' . (string) (@filemtime($absolu) ?: 0);
@@ -279,10 +287,7 @@ final class Indexeur
             if (($precedent[$absolu] ?? null) !== $signature) {
                 continue;   // vu pour la première fois ou encore en écriture : on attend le relevé suivant
             }
-            $stables[$relatif] = [$absolu, Fichiers::empreinte($absolu), (int) (@filesize($absolu) ?: 0)];
-            if (count($stables) % 50 === 0 && microtime(true) > $fin) {
-                break;
-            }
+            $stables[$relatif] = [$absolu, '', (int) (@filesize($absolu) ?: 0)];
         }
 
         if (!is_dir($this->etatRoot) && !mkdir($this->etatRoot, 0775, true) && !is_dir($this->etatRoot)) {

@@ -47,12 +47,12 @@ final class AclNtfs
         if (function_exists('posix_geteuid')) {
             $uid = posix_geteuid();
             $infos = posix_getpwuid($uid);
-            $utilisateur = is_array($infos) ? (string) ($infos['name'] ?? '') : '';
+            $utilisateur = is_array($infos) ? $infos['name'] : '';
             if (function_exists('posix_getgroups')) {
                 foreach (posix_getgroups() as $gid) {
                     $groupe = posix_getgrgid((int) $gid);
-                    if (is_array($groupe) && isset($groupe['name'])) {
-                        $groupes[] = (string) $groupe['name'];
+                    if (is_array($groupe)) {
+                        $groupes[] = $groupe['name'];
                     }
                 }
             }
@@ -64,6 +64,18 @@ final class AclNtfs
             }
         }
         if (!is_readable($dossier) || !is_executable($dossier)) {
+            return true;
+        }
+        // Un partage CIFS peut refuser l'ouverture côté serveur (ACL NTFS/POSIX non exposée par
+        // `getfacl` sur le montage) tout en affichant des bits de mode locaux permissifs : une
+        // tentative d'ouverture du répertoire est le seul contrôle fiable, sans en lister le contenu.
+        $poignee = @opendir($dossier);
+        if ($poignee === false) {
+            return true;
+        }
+        $premier = @readdir($poignee);
+        closedir($poignee);
+        if ($premier === false) {
             return true;
         }
 

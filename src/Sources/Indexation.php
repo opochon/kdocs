@@ -106,7 +106,9 @@ final class Indexation
         }
 
         $pdo = $this->pdo();
-        $indexeur = new Indexeur($this->config, $sourceId, null, false);
+        // Même dossier d'état que celui lu par `metriques()` : source par défaut comprise, tout
+        // l'état d'indexation vit hors des sources (aucun `.index` écrit dans un partage).
+        $indexeur = new Indexeur($this->config, $sourceId, $this->dossierEtat($sourceId) . '/index', false);
         $bilanIndex = $indexeur->passer($budgetS, static function (int $traites, int $total) use ($progression, $source): void {
             if ($progression !== null && $total > 0 && ($traites === $total || $traites % 100 === 0)) {
                 $progression(sprintf('%s : indexation %d/%d fichiers', $source['nom'], $traites, $total));
@@ -115,7 +117,7 @@ final class Indexation
 
         $posesTexte = 0;
         try {
-            $posesTexte = IndexPleinTexte::depuis($this->config, $pdo, $sourceId)->synchroniser($limiteTexte);
+            $posesTexte = IndexPleinTexte::depuis($this->config, $pdo, $sourceId, true)->synchroniser($limiteTexte);
         } catch (Throwable $e) {
             error_log(sprintf('[GEDv2 indexation] texte de la source %d non synchronisé : %s', $sourceId, $e->getMessage()));
         }
@@ -158,7 +160,7 @@ final class Indexation
         $passages = 0;
         $dernier = $this->etat($sourceId);
         $sansProgres = 0;
-        $precedentDocuments = -1;
+        $precedenteSignature = '';
         while (true) {
             if ($dureeMaxS > 0 && (microtime(true) - $debut) >= $dureeMaxS) {
                 break;
@@ -169,14 +171,15 @@ final class Indexation
             if ($bilan['complet']) {
                 break;
             }
-            if ($bilan['documents'] === $precedentDocuments) {
+            $signature = $bilan['documents'] . ':' . $bilan['avec_empreinte'] . ':' . $bilan['avec_texte'];
+            if ($signature === $precedenteSignature) {
                 ++$sansProgres;
                 if ($sansProgres >= 3) {
                     break;
                 }
             } else {
                 $sansProgres = 0;
-                $precedentDocuments = $bilan['documents'];
+                $precedenteSignature = $signature;
             }
             if ($passages >= 500) {
                 break;
@@ -185,13 +188,13 @@ final class Indexation
 
         return [
             'source_id' => $sourceId,
-            'complet' => (bool) ($dernier['complet'] ?? false),
-            'etat' => (string) ($dernier['etat'] ?? 'jamais'),
-            'fichiers' => (int) ($dernier['fichiers'] ?? 0),
-            'documents' => (int) ($dernier['documents'] ?? 0),
-            'avec_empreinte' => (int) ($dernier['avec_empreinte'] ?? 0),
-            'avec_texte' => (int) ($dernier['avec_texte'] ?? 0),
-            'pourcentage' => (int) ($dernier['pourcentage'] ?? 0),
+            'complet' => (bool) $dernier['complet'],
+            'etat' => (string) $dernier['etat'],
+            'fichiers' => (int) $dernier['fichiers'],
+            'documents' => (int) $dernier['documents'],
+            'avec_empreinte' => (int) $dernier['avec_empreinte'],
+            'avec_texte' => (int) $dernier['avec_texte'],
+            'pourcentage' => (int) $dernier['pourcentage'],
             'passages' => $passages,
             'duree_ms' => (int) round((microtime(true) - $debut) * 1000),
         ];

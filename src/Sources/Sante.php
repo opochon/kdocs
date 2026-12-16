@@ -57,9 +57,9 @@ final class Sante
         $planification = $this->planificationVeille($maintenant);
 
         $prochaines = [
-            'veille' => $planification['prochaine'] ?? null,
-            'instantane' => $planification['instantane']['prochaine'] ?? null,
-            'sauvegarde' => $sauvegarde['prochaine'] ?? null,
+            'veille' => $planification['prochaine'],
+            'instantane' => $planification['instantane']['prochaine'],
+            'sauvegarde' => (string) $sauvegarde['prochaine'],
         ];
         $prochaine = null;
         foreach ($prochaines as $candidat) {
@@ -214,8 +214,8 @@ final class Sante
             'destination_affichee' => $reglages->destinationAffichee($lire),
             'destination_reglee' => (string) $lire['destination'],
             'type' => (string) $lire['type'],
-            'prochaine' => (string) ($planification['prochaine'] ?? ''),
-            'prochaine_affichage' => self::afficher((string) ($planification['prochaine'] ?? '')),
+            'prochaine' => (string) $planification['prochaine'],
+            'prochaine_affichage' => self::afficher((string) $planification['prochaine']),
             'planification' => $planification,
         ];
     }
@@ -226,10 +226,10 @@ final class Sante
         try {
             $plan = PlanificationVeille::depuisConfig($this->config);
             $etat = $plan->etat($maintenant);
-            $etat['prochaine_affichage'] = isset($etat['prochaine']) && is_string($etat['prochaine'])
+            $etat['prochaine_affichage'] = is_string($etat['prochaine'])
                 ? self::afficher($etat['prochaine']) : '—';
-            $instantane = is_array($etat['instantane'] ?? null) ? $etat['instantane'] : [];
-            $instantane['prochaine_affichage'] = isset($instantane['prochaine']) && is_string($instantane['prochaine'])
+            $instantane = $etat['instantane'];
+            $instantane['prochaine_affichage'] = is_string($instantane['prochaine'])
                 ? self::afficher($instantane['prochaine']) : '—';
             $etat['instantane'] = $instantane;
 

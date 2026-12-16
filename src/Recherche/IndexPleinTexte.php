@@ -27,15 +27,16 @@ final class IndexPleinTexte
         $this->db = BaseYii::connexionPourPdo($pdo);
     }
 
-    public static function depuis(Config $config, PDO $pdo, ?int $sourceId = null): self
+    public static function depuis(Config $config, PDO $pdo, ?int $sourceId = null, ?bool $depuisIndex = null): self
     {
         $exclus = (new \Ged\DepotFileserver\DossiersReception($config))->chemins();
         $sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
         $racine = $sourceId === 1
             ? $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')
             : (new \Ged\Sources\Sources($config, $pdo))->racine($sourceId);
+        $depuisIndex ??= $sourceId > 1;
 
-        return new self($pdo, new SourceRecherche($racine, $exclus, $pdo, $sourceId, $sourceId > 1, $sourceId > 1), $sourceId);
+        return new self($pdo, new SourceRecherche($racine, $exclus, $pdo, $sourceId, $depuisIndex, $depuisIndex), $sourceId);
     }
 
     /**
@@ -128,7 +129,14 @@ final class IndexPleinTexte
             $cle = $this->cle($document->chemin);
             $vus[$cle] = true;
             $existante = $signatures[$cle] ?? null;
+            $idAttendu = $identifiants[$document->chemin] ?? $document->documentId;
             if ($existante !== null && $existante['signature'] === $document->signature) {
+                if ($idAttendu !== null && $existante['document_id'] !== $idAttendu) {
+                    // L'index a été posé avant la ligne `documents` (source montée avec .meta.json) :
+                    // on relie la ligne sans attendre une réécriture complète du texte.
+                    $this->db->createCommand('UPDATE recherche_textes SET document_id = ? WHERE cle = ?',
+                        [1 => $idAttendu, 2 => $cle])->execute();
+                }
                 if ($existante['absent']) {
                     // Une reconstruction commence par marquer le cache absent. Réactiver est donc
                     // aussi un vrai travail, borné comme une indexation : sinon un premier appel
@@ -144,7 +152,7 @@ final class IndexPleinTexte
             if ($limite !== null && $faits >= $limite) {
                 break;   // le prochain appel reprendra : les lignes déjà à jour sont sautées
             }
-            $this->poser($cle, $document, $identifiants[$document->chemin] ?? $document->documentId);
+            $this->poser($cle, $document, $idAttendu);
             $faits++;
             if ($progression !== null) {
                 $progression($faits);
@@ -253,10 +261,11 @@ final class IndexPleinTexte
     }
 
     /** @return array<string, array{signature:string, absent:bool}> cle => état de la ligne */
+    /** @return array<string, array{signature:string, absent:bool, document_id:?int}> */
     private function signatures(): array
     {
         $lignes = $this->db->createCommand(
-            sprintf('SELECT cle, signature, absent_le FROM recherche_textes WHERE %s', self::CONDITION_SOURCE),
+            sprintf('SELECT cle, signature, absent_le, document_id FROM recherche_textes WHERE %s', self::CONDITION_SOURCE),
             $this->parametresSource(),
         )->queryAll();
         $etats = [];
@@ -264,6 +273,7 @@ final class IndexPleinTexte
             $etats[(string) $ligne['cle']] = [
                 'signature' => (string) $ligne['signature'],
                 'absent' => $ligne['absent_le'] !== null,
+                'document_id' => $ligne['document_id'] === null ? null : (int) $ligne['document_id'],
             ];
         }
 
