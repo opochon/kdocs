@@ -84,6 +84,15 @@ final class ATraiter
      */
     private array $presenceDossiers = [];
 
+    /**
+     * Disponibilité des sources déclarées pour le rendu courant (id => bool), lue une fois.
+     * Une source externe hors ligne ne doit jamais faire dater `absent_depuis` ses documents :
+     * le montage perdu n'est pas une preuve de disparition.
+     *
+     * @var array<int, bool>|null
+     */
+    private ?array $disponibilitesSources = null;
+
     public function __construct(
         private readonly Config $config,
         private readonly ?PDO $pdo,
@@ -528,6 +537,7 @@ final class ATraiter
         // La preuve de présence est refaite à CHAQUE rendu : une liste de dossier lue pour le rendu
         // précédent ne peut pas faire entrer un fichier supprimé entre-temps.
         $this->presenceDossiers = [];
+        $this->disponibilitesSources = null;
         if ($this->depot === null) {
             return [];
         }
@@ -737,11 +747,21 @@ final class ATraiter
         if ($relatif === '' || str_contains($relatif, '..')) {
             return null;
         }
+        if (!$this->sourceDisponible($ligne)) {
+            // Source externe hors ligne : le montage perdu n'est pas une preuve que le fichier a
+            // disparu. On ne l'affiche pas et on ne pose JAMAIS absent_depuis.
+            return null;
+        }
         if ((new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($relatif)) {
             return null;
         }
         try {
-            $absolu = $this->depot->cheminAbsolu($relatif);
+            // Le chemin relatif d'un document se résout dans la racine de SA source, pas dans le
+            // fonds par défaut : ouvrir /a-traiter sur une source externe (source_id > 1) marquait
+            // sinon toutes ses pièces absentes faute de les trouver sous STORAGE_ROOT.
+            $absolu = $this->depot instanceof DepotFichiers
+                ? $this->depot->cheminAbsoluLigne($ligne, $relatif)
+                : $this->depot->cheminAbsolu($relatif);
         } catch (Throwable) {
             return null;
         }
@@ -805,6 +825,34 @@ final class ATraiter
         } catch (Throwable $e) {
             error_log(sprintf('[GEDv2 audit] absence de %d non journalisée : %s', $id, $e->getMessage()));
         }
+    }
+
+    /**
+     * Une ligne de la source par défaut (id 1) est toujours contrôlée. Pour une source externe,
+     * seule une source déclarée et dont le montage est présent autorise la preuve de présence ;
+     * montage perdu = on n'affiche pas et on ne date jamais absent.
+     *
+     * @param array<string, mixed> $ligne
+     */
+    private function sourceDisponible(array $ligne): bool
+    {
+        $sourceId = isset($ligne['source_id']) && is_numeric($ligne['source_id']) ? (int) $ligne['source_id'] : 1;
+        if ($sourceId <= 1) {
+            return true;
+        }
+        if ($this->disponibilitesSources === null) {
+            $disponibilites = [];
+            try {
+                foreach ((new \Ged\Sources\Sources($this->config, $this->pdo))->tous() as $source) {
+                    $disponibilites[(int) $source['id']] = (bool) $source['disponible'];
+                }
+            } catch (Throwable) {
+                $disponibilites = [];
+            }
+            $this->disponibilitesSources = $disponibilites;
+        }
+
+        return $this->disponibilitesSources[$sourceId] ?? false;
     }
 
     /**

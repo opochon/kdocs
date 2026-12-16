@@ -106,6 +106,17 @@ final class DepotFichiers implements Depot
             ?? throw new \InvalidArgumentException("chemin hors du fonds : $cheminRelatif");
     }
 
+    /**
+     * Chemin absolu confiné d'une ligne d'index déjà lue, dans la racine de SA source.
+     * Évite une requête par document quand l'appelant tient déjà la ligne (`source_id` inclus).
+     *
+     * @param array<string, mixed> $ligne
+     */
+    public function cheminAbsoluLigne(array $ligne, string $cheminRelatif): string
+    {
+        return $this->cheminDeLigne($ligne, $cheminRelatif);
+    }
+
     /** Chemin absolu d'un document désigné par son identifiant (source résolue par l'index). */
     public function cheminAbsoluDocument(int $idDocument, string $cheminRelatif): string
     {
