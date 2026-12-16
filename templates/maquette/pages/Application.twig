@@ -20,7 +20,28 @@
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-220px-1fr kg-gap-12px">
 {% for e in etat %}<div class="k-card application-etat-carte"><div class="kg-fs-12px kg-c-var-kg-text-2">{{e.l}}</div><div class="kg-fs-18px kg-fw-600 kg-mt-2px"{% if loop.index == 1 %} data-testid="application-build"{% endif %}>{{e.v}}</div><div class="kg-fs-12px {{ e.c|encre }}">{{e.s}}</div></div>{% endfor %}
 </div>
-<div class="k-card kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap" ><span class="kg-flex-1 kg-minw-240px"><b>Mise à jour</b><br><span class="kg-fs-13px kg-c-var-kg-text-2">Version installée rc2_261204_1106 · aucune mise à jour en attente</span></span><button class="k-btn" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button><button class="k-btn" data-testid="{{ gestes['application.notes-de-version'].testid|default('notes-de-version') }}">Notes de version</button></div>
+{% if _meta.maj is defined and _meta.maj.message is defined and _meta.maj.message != '' %}<div class="kg-alerte kg-alerte--info" role="status" data-testid="maj-message">{{ _meta.maj.message }}</div>{% endif %}
+{% if _meta.maj is defined and _meta.maj.en_cours %}<div class="kg-alerte kg-alerte--info" role="status" data-testid="mise-a-jour-en-cours">Mise à jour en cours{% if _meta.maj.etape %} : {{ _meta.maj.etape }}{% endif %}… la page se rafraîchit automatiquement.</div>{% endif %}
+{% if _meta.maj is defined and _meta.maj.disponible and _meta.maj.mode == 'avertir' and not _meta.maj.en_cours %}
+<div class="kg-alerte kg-alerte--info kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap" role="status" data-testid="bandeau-mise-a-jour">
+<span class="kg-flex-1 kg-minw-240px"><strong>Nouvelle version disponible : {{ _meta.maj.version_disponible }}</strong>{% if _meta.maj.notes != '' %} — {{ _meta.maj.notes }}{% endif %}</span>
+<form method="post" action="/application/mise-a-jour/appliquer" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn k-pri" type="submit" data-testid="bouton-mettre-a-jour">Mettre à jour</button></form>
+</div>
+{% endif %}
+{% if _meta.maj is defined and _meta.maj.erreur %}<div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="maj-erreur">{{ _meta.maj.erreur }}</div>{% endif %}
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="carte-mise-a-jour"><div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap"><span class="kg-flex-1 kg-minw-240px"><b>Mise à jour</b><br><span class="kg-fs-13px kg-c-var-kg-text-2" data-testid="mise-a-jour-etat">{{ _meta.mise_a_jour|default('Version installée ' ~ _meta.version ~ ' · aucune vérification effectuée') }}</span></span>
+<form method="post" action="/application/mise-a-jour/verifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" type="submit" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button></form>
+{% if _meta.maj is defined and (_meta.maj.notes != '' or _meta.maj.migrations|length) %}<a class="k-btn" href="#maj-notes" data-testid="{{ gestes['application.notes-de-version'].testid|default('notes-de-version') }}">Notes de version</a>{% endif %}
+</div>
+<form method="post" action="/application/mise-a-jour/reglages" class="kg-d-flex kg-wrap-wrap kg-items-flex-end kg-gap-10px" data-testid="formulaire-maj-reglages">
+<input type="hidden" name="csrf" value="{{ _meta.csrf }}">
+<label class="k-f">Mode<select name="mode" data-testid="maj-mode"><option value="avertir"{% if _meta.maj is not defined or _meta.maj.mode == 'avertir' %} selected{% endif %}>Avertir (bandeau et bouton)</option><option value="auto"{% if _meta.maj is defined and _meta.maj.mode == 'auto' %} selected{% endif %}>Automatique la nuit</option></select></label>
+<label class="k-f">Début de fenêtre<input type="time" name="debut" value="{{ _meta.maj.debut|default('02:00') }}" data-testid="maj-debut"></label>
+<label class="k-f">Fin de fenêtre<input type="time" name="fin" value="{{ _meta.maj.fin|default('05:00') }}" data-testid="maj-fin"></label>
+<button class="k-btn" type="submit" data-testid="maj-reglages-enregistrer">Enregistrer les réglages</button>
+</form>
+{% if _meta.maj is defined and (_meta.maj.notes != '' or _meta.maj.migrations|length) %}<details id="maj-notes" data-testid="maj-notes"><summary>Notes de version{% if _meta.maj.version_disponible != '' %} {{ _meta.maj.version_disponible }}{% endif %}</summary>{% if _meta.maj.notes != '' %}<p>{{ _meta.maj.notes }}</p>{% endif %}{% if _meta.maj.migrations|length %}<p>Migrations incluses : {% for m in _meta.maj.migrations %}<code>{{ m }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</details>{% endif %}
+</div>
 <h2 class="kg-m-8px-0-0 kg-fs-18px kg-fw-600">Tâches planifiées</h2>
 <div class="kg-border-1px-solid-var-kg-border kg-r-6px kg-overflow-hidden" data-testid="application-taches">
 {% for t in taches %}<div data-testid="tache-planifiee-{{ loop.index }}" class="kg-d-grid kg-tache-ligne kg-gap-10px kg-p-10px-14px kg-border-t-1px-solid-var-kg-surface-4 kg-items-center kg-fs-13px"><span class="kg-fw-600">{{t.n}}</span><span class="kg-c-var-kg-text-2">{{t.f}}</span><span class="kg-c-var-kg-text-2">dernier : {{t.d}}</span><span class="kg-badge {{ t.bg|fond }} {{ t.fg|encre }}">{{t.e}}</span>{% set action = (_meta.taches_actions is defined and _meta.taches_actions[loop.index0] is defined) ? _meta.taches_actions[loop.index0] : null %}{% if t.n == 'Sauvegarde' and action %}<form method="post" action="{{ action.action }}" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn kg-h-28px"  data-testid="tache-lancer-sauvegarde">Lancer</button></form>{% else %}<button class="k-btn kg-h-28px"  data-testid="tache-lancer-{{ loop.index }}">Lancer</button>{% endif %}</div>{% endfor %}

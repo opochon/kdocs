@@ -201,14 +201,11 @@
     else texte(ligne, meta.mise_a_jour);
   }
 
-  // Vérifier / Notes de version : l'écran complet porte le diagnostic et l'historique.
-  ['verifier', 'notes-de-version'].forEach((id) => {
-    const bouton = $(`[data-testid="${id}"]`);
-    if (bouton) {
-      bouton.setAttribute('data-action', id);
-      bouton.addEventListener('click', () => { location.href = meta.classique_url || '/application?classique=1'; });
-    }
-  });
+  // Pendant une mise à jour, la page se rafraîchit jusqu'à ce que l'opération soit finie
+  // (le serveur repasse `en_cours` à faux dans l'état local, hors fonds et hors code).
+  if (meta.maj && meta.maj.en_cours) {
+    window.setTimeout(() => { window.location.reload(); }, 2500);
+  }
 
   // « Lancer » d'une tâche : route réelle et méthode réelle (POST sous CSRF).
   const actions = meta.taches_actions || [];

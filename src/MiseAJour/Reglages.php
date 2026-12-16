@@ -1,0 +1,381 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\MiseAJour;
+
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
+use Ged\Config;
+
+/**
+ * Réglages du canal de mise à jour d'une instance.
+ *
+ * Les valeurs de base viennent de `instance.env` (`INSTANCE_ID`, `CATALOGUE_URL`,
+ * `MISE_A_JOUR_MODE`, `MISE_A_JOUR_DEBUT`, `MISE_A_JOUR_FIN`, `MAJ_DOSSIER`, `MAJ_OPT`,
+ * `MAJ_COURANT`, `MAJ_CA_TLS`). L'écran d'administration peut modifier le mode et la fenêtre
+ * horaire : ils sont alors écrits dans `$MAJ_DOSSIER/reglages.json`, hors code et hors fonds.
+ * Par défaut : mode « avertir », fenêtre 02:00–05:00 (heure Europe/Zurich).
+ */
+final class Reglages
+{
+    public const MODE_AVERTIR = 'avertir';
+    public const MODE_AUTO = 'auto';
+
+    public function __construct(private readonly Config $config)
+    {
+    }
+
+    public function instanceId(): string
+    {
+        $id = trim($this->config->get('INSTANCE_ID'));
+        if ($id === '' || preg_match('/^[A-Za-z0-9._-]{3,80}$/', $id) !== 1) {
+            return '';
+        }
+
+        return $id;
+    }
+
+    public function catalogueUrl(): string
+    {
+        $url = trim($this->config->get('CATALOGUE_URL'));
+        if ($url !== '' && preg_match('#^https?://[^\s]+$#i', $url) !== 1) {
+            throw new ErreurMiseAJour('URL de catalogue invalide : ' . $url, 'reglages');
+        }
+
+        return $url;
+    }
+
+    public function dossier(): string
+    {
+        return rtrim($this->config->chemin('MAJ_DOSSIER', 'var/maj'), '/\\');
+    }
+
+    public function opt(): string
+    {
+        $opt = trim($this->config->get('MAJ_OPT'));
+        if ($opt !== '') {
+            return rtrim($opt, '/\\');
+        }
+
+        return '/opt/kged';
+    }
+
+    public function courant(): string
+    {
+        $courant = trim($this->config->get('MAJ_COURANT'));
+        if ($courant !== '') {
+            return rtrim($courant, '/\\');
+        }
+
+        return $this->opt() . '/courant';
+    }
+
+    public function caTls(): string
+    {
+        return trim($this->config->get('MAJ_CA_TLS'));
+    }
+
+    public function utilisateurCron(): string
+    {
+        $utilisateur = trim($this->config->get('MAJ_UTILISATEUR_CRON', 'www-data'));
+
+        return preg_match('/^[a-z_][a-z0-9_-]*$/i', $utilisateur) === 1 ? $utilisateur : 'www-data';
+    }
+
+    public function espaceLibreSimule(): ?int
+    {
+        $valeur = trim($this->config->get('MAJ_ESPACE_LIBRE_SIMULE'));
+        if ($valeur === '' || !ctype_digit($valeur)) {
+            return null;
+        }
+
+        return (int) $valeur;
+    }
+
+    public function cheminEtat(): string
+    {
+        return $this->dossier() . '/etat.json';
+    }
+
+    public function cheminJournal(): string
+    {
+        return $this->dossier() . '/journal.log';
+    }
+
+    public function cheminDerniere(): string
+    {
+        return $this->dossier() . '/derniere.json';
+    }
+
+    public function cheminReglages(): string
+    {
+        return $this->dossier() . '/reglages.json';
+    }
+
+    public function cheminVerrou(): string
+    {
+        return $this->dossier() . '/mise-a-jour.lock';
+    }
+
+    public function cheminMaintenance(): string
+    {
+        return $this->dossier() . '/maintenance';
+    }
+
+    /**
+     * @return array{mode:string,debut:string,fin:string,instance_id:string,catalogue_url:string,dossier:string,opt:string,courant:string,ca_tls:string,utilisateur_cron:string,espace_libre_simule:?int}
+     */
+    public function lire(): array
+    {
+        $mode = strtolower(trim($this->config->get('MISE_A_JOUR_MODE', self::MODE_AVERTIR)));
+        if ($mode === 'automatique' || $mode === 'automatique_la_nuit') {
+            $mode = self::MODE_AUTO;
+        }
+        if (!in_array($mode, [self::MODE_AVERTIR, self::MODE_AUTO], true)) {
+            $mode = self::MODE_AVERTIR;
+        }
+        $debut = self::heure($this->config->get('MISE_A_JOUR_DEBUT', '02:00'), '02:00');
+        $fin = self::heure($this->config->get('MISE_A_JOUR_FIN', '05:00'), '05:00');
+        $fichier = $this->cheminReglages();
+        if (is_file($fichier)) {
+            $decode = json_decode((string) file_get_contents($fichier), true);
+            if (is_array($decode)) {
+                $modeLu = strtolower(trim((string) ($decode['mode'] ?? '')));
+                if ($modeLu === 'automatique') {
+                    $modeLu = self::MODE_AUTO;
+                }
+                if (in_array($modeLu, [self::MODE_AVERTIR, self::MODE_AUTO], true)) {
+                    $mode = $modeLu;
+                }
+                if (is_string($decode['debut'] ?? null)) {
+                    $debut = self::heure($decode['debut'], $debut);
+                }
+                if (is_string($decode['fin'] ?? null)) {
+                    $fin = self::heure($decode['fin'], $fin);
+                }
+            }
+        }
+
+        return [
+            'mode' => $mode,
+            'debut' => $debut,
+            'fin' => $fin,
+            'instance_id' => $this->instanceId(),
+            'catalogue_url' => $this->catalogueUrl(),
+            'dossier' => $this->dossier(),
+            'opt' => $this->opt(),
+            'courant' => $this->courant(),
+            'ca_tls' => $this->caTls(),
+            'utilisateur_cron' => $this->utilisateurCron(),
+            'espace_libre_simule' => $this->espaceLibreSimule(),
+        ];
+    }
+
+    /**
+     * Enregistre le mode et la fenêtre horaire dans `$MAJ_DOSSIER/reglages.json`.
+     *
+     * @param array<string, mixed> $valeurs
+     * @return array{mode:string,debut:string,fin:string}
+     */
+    public function enregistrer(array $valeurs): array
+    {
+        $actuels = $this->lire();
+        $mode = strtolower(trim((string) ($valeurs['mode'] ?? $actuels['mode'])));
+        if ($mode === 'automatique') {
+            $mode = self::MODE_AUTO;
+        }
+        if (!in_array($mode, [self::MODE_AVERTIR, self::MODE_AUTO], true)) {
+            throw new ErreurMiseAJour('mode de mise à jour invalide : avertir ou auto attendu', 'reglages');
+        }
+        $debut = self::heure((string) ($valeurs['debut'] ?? $actuels['debut']), $actuels['debut']);
+        $fin = self::heure((string) ($valeurs['fin'] ?? $actuels['fin']), $actuels['fin']);
+        if ($debut === $fin) {
+            throw new ErreurMiseAJour('fenêtre horaire invalide : le début et la fin doivent différer', 'reglages');
+        }
+        $contenu = [
+            'mode' => $mode,
+            'debut' => $debut,
+            'fin' => $fin,
+            'modifie_le' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))->format(DATE_ATOM),
+        ];
+        $this->assurerDossier();
+        $fichier = $this->cheminReglages();
+        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $json = json_encode($contenu, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (!is_string($json) || file_put_contents($temporaire, $json . "\n", LOCK_EX) === false) {
+            @unlink($temporaire);
+            throw new ErreurMiseAJour('réglages de mise à jour : écriture impossible', 'reglages');
+        }
+        @chmod($temporaire, 0640);
+        if (!rename($temporaire, $fichier)) {
+            @unlink($temporaire);
+            throw new ErreurMiseAJour('réglages de mise à jour : remplacement impossible', 'reglages');
+        }
+
+        return ['mode' => $mode, 'debut' => $debut, 'fin' => $fin];
+    }
+
+    /** Vrai si l'instant tombe dans la fenêtre (une fenêtre qui enjambe minuit est acceptée). */
+    public static function dansFenetre(string $debut, string $fin, DateTimeInterface $maintenant): bool
+    {
+        $m = self::minutes($debut);
+        $f = self::minutes($fin);
+        $t = (int) $maintenant->format('G') * 60 + (int) $maintenant->format('i');
+        if ($m <= $f) {
+            return $t >= $m && $t < $f;
+        }
+
+        return $t >= $m || $t < $f;
+    }
+
+    /** Instant de référence : `--maintenant`/KGED_MAJ_MAINTENANT (test à horloge figée), sinon l'heure réelle. */
+    public function maintenant(?string $figee = null): DateTimeImmutable
+    {
+        $fuseau = new DateTimeZone('Europe/Zurich');
+        $valeur = $figee;
+        if ($valeur === null || trim($valeur) === '') {
+            $env = getenv('KGED_MAJ_MAINTENANT');
+            if (is_string($env) && trim($env) !== '') {
+                $valeur = $env;
+            }
+        }
+        if ($valeur !== null && trim($valeur) !== '') {
+            try {
+                return (new DateTimeImmutable(trim($valeur), $fuseau))->setTimezone($fuseau);
+            } catch (\Exception $e) {
+                throw new ErreurMiseAJour('horloge de mise à jour illisible : ' . $valeur, 'horloge');
+            }
+        }
+
+        return new DateTimeImmutable('now', $fuseau);
+    }
+
+    /** @return array<string, mixed> */
+    public function lireEtat(): array
+    {
+        $defaut = [
+            'verifie_le' => null,
+            'version_courante' => '',
+            'version_disponible' => null,
+            'notes' => '',
+            'migrations' => [],
+            'version_minimale' => null,
+            'archive' => null,
+            'empreinte' => null,
+            'signature' => null,
+            'en_cours' => false,
+            'etape' => null,
+            'erreur' => null,
+            'derniere_maj' => null,
+        ];
+        $fichier = $this->cheminEtat();
+        if (!is_file($fichier)) {
+            return $defaut;
+        }
+        $decode = json_decode((string) file_get_contents($fichier), true);
+        if (!is_array($decode)) {
+            return $defaut;
+        }
+
+        return array_merge($defaut, $decode);
+    }
+
+    /** @param array<string, mixed> $etat */
+    public function ecrireEtat(array $etat): void
+    {
+        $this->assurerDossier();
+        $fichier = $this->cheminEtat();
+        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $json = json_encode($etat, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (!is_string($json) || file_put_contents($temporaire, $json . "\n", LOCK_EX) === false) {
+            @unlink($temporaire);
+            throw new ErreurMiseAJour('état de mise à jour : écriture impossible', 'etat');
+        }
+        @chmod($temporaire, 0644);
+        $this->proprietaireWeb($temporaire);
+        if (!rename($temporaire, $fichier)) {
+            @unlink($temporaire);
+            throw new ErreurMiseAJour('état de mise à jour : remplacement impossible', 'etat');
+        }
+        $this->proprietaireWeb($fichier);
+    }
+
+    /**
+     * Journal local du canal de mise à jour (une ligne JSON par événement ; aucun secret, aucune
+     * donnée documentaire). Le journal ne contient que des faits d'exploitation.
+     *
+     * @param array<string, mixed> $evenement
+     */
+    public function journaliser(array $evenement): void
+    {
+        $this->assurerDossier();
+        $ligne = array_merge([
+            'date' => (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format(DATE_ATOM),
+        ], $evenement);
+        $json = json_encode($ligne, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (!is_string($json)) {
+            return;
+        }
+        $fichier = $this->cheminJournal();
+        @file_put_contents($fichier, $json . "\n", FILE_APPEND | LOCK_EX);
+        @chmod($fichier, 0640);
+        $this->proprietaireWeb($fichier);
+    }
+
+    /** @return resource|false verrou non bloquant de la mise à jour */
+    public function verrouiller(bool $bloquant = false)
+    {
+        $this->assurerDossier();
+        $flux = @fopen($this->cheminVerrou(), 'c+b');
+        if ($flux === false) {
+            return false;
+        }
+        $operation = $bloquant ? LOCK_EX : (LOCK_EX | LOCK_NB);
+        if (!flock($flux, $operation)) {
+            fclose($flux);
+
+            return false;
+        }
+
+        return $flux;
+    }
+
+    public function assurerDossier(): void
+    {
+        $dossier = $this->dossier();
+        if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            throw new ErreurMiseAJour('dossier de mise à jour inaccessible : ' . $dossier, 'reglages');
+        }
+    }
+
+    public static function heure(string $valeur, string $defaut): string
+    {
+        $valeur = trim($valeur);
+        if (preg_match('/^([01][0-9]|2[0-3]):([0-5][0-9])$/', $valeur, $trouve) === 1) {
+            return $trouve[1] . ':' . $trouve[2];
+        }
+        if (preg_match('/^([01]?[0-9]|2[0-3]):([0-5][0-9])$/', $valeur, $trouve) === 1) {
+            return sprintf('%02d:%s', (int) $trouve[1], $trouve[2]);
+        }
+
+        return $defaut;
+    }
+
+    public static function minutes(string $heure): int
+    {
+        $parties = explode(':', self::heure($heure, '00:00'));
+
+        return (int) $parties[0] * 60 + (int) ($parties[1] ?? 0);
+    }
+
+    /** Écrit l'état et le journal sous un propriétaire lisible par PHP-FPM quand on tourne en root. */
+    private function proprietaireWeb(string $fichier): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            @chown($fichier, 'www-data');
+            @chgrp($fichier, 'www-data');
+        }
+    }
+}

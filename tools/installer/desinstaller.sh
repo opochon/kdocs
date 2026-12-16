@@ -117,7 +117,7 @@ if command -v runuser >/dev/null 2>&1; then
     tmp=$(mktemp)
     tmp2=$(mktemp)
     runuser -u "$WSUSER" -- crontab -l >"$tmp" 2>/dev/null || true
-    grep -v -e '# K-GED ingestion' -e '# GEDv2 veille' "$tmp" > "$tmp2" || true
+    grep -v -e '# K-GED ingestion' -e '# GEDv2 veille' -e 'mise-a-jour.php' "$tmp" > "$tmp2" || true
     if ! cmp -s "$tmp" "$tmp2"; then
         if runuser -u "$WSUSER" -- crontab - < "$tmp2" >/dev/null 2>&1; then
             journal "Dernières lignes K-GED retirées du crontab de $WSUSER."
@@ -128,6 +128,12 @@ if command -v runuser >/dev/null 2>&1; then
     fi
     rm -f "$tmp" "$tmp2"
 fi
+
+# Lanceur privilégié, règle sudoers et tâche cron automatique de la mise à jour.
+rm -f /usr/local/sbin/kged-maj
+rm -f /etc/sudoers.d/kged-maj
+rm -f /etc/cron.d/kged-maj
+journal "Lanceur, règle sudoers et tâche cron de mise à jour retirés."
 
 # ------------------------------------------------------------------ 2. service Apache et PHP-FPM
 if [ -L /etc/apache2/sites-enabled/kged.conf ] || [ -f /etc/apache2/sites-enabled/kged.conf ]; then

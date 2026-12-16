@@ -76,6 +76,16 @@ SAUVEGARDE_SFTP_CHEMIN="/"
 SAUVEGARDE_SFTP_CLE=""
 SAUVEGARDE_SFTP_CLE_FICHIER=""
 HTTP_CLAIR=0
+CATALOGUE_URL="${KGED_CATALOGUE_URL:-https://karbonic.net/versions.json}"
+CATALOGUE_EXPLICITE=0
+MAJ_MODE="avertir"
+MAJ_MODE_EXPLICITE=0
+MAJ_DEBUT="02:00"
+MAJ_DEBUT_EXPLICITE=0
+MAJ_FIN="05:00"
+MAJ_FIN_EXPLICITE=0
+INSTANCE_ID=""
+MAJ_DOSSIER="$DATA/maj"
 declare -a SOURCES_CIFS=()
 AD=0
 AD_DOMAINE=""
@@ -137,6 +147,13 @@ Options principales :
   --http-clair               sert aussi l'application en HTTP sur le port 80, sans redirection
                              (accès de test sur réseau local de confiance ; HTTPS reste servi).
                              Par défaut, le port 80 redirige en 301 vers HTTPS.
+
+Canal de mise à jour (facultatif ; valeurs posées par l'installateur) :
+  --catalogue-url=<url>      URL de versions.json sur karbonic.net
+                             (défaut : https://karbonic.net/versions.json)
+  --maj-mode=avertir|auto    mode par défaut de mise à jour (défaut : avertir)
+  --maj-debut=HH:MM          début de la fenêtre automatique (défaut : 02:00, Europe/Zurich)
+  --maj-fin=HH:MM            fin de la fenêtre automatique (défaut : 05:00, Europe/Zurich)
 
 Partage SMB (facultatif, dossier d'ingestion surveillé ou de réception) :
   --smb-partage=//serveur/partage   partage à monter
@@ -541,7 +558,8 @@ while [ $# -gt 0 ]; do
         || "$opt" == "--sauvegarde-destination" || "$opt" == "--sauvegarde-smb" \
         || "$opt" == "--sauvegarde-sftp-hote" || "$opt" == "--sauvegarde-sftp-port" \
         || "$opt" == "--sauvegarde-sftp-compte" || "$opt" == "--sauvegarde-sftp-chemin" \
-        || "$opt" == "--sauvegarde-sftp-cle" ]]; then
+        || "$opt" == "--sauvegarde-sftp-cle" \
+        || "$opt" == "--catalogue-url" || "$opt" == "--maj-mode" || "$opt" == "--maj-debut" || "$opt" == "--maj-fin" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
         shift
@@ -574,6 +592,10 @@ while [ $# -gt 0 ]; do
         --sauvegarde-sftp-chemin) SAUVEGARDE_SFTP_CHEMIN="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
         --sauvegarde-sftp-cle) SAUVEGARDE_SFTP_CLE_FICHIER="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
         --http-clair) HTTP_CLAIR=1 ;;
+        --catalogue-url) CATALOGUE_URL="$val"; CATALOGUE_EXPLICITE=1 ;;
+        --maj-mode) MAJ_MODE="$val"; MAJ_MODE_EXPLICITE=1 ;;
+        --maj-debut) MAJ_DEBUT="$val"; MAJ_DEBUT_EXPLICITE=1 ;;
+        --maj-fin) MAJ_FIN="$val"; MAJ_FIN_EXPLICITE=1 ;;
         --ad) AD=1 ;;
         --ad-domaine) AD_DOMAINE="$val"; AD=1 ;;
         --ad-serveur) AD_SERVEUR="$val"; AD=1 ;;
@@ -636,7 +658,7 @@ else
     [ -d "$SOURCE" ] || echec "dossier source introuvable : $SOURCE"
     SOURCE=$(cd "$SOURCE" && pwd -P)
 fi
-for requis in composer.json composer.lock produit.json public/index.php src/Kernel.php tools/installer/installer-ubuntu.sh; do
+for requis in composer.json composer.lock produit.json public/index.php src/Kernel.php tools/installer/installer-ubuntu.sh tools/mise-a-jour.php distribution/karbonic/cle-publique.pub; do
     [ -e "$SOURCE/$requis" ] || echec "source incomplète : $SOURCE/$requis est absent"
 done
 
@@ -648,6 +670,16 @@ fi
 [[ "$DOMAINE" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] \
     || echec "nom de domaine invalide : « $DOMAINE »"
 DOMAINE=$(printf '%s' "$DOMAINE" | tr '[:upper:]' '[:lower:]')
+[[ "$CATALOGUE_URL" =~ ^https?://[^[:space:]]+$ ]] \
+    || echec "URL de catalogue invalide : « $CATALOGUE_URL » (http:// ou https:// attendu)"
+case "$MAJ_MODE" in
+    avertir) ;;
+    auto|automatique|automatique_la_nuit) MAJ_MODE="auto" ;;
+    *) echec "mode de mise à jour invalide : « $MAJ_MODE » (avertir ou auto attendu)" ;;
+esac
+[[ "$MAJ_DEBUT" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || echec "heure de début de mise à jour invalide : « $MAJ_DEBUT » (HH:MM attendu)"
+[[ "$MAJ_FIN" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || echec "heure de fin de mise à jour invalide : « $MAJ_FIN » (HH:MM attendu)"
+[ "$MAJ_DEBUT" != "$MAJ_FIN" ] || echec "fenêtre de mise à jour invalide : début et fin identiques ($MAJ_DEBUT)"
 [[ "$BASE" =~ ^kged_[a-z0-9][a-z0-9_]{0,39}$ ]] \
     || echec "nom de base invalide : « $BASE » (formes permises : kged_<nom> en minuscules, chiffres, _)"
 if [ -z "$ADMIN" ]; then
@@ -770,7 +802,7 @@ installer_paquets() {
         tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu
         libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
         cifs-utils acl openssh-client wireguard-tools openssl curl ca-certificates gnupg software-properties-common
-        cron python3 python3-venv unzip
+        cron sudo python3 python3-venv unzip
         php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-gd php8.4-intl
         php8.4-zip php8.4-curl php8.4-ldap php8.4-opcache
     )
@@ -870,7 +902,8 @@ installer_composer() {
 installer_arborescence() {
     mkdir -p "$ETC" "$DATA" "$FONDS" "$SAUVEGARDES" \
         "$DATA/securite" "$DATA/instantanes" "$DATA/depot-separe" "$DATA/export-depot-fileserver" \
-        "$DATA/secours" "$DATA/travail" "$DATA/cache" "$DATA/cache/twig" "$DATA/mails" "$DATA/depot-surveille"
+        "$DATA/secours" "$DATA/travail" "$DATA/cache" "$DATA/cache/twig" "$DATA/mails" "$DATA/depot-surveille" \
+        "$MAJ_DOSSIER" "$MAJ_DOSSIER/archives" "$MAJ_DOSSIER/sauvegardes"
     chown root:"$WSGROUP" "$ETC"
     chmod 0750 "$ETC"
     # Le dossier racine /srv/kged reste la propriété de root mais son groupe www-data peut le
@@ -880,15 +913,41 @@ installer_arborescence() {
     local d
     for d in "$FONDS" "$SAUVEGARDES" "$DATA/securite" "$DATA/instantanes" "$DATA/depot-separe" \
         "$DATA/export-depot-fileserver" "$DATA/secours" "$DATA/travail" "$DATA/cache" \
-        "$DATA/cache/twig" "$DATA/mails" "$DATA/depot-surveille"; do
+        "$DATA/cache/twig" "$DATA/mails" "$DATA/depot-surveille" "$MAJ_DOSSIER"; do
         chown "$WSUSER:$WSGROUP" "$d"
         chmod 0750 "$d"
     done
-    journal "Arborescence de données prête sous $DATA (fonds et sauvegardes appartiennent à $WSUSER)."
+    chown root:root "$MAJ_DOSSIER/archives" "$MAJ_DOSSIER/sauvegardes"
+    chmod 0700 "$MAJ_DOSSIER/archives" "$MAJ_DOSSIER/sauvegardes"
+    journal "Arborescence de données prête sous $DATA (fonds et sauvegardes appartiennent à $WSUSER ; dossier de mise à jour : $MAJ_DOSSIER)."
 }
 
 # ------------------------------------------------------------------ 5. valeurs d'instance
 preparer_valeurs_env() {
+    INSTANCE_ID=$(lire_env INSTANCE_ID "$ENVFILE")
+    if [ -z "$INSTANCE_ID" ]; then
+        INSTANCE_ID="kged-$(openssl rand -hex 8)"
+    fi
+    if [ "$CATALOGUE_EXPLICITE" -eq 0 ]; then
+        CATALOGUE_URL=$(lire_env CATALOGUE_URL "$ENVFILE")
+    fi
+    CATALOGUE_URL="${CATALOGUE_URL:-https://karbonic.net/versions.json}"
+    if [ "$MAJ_MODE_EXPLICITE" -eq 0 ]; then
+        MAJ_MODE=$(lire_env MISE_A_JOUR_MODE "$ENVFILE")
+    fi
+    MAJ_MODE="${MAJ_MODE:-avertir}"
+    case "$MAJ_MODE" in
+        auto|automatique|automatique_la_nuit) MAJ_MODE="auto" ;;
+        *) MAJ_MODE="avertir" ;;
+    esac
+    if [ "$MAJ_DEBUT_EXPLICITE" -eq 0 ]; then
+        MAJ_DEBUT=$(lire_env MISE_A_JOUR_DEBUT "$ENVFILE")
+    fi
+    MAJ_DEBUT="${MAJ_DEBUT:-02:00}"
+    if [ "$MAJ_FIN_EXPLICITE" -eq 0 ]; then
+        MAJ_FIN=$(lire_env MISE_A_JOUR_FIN "$ENVFILE")
+    fi
+    MAJ_FIN="${MAJ_FIN:-05:00}"
     if [ "$SAUVEGARDE_DESTINATION_EXPLICITE" -eq 0 ]; then
         local destination_existante
         destination_existante=$(lire_env SAUVEGARDE_DESTINATION "$ENVFILE")
@@ -992,6 +1051,14 @@ TESSERACT_BINAIRE|tesseract
 TESSERACT_LANGUES|fra+deu
 LIBREOFFICE_CHEMIN|$LIBREOFFICE_BIN
 ANNUAIRE_CLE|$ANNUAIRE_CLE
+INSTANCE_ID|$INSTANCE_ID
+CATALOGUE_URL|$CATALOGUE_URL
+MISE_A_JOUR_MODE|$MAJ_MODE
+MISE_A_JOUR_DEBUT|$MAJ_DEBUT
+MISE_A_JOUR_FIN|$MAJ_FIN
+MAJ_DOSSIER|$MAJ_DOSSIER
+MAJ_OPT|$OPT
+MAJ_COURANT|$COURANT
 EOF
     if [ "${SAUVEGARDE_TYPE:-dossier}" = "smb" ]; then
         managed[SAUVEGARDE_SMB_PARTAGE]="$SAUVEGARDE_SMB_PARTAGE"
@@ -1006,6 +1073,12 @@ EOF
         ordre+=(SAUVEGARDE_SFTP_HOTE SAUVEGARDE_SFTP_PORT SAUVEGARDE_SFTP_UTILISATEUR SAUVEGARDE_SFTP_CHEMIN SAUVEGARDE_SFTP_CLE)
     fi
     declare -A retirer=()
+    if [ -z "$CERT" ]; then
+        managed[MAJ_CA_TLS]="$TLS_DIR/autorite-locale.crt"
+        ordre+=(MAJ_CA_TLS)
+    else
+        retirer[MAJ_CA_TLS]=1
+    fi
     if [ -n "$SMB_PARTAGE" ]; then
         if [ "$SMB_RECEPTION" -eq 1 ]; then
             # Dossier de réception : la source est déclarée dans .ged/depot-sources.json
@@ -1224,7 +1297,7 @@ deployer_version() {
         journal "Déploiement du code $VERSION dans $VERSION_DIR…"
         mkdir -p "$VERSION_DIR"
         local element
-        for element in src public templates migrations tools agent composer.json composer.lock produit.json; do
+        for element in src public templates migrations tools agent distribution composer.json composer.lock produit.json; do
             [ -e "$SOURCE/$element" ] || echec "élément de code absent de la source : $element"
             cp -a "$SOURCE/$element" "$VERSION_DIR/"
         done
@@ -1261,7 +1334,7 @@ deployer_version() {
     else
         journal "Dépendances PHP déjà présentes dans $VERSION_DIR/vendor."
     fi
-    for requis in vendor/autoload.php public/index.php agent/editer_pdf.py tools/tache.php tools/sauvegarde.php tools/installer/controler.php tools/installer/configurer-ad.php tools/installer/creer-admin.php; do
+    for requis in vendor/autoload.php public/index.php agent/editer_pdf.py tools/tache.php tools/sauvegarde.php tools/mise-a-jour.php distribution/karbonic/cle-publique.pub distribution/karbonic/index.php distribution/karbonic/admin.php tools/installer/controler.php tools/installer/configurer-ad.php tools/installer/creer-admin.php; do
         [ -e "$VERSION_DIR/$requis" ] || echec "déploiement incomplet : $VERSION_DIR/$requis est absent"
     done
     ln -sfn "$ENVFILE" "$VERSION_DIR/.env"
@@ -1734,6 +1807,72 @@ poser_cron_ingestion() {
     journal "Tâche cron d'ingestion posée pour $WSUSER (toutes les 2 minutes, budget 900 s, 35 tours)."
 }
 
+poser_lanceur_maj() {
+    installer_fichier /usr/local/sbin/kged-maj 0755 root:root <<'EOF'
+#!/usr/bin/env bash
+# K-GED — lanceur privilégié de la mise à jour (actions fixes, jamais de commande libre).
+set -euo pipefail
+PHP=/usr/bin/php8.4
+ENVFILE=/etc/kged/instance.env
+SCRIPT=/opt/kged/courant/tools/mise-a-jour.php
+action="${1:-}"
+shift || true
+case "$action" in
+    verifier|telecharger|appliquer|revenir|auto) ;;
+    *) echo "kged-maj : action inconnue" >&2; exit 64 ;;
+esac
+detache=0
+if [ "${1:-}" = "--detache" ]; then
+    detache=1
+    shift
+fi
+if [ "$detache" -eq 1 ]; then
+    nohup "$PHP" "$SCRIPT" "$action" --env="$ENVFILE" "$@" >>/var/log/kged-maj.log 2>&1 </dev/null &
+    exit 0
+fi
+exec "$PHP" "$SCRIPT" "$action" --env="$ENVFILE" "$@"
+EOF
+    chmod 0755 /usr/local/sbin/kged-maj
+    installer_fichier /etc/sudoers.d/kged-maj 0440 root:root <<'EOF'
+# K-GED — mise à jour applicative déclenchée par l'administration (actions fixes uniquement)
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj verifier
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj telecharger
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj appliquer
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj appliquer --detache
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj revenir
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/kged-maj revenir --detache
+EOF
+    if command -v visudo >/dev/null 2>&1; then
+        visudo -cf /etc/sudoers.d/kged-maj >/dev/null 2>&1 || echec "règle sudoers kged-maj invalide"
+    fi
+    touch /var/log/kged-maj.log
+    chown root:"$WSGROUP" /var/log/kged-maj.log
+    chmod 0640 /var/log/kged-maj.log
+    journal "Lanceur privilégié de mise à jour posé : /usr/local/sbin/kged-maj (sudoers limité aux actions fixes)."
+}
+
+poser_cron_maj() {
+    local tmp tmp2
+    tmp=$(mktemp)
+    tmp2=$(mktemp)
+    runuser -u "$WSUSER" -- crontab -l >"$tmp" 2>/dev/null || true
+    grep -v 'mise-a-jour.php' "$tmp" > "$tmp2" || true
+    printf '15 6 * * * GED_ENV=%s %s %s/tools/mise-a-jour.php verifier --env=%s # K-GED mise a jour verification\n' \
+        "$ENVFILE" "$PHP" "$COURANT" "$ENVFILE" >> "$tmp2"
+    if ! runuser -u "$WSUSER" -- crontab - < "$tmp2" >/dev/null 2>&1; then
+        rm -f "$tmp" "$tmp2"
+        echec "pose de la tâche cron de vérification des mises à jour impossible"
+    fi
+    rm -f "$tmp" "$tmp2"
+    installer_fichier /etc/cron.d/kged-maj 0644 root:root <<EOF
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# K-GED — mise à jour automatique de nuit (ne fait rien en mode « avertir »)
+*/15 * * * * root /usr/local/sbin/kged-maj auto >> /var/log/kged-maj.log 2>&1
+EOF
+    journal "Tâches de mise à jour posées : vérification quotidienne (www-data) et fenêtre automatique (/etc/cron.d/kged-maj)."
+}
+
 poser_sauvegarde() {
     local sortie code=0
     sortie=$(mktemp)
@@ -1906,12 +2045,18 @@ controle_final() {
     runuser -u "$WSUSER" -- crontab -l >"$cron_www" 2>/dev/null || true
     if ! grep -q "$BASE-veille" "$cron_www" \
         || ! grep -q "$BASE-sauvegarde" "$cron_www" \
-        || ! grep -q '# K-GED ingestion' "$cron_www"; then
+        || ! grep -q '# K-GED ingestion' "$cron_www" \
+        || ! grep -q 'mise-a-jour.php verifier' "$cron_www"; then
         rm -f "$cron_www"
         echec "contrôle final : une tâche cron K-GED manque dans le crontab de $WSUSER"
     fi
     rm -f "$cron_www"
-    journal "Contrôle planificateur : veille, instantanés, sauvegarde et ingestion posés pour $WSUSER."
+    [ -x /usr/local/sbin/kged-maj ] || echec "contrôle final : lanceur /usr/local/sbin/kged-maj absent ou non exécutable"
+    [ -f /etc/sudoers.d/kged-maj ] || echec "contrôle final : règle sudoers de mise à jour absente"
+    [ -f /etc/cron.d/kged-maj ] || echec "contrôle final : tâche cron automatique de mise à jour absente"
+    grep -q '^INSTANCE_ID=' "$ENVFILE" || echec "contrôle final : identifiant d'instance absent de $ENVFILE"
+    grep -q '^CATALOGUE_URL=' "$ENVFILE" || echec "contrôle final : URL du catalogue absente de $ENVFILE"
+    journal "Contrôle planificateur : veille, instantanés, sauvegarde, ingestion et mise à jour posés pour $WSUSER."
 
     if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
         sortie=$(mktemp)
@@ -1993,6 +2138,8 @@ recapitulatif() {
     else
         journal "Sauvegardes          : $SAUVEGARDES (planifiée chaque nuit à 02:00, heure Europe/Zurich)"
     fi
+    journal "Instance K-GED         : $INSTANCE_ID"
+    journal "Mise à jour            : catalogue $CATALOGUE_URL — mode $MAJ_MODE (fenêtre $MAJ_DEBUT–$MAJ_FIN, heure Europe/Zurich)"
     journal "Journal d'installation: $LOG"
     if [ -n "$CERT" ]; then
         journal "TLS                  : certificat fourni, installé sous $TLS_DIR"
@@ -2132,6 +2279,8 @@ if [ "$AD" -eq 1 ]; then
     configurer_ad
 fi
 poser_cron_ingestion
+poser_cron_maj
+poser_lanceur_maj
 poser_sauvegarde
 declarer_sources_cifs
 poser_pose

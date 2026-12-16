@@ -31,6 +31,34 @@ final class Kernel
         $app = AppFactory::create();
         $app->addRoutingMiddleware();
 
+        // Maintenance du canal de mise à jour : le témoin vit dans $MAJ_DOSSIER (hors code et hors
+        // fonds). Les visiteurs reçoivent un 503 nommé ; `/sante` et les ressources statiques restent
+        // joignables pour que le contrôle de bascule et la page de maintenance fonctionnent.
+        $app->add(static function (Requete $req, \Psr\Http\Server\RequestHandlerInterface $gestionnaire) use ($app, $config, $vue): Reponse {
+            $chemin = $req->getUri()->getPath();
+            if ($chemin === '/sante' || str_starts_with($chemin, '/assets/')) {
+                return $gestionnaire->handle($req);
+            }
+            try {
+                $fichier = (new \Ged\MiseAJour\Reglages($config))->cheminMaintenance();
+            } catch (Throwable) {
+                return $gestionnaire->handle($req);
+            }
+            if (!is_file($fichier)) {
+                return $gestionnaire->handle($req);
+            }
+            $message = trim((string) @file_get_contents($fichier));
+            $cause = 'Maintenance en cours : ' . ($message !== '' ? $message : 'K-GED est en cours de mise à jour.');
+            $reponse = $app->getResponseFactory()->createResponse(503);
+
+            return $vue->rendre($reponse, 'erreur.twig', [
+                'code' => 503,
+                'etape' => $req->getMethod() . ' ' . $chemin,
+                'cause' => $cause,
+                'reference' => substr(hash('sha256', 'maintenance:' . $chemin . microtime()), 0, 10),
+            ], 503);
+        });
+
         // Une erreur se NOMME (étape, cause, référence transmissible), jamais un 500 muet.
         $erreurs = $app->addErrorMiddleware($config->get('APP_ENV', 'dev') === 'dev', true, true);
         $erreurs->setDefaultErrorHandler(function (Requete $req, Throwable $e, bool $details) use ($app, $vue): Reponse {
@@ -60,7 +88,7 @@ final class Kernel
         // signalée dans docs/secteurs/permissions.md.
         // « Fiche » (famille fiche & rendu, lot ged-mfiles-fiche-1) : une ligne, signalée dans
         // docs/secteurs/fiche-rendu.md (titre, nom de fichier, verrouillage / check-out).
-        foreach (['Securite', 'Annuaire', 'Installation', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'Sources', 'SourcesDistantes', 'Sauvegarde', 'Coffre', 'DepotTemporaire'] as $secteur) {
+        foreach (['Securite', 'Annuaire', 'Installation', 'Socle', 'Ingestion', 'Classement', 'Apercu', 'Recherche', 'Workflows', 'Jonctions', 'Edition', 'Ui', 'Archivage', 'DepotFileserver', 'Permissions', 'Fiche', 'Instantanes', 'Sources', 'SourcesDistantes', 'Sauvegarde', 'Coffre', 'DepotTemporaire', 'MiseAJour'] as $secteur) {
             $module = 'Ged\\' . $secteur . '\\Module';
             if (class_exists($module)) {
                 $module::enregistrer($app, $config, $vue);
