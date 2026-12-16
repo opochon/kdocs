@@ -561,7 +561,46 @@ final class Installation
     public function restaurerBase(string $fichier): void
     {
         $this->verifierDump($fichier);
+        // Un dump ne contient de `DROP TABLE` que pour les tables qu'il connaît : une migration
+        // interrompue peut avoir créé une table absente du dump. On retire d'abord CES tables
+        // supplémentaires (jamais une table présente dans le dump), puis on rejoue le dump.
+        $tablesDump = $this->tablesDansDump($fichier);
+        $pdo = Base::pdo($this->config);
+        $courantes = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
+        foreach ($courantes as $table) {
+            if (!is_string($table) || isset($tablesDump[$table])) {
+                continue;
+            }
+            if (preg_match('/^[A-Za-z0-9_$]+$/', $table) !== 1) {
+                throw new ErreurMiseAJour('restauration : table supplémentaire au nom inattendu — ' . $table, 'restauration');
+            }
+            $pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');
+        }
         (new RestaurateurMariaDb($this->config))->rejouer($fichier, $this->config);
+    }
+
+    /** @return array<string, true> noms des tables créées par le dump SQL */
+    private function tablesDansDump(string $fichier): array
+    {
+        $flux = @fopen($fichier, 'rb');
+        if ($flux === false) {
+            throw new ErreurMiseAJour('dump de la base illisible — ' . $fichier, 'restauration');
+        }
+        $tables = [];
+        try {
+            while (($ligne = fgets($flux)) !== false) {
+                if (preg_match('/^CREATE TABLE `([^`]+)`/', $ligne, $trouve) === 1) {
+                    $tables[$trouve[1]] = true;
+                }
+            }
+        } finally {
+            fclose($flux);
+        }
+        if ($tables === []) {
+            throw new ErreurMiseAJour('dump de la base sans CREATE TABLE lisible — ' . $fichier, 'restauration');
+        }
+
+        return $tables;
     }
 
     /** Redémarre PHP-FPM puis Apache pour que le lien `courant` soit relu (même règle que l'installateur). */
