@@ -262,4 +262,71 @@ final class ReceptionMasqueeTest extends TestCase
             $this->pdo()->prepare('DELETE FROM sources_dossiers WHERE id = ?')->execute([$sourceId]);
         }
     }
+
+    public function testUnePieceRecueResteProposeeDansATraiterMemeSiLeClasseurLaValide(): void
+    {
+        $scanDossier = $this->fonds() . '/' . $this->prefixe() . '/Scans';
+        @mkdir($scanDossier, 0775, true);
+        $original = $scanDossier . '/proposition-' . $this->prefixe() . '.txt';
+        file_put_contents($original, 'facture synthetique proposee');
+        $zone = $this->bac . '/travail-proposition';
+        $source = new SourceReception($scanDossier, $zone . '/recus', $zone . '/etat.json');
+        $decoupeur = new class implements Decoupeur {
+            public function decouper(string $fichier, string $sortie): array
+            {
+                if (!is_dir($sortie)) {
+                    mkdir($sortie, 0775, true);
+                }
+                $piece = $sortie . '/' . basename($fichier);
+                copy($fichier, $piece);
+
+                return [['fichier' => $piece, 'pages' => [1], 'texte' => 'facture synthetique proposee', 'analyse' => []]];
+            }
+        };
+        $classeur = new class implements \Ged\Contrats\Classeur {
+            public function proposer(string $texte, array $analyse, string $nomFichier): array
+            {
+                return [
+                    'titre' => 'Facture proposée', 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
+                    'date' => '2026-03-01', 'montant' => 120.0, 'etiquettes' => [],
+                    'dossier' => '01 Fournisseurs/Fournisseur Fictif/2026', 'suggestions' => [],
+                    'confiance' => 0.99, 'source' => 'ia', 'preuve' => 'ia simulée',
+                    'justifications' => [], 'valide' => true, 'raison' => null,
+                ];
+            }
+        };
+        $depot = new DepotFichiers($this->config());
+        $pilote = new Pilote(new Travaux($this->pdo()), [$source], $decoupeur, $depot, $classeur, $zone, $this->config());
+        $documentId = 0;
+        try {
+            $pilote->tic(5);
+            $pilote->tic(5);
+            $pilote->tic(5);
+            $travail = $this->pdo()->prepare('SELECT document_id FROM ingestion_travaux WHERE document_id IS NOT NULL ORDER BY id DESC LIMIT 1');
+            $travail->execute();
+            $documentId = (int) $travail->fetchColumn();
+            self::assertGreaterThan(0, $documentId, 'la pièce reçue est déposée dans le fonds');
+            $ligne = $this->pdo()->prepare('SELECT id, statut, chemin_relatif, meta FROM documents WHERE id = ?');
+            $ligne->execute([$documentId]);
+            $document = $ligne->fetch();
+            self::assertIsArray($document, 'la pièce reçue est déposée dans le fonds');
+            self::assertSame('a_controler', $document['statut'], 'un dossier de réception alimente À traiter');
+            $meta = json_decode((string) $document['meta'], true);
+            self::assertSame('01 Fournisseurs/Fournisseur Fictif/2026', $meta['dossier'] ?? null,
+                'la proposition de dossier reste disponible pour la validation humaine');
+        } finally {
+            try {
+                if ($documentId > 0) {
+                    $this->pdo()->prepare('DELETE FROM recherche_textes WHERE document_id = ?')->execute([$documentId]);
+                    $this->pdo()->prepare('DELETE FROM documents WHERE id = ?')->execute([$documentId]);
+                }
+                $this->pdo()->prepare('DELETE FROM ingestion_travaux WHERE nom_origine LIKE ?')
+                    ->execute(['proposition-' . $this->prefixe() . '%']);
+                $this->pdo()->prepare('DELETE FROM documents WHERE chemin_relatif = ?')
+                    ->execute(['01 Fournisseurs/Fournisseur Fictif/2026/Facture proposée.txt']);
+            } catch (\Throwable) {
+                // nettoyage best-effort du bac de test
+            }
+        }
+    }
 }

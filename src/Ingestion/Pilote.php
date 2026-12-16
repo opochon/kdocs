@@ -542,6 +542,12 @@ final class Pilote
             $valide = false;
             $raison = 'à contrôler : ' . implode(' ; ', $manques);
         }
+        // Un dossier de réception alimente « À traiter » : la proposition du classeur y arrive
+        // toujours en attente de validation humaine, même lorsque le classeur l'aurait validée seul.
+        if ($valide && (string) ($piece['source'] ?? '') === 'reception') {
+            $valide = false;
+            $raison = 'à contrôler : proposition issue d’un dossier de réception (destination À traiter)';
+        }
         $ocr = is_array($analyse['ocr'] ?? null) ? $analyse['ocr'] : null;
         // Traçabilité de la lecture bureautique : « ooxml » / « odf » / « aucun », nombre de caractères
         // et date. Elle est écrite DANS le `.meta.json` (le dossier fait foi) et sert aussi au

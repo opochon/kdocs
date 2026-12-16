@@ -35,7 +35,7 @@ final class SourceReception implements Source
         foreach ($etat['attente'] as $attente) {
             $copie = (string) ($attente['copie'] ?? '');
             if ($copie !== '' && is_file($copie)) {
-                $entrees[] = new Entree($copie, 'dossier', (string) ($attente['nom'] ?? basename($copie)));
+                $entrees[] = new Entree($copie, 'reception', (string) ($attente['nom'] ?? basename($copie)));
             }
         }
         if ($entrees !== []) {
@@ -53,7 +53,7 @@ final class SourceReception implements Source
             }
             $cible = $this->copierDansTravail($chemin);
             $etat['attente'][] = ['original' => $chemin, 'signature' => $signature, 'copie' => $cible, 'nom' => basename($chemin)];
-            $entrees[] = new Entree($cible, 'dossier', basename($chemin));
+            $entrees[] = new Entree($cible, 'reception', basename($chemin));
         }
         $etat['signatures'] = $maintenant;
         // Un original disparu ou renommé ne garde pas une vieille signature.
