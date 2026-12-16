@@ -90,7 +90,7 @@ final class ApprentissageSourceMonteeTest extends TestCase
         self::assertSame('validee', $valide['regle']['etat']);
         $correspondances = (new Correspondances($this->config))->regles();
         $trouvee = array_filter($correspondances, static fn (array $c): bool =>
-            ($c['champ'] ?? '') === 'dossier' && ($c['valeur'] ?? '') === '01 Fournisseurs/Hornbach/{année}');
+            $c['champ'] === 'dossier' && $c['valeur'] === '01 Fournisseurs/Hornbach/{année}');
         self::assertNotEmpty($trouvee, 'la règle validée devient une correspondance réelle');
 
         $editeur = (new EcranWorkflows($this->config, $this->pdo))->editeur(0, []);

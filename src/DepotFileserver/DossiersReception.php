@@ -39,7 +39,7 @@ final class DossiersReception
         $racines = [$this->racine()];
         try {
             foreach ((new \Ged\Sources\Sources($this->config))->tous() as $sourceDocumentaire) {
-                $racineSource = trim(str_replace('\\', '/', (string) ($sourceDocumentaire['racine'] ?? '')));
+                $racineSource = trim(str_replace('\\', '/', (string) $sourceDocumentaire['racine']));
                 if ($racineSource !== '' && !in_array($racineSource, $racines, true)) {
                     $racines[] = $racineSource;
                 }
