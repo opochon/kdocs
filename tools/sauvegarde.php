@@ -48,6 +48,7 @@ try {
         echo self_json([
             'registre' => $sauvegarde->registre(),
             'planification' => $planification,
+            'destination' => $sauvegarde->destinationAffichee(),
             'binaires' => (new \Ged\Sauvegarde\Binaires($config))->diagnostic(),
         ]);
         exit(0);
@@ -106,14 +107,5 @@ function self_json(array $donnees): string
 
 function self_archive(Config $config, string $nom): string
 {
-    $nom = basename(str_replace('\\', '/', trim($nom)));
-    if (preg_match('/^[A-Za-z0-9_.-]+\.tar\.gz$/', $nom) !== 1) {
-        throw new \Ged\Sauvegarde\ErreurSauvegarde('archive invalide : ' . $nom);
-    }
-    $chemin = rtrim((new Reglages($config))->destination(), '/\\') . '/' . $nom;
-    if (!is_file($chemin)) {
-        throw new \Ged\Sauvegarde\ErreurSauvegarde('archive introuvable : ' . $nom);
-    }
-
-    return $chemin;
+    return \Ged\Sauvegarde\Destination::resoudreArchive($config, $nom);
 }

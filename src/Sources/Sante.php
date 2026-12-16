@@ -1,0 +1,253 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Sources;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Ged\Base;
+use Ged\Config;
+use Ged\DepotFileserver\Planification as PlanificationVeille;
+use Ged\Instantanes\DepotInstantanes;
+use Ged\Sauvegarde\Planification as PlanificationSauvegarde;
+use Ged\Sauvegarde\RegistreSauvegardes;
+use Ged\Sauvegarde\Reglages;
+use PDO;
+use Throwable;
+
+/**
+ * SANTÉ PAR SOURCE : un seul écran, une ligne par dossier source.
+ *
+ * Pour chaque source, la santé répond avec des faits relus, jamais inventés :
+ * - indexée (documents et texte indexés, progression de l'indexation sur place, erreur nommée) ;
+ * - dernier instantané (registre des instantanés de l'instance) ;
+ * - dernière sauvegarde vérifiée et sa destination ;
+ * - prochaines exécutions (veille/indexation, instantané, sauvegarde) ;
+ * - alerte nommée dès qu'un élément manque ou échoue.
+ *
+ * Le service n'écrit rien et ne lance aucun traitement : l'écran lit, l'installateur et les tâches
+ * courtes agissent.
+ */
+final class Sante
+{
+    public function __construct(private readonly Config $config, private readonly ?PDO $pdo = null)
+    {
+    }
+
+    public static function depuisConfig(Config $config, ?PDO $pdo = null): self
+    {
+        return new self($config, $pdo);
+    }
+
+    /**
+     * @return array{sources:list<array<string, mixed>>, instantane:?array<string, mixed>,
+     *   sauvegarde:array<string, mixed>, planification:array<string, mixed>, alertes:list<string>,
+     *   le:string}
+     */
+    public function donnees(?DateTimeImmutable $maintenant = null): array
+    {
+        $maintenant ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich'));
+        $pdo = $this->pdo ?? $this->pdoSur();
+        $gestion = new Sources($this->config, $pdo);
+        $indexation = new Indexation($this->config, $pdo);
+
+        $instantane = $this->dernierInstantane();
+        $sauvegarde = $this->etatSauvegarde();
+        $planification = $this->planificationVeille($maintenant);
+
+        $prochaines = [
+            'veille' => $planification['prochaine'] ?? null,
+            'instantane' => $planification['instantane']['prochaine'] ?? null,
+            'sauvegarde' => $sauvegarde['prochaine'] ?? null,
+        ];
+        $prochaine = null;
+        foreach ($prochaines as $candidat) {
+            if (is_string($candidat) && $candidat !== '' && ($prochaine === null || strcmp($candidat, $prochaine) < 0)) {
+                $prochaine = $candidat;
+            }
+        }
+
+        $lignes = [];
+        $alertesGlobales = [];
+        foreach ($gestion->tous() as $source) {
+            $id = (int) $source['id'];
+            $etatIndex = $indexation->etat($id);
+            if ($etatIndex['etat'] === 'jamais' && $pdo !== null) {
+                // Une source déjà peuplée avant l'écran de santé : au moins les compteurs de l'index.
+                try {
+                    $requete = $pdo->prepare('SELECT COUNT(*) FROM documents WHERE source_id = ? AND supprime_le IS NULL AND absent_depuis IS NULL');
+                    $requete->execute([$id]);
+                    $documents = (int) $requete->fetchColumn();
+                    if ($documents > 0) {
+                        $etatIndex['documents'] = $documents;
+                        $etatIndex['avec_empreinte'] = $documents;
+                    }
+                } catch (Throwable) {
+                    // Base muette : les compteurs restent nuls.
+                }
+            }
+            $alertes = [];
+            if (!$source['disponible']) {
+                $alertes[] = 'source indisponible : le montage est absent';
+            }
+            if ($etatIndex['erreur'] !== null) {
+                $alertes[] = 'indexation en erreur : ' . $etatIndex['erreur'];
+            } elseif ($etatIndex['etat'] === 'jamais') {
+                $alertes[] = 'indexation jamais lancée';
+            } elseif (!$etatIndex['complet']) {
+                $alertes[] = sprintf('indexation en cours (%d %%)', $etatIndex['pourcentage']);
+            }
+            if ($instantane === null) {
+                $alertes[] = 'aucun instantané pris';
+            }
+            if ($sauvegarde['derniere'] === null) {
+                $alertes[] = 'aucune sauvegarde vérifiée';
+            } elseif (is_array($sauvegarde['dernier_echec'])
+                && strcmp((string) ($sauvegarde['dernier_echec']['date'] ?? ''), (string) ($sauvegarde['derniere']['date'] ?? '')) > 0) {
+                $alertes[] = 'dernière sauvegarde en échec : ' . (string) ($sauvegarde['dernier_echec']['message'] ?? '');
+            }
+            if (empty($planification['posee'])) {
+                $alertes[] = 'veille des modifications non planifiée';
+            }
+            if (empty($sauvegarde['planification']['posee'])) {
+                $alertes[] = 'sauvegarde nocturne non planifiée';
+            }
+            if (!$source['disponible'] || $etatIndex['erreur'] !== null) {
+                $alertesGlobales[] = $source['nom'] . ' : ' . $alertes[0];
+            }
+
+            $lignes[] = [
+                'id' => $id,
+                'nom' => (string) $source['nom'],
+                'chemin' => (string) $source['chemin_affiche'],
+                'disponible' => (bool) $source['disponible'],
+                'lecture_seule' => (bool) $source['lecture_seule'],
+                'groupes' => $source['groupes'],
+                'etat_indexation' => $etatIndex['etat'],
+                'indexee' => $etatIndex['complet'],
+                'indexee_affichage' => $etatIndex['complet']
+                    ? sprintf('oui (%d/%d)', $etatIndex['documents'], max($etatIndex['fichiers'], $etatIndex['documents']))
+                    : ($etatIndex['etat'] === 'jamais' ? 'non' : sprintf('en cours (%d %%)', $etatIndex['pourcentage'])),
+                'fichiers' => $etatIndex['fichiers'],
+                'documents' => $etatIndex['documents'],
+                'avec_empreinte' => $etatIndex['avec_empreinte'],
+                'avec_texte' => $etatIndex['avec_texte'],
+                'pourcentage' => $etatIndex['pourcentage'],
+                'dernier_passage_indexation' => $etatIndex['dernier_passage'],
+                'dernier_instantane' => is_array($instantane) ? (string) ($instantane['date'] ?? '') : null,
+                'dernier_instantane_affichage' => is_array($instantane) ? (string) ($instantane['date_affichage'] ?? '—') : '—',
+                'derniere_sauvegarde' => is_array($sauvegarde['derniere']) ? (string) ($sauvegarde['derniere']['date'] ?? '') : null,
+                'derniere_sauvegarde_affichage' => is_array($sauvegarde['derniere']) ? (string) ($sauvegarde['derniere']['date_affichage'] ?? '—') : '—',
+                'destination' => (string) $sauvegarde['destination_affichee'],
+                'prochaine_execution' => $prochaine,
+                'prochaine_execution_affichage' => $prochaine === null ? '—' : self::afficher($prochaine),
+                'prochaine_veille' => $prochaines['veille'],
+                'prochain_instantane' => $prochaines['instantane'],
+                'prochaine_sauvegarde' => $prochaines['sauvegarde'],
+                'alerte' => $alertes[0] ?? null,
+                'alertes' => $alertes,
+                'ton' => $alertes === [] ? 'ok' : ($source['disponible'] && $etatIndex['erreur'] === null ? 'attention' : 'danger'),
+            ];
+        }
+
+        return [
+            'sources' => $lignes,
+            'instantane' => $instantane,
+            'sauvegarde' => $sauvegarde,
+            'planification' => $planification,
+            'alertes' => $alertesGlobales,
+            'le' => $maintenant->format('c'),
+        ];
+    }
+
+    private function pdoSur(): ?PDO
+    {
+        try {
+            return Base::pdo($this->config);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function dernierInstantane(): ?array
+    {
+        try {
+            $entrees = (new DepotInstantanes($this->config))->registre();
+
+            return $entrees[0] ?? null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function etatSauvegarde(): array
+    {
+        $reglages = new Reglages($this->config);
+        $lire = $reglages->lire();
+        $destination = $reglages->destination();
+        $etat = (new RegistreSauvegardes($destination))->lire();
+        $derniere = null;
+        foreach ($etat['archives'] as $archive) {
+            if (($archive['etat'] ?? '') === 'reussie') {
+                $archive['date_affichage'] = self::afficher((string) ($archive['date'] ?? ''));
+                $derniere = $archive;
+                break;
+            }
+        }
+        $echec = null;
+        if (is_array($etat['dernier_echec'])) {
+            $echec = [
+                'date' => (string) ($etat['dernier_echec']['date'] ?? ''),
+                'date_affichage' => self::afficher((string) ($etat['dernier_echec']['date'] ?? '')),
+                'message' => (string) ($etat['dernier_echec']['message'] ?? ''),
+            ];
+        }
+        $planification = PlanificationSauvegarde::pour($this->config, null, (int) $lire['heure'])->etat();
+
+        return [
+            'derniere' => $derniere,
+            'dernier_echec' => $echec,
+            'destination' => $destination,
+            'destination_affichee' => $reglages->destinationAffichee($lire),
+            'destination_reglee' => (string) $lire['destination'],
+            'type' => (string) $lire['type'],
+            'prochaine' => (string) ($planification['prochaine'] ?? ''),
+            'prochaine_affichage' => self::afficher((string) ($planification['prochaine'] ?? '')),
+            'planification' => $planification,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function planificationVeille(DateTimeImmutable $maintenant): array
+    {
+        try {
+            $plan = PlanificationVeille::depuisConfig($this->config);
+            $etat = $plan->etat($maintenant);
+            $etat['prochaine_affichage'] = isset($etat['prochaine']) && is_string($etat['prochaine'])
+                ? self::afficher($etat['prochaine']) : '—';
+            $instantane = is_array($etat['instantane'] ?? null) ? $etat['instantane'] : [];
+            $instantane['prochaine_affichage'] = isset($instantane['prochaine']) && is_string($instantane['prochaine'])
+                ? self::afficher($instantane['prochaine']) : '—';
+            $etat['instantane'] = $instantane;
+
+            return $etat;
+        } catch (Throwable) {
+            return ['posee' => false, 'prochaine' => null, 'instantane' => ['posee' => false, 'prochaine' => null]];
+        }
+    }
+
+    private static function afficher(string $date): string
+    {
+        $temps = strtotime($date);
+        if ($temps === false) {
+            return $date !== '' ? $date : '—';
+        }
+
+        return (new DateTimeImmutable('@' . $temps))
+            ->setTimezone(new DateTimeZone('Europe/Zurich'))
+            ->format('d/m/Y H:i');
+    }
+}

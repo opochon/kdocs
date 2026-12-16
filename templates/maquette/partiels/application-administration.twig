@@ -85,6 +85,30 @@
 {% endfor %}
 </div>
 
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="application-sante-sources">
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+<div class="kg-fw-600 kg-flex-1">Santé des sources</div>
+<a class="k-btn kg-h-26px" href="/sources/sante" data-testid="application-sante-sources-lien">Ouvrir l’écran de santé</a>
+</div>
+{% if _meta.sante_sources.alertes|default([])|length %}<div class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" role="status">{{ _meta.sante_sources.alertes|length }} alerte(s) : {{ _meta.sante_sources.alertes|join(' ; ') }}</div>{% endif %}
+<table class="kg-table kg-table--auto" data-testid="application-sante-sources-table">
+<thead><tr><th>Source</th><th>Indexée</th><th>Dernier instantané</th><th>Dernière sauvegarde</th><th>Destination</th><th>Prochaine exécution</th><th>Alerte</th></tr></thead>
+<tbody>
+{% for s in _meta.sante_sources.sources|default([]) %}
+<tr data-testid="application-sante-source-{{ s.id }}">
+<td data-testid="application-sante-source-{{ s.id }}-nom">{{ s.nom }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-indexee">{{ s.indexee_affichage }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-sauvegarde">{{ s.derniere_sauvegarde_affichage }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-destination">{{ s.destination }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-prochaine">{{ s.prochaine_execution_affichage }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-alerte">{{ s.alerte|default('—') }}</td>
+</tr>
+{% else %}<tr><td colspan="7" class="kg-c-var-kg-text-2" data-testid="application-sante-sources-vide">Aucune source déclarée.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="dossiers-sources">
 <div class="kg-fw-600">Dossiers sources</div>
 <p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Chaque source montée sur le poste est une racine de premier niveau de la Bibliothèque. Les groupes autorisés acceptent les noms de groupes AD et GED (séparés par des virgules ; vide = tous les comptes).</p>
@@ -165,7 +189,20 @@
 </div>
 <form method="post" action="/application/sauvegarde/configurer" data-testid="formulaire-sauvegarde" class="kg-d-flex kg-dir-column kg-gap-10px">
 <input type="hidden" name="csrf" value="{{ c }}">
-<label class="k-f">Destination (dossier local ou partage UNC)<input name="destination" value="{{ _meta.sauvegardes.destination_reglee|default('') }}" data-testid="sauvegarde-destination-champ"></label>
+<label class="k-f">Type de destination<select name="type" data-testid="sauvegarde-type">
+<option value="dossier"{% if _meta.sauvegardes.type|default('dossier') == 'dossier' %} selected{% endif %}>Dossier local</option>
+<option value="smb"{% if _meta.sauvegardes.type|default('dossier') == 'smb' %} selected{% endif %}>Partage SMB / NAS (monté)</option>
+<option value="sftp"{% if _meta.sauvegardes.type|default('dossier') == 'sftp' %} selected{% endif %}>SFTP (clé privée)</option>
+</select></label>
+<label class="k-f">Destination (dossier local, point de montage SMB ou dossier de transit SFTP)<input name="destination" value="{{ _meta.sauvegardes.destination_reglee|default('') }}" data-testid="sauvegarde-destination-champ"></label>
+<div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-180px-1fr kg-gap-10px">
+<label class="k-f">Partage SMB affiché<input name="smb_partage" value="{{ _meta.sauvegardes.smb_partage|default('') }}" placeholder="//serveur/partage" data-testid="sauvegarde-smb-partage"></label>
+<label class="k-f">Hôte SFTP<input name="sftp_hote" value="{{ _meta.sauvegardes.sftp_hote|default('') }}" data-testid="sauvegarde-sftp-hote"></label>
+<label class="k-f">Port SFTP<input type="number" min="1" max="65535" name="sftp_port" value="{{ _meta.sauvegardes.sftp_port|default(22) }}" data-testid="sauvegarde-sftp-port"></label>
+<label class="k-f">Compte SFTP<input name="sftp_utilisateur" value="{{ _meta.sauvegardes.sftp_utilisateur|default('') }}" data-testid="sauvegarde-sftp-utilisateur"></label>
+<label class="k-f">Dossier distant SFTP<input name="sftp_chemin" value="{{ _meta.sauvegardes.sftp_chemin|default('/') }}" data-testid="sauvegarde-sftp-chemin"></label>
+<label class="k-f">Clé privée SFTP (chemin)<input name="sftp_cle" value="{{ _meta.sauvegardes.sftp_cle|default('') }}" data-testid="sauvegarde-sftp-cle"></label>
+</div>
 <div class="kg-d-grid kg-cols-repeat-auto-fill-minmax-160px-1fr kg-gap-10px">
 <label class="k-f">Rétention · quotidiennes<input type="number" min="0" max="3650" name="quotidiennes" value="{{ _meta.sauvegardes.quotidiennes|default(0) }}" data-testid="sauvegarde-quotidiennes"></label>
 <label class="k-f">Hebdomadaires<input type="number" min="0" max="520" name="hebdomadaires" value="{{ _meta.sauvegardes.hebdomadaires|default(0) }}" data-testid="sauvegarde-hebdomadaires"></label>
@@ -173,7 +210,10 @@
 <label class="k-f">Heure (Europe/Zurich)<input type="number" min="0" max="23" name="heure" value="{{ _meta.sauvegardes.heure|default(2) }}" data-testid="sauvegarde-heure"></label>
 <label class="k-f">Garde-fou disque (% libre minimum)<input type="number" min="1" max="99" name="seuil_disque" value="{{ _meta.sauvegardes.seuil_disque|default(10) }}" data-testid="sauvegarde-seuil"></label>
 </div>
-<button class="k-btn k-pri kg-self-flex-start" type="submit" data-testid="sauvegarde-enregistrer">Enregistrer</button>
+<div class="kg-d-flex kg-gap-8px kg-wrap-wrap">
+<button class="k-btn k-pri" type="submit" data-testid="sauvegarde-enregistrer">Enregistrer</button>
+<button class="k-btn" type="submit" formaction="/application/sauvegarde/tester" data-testid="sauvegarde-tester">Tester la connexion</button>
+</div>
 </form>
 <form method="post" action="/application/sauvegarde/restaurer-document" data-testid="formulaire-restauration-document" class="kg-d-flex kg-dir-column kg-gap-10px">
 <input type="hidden" name="csrf" value="{{ c }}">

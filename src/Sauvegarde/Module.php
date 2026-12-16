@@ -42,6 +42,7 @@ final class Module
                 $reglages = (new Reglages($config))->enregistrer($corps);
                 self::journaliser($config, $req, 'sauvegarde_reglages', [
                     'destination' => (string) $reglages['destination'],
+                    'type' => (string) $reglages['type'],
                     'quotidiennes' => (int) $reglages['quotidiennes'],
                     'hebdomadaires' => (int) $reglages['hebdomadaires'],
                     'mensuelles' => (int) $reglages['mensuelles'],
@@ -50,6 +51,20 @@ final class Module
                 return self::retour($rep, 'reglages', (string) $reglages['destination']);
             } catch (Throwable $e) {
                 return self::retour($rep, 'echec', $e->getMessage());
+            }
+        });
+
+        $app->post('/application/sauvegarde/tester', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            try {
+                $resultat = (new Destination($config))->tester();
+                self::journaliser($config, $req, 'sauvegarde_test_connexion', [
+                    'ok' => $resultat['ok'] ? '1' : '0',
+                    'message' => $resultat['message'],
+                ]);
+
+                return self::retour($rep, $resultat['ok'] ? 'test-ok' : 'echec', $resultat['message']);
+            } catch (Throwable $e) {
+                return self::retour($rep, 'echec', 'Test de connexion : ' . $e->getMessage());
             }
         });
 
@@ -105,16 +120,7 @@ final class Module
     /** Une archive ne peut venir que de la destination configurée, par son seul nom de fichier. */
     private static function archive(Config $config, string $nom): string
     {
-        $nom = basename(str_replace('\\', '/', trim($nom)));
-        if (preg_match('/^[A-Za-z0-9_.-]+\.tar\.gz$/', $nom) !== 1) {
-            throw new ErreurSauvegarde('archive de sauvegarde : nom de fichier invalide');
-        }
-        $chemin = rtrim((new Reglages($config))->destination(), '/\\') . '/' . $nom;
-        if (!is_file($chemin)) {
-            throw new ErreurSauvegarde('archive de sauvegarde introuvable : ' . $nom);
-        }
-
-        return $chemin;
+        return Destination::resoudreArchive($config, $nom);
     }
 
     private static function auteur(Requete $req): string

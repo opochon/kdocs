@@ -6,6 +6,7 @@ namespace Ged\Sources;
 
 use Ged\Config;
 use Ged\Securite\JournalAudit;
+use Ged\Ui\Page;
 use Ged\Ui\Vue;
 use Psr\Http\Message\ResponseInterface as Reponse;
 use Psr\Http\Message\ServerRequestInterface as Requete;
@@ -24,6 +25,20 @@ final class Module
     /** @param App<\Psr\Container\ContainerInterface> $app */
     public static function enregistrer(App $app, Config $config, Vue $vue): void
     {
+        // Écran de SANTÉ PAR SOURCE : indexée, dernier instantané, dernière sauvegarde et destination,
+        // prochaine exécution, alerte. Lecture seule, réservé à l'administration comme l'écran Application.
+        $app->get('/sources/sante', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
+            try {
+                $donnees = (new Sante($config))->donnees();
+            } catch (Throwable $e) {
+                $donnees = ['sources' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
+                    'sauvegarde' => [], 'planification' => [], 'instantane' => null, 'le' => ''];
+            }
+
+            return Page::repondre($rep, $req, $vue, 'Santé des sources', 'pages/sante-sources.twig', $donnees,
+                'application', 'ecran-sante-sources');
+        });
+
         $app->post('/application/sources', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $session = $req->getAttribute('ged.session');
             $acteur = is_array($session) && (string) ($session['utilisateur'] ?? '') !== ''

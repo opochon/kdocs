@@ -80,6 +80,8 @@ final class Application
             'sauvegardes' => $this->sauvegardes(),
             // Dossiers de réception masqués : l'administrateur voit leur mention dans Application.
             'dossiers_reception' => (new \Ged\DepotFileserver\DossiersReception($this->config))->sourcesReception(),
+            // Santé par source (indexée, instantané, sauvegarde, prochaine exécution, alerte).
+            'sante_sources' => $this->santeSources(),
         ];
     }
 
@@ -325,8 +327,16 @@ final class Application
         }
 
         return $this->sauvegardesCache = [
-            'destination' => $destination,
+            'destination' => $reglages->destinationAffichee($lire),
+            'destination_locale' => $destination,
             'destination_reglee' => (string) $lire['destination'],
+            'type' => (string) $lire['type'],
+            'smb_partage' => (string) $lire['smb_partage'],
+            'sftp_hote' => (string) $lire['sftp_hote'],
+            'sftp_port' => (int) $lire['sftp_port'],
+            'sftp_utilisateur' => (string) $lire['sftp_utilisateur'],
+            'sftp_chemin' => (string) $lire['sftp_chemin'],
+            'sftp_cle' => (string) $lire['sftp_cle'],
             'quotidiennes' => (int) $lire['quotidiennes'],
             'hebdomadaires' => (int) $lire['hebdomadaires'],
             'mensuelles' => (int) $lire['mensuelles'],

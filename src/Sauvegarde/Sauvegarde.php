@@ -31,6 +31,7 @@ use Throwable;
 final class Sauvegarde
 {
     private readonly string $destination;
+    private readonly Destination $depot;
     private readonly RegistreSauvegardes $registre;
     private readonly Horloge $horloge;
 
@@ -43,7 +44,8 @@ final class Sauvegarde
     ) {
         $this->dumper = $dumper ?? new DumperMariaDb($config);
         $this->horloge = $horloge ?? new HorlogeSysteme();
-        $this->destination = (new Reglages($config))->destination();
+        $this->depot = new Destination($config);
+        $this->destination = $this->depot->racineLocale();
         $this->registre = $registre ?? new RegistreSauvegardes($this->destination);
     }
 
@@ -52,6 +54,16 @@ final class Sauvegarde
     public function destination(): string
     {
         return $this->destination;
+    }
+
+    public function destinationAffichee(): string
+    {
+        return $this->depot->libelle();
+    }
+
+    public function depot(): Destination
+    {
+        return $this->depot;
     }
 
     /** @return array<string, mixed> */
@@ -124,7 +136,7 @@ final class Sauvegarde
                     'hebdomadaires' => (int) $reglages['hebdomadaires'],
                     'mensuelles' => (int) $reglages['mensuelles'],
                 ],
-                'destination' => $this->destination,
+                'destination' => $this->depot->libelle(),
             ]);
             Manifeste::ecrire($contenu, $manifeste);
 
@@ -151,6 +163,10 @@ final class Sauvegarde
                 || !@rename($candidat, $archive)) {
                 throw new ErreurSauvegarde('sauvegarde : publication impossible — ' . $fichier);
             }
+            // Destination distante (SFTP) : l'archive vérifiée est envoyée puis relue avant le registre.
+            if ($this->depot->estDistant()) {
+                $this->depot->publier($archive, $fichier);
+            }
 
             $entree = [
                 'fichier' => $fichier,
@@ -162,6 +178,7 @@ final class Sauvegarde
                 'build' => (string) $manifeste['build'],
                 'secrets' => $modeSecrets,
                 'archive_sha256' => $empreinte,
+                'destination' => $this->depot->libelle(),
                 'etat' => 'reussie',
             ];
             try {
@@ -266,18 +283,24 @@ final class Sauvegarde
                 continue;
             }
             $source = rtrim($this->destination, '/\\') . '/' . $fichier;
-            if ($fichier !== '' && is_file($source)) {
-                $anciennes = rtrim($this->destination, '/\\') . '/.anciennes';
-                $this->assurerDossier($anciennes);
-                if (@rename($source, $anciennes . '/' . $fichier)) {
-                    $archive['etat'] = 'ancienne';
-                    $archive['ancienne_le'] = $this->maintenant()->format('c');
-                    $rangees++;
-                } else {
-                    $archive['etat'] = 'conservee';
-                    $archive['retention'] = 'rangement impossible';
-                    error_log('[GEDv2 sauvegarde] archive non rangée en rétention : ' . $source);
+            $deplacee = false;
+            if ($fichier !== '') {
+                if ($this->depot->estDistant()) {
+                    $deplacee = $this->depot->rangerAncienne($fichier, $source);
+                } elseif (is_file($source)) {
+                    $anciennes = rtrim($this->destination, '/\\') . '/.anciennes';
+                    $this->assurerDossier($anciennes);
+                    $deplacee = @rename($source, $anciennes . '/' . $fichier);
                 }
+            }
+            if ($deplacee) {
+                $archive['etat'] = 'ancienne';
+                $archive['ancienne_le'] = $this->maintenant()->format('c');
+                $rangees++;
+            } elseif ($fichier !== '' && (is_file($source) || $this->depot->estDistant())) {
+                $archive['etat'] = 'conservee';
+                $archive['retention'] = 'rangement impossible';
+                error_log('[GEDv2 sauvegarde] archive non rangée en rétention : ' . $source);
             }
         }
         unset($archive);

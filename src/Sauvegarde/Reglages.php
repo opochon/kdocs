@@ -18,12 +18,27 @@ final class Reglages
     {
     }
 
-    /** @return array{destination:string, quotidiennes:int, hebdomadaires:int, mensuelles:int, heure:int, seuil_disque:float} */
+    /**
+     * @return array{destination:string, type:string, smb_partage:string, sftp_hote:string, sftp_port:int,
+     *   sftp_utilisateur:string, sftp_chemin:string, sftp_cle:string, quotidiennes:int, hebdomadaires:int,
+     *   mensuelles:int, heure:int, seuil_disque:float}
+     */
     public function lire(): array
     {
         $destination = trim($this->config->get('SAUVEGARDE_DESTINATION'));
+        $type = strtolower(trim($this->config->get('SAUVEGARDE_TYPE')));
+        if (!in_array($type, ['dossier', 'smb', 'sftp'], true)) {
+            $type = str_starts_with(str_replace('\\', '/', $destination), '//') ? 'smb' : 'dossier';
+        }
         $valeurs = [
             'destination' => $destination !== '' ? $destination : 'var/sauvegardes',
+            'type' => $type,
+            'smb_partage' => trim($this->config->get('SAUVEGARDE_SMB_PARTAGE')),
+            'sftp_hote' => trim($this->config->get('SAUVEGARDE_SFTP_HOTE')),
+            'sftp_port' => self::entier($this->config->get('SAUVEGARDE_SFTP_PORT'), 22, 1, 65535),
+            'sftp_utilisateur' => trim($this->config->get('SAUVEGARDE_SFTP_UTILISATEUR')),
+            'sftp_chemin' => '/' . ltrim(trim($this->config->get('SAUVEGARDE_SFTP_CHEMIN')), '/'),
+            'sftp_cle' => trim($this->config->get('SAUVEGARDE_SFTP_CLE')),
             'quotidiennes' => self::entier($this->config->get('SAUVEGARDE_QUOTIDIENNES'), 7, 0, 3650),
             'hebdomadaires' => self::entier($this->config->get('SAUVEGARDE_HEBDOMADAIRES'), 4, 0, 520),
             'mensuelles' => self::entier($this->config->get('SAUVEGARDE_MENSUELLES'), 12, 0, 120),
@@ -43,6 +58,18 @@ final class Reglages
         if (is_string($decode['destination'] ?? null) && trim($decode['destination']) !== '') {
             $valeurs['destination'] = trim($decode['destination']);
         }
+        if (is_string($decode['type'] ?? null) && in_array($decode['type'], ['dossier', 'smb', 'sftp'], true)) {
+            $valeurs['type'] = $decode['type'];
+        }
+        foreach (['smb_partage', 'sftp_hote', 'sftp_utilisateur', 'sftp_chemin', 'sftp_cle'] as $cleTexte) {
+            if (is_string($decode[$cleTexte] ?? null)) {
+                $valeur = trim($decode[$cleTexte]);
+                $valeurs[$cleTexte] = $cleTexte === 'sftp_chemin' ? '/' . ltrim($valeur, '/') : $valeur;
+            }
+        }
+        if (isset($decode['sftp_port']) && is_numeric($decode['sftp_port'])) {
+            $valeurs['sftp_port'] = self::entier((string) $decode['sftp_port'], $valeurs['sftp_port'], 1, 65535);
+        }
         foreach (['quotidiennes' => [0, 3650], 'hebdomadaires' => [0, 520], 'mensuelles' => [0, 120], 'heure' => [0, 23]] as $cle => [$min, $max]) {
             if (isset($decode[$cle]) && is_numeric($decode[$cle])) {
                 $valeurs[$cle] = self::entier((string) $decode[$cle], $valeurs[$cle], $min, $max);
@@ -55,10 +82,44 @@ final class Reglages
         return $valeurs;
     }
 
-    /** Destination résolue en chemin absolu (UNC et lecteurs Windows conservés). */
+    /**
+     * Destination de TRAVAIL locale : le dossier résolu pour un dossier/partage monté, ou le dossier
+     * local de transit pour une destination SFTP (l'archive y est fabriquée et vérifiée avant l'envoi).
+     */
     public function destination(): string
     {
-        return self::resoudre($this->lire()['destination'], $this->config->racine());
+        $lire = $this->lire();
+        if ($lire['type'] === 'sftp') {
+            return rtrim(str_replace('\\', '/', $this->config->chemin('SAUVEGARDE_SPOOL', 'var/sauvegardes-sftp')), '/')
+                . '/' . substr(hash('sha256', $this->sftpIdentite($lire)), 0, 12);
+        }
+
+        return self::resoudre($lire['destination'], $this->config->racine());
+    }
+
+    /** Libellé de la destination tel que l'écran et les journaux le montrent (jamais de secret). */
+    public function destinationAffichee(?array $lire = null): string
+    {
+        $lire ??= $this->lire();
+        if ($lire['type'] === 'sftp') {
+            $utilisateur = $lire['sftp_utilisateur'] !== '' ? rawurlencode($lire['sftp_utilisateur']) . '@' : '';
+
+            return 'sftp://' . $utilisateur . $lire['sftp_hote'] . ':' . $lire['sftp_port'] . '/'
+                . ltrim($lire['sftp_chemin'], '/');
+        }
+        if ($lire['type'] === 'smb' && $lire['smb_partage'] !== '') {
+            return $lire['smb_partage'] . ' (monté sur ' . self::resoudre($lire['destination'], $this->config->racine()) . ')';
+        }
+
+        return self::resoudre($lire['destination'], $this->config->racine());
+    }
+
+    /** @param array{destination:string, type:string, smb_partage:string, sftp_hote:string, sftp_port:int,
+     *   sftp_utilisateur:string, sftp_chemin:string, sftp_cle:string, quotidiennes:int, hebdomadaires:int,
+     *   mensuelles:int, heure:int, seuil_disque:float} $lire */
+    private function sftpIdentite(array $lire): string
+    {
+        return $lire['sftp_utilisateur'] . '@' . $lire['sftp_hote'] . ':' . $lire['sftp_port'] . '/' . $lire['sftp_chemin'];
     }
 
     /**
@@ -75,8 +136,26 @@ final class Reglages
         if (preg_match('#[\r\n\0]#', $destination) === 1) {
             throw new ErreurSauvegarde('réglages de sauvegarde : destination invalide (retour à la ligne interdit)');
         }
+        $type = strtolower(trim((string) ($valeurs['type'] ?? $actuels['type'])));
+        if (!in_array($type, ['dossier', 'smb', 'sftp'], true)) {
+            throw new ErreurSauvegarde('réglages de sauvegarde : type de destination invalide (dossier, smb ou sftp)');
+        }
+        $sftpHote = trim((string) ($valeurs['sftp_hote'] ?? $actuels['sftp_hote']));
+        $sftpUtilisateur = trim((string) ($valeurs['sftp_utilisateur'] ?? $actuels['sftp_utilisateur']));
+        $sftpChemin = '/' . ltrim(trim((string) ($valeurs['sftp_chemin'] ?? $actuels['sftp_chemin'])), '/');
+        $sftpCle = trim((string) ($valeurs['sftp_cle'] ?? $actuels['sftp_cle']));
+        if ($type === 'sftp' && ($sftpHote === '' || $sftpUtilisateur === '' || $sftpCle === '')) {
+            throw new ErreurSauvegarde('réglages de sauvegarde : SFTP exige l’hôte, le compte et la clé privée');
+        }
         $nouveaux = [
             'destination' => $destination,
+            'type' => $type,
+            'smb_partage' => trim((string) ($valeurs['smb_partage'] ?? $actuels['smb_partage'])),
+            'sftp_hote' => $sftpHote,
+            'sftp_port' => self::entier((string) ($valeurs['sftp_port'] ?? $actuels['sftp_port']), $actuels['sftp_port'], 1, 65535),
+            'sftp_utilisateur' => $sftpUtilisateur,
+            'sftp_chemin' => $sftpChemin,
+            'sftp_cle' => $sftpCle,
             'quotidiennes' => self::entier((string) ($valeurs['quotidiennes'] ?? $actuels['quotidiennes']), $actuels['quotidiennes'], 0, 3650),
             'hebdomadaires' => self::entier((string) ($valeurs['hebdomadaires'] ?? $actuels['hebdomadaires']), $actuels['hebdomadaires'], 0, 520),
             'mensuelles' => self::entier((string) ($valeurs['mensuelles'] ?? $actuels['mensuelles']), $actuels['mensuelles'], 0, 120),

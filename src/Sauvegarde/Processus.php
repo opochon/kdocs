@@ -12,12 +12,12 @@ final class Processus
 {
     /**
      * @param list<string> $argv
-     * @return array{code:int, erreur:string}
+     * @return array{code:int, erreur:string, sortie:string}
      */
     public static function executer(array $argv, ?string $entreeFichier, ?string $sortieFichier, int $timeoutS = 600): array
     {
         if ($argv === []) {
-            return ['code' => 127, 'erreur' => 'commande vide'];
+            return ['code' => 127, 'erreur' => 'commande vide', 'sortie' => ''];
         }
         $descripteurs = [
             0 => $entreeFichier !== null ? ['file', $entreeFichier, 'r'] : ['pipe', 'r'],
@@ -27,7 +27,7 @@ final class Processus
         $options = PHP_OS_FAMILY === 'Windows' ? ['bypass_shell' => true] : [];
         $processus = @proc_open($argv, $descripteurs, $pipes, null, null, $options);
         if (!is_resource($processus)) {
-            return ['code' => 127, 'erreur' => 'processus impossible à démarrer : ' . $argv[0]];
+            return ['code' => 127, 'erreur' => 'processus impossible à démarrer : ' . $argv[0], 'sortie' => ''];
         }
 
         $erreur = '';
@@ -103,6 +103,6 @@ final class Processus
             }
         }
 
-        return ['code' => $code, 'erreur' => trim($erreur)];
+        return ['code' => $code, 'erreur' => trim($erreur), 'sortie' => $sortie];
     }
 }

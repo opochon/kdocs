@@ -206,10 +206,12 @@ final class DroitsRoutes
         'POST /workflows/evenements' => 'workflow.executer',
         'POST /workflows/transitions' => 'workflow.transition',
         'GET /application' => 'application:administrer',
+        'GET /sources/sante' => 'application:administrer',
         // Lot v5-sauvegarde (secteur Sauvegarde) : sauvegarde, rétention, planification et
         // restauration depuis l'écran Application. Lignes hors secteur (Sécurité), signalées
         // dans docs/secteurs/sauvegarde.md.
         'POST /application/sauvegarde/lancer' => 'application:administrer',
+        'POST /application/sauvegarde/tester' => 'application:administrer',
         'POST /application/sauvegarde/configurer' => 'application:administrer',
         'POST /application/sauvegarde/planifier' => 'application:administrer',
         'POST /application/sauvegarde/restaurer' => 'application:administrer',
