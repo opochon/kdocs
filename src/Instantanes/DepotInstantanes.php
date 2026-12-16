@@ -111,7 +111,11 @@ final class DepotInstantanes
             return [];
         }
         /** @var list<array<string, mixed>> $entrees */
-        $entrees = array_values(array_filter($decode['instantanes'], 'is_array'));
+        // Seuls les instantanés de CE fonds : une entrée d'un autre fonds (autre instance sur le même
+        // dépôt) ne doit ni s'afficher, ni servir de point de comparaison, ni être restaurée ici.
+        $racine = rtrim($this->racine, '/');
+        $entrees = array_values(array_filter($decode['instantanes'], static fn (mixed $e): bool => is_array($e)
+            && (!isset($e['racine']) || rtrim((string) $e['racine'], '/') === $racine)));
         usort($entrees, static fn (array $a, array $b): int => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
         $config = $this->config();
         $seuil = $this->horloge->maintenant() - $config['jours'] * 86400;
@@ -158,6 +162,9 @@ final class DepotInstantanes
         $entree['plateforme'] = (string) ($detection['plateforme'] ?? '');
         $entree['repli'] = $repli;
         $entree['dossier'] = (string) ($entree['dossier'] ?? $id);
+        // Le fonds photographié voyage avec l'entrée : deux instances qui partagent un dépôt
+        // d'instantanés (même code, `INSTANTANES_ROOT` par défaut) ne mélangent plus leurs registres.
+        $entree['racine'] = $this->racine;
         $this->enregistrerEntree($entree);
         $this->journaliser('instantane_cree', $auteur, [
             'instantane' => $id,
