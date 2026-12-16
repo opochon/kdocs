@@ -32,19 +32,62 @@ final class Veille
         private readonly DepotSepare $depotSepare,
         private readonly Horloge $horloge,
         private readonly bool $exigerVolumeSepare = false,
+        private readonly ?string $etatDir = null,
+        private readonly bool $versionsLocales = true,
     ) {
     }
 
-    public static function depuisConfig(Config $config): self
+    /** Dossier d'état de la veille : `<dépôt>/.depot-fileserver` ou dossier externe (source montée). */
+    public function etatDir(): string
     {
+        return $this->etatDir !== null
+            ? rtrim(str_replace('\\', '/', $this->etatDir), '/')
+            : $this->racine() . '/' . Arborescence::INTERNE;
+    }
+
+    /** Dossier d'état externe d'une source (jamais dans le partage). */
+    public static function etatSource(Config $config, int $sourceId): string
+    {
+        return rtrim(str_replace('\\', '/', $config->chemin('INDEX_SOURCES_ROOT', 'var/index-sources')), '/')
+            . '/source-' . $sourceId;
+    }
+
+    /** Dépôt séparé d'une source : un sous-dossier par source au-delà de la source par défaut. */
+    public static function depotSepareSource(Config $config, int $sourceId): string
+    {
+        $racine = rtrim(str_replace('\\', '/', $config->chemin('DEPOT_SEPARE', 'var/depot-separe')), '/');
+
+        return $sourceId > 1 ? $racine . '/sources/source-' . $sourceId : $racine;
+    }
+
+    /** @param array<string, mixed>|null $source ligne de `sources_dossiers` déjà lue */
+    public static function depuisConfig(Config $config, ?int $sourceId = null, ?string $etatDir = null, ?bool $versionsLocales = null, ?array $source = null): self
+    {
+        $sourceId ??= 1;
+        $racine = $config->chemin('STORAGE_ROOT', 'storage/documents');
+        $lectureSeule = false;
+        if ($sourceId > 1 || $source !== null) {
+            $source ??= (new \Ged\Sources\Sources($config))->parId($sourceId);
+            if ($source !== null) {
+                $racine = (string) $source['racine'];
+                $lectureSeule = (bool) ($source['lecture_seule'] ?? false);
+            }
+        }
+        if ($sourceId > 1 && $etatDir === null) {
+            $etatDir = self::etatSource($config, $sourceId);
+        }
+        $versionsLocales ??= !$lectureSeule && $sourceId === 1;
+
         return new self(
-            $config->chemin('STORAGE_ROOT', 'storage/documents'),
-            new DepotSepare($config->chemin('DEPOT_SEPARE', 'var/depot-separe')),
+            $racine,
+            new DepotSepare(self::depotSepareSource($config, $sourceId)),
             new HorlogeSysteme(),
             // Garde-fou ARMÉ PAR DÉFAUT. Une installation mono-disque peut le désarmer explicitement
             // (`EXIGER_VOLUME_SEPARE=0`) : le refus d'alors est alors visible dans `veille --etat`
             // (`garde_fous.volume_partage`), jamais silencieux.
             $config->get('EXIGER_VOLUME_SEPARE', '1') === '1',
+            $etatDir,
+            $versionsLocales,
         );
     }
 
@@ -141,7 +184,7 @@ final class Veille
      */
     public function assurerManifeste(): bool
     {
-        $manifeste = new Manifeste($this->racine());
+        $manifeste = new Manifeste($this->racine(), $this->etatDir());
         if (is_file($manifeste->cheminFichier())) {
             return false;
         }
@@ -179,7 +222,7 @@ final class Veille
         if (!is_dir($this->racine())) {
             throw new \RuntimeException('dépôt absent : ' . $this->racine());
         }
-        $dossier = $this->racine() . '/' . Arborescence::INTERNE;
+        $dossier = $this->etatDir();
 
         return \Ged\Socle\VerrouTache::executer('veille', $dossier . '/veille.lock',
             fn () => $this->relever($progression));
@@ -197,7 +240,7 @@ final class Veille
     {
         $debut = $this->horloge->maintenant();
         $chrono = hrtime(true);
-        $manifeste = new Manifeste($this->racine());
+        $manifeste = new Manifeste($this->racine(), $this->etatDir());
         $lu = $manifeste->lire();
         $precedent = $lu['fichiers'];
         // Les empreintes des fichiers intacts (taille et date antérieures au relevé précédent) sont
@@ -231,9 +274,9 @@ final class Veille
             $etaitAbsent = is_array($ancien) && ($ancien['etat'] ?? 'present') === 'absent';
 
             try {
-                $dejaVersionnee = is_array($ancien)
+                $dejaVersionnee = !$this->versionsLocales || (is_array($ancien)
                     && ($ancien['versionnee'] ?? false) === true
-                    && (string) ($ancien['empreinte'] ?? '') === $empreinte;
+                    && (string) ($ancien['empreinte'] ?? '') === $empreinte);
                 if (!$dejaVersionnee) {
                     if (!$versions->contient($info['absolu'], $empreinte)) {
                         $versions->archiver($info['absolu'], $versions->numeroSuivant($info['absolu']), $empreinte);
@@ -338,7 +381,7 @@ final class Veille
      */
     public function verifierGarantie(): array
     {
-        $fichiers = (new Manifeste($this->racine()))->lire()['fichiers'];
+        $fichiers = (new Manifeste($this->racine(), $this->etatDir()))->lire()['fichiers'];
         $manquants = [];
         foreach ($fichiers as $relatif => $entree) {
             $empreinte = (string) ($entree['empreinte'] ?? '');
@@ -357,7 +400,7 @@ final class Veille
      */
     public function journal(int $limite = 100): array
     {
-        $fichier = $this->racine() . '/' . Arborescence::INTERNE . '/journal.ndjson';
+        $fichier = $this->etatDir() . '/journal.ndjson';
         if (!is_file($fichier)) {
             return [];
         }
@@ -376,7 +419,7 @@ final class Veille
     /** @return array<string,mixed> */
     public function dernierReleve(): array
     {
-        $fichier = $this->racine() . '/' . Arborescence::INTERNE . '/dernier-releve.json';
+        $fichier = $this->etatDir() . '/dernier-releve.json';
         if (!is_file($fichier)) {
             return [];
         }
@@ -423,7 +466,7 @@ final class Veille
      */
     private function journaliser(array $evenements, array $resume): void
     {
-        $dossier = $this->racine() . '/' . Arborescence::INTERNE;
+        $dossier = $this->etatDir();
         Arborescence::assurerDossier($dossier);
         Arborescence::cacher($dossier);
         if ($evenements !== []) {

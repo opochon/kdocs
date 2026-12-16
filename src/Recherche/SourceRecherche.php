@@ -14,10 +14,17 @@ final class SourceRecherche
     /** Extensions dont le contenu EST le texte : inutile d'attendre un OCR. */
     private const TEXTES = ['txt', 'md', 'csv', 'json', 'log'];
 
-    /** @param list<string> $exclus dossiers de réception (chemins relatifs) jamais relus */
+    /**
+     * @param list<string> $exclus dossiers de réception (chemins relatifs) jamais relus
+     * @param bool $depuisIndex source montée sans `.meta.json` : relire aussi les lignes de l'index
+     */
     public function __construct(
         private readonly string $racine,
         private readonly array $exclus = [],
+        private readonly ?\PDO $pdo = null,
+        private readonly int $sourceId = 1,
+        private readonly bool $depuisIndex = false,
+        private readonly bool $extraireTexte = false,
     ) {
     }
 
@@ -25,12 +32,79 @@ final class SourceRecherche
     public function documents(): array
     {
         $documents = [];
+        $vus = [];
         foreach ($this->metaFichiers() as $metaFichier) {
             $document = $this->lire($metaFichier);
             if ($document !== null) {
                 $documents[] = $document;
+                $vus[$document->chemin] = true;
             }
         }
+        if ($this->depuisIndex && $this->pdo !== null) {
+            foreach ($this->documentsIndexes($vus) as $document) {
+                $documents[] = $document;
+            }
+        }
+
+        return $documents;
+    }
+
+    /**
+     * Documents de la source relus depuis l'INDEX (fichiers posés sur un partage sans `.meta.json`) :
+     * métadonnées de la ligne `documents` et texte extrait du fichier, sans aucune écriture dans la source.
+     *
+     * @param array<string, bool> $vus chemins déjà lus depuis un `.meta.json`
+     * @return list<DocumentFonds>
+     */
+    private function documentsIndexes(array $vus): array
+    {
+        if ($this->pdo === null) {
+            return [];
+        }
+        try {
+            $requete = $this->pdo->prepare('SELECT id, chemin_relatif, meta FROM documents'
+                . ' WHERE source_id = ? AND supprime_le IS NULL AND absent_depuis IS NULL');
+            $requete->execute([$this->sourceId]);
+            $lignes = $requete->fetchAll(\PDO::FETCH_ASSOC);
+        } catch (\Throwable) {
+            return [];
+        }
+        $documents = [];
+        foreach ($lignes as $ligne) {
+            $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
+            if ($chemin === '' || isset($vus[$chemin]) || str_contains($chemin, '..')) {
+                continue;
+            }
+            if ($this->exclus !== [] && \Ged\DepotFileserver\DossiersReception::estSousChemin($chemin, $this->exclus)) {
+                continue;
+            }
+            $racine = rtrim(str_replace('\\', '/', $this->racine), '/');
+            $absolu = $racine . '/' . $chemin;
+            $multi = \Ged\Socle\MultiFichiers::estDossier($absolu);
+            $principal = $multi ? \Ged\Socle\MultiFichiers::cheminPrincipal($absolu) : $absolu;
+            if ($principal === null || !is_file($principal)) {
+                continue;
+            }
+            $meta = json_decode((string) ($ligne['meta'] ?? ''), true);
+            $meta = is_array($meta) ? $meta : [];
+            $extension = strtolower(pathinfo($principal, PATHINFO_EXTENSION));
+            $texte = $this->texte($meta, $principal, $extension);
+            $signature = $multi
+                ? \Ged\Socle\MultiFichiers::signature($absolu)
+                : hash('sha256', (string) filesize($principal) . '|' . (string) filemtime($principal));
+            $documents[] = new DocumentFonds(
+                $chemin,
+                (int) $ligne['id'],
+                (string) ($meta['titre'] ?? pathinfo($principal, PATHINFO_FILENAME)),
+                self::chaine($meta['type'] ?? null),
+                self::chaine($meta['emetteur'] ?? null),
+                self::date($meta['date'] ?? null),
+                self::montant($meta['montant'] ?? null),
+                $texte,
+                $signature,
+            );
+        }
+        usort($documents, static fn (DocumentFonds $a, DocumentFonds $b): int => strcmp($a->chemin, $b->chemin));
 
         return $documents;
     }
@@ -145,6 +219,9 @@ final class SourceRecherche
         }
         if (in_array($extension, self::TEXTES, true)) {
             return (string) @file_get_contents($absolu);
+        }
+        if ($this->extraireTexte) {
+            return (new \Ged\Sources\ExtracteurTexte())->extraire($absolu);
         }
 
         return '';

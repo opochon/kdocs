@@ -43,21 +43,37 @@ final class Restauration
         private readonly string $racine,
         private readonly DepotSepare $depotSepare,
         private readonly ?JournalAudit $audit = null,
+        private readonly ?string $etatDir = null,
     ) {
     }
 
-    public static function depuisConfig(Config $config): self
+    public static function depuisConfig(Config $config, ?int $sourceId = null): self
     {
+        $sourceId ??= 1;
+        $source = $sourceId > 1 ? (new \Ged\Sources\Sources($config))->parId($sourceId) : null;
+        $racine = $source !== null
+            ? (string) $source['racine']
+            : $config->chemin('STORAGE_ROOT', 'storage/documents');
+        $etatDir = $sourceId > 1 ? Veille::etatSource($config, $sourceId) : null;
+
         return new self(
-            $config->chemin('STORAGE_ROOT', 'storage/documents'),
-            new DepotSepare($config->chemin('DEPOT_SEPARE', 'var/depot-separe')),
+            $racine,
+            new DepotSepare(Veille::depotSepareSource($config, $sourceId)),
             new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson'),
+            $etatDir,
         );
     }
 
     public function racine(): string
     {
         return rtrim(str_replace('\\', '/', $this->racine), '/');
+    }
+
+    private function dossierInterne(): string
+    {
+        return $this->etatDir !== null
+            ? rtrim(str_replace('\\', '/', $this->etatDir), '/')
+            : $this->racine() . '/' . Arborescence::INTERNE;
     }
 
     /**
@@ -80,7 +96,7 @@ final class Restauration
         $dossier = rtrim(trim(str_replace('\\', '/', $dossier)), '/');
         $resultat = ['chemin' => $chemin, 'dossier' => $dossier, 'entrees' => [], 'erreur' => null];
         try {
-            $manifeste = (new Manifeste($this->racine()))->lire()['fichiers'];
+            $manifeste = (new Manifeste($this->racine(), $this->etatDir))->lire()['fichiers'];
             /** @var array<string, array<string,mixed>> $entrees */
             $entrees = [];
             foreach ($this->depotSepare->versions(
@@ -107,7 +123,7 @@ final class Restauration
 
             // Les changements faits HORS GED nomment leur version restaurable : l'ancien contenu d'un
             // fichier modifié, le contenu d'un fichier supprimé. Leur date est celle du relevé.
-            $veille = new Veille($this->racine(), $this->depotSepare, new HorlogeSysteme());
+            $veille = new Veille($this->racine(), $this->depotSepare, new HorlogeSysteme(), false, $this->etatDir, false);
             foreach ($veille->journal(1000) as $evenement) {
                 $type = (string) ($evenement['type'] ?? '');
                 $relatif = (string) ($evenement['chemin'] ?? '');
@@ -201,7 +217,7 @@ final class Restauration
         }
         $relatif = $this->cheminRelatif($chemin);
         $absolu = $this->racine() . '/' . $relatif;
-        $manifeste = (new Manifeste($this->racine()))->lire()['fichiers'];
+        $manifeste = (new Manifeste($this->racine(), $this->etatDir))->lire()['fichiers'];
         $ancien = $manifeste[$relatif] ?? null;
         // Le contenu est ATTENDU à cet emplacement (fichier suivi, présent au dernier relevé) : la
         // restauration remplace donc le fichier vivant, APRÈS l'avoir copié. Sinon le chemin est
@@ -279,7 +295,7 @@ final class Restauration
     private function copierVivant(string $absolu, string $relatif): string
     {
         $source = Arborescence::empreinte($absolu);
-        $dossier = $this->racine() . '/' . Arborescence::INTERNE . '/restaurations/'
+        $dossier = $this->dossierInterne() . '/restaurations/'
             . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
         $copie = $dossier . '/' . $relatif;
         Arborescence::assurerDossier(dirname($copie));

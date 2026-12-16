@@ -35,12 +35,13 @@ final class Reconciliation
     public function __construct(
         private readonly Config $config,
         private readonly ?PDO $pdo = null,
+        private readonly int $sourceId = 1,
     ) {
     }
 
-    public static function depuisConfig(Config $config): self
+    public static function depuisConfig(Config $config, ?int $sourceId = null): self
     {
-        return new self($config);
+        return new self($config, null, $sourceId !== null && $sourceId > 0 ? $sourceId : 1);
     }
 
     /**
@@ -54,7 +55,15 @@ final class Reconciliation
         $bilan = ['absents' => 0, 'retablis' => 0, 'modifies' => 0, 'versions' => 0, 'ignores' => 0];
         $pdo = $this->pdo ?? Base::pdo($this->config);
         $racine = rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/');
-        $fichiers = (new Manifeste($racine))->lire()['fichiers'];
+        $etatDir = null;
+        if ($this->sourceId > 1) {
+            $source = (new \Ged\Sources\Sources($this->config, $pdo))->parId($this->sourceId);
+            if ($source !== null) {
+                $racine = rtrim((string) $source['racine'], '/');
+            }
+            $etatDir = Veille::etatSource($this->config, $this->sourceId);
+        }
+        $fichiers = (new Manifeste($racine, $etatDir))->lire()['fichiers'];
         if ($fichiers === []) {
             return $bilan;
         }
@@ -118,9 +127,10 @@ final class Reconciliation
      */
     private function index(PDO $pdo): array
     {
-        // Une seule requête : le pont ne fait jamais un SELECT par fichier.
-        $lignes = $pdo->query('SELECT id, chemin_relatif, empreinte, taille, statut, absent_depuis FROM documents')
-            ->fetchAll(PDO::FETCH_ASSOC);
+        // Une seule requête : le pont ne fait jamais un SELECT par fichier, et reste borné à la source.
+        $requete = $pdo->prepare('SELECT id, chemin_relatif, empreinte, taille, statut, absent_depuis FROM documents WHERE source_id = ?');
+        $requete->execute([$this->sourceId]);
+        $lignes = $requete->fetchAll(PDO::FETCH_ASSOC);
         $index = [];
         foreach ($lignes as $ligne) {
             $chemin = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');

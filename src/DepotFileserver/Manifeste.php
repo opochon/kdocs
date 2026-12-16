@@ -14,13 +14,23 @@ namespace Ged\DepotFileserver;
  */
 final class Manifeste
 {
-    public function __construct(private readonly string $racine)
+    public function __construct(
+        private readonly string $racine,
+        private readonly ?string $etatDir = null,
+    ) {
+    }
+
+    /** Dossier interne de la veille ; hors du partage pour une source externe (jamais écrite). */
+    public function dossierInterne(): string
     {
+        return $this->etatDir !== null
+            ? rtrim(str_replace('\\', '/', $this->etatDir), '/')
+            : rtrim(str_replace('\\', '/', $this->racine), '/') . '/' . Arborescence::INTERNE;
     }
 
     public function cheminFichier(): string
     {
-        return $this->racine . '/' . Arborescence::INTERNE . '/empreintes.json';
+        return $this->dossierInterne() . '/empreintes.json';
     }
 
     /**

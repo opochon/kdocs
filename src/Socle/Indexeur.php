@@ -28,6 +28,12 @@ final class Indexeur
     private readonly PDO $pdo;
     private readonly ConnectionInterface $db;
     private readonly string $racine;
+    private readonly int $sourceId;
+    private readonly string $etatRoot;
+    /** Une source montée existante n'est jamais modifiée par l'indexation (aucun `.versions` ni `.index`). */
+    private readonly bool $ecrireDansSource;
+    /** Dossiers refusés par les ACL du partage, mémorisés pour le passage courant. */
+    private ?\Closure $refuseAcl = null;
 
     /** Dossiers de réception : jamais parcourus par l'indexation des Documents. */
     private readonly \Ged\DepotFileserver\DossiersReception $reception;
@@ -41,22 +47,47 @@ final class Indexeur
      */
     private ?bool $accesDisponibles = null;
 
-    public function __construct(private readonly Config $config)
-    {
-        $this->depot = new DepotFichiers($config);
+    public function __construct(
+        private readonly Config $config,
+        ?int $sourceId = null,
+        ?string $etatRoot = null,
+        ?bool $ecrireDansSource = null,
+    ) {
+        $this->sourceId = $sourceId !== null && $sourceId > 0 ? $sourceId : 1;
+        $this->depot = new DepotFichiers($config, null, $this->sourceId);
         $this->db = BaseYii::connexion($config);
         // Même connexion : le PDO reste pour DroitsDossiers ; les requêtes passent par $this->db.
         $this->pdo = BaseYii::pdo($config);
         $this->racine = $this->depot->racine();
+        $source = null;
+        if ($this->sourceId > 1) {
+            $source = (new \Ged\Sources\Sources($config, $this->pdo))->parId($this->sourceId);
+        }
+        $this->etatRoot = $etatRoot ?? ($this->sourceId === 1
+            ? $this->racine . '/.index'
+            : \Ged\DepotFileserver\Veille::etatSource($config, $this->sourceId) . '/index');
+        $lectureSeule = is_array($source) && (bool) ($source['lecture_seule'] ?? false);
+        $this->ecrireDansSource = $ecrireDansSource ?? ($this->sourceId === 1 && !$lectureSeule);
         $this->reception = new \Ged\DepotFileserver\DossiersReception($config);
+    }
+
+    public function sourceId(): int
+    {
+        return $this->sourceId;
+    }
+
+    public function racine(): string
+    {
+        return $this->racine;
     }
 
     /**
      * @param int $budgetS borné : en mutualisé, jamais un appel PHP long ; ce qui n'est pas fini l'est au
      *                    passage suivant (`complet` dit si le fonds a été vu en entier).
+     * @param null|\Closure(int, int):void $progression appelée après chaque document traité
      * @return array{complet:bool, nouveaux:int, versions:int, deplaces:int, metas:int, intouches:int, absents:int, scelles_alteres:int}
      */
-    public function passer(int $budgetS = 20): array
+    public function passer(int $budgetS = 20, ?\Closure $progression = null): array
     {
         // Fonds qui a existé puis disparu : montage perdu, pas dossier vide. Aucune écriture (ni `.index/`
         // recréé sous le point de montage), aucun document daté « absent » : l'erreur est nommée et le
@@ -68,6 +99,9 @@ final class Indexeur
         }
         $fin = microtime(true) + $budgetS;
         $stats = ['complet' => true, 'nouveaux' => 0, 'versions' => 0, 'deplaces' => 0, 'metas' => 0, 'intouches' => 0, 'absents' => 0, 'scelles_alteres' => 0];
+        $this->refuseAcl = class_exists(\Ged\Securite\AclNtfs::class)
+            ? static fn (string $dossier): bool => \Ged\Securite\AclNtfs::refuse($dossier)
+            : null;
 
         [$vus, $stables] = $this->relever($fin);
         $stats['complet'] = microtime(true) <= $fin;
@@ -75,14 +109,20 @@ final class Indexeur
         // L'état actuel de l'index, en mémoire : un fonds tient dans une passe de l'ordre du millier de documents.
         $lignes = [];
         foreach ($this->db->createCommand('SELECT id, chemin_relatif, empreinte, taille, mime, meta, supprime_le, absent_depuis'
-            . ' FROM documents')->queryAll() as $l) {
+            . ' FROM documents WHERE source_id = ?', [1 => $this->sourceId])->queryAll() as $l) {
             $lignes[(int) $l['id']] = $l;
         }
         $parChemin = array_column($lignes, null, 'chemin_relatif');
         $consumes = [];
 
         ksort($stables);
+        $total = count($stables);
+        $traites = 0;
         foreach ($stables as $relatif => [$absolu, $empreinte, $taille]) {
+            ++$traites;
+            if ($progression !== null) {
+                $progression($traites, $total);
+            }
             $existant = $parChemin[$relatif] ?? null;
 
             // Le document est déjà indexé à cette place : rien, une version (contenu changé), ou des
@@ -120,8 +160,10 @@ final class Indexeur
                     // Le hash a changé : c'est lui qui décide qu'une version existe (règle GEDv1 du 2026-08-09).
                     // Pour un objet multi-fichiers, l'archivage est PAR PIÈCE (`.versions/<pièce>/`).
                     if ($multi) {
-                        $stats['versions'] += MultiFichiers::assurerVersions($absolu);
-                    } else {
+                        if ($this->ecrireDansSource) {
+                            $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+                        }
+                    } elseif ($this->ecrireDansSource) {
                         $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
                         $stats['versions']++;
                     }
@@ -131,7 +173,7 @@ final class Indexeur
                         . implode(' = ?, ', $entetes) . ' = ? WHERE id = ?',
                         [1 => $empreinte, $taille, Fichiers::mime($this->sourceContenu($absolu)), Fichiers::json($meta), ...$valeurs, $id])->execute();
                 } elseif ($metaChange || $revient) {
-                    if ($multi) {
+                    if ($multi && $this->ecrireDansSource) {
                         // Une annexe ajoutée, retirée ou réécrite : elle reçoit sa version, l'index suit
                         // la liste des pièces — le document reste UN seul document.
                         $stats['versions'] += MultiFichiers::assurerVersions($absolu);
@@ -173,10 +215,12 @@ final class Indexeur
                 // Objet multi-fichiers : titre = pièce principale, liste des pièces, signature du
                 // dossier ; chaque pièce reçoit sa version dans `.versions/<pièce>/`.
                 $meta = MultiFichiers::metaIndex(MultiFichiers::lireMeta($absolu) ?? MultiFichiers::metaMinimale($absolu), $absolu);
-                $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+                if ($this->ecrireDansSource) {
+                    $stats['versions'] += MultiFichiers::assurerVersions($absolu);
+                }
             }
             $id = $this->depot->enregistrer($relatif, $meta);
-            if (!MultiFichiers::estDossier($absolu) && $this->versions($absolu) === []) {
+            if ($this->ecrireDansSource && !MultiFichiers::estDossier($absolu) && $this->versions($absolu) === []) {
                 $this->depot->archiverVersion($id, $absolu, $empreinte, $taille, 'indexeur');
             }
             $stats['nouveaux']++;
@@ -206,13 +250,13 @@ final class Indexeur
     /** @return array{0:array<string,true>, 1:array<string, array{string, string, int}>} vus, stables */
     private function relever(float $fin): array
     {
-        $fichierEtat = $this->racine . '/.index/etat.json';
+        $fichierEtat = $this->etatRoot . '/etat.json';
         $precedent = is_file($fichierEtat) ? (json_decode((string) file_get_contents($fichierEtat), true) ?: []) : [];
         $actuel = [];
         $vus = [];
         $stables = [];
 
-        foreach (MultiFichiers::parcourir($this->racine, $this->reception->chemins()) as $relatif => $absolu) {
+        foreach (MultiFichiers::parcourir($this->racine, $this->reception->chemins(), $this->refuseAcl) as $relatif => $absolu) {
             $vus[$relatif] = true;
             if (is_dir($absolu)) {
                 // Objet multi-fichiers : signature composite de toutes ses pièces (un ajout, un retrait
@@ -241,11 +285,20 @@ final class Indexeur
             }
         }
 
-        if (!is_dir(dirname($fichierEtat))) {
-            mkdir(dirname($fichierEtat), 0775, true);
-            Fichiers::cacher(dirname($fichierEtat));
+        if (!is_dir($this->etatRoot) && !mkdir($this->etatRoot, 0775, true) && !is_dir($this->etatRoot)) {
+            throw new \RuntimeException('indexeur : dossier d’état impossible — ' . $this->etatRoot);
         }
-        file_put_contents($fichierEtat, Fichiers::json($actuel));
+        if ($this->etatRoot === $this->racine . '/.index') {
+            Fichiers::cacher($this->etatRoot);
+        }
+        if (file_put_contents($fichierEtat, Fichiers::json($actuel)) === false) {
+            throw new \RuntimeException('indexeur : état non écrit dans ' . $this->etatRoot);
+        }
+        $progressionFichier = $this->etatRoot . '/progression.json';
+        file_put_contents($progressionFichier, Fichiers::json([
+            'total' => count($actuel),
+            'maj_le' => (new \DateTimeImmutable())->format('c'),
+        ]) . "\n");
 
         return [$vus, $stables];
     }

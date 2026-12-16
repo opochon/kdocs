@@ -35,7 +35,7 @@ final class IndexPleinTexte
             ? $config->chemin('STORAGE_ROOT', 'tests/corpus/apercu/documents')
             : (new \Ged\Sources\Sources($config, $pdo))->racine($sourceId);
 
-        return new self($pdo, new SourceRecherche($racine, $exclus), $sourceId);
+        return new self($pdo, new SourceRecherche($racine, $exclus, $pdo, $sourceId, $sourceId > 1, $sourceId > 1), $sourceId);
     }
 
     /**

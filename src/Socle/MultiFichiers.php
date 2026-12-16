@@ -312,12 +312,12 @@ final class MultiFichiers
      * @param list<string> $exclus
      * @return array<string, string>
      */
-    public static function parcourir(string $racine, array $exclus = []): array
+    public static function parcourir(string $racine, array $exclus = [], ?\Closure $refuse = null): array
     {
         $racine = rtrim(str_replace('\\', '/', $racine), '/');
         $documents = [];
         if (is_dir($racine)) {
-            self::descendre($racine, '', $documents, $exclus);
+            self::descendre($racine, '', $documents, $exclus, $refuse);
         }
         ksort($documents);
 
@@ -327,10 +327,14 @@ final class MultiFichiers
     /**
      * @param array<string, string> $documents
      * @param list<string> $exclus
+     * @param null|\Closure(string):bool $refuse dossiers absolus refusés par les ACL du partage
      */
-    private static function descendre(string $racine, string $relatif, array &$documents, array $exclus): void
+    private static function descendre(string $racine, string $relatif, array &$documents, array $exclus, ?\Closure $refuse = null): void
     {
         $absolu = $relatif === '' ? $racine : $racine . '/' . $relatif;
+        if ($refuse !== null && $refuse($absolu)) {
+            return;
+        }
         $noms = @scandir($absolu) ?: [];
         sort($noms, SORT_NATURAL | SORT_FLAG_CASE);
         foreach ($noms as $nom) {
@@ -343,11 +347,14 @@ final class MultiFichiers
             }
             $cheminAbsolu = $absolu . '/' . $nom;
             if (is_dir($cheminAbsolu)) {
+                if ($refuse !== null && $refuse($cheminAbsolu)) {
+                    continue;
+                }
                 if (self::estDossier($cheminAbsolu)) {
                     $documents[$cheminRelatif] = $cheminAbsolu;   // l'objet : une seule entrée, aucune descente
                     continue;
                 }
-                self::descendre($racine, $cheminRelatif, $documents, $exclus);
+                self::descendre($racine, $cheminRelatif, $documents, $exclus, $refuse);
                 continue;
             }
             $documents[$cheminRelatif] = $cheminAbsolu;
