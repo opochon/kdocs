@@ -17,6 +17,7 @@ sont facultatifs : leur absence est toujours une cause nommée, jamais une erreu
 | Serveur web | Apache 2.4 ou nginx + PHP-FPM | Apache 2.4 + PHP-FPM | HTTP/HTTPS | oui |
 | Composer | 2.7 | 2.8 | Dépendances PHP | oui |
 | Poppler (`pdftoppm`, `pdftotext`) | — | dernière | Vignettes PDF, texte | recommandé |
+| Ghostscript (`gs`) | 10.x | dernière | Copies d'archivage PDF/A-2b (installé par l'installateur Ubuntu) | recommandé |
 | LibreOffice sans interface | 7.4 | 24.x / 26.x | Aperçu DOCX/XLSX/PPTX/ODT | recommandé |
 | Tesseract + langues `fra`, `deu`, `eng`, `ita` | 5.x | 5.5 | OCR de repli (niveau 0) | recommandé |
 | `extract-msg` (Python) ou `msgconvert` (Perl) | — | extract-msg 0.58 | Aperçu Outlook `.msg` | facultatif |

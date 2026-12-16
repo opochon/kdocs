@@ -6,7 +6,7 @@
 # /var/log/kged-install.log (0600, sans mot de passe). S'arrête au premier échec avec une cause nommée.
 #
 # Ce que fait le script :
-#   1. paquets (Apache 2, PHP 8.4 FPM + extensions, MariaDB, Poppler, Tesseract fra/deu, LibreOffice
+#   1. paquets (Apache 2, PHP 8.4 FPM + extensions, MariaDB, Poppler, Ghostscript, Tesseract fra/deu, LibreOffice
 #      sans interface, cifs-utils, wireguard-tools, cron, outils Python) ;
 #   2. base et utilisateur MariaDB (mot de passe aléatoire), configuration d'instance en 0600 hors du
 #      dossier public (/etc/kged/instance.env, référencé par GED_ENV et par un lien .env dans le code) ;
@@ -733,7 +733,7 @@ journal "Fonds : $FONDS — sauvegardes : $SAUVEGARDES"
 # ------------------------------------------------------------------ 1. paquets
 installer_paquets() {
     local paquets=(
-        apache2 libapache2-mod-auth-gssapi mariadb-server mariadb-client poppler-utils
+        apache2 libapache2-mod-auth-gssapi mariadb-server mariadb-client poppler-utils ghostscript
         tesseract-ocr tesseract-ocr-fra tesseract-ocr-deu
         libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
         cifs-utils wireguard-tools openssl curl ca-certificates gnupg software-properties-common
@@ -768,7 +768,7 @@ installer_paquets() {
             apt-get "${apt_opts[@]}" install -y --no-install-recommends "${manquants[@]}"
     fi
 
-    for binaire in /usr/bin/php8.4 /usr/sbin/php-fpm8.4 /usr/bin/mariadb /usr/bin/mariadb-dump /usr/bin/soffice; do
+    for binaire in /usr/bin/php8.4 /usr/sbin/php-fpm8.4 /usr/bin/mariadb /usr/bin/mariadb-dump /usr/bin/soffice /usr/bin/gs; do
         [ -x "$binaire" ] || echec "binaire requis absent après installation : $binaire"
     done
     local extensions=(json mbstring pdo_mysql xml gd intl zip curl ldap sodium fileinfo)
@@ -781,6 +781,7 @@ installer_paquets() {
     done
     journal "PHP $("$PHP" -r 'echo PHP_VERSION;') et extensions requises présentes."
     journal "MariaDB : $(mariadb --version 2>/dev/null | head -n 1)"
+    journal "Ghostscript : $(gs --version 2>/dev/null | head -n 1)"
 }
 
 # ------------------------------------------------------------------ 2. Python PyMuPDF

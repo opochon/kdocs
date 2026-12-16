@@ -139,6 +139,8 @@ exec_c bash -lc 'find /srv/kged/fonds/.corbeille -type f | grep -q .' \
     || echec_test "la pièce de test n'est pas physiquement sous .corbeille/"
 exec_c bash -lc 'ls /srv/kged/sauvegardes/kged-'"$BASE"'-*.tar.gz >/dev/null 2>&1' \
     || echec_test "aucune archive de sauvegarde produite"
+exec_c test -x /usr/bin/gs \
+    || echec_test "Ghostscript (gs) absent après installation : copies PDF/A impossibles"
 
 cron_www=$(exec_c runuser -u www-data -- crontab -l 2>/dev/null || true)
 printf '%s\n' "$cron_www" | grep -q "$BASE-sauvegarde" || echec_test "cron de sauvegarde absent"

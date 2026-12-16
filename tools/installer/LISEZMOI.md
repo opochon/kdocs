@@ -117,7 +117,7 @@ les valeurs à enregistrer.
 
 1. **Paquets** : Apache 2, PHP 8.4 FPM et les extensions requises par `composer.json` et les secteurs
    (`pdo_mysql`, `mbstring`, `xml`, `gd`, `intl`, `zip`, `curl`, `ldap`, `sodium`, `opcache`, `fileinfo`),
-   MariaDB 10.11, `poppler-utils`, `tesseract-ocr` + `fra`/`deu`, LibreOffice sans interface
+   MariaDB 10.11, `poppler-utils`, `ghostscript` (copies d'archivage PDF/A-2b), `tesseract-ocr` + `fra`/`deu`, LibreOffice sans interface
    (`libreoffice-core-nogui`, `writer-nogui`, `calc-nogui`, `impress-nogui`) pour l'aperçu Office,
    `cifs-utils`, `wireguard-tools`, `cron`, `libapache2-mod-auth-gssapi`, Python 3 et les outils de
    construction. PHP 8.4 est installé depuis `ppa:ondrej/php` (absent des dépôts Ubuntu 24.04).
