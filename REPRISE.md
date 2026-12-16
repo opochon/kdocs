@@ -95,3 +95,16 @@ Les copies non git (`integ-*`, `fiabilite*`, `regles`, `ui-dc`, etc.) sont d'anc
   local vient d'un défaut de `verifier-niveaux` corrigé par rc3 (`2aef22b9`), qui reste à intégrer dans `main`.
 - **Après le verdict rc3, dans l'ordre** : intégrer `lot/dc-rc3` dans `main` (rebase sur `main`, tests ciblés), suite PHPUnit complète sous
   Linux, puis repassage Gemma des pièces « À traiter » (automatique), puis RC1 si tout est vert.
+## Point du 16.12, 21 h
+
+- **rc3 : OUI sur tous les seuils** (`/srv/lots/rapport-rc3.md`). Vraies factures : 10/10 auto-validées, 0 erreur. PDF : 61/69 (88 %), 0 erreur. Scans : 60/69 (87 %), 0 erreur. 148/148 originaux intacts, 148/148 PDF/A. Pose : 3 100/3 100 fichiers indexés, 0 fichier source modifié, restaurations exactes au SHA-256, y compris depuis SFTP.
+  Les 3 correctifs (sonde IA, délai de pose à 900 s, chemin d'une pièce de source externe dans À traiter) sont intégrés dans `main` (`e4eaabb3`) : 305 tests verts sous Linux, PHPStan 0. Contre-expertise à l'aveugle lancée (`lot/cl-contre3`, résultat dans `/srv/lots/contre-rc3.md`).
+- **Restes de rc3 hors seuils**, à traiter en petits lots :
+  - un aperçu direct d'une pièce de source externe répond 404 quand le `.meta.json` manque ;
+  - le « qui » d'un geste fait directement sur le serveur n'est pas attribuable sans `auditd` (à documenter dans l'installateur, et à proposer à la pose) ;
+  - le libellé du chemin de la copie de version écrasée est tronqué lors d'une restauration externe.
+- **Repassage Gemma de k-ged.localhost : fait.** Sur les 56 pièces, 37 ont été reclassées et 26 rangées ailleurs ; 0 erreur ; 946 fichiers avant et après, empreintes identiques. 13 restent sans émetteur faute de source lisible corroborée, ce qui est voulu.
+  Défaut relevé : 74 avertissements PHP dans `yiisoft/db` (`replacePlaceholders`, paramètres positionnels dont les clés ne commencent pas à 0) pendant l'écriture. Ils sont absents en essai à blanc et dans les tests. Petit lot à faire : reproduire sur une copie de base sous Linux, trouver l'appel, corriger avec un test.
+- **« Waelti simulé »** : en cours. Scénarios 1 et 2 OUI (pose 600/600, partage inchangé ; apprentissage 8/8 règles exactes, modifiables dans l'éditeur). Défauts corrigés en route : installateur sans `--ad-base-dn`, en-tête `Authorization` perdu entre Apache et PHP-FPM, À traiter sur les sources montées, dossier Scans non masqué, fuite de chemin par `/explorateur/acces?dossier=Scans`.
+- **La suite PHPUnit complète sous Linux sur `main`** se joue après « Waelti simulé », qui utilise la même base de test.
+- **M1** : le disque C: n'a plus que 24 Go libres (F: en a 2,5 To). Il y a 372 processus, dont des dizaines de sessions Claude et Node ouvertes depuis la veille. C'est la cause probable des échecs `getaddrinfo() thread failed` vers GitHub.
