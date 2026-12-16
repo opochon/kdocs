@@ -31,7 +31,7 @@ final class Module
         // Écran d'aperçu : le vrai document remplace la page de papier des maquettes quand un fichier existe.
         $app->get('/documents/{id:[0-9]+}/apercu', function (Requete $req, Reponse $rep, array $args) use ($config, $source, $cache, $vue): Reponse {
             $piece = self::piece($req, $source, $args, $config);
-            $cachePiece = self::cachePiece($piece, $cache);
+            $cachePiece = self::cachePiece($piece, $cache, $config);
             // Cadre unique : la page autonome écrit le MÊME <head> (kg.css empreintée, thème, nonce,
             // attributs du <body>) et le MÊME pied que les autres écrans. Elle demandait encore
             // bootstrap.min.css, ged.css et bootstrap-ged.css, retirées du produit avec l'ancien
@@ -60,7 +60,7 @@ final class Module
         $app->get('/documents/{id:[0-9]+}/apercu/fichier', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $config): Reponse {
             $piece = self::piece($req, $source, $args, $config);
 
-            return self::contenu($rep, $piece, self::cachePiece($piece, $cache));
+            return self::contenu($rep, $piece, self::cachePiece($piece, $cache, $config));
         })->add(new Permission());
 
         // Téléchargement du fichier original, jamais transformé.
@@ -90,7 +90,7 @@ final class Module
         // Vignette de première page : servie telle quelle, jamais générée dans la requête.
         $app->get('/documents/{id:[0-9]+}/miniature', function (Requete $req, Reponse $rep, array $args) use ($source, $cache, $config): Reponse {
             $piece = self::piece($req, $source, $args, $config);
-            $vignette = Miniature::cheminVignette($piece, self::cachePiece($piece, $cache));
+            $vignette = Miniature::cheminVignette($piece, self::cachePiece($piece, $cache, $config));
             if (!is_file($vignette)) {
                 return self::erreur($rep, 404, Outils::MSG_VIGNETTE);
             }
@@ -146,11 +146,26 @@ final class Module
     }
 
     /** Cache d'aperçu de la source de la pièce (séparé par source, jamais partagé entre deux fonds). */
-    private static function cachePiece(Piece $piece, string $cacheDefaut): string
+    private static function cachePiece(Piece $piece, string $cacheDefaut, Config $config): string
     {
-        return $piece->racineSource !== null
-            ? Miniature::dossierDepuisRacine($piece->racineSource)
-            : $cacheDefaut;
+        if ($piece->racineSource === null) {
+            return $cacheDefaut;
+        }
+        // Une source documentaire montée (partage existant) n'est jamais écrite par la GED :
+        // ses aperçus et vignettes vivent dans le cache applicatif, pas dans le partage.
+        try {
+            $racine = rtrim(str_replace('\\', '/', $piece->racineSource), '/');
+            foreach ((new \Ged\Sources\Sources($config))->tous() as $source) {
+                $chemin = rtrim(str_replace('\\', '/', (string) ($source['chemin'] ?? '')), '/');
+                if ($chemin !== '' && $chemin === $racine && !$source['est_defaut']) {
+                    return rtrim($cacheDefaut, '/') . '/sources/' . substr(sha1($racine), 0, 12);
+                }
+            }
+        } catch (\Throwable) {
+            // Base ou schéma absents : le cache de la source reste le repli historique.
+        }
+
+        return Miniature::dossierDepuisRacine($piece->racineSource);
     }
 
     /**

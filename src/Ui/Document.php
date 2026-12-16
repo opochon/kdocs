@@ -46,10 +46,68 @@ final class Document
             // Base muette : le dossier fait foi et peut encore répondre.
         }
 
-        try {
-            $doc = $fonds->parId($id, $pdo);
-        } catch (Throwable) {
-            return null;
+        $doc = null;
+        $racineSource = null;
+        if ($pdo !== null) {
+            try {
+                $requete = $pdo->prepare('SELECT id, source_id, chemin_relatif, nom, titre, type, emetteur, date_document,'
+                    . ' montant, devise, etiquettes, empreinte, taille, meta FROM documents'
+                    . ' WHERE id = ? AND supprime_le IS NULL AND absent_depuis IS NULL LIMIT 1');
+                $requete->execute([$id]);
+                $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+                if (is_array($ligne)) {
+                    $cheminIndex = trim(str_replace('\\', '/', (string) ($ligne['chemin_relatif'] ?? '')), '/');
+                    if ($cheminIndex !== '') {
+                        $absoluIndex = $this->depot->cheminAbsoluDeLigne($ligne, $cheminIndex);
+                        $multiIndex = is_dir($absoluIndex) && \Ged\Socle\MultiFichiers::estDossier($absoluIndex);
+                        if (is_file($absoluIndex) || $multiIndex) {
+                            $metaIndex = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+                            $metaIndex = is_array($metaIndex) ? $metaIndex : [];
+                            $etiquettes = $ligne['etiquettes'] ?? ($metaIndex['etiquettes'] ?? []);
+                            if (is_string($etiquettes)) {
+                                $decode = json_decode($etiquettes, true);
+                                $etiquettes = is_array($decode) ? $decode : [];
+                            }
+                            $sourceId = (int) ($ligne['source_id'] ?? 1);
+                            if ($sourceId >= 2) {
+                                try {
+                                    $racineSource = (new \Ged\Sources\Sources($this->config, $pdo))->racine($sourceId);
+                                } catch (Throwable) {
+                                    $racineSource = null;
+                                }
+                            }
+                            $doc = [
+                                'id' => (int) $ligne['id'],
+                                'source_id' => $sourceId,
+                                'chemin' => $cheminIndex,
+                                'nom' => (string) ($ligne['nom'] ?? basename($cheminIndex)),
+                                'fichier' => basename($cheminIndex),
+                                'multi' => $multiIndex,
+                                'pieces' => $multiIndex ? \Ged\Socle\MultiFichiers::pieces($absoluIndex) : [],
+                                'titre' => (string) ($ligne['titre'] ?? $metaIndex['titre'] ?? pathinfo($cheminIndex, PATHINFO_FILENAME)),
+                                'type' => $ligne['type'] ?? ($metaIndex['type'] ?? null),
+                                'emetteur' => $ligne['emetteur'] ?? ($metaIndex['emetteur'] ?? null),
+                                'date' => $ligne['date_document'] ?? ($metaIndex['date'] ?? null),
+                                'montant' => $ligne['montant'] ?? ($metaIndex['montant'] ?? null),
+                                'devise' => $ligne['devise'] ?? ($metaIndex['devise'] ?? null),
+                                'etiquettes' => is_array($etiquettes) ? array_values($etiquettes) : [],
+                                'champs' => [],
+                                'empreinte' => (string) ($ligne['empreinte'] ?? ''),
+                                'taille' => (int) ($ligne['taille'] ?? 0),
+                            ];
+                        }
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log(sprintf('[GEDv2 document] lecture indexée du document %d impossible : %s', $id, $e->getMessage()));
+            }
+        }
+        if ($doc === null) {
+            try {
+                $doc = $fonds->parId($id, $pdo);
+            } catch (Throwable) {
+                return null;
+            }
         }
         if ($doc === null) {
             return null;
@@ -74,7 +132,9 @@ final class Document
         if ((new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($chemin)) {
             return null;
         }
-        $absolu = $fonds->racine() . '/' . $chemin;
+        $absolu = $racineSource !== null
+            ? (\Ged\Socle\Fichiers::cheminConfine($racineSource, $chemin) ?? $fonds->racine() . '/' . $chemin)
+            : $fonds->racine() . '/' . $chemin;
         // Objet MULTI-FICHIERS : le dossier EST le document ; tout ce qui lit un FICHIER (aperçu,
         // empreinte, taille, pages, PDF/A) vise sa PIÈCE PRINCIPALE. La liste des pièces vient du
         // dossier, jamais de l'index.
@@ -89,7 +149,9 @@ final class Document
         }
         // Cache d'aperçu du fonds (`.apercu/` à la racine) : la fiche dit si le PDF de prévisualisation
         // d'un document bureautique a réellement été généré, et la visionneuse sert ce cache.
-        $cacheApercu = \Ged\Apercu\Miniature::dossierDepuisRacine($fonds->racine());
+        $cacheApercu = $racineSource !== null
+            ? \Ged\Apercu\Miniature::dossierDepuisRacine($fonds->racine()) . '/sources/' . substr(sha1($racineSource), 0, 12)
+            : \Ged\Apercu\Miniature::dossierDepuisRacine($fonds->racine());
         // Les VALEURS canoniques se relisent du `.meta.json` (l'index n'en est qu'une copie).
         $meta = $multi
             ? (\Ged\Socle\MultiFichiers::lireMeta($dossierObjet) ?? \Ged\Socle\MultiFichiers::metaMinimale($dossierObjet))

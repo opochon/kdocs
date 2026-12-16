@@ -140,7 +140,7 @@ final class Source
         }
         try {
             $db = $this->db ??= BaseYii::connexionPourPdo($this->pdo);
-            $ligne = $db->createCommand('SELECT chemin_relatif, empreinte, source_id FROM documents'
+            $ligne = $db->createCommand('SELECT chemin_relatif, empreinte, source_id, titre, meta FROM documents'
                 . ' WHERE id = ? AND supprime_le IS NULL LIMIT 1', [1 => $id])->queryOne();
         } catch (Throwable) {
             return ['piece' => null, 'repliDisque' => true];
@@ -186,9 +186,40 @@ final class Source
                 $racineSource,
             ), 'repliDisque' => false];
         }
-        $metaFichier = $absolu . '.meta.json';
-        if (!is_file($absolu) || !is_file($metaFichier)) {
+        if (!is_file($absolu)) {
             return ['piece' => null, 'repliDisque' => false];
+        }
+        $metaFichier = $absolu . '.meta.json';
+        if (!is_file($metaFichier)) {
+            // Une source documentaire montée (partage existant) n'est jamais écrite par la GED :
+            // ses documents n'ont pas de `.meta.json` voisin. Le fichier fait foi, l'index fournit
+            // les métadonnées de lecture (titre, type, pages) sans rien écrire dans le partage.
+            if ($sourceId < 2) {
+                return ['piece' => null, 'repliDisque' => false];
+            }
+            $metaIndex = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+            $metaIndex = is_array($metaIndex) ? $metaIndex : [];
+            $titre = trim((string) ($ligne['titre'] ?? ''));
+            if ($titre === '') {
+                $titre = trim((string) ($metaIndex['titre'] ?? ''));
+            }
+            if ($titre === '') {
+                $titre = pathinfo($absolu, PATHINFO_FILENAME);
+            }
+            $extension = strtolower(pathinfo($absolu, PATHINFO_EXTENSION));
+            $pages = isset($metaIndex['pages']) && is_numeric($metaIndex['pages'])
+                ? max(1, (int) $metaIndex['pages']) : 1;
+
+            return ['piece' => new Piece(
+                $id,
+                realpath($absolu) ?: $absolu,
+                $titre,
+                self::categorie($extension),
+                $extension,
+                $pages,
+                (is_string($ligne['empreinte'] ?? null) && $ligne['empreinte'] !== '') ? (string) $ligne['empreinte'] : null,
+                $racineSource,
+            ), 'repliDisque' => false];
         }
         $piece = $this->lireMeta($metaFichier, $id, (string) ($ligne['empreinte'] ?? ''), $racineSource);
 
