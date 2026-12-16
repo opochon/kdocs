@@ -7,6 +7,7 @@ namespace Ged\Tests\Workflows;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Editeur;
 use Ged\Workflows\ErreurWorkflow;
+use Ged\Ui\Widgets;
 use Ged\Workflows\Journal;
 use PHPUnit\Framework\TestCase;
 
@@ -111,6 +112,38 @@ final class TransitionsContraintesTest extends TestCase
         self::assertContains('controle>approbation', $transitions);
         self::assertContains('approbation>validee', $transitions);
         self::assertContains('validee>rangee', $transitions);
+    }
+
+    public function testLAccueilMontreLaTacheAuCompteQuiDoitAgirSeulement(): void
+    {
+        $documentId = $this->facture('facture-accueil.pdf', 1500.0);
+        $widget = static function (string $utilisateur) use ($documentId): bool {
+            $contenu = Widgets::depuisRacine(dirname(__DIR__, 3), $utilisateur, null, false)
+                ->contenu('tableau-de-bord', 'workflows');
+            foreach ((array) ($contenu['etapes'] ?? []) as $etape) {
+                if ((int) ($etape['document'] ?? 0) === $documentId) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        // À l'étape Contrôle, l'assignée est Catherine : les autres ne voient rien dans leur accueil.
+        self::assertTrue($widget('catherine@waeltisa.lan'));
+        self::assertFalse($widget('stephane@waeltisa.lan'));
+        self::assertFalse($widget('valerie@waeltisa.lan'));
+
+        $this->moteur()->transitionner($documentId, 'approbation', 'catherine@waeltisa.lan', $this->droitsCatherine());
+        // À l'étape Approbation, seule Stéphane voit la tâche.
+        self::assertTrue($widget('stephane@waeltisa.lan'));
+        self::assertFalse($widget('catherine@waeltisa.lan'));
+
+        $this->moteur()->transitionner($documentId, 'validee', 'stephane@waeltisa.lan', $this->droitsStephane());
+        // À l'étape Validée (sans assigné), Catherine est l'actrice de « Ranger » : elle voit la tâche.
+        self::assertTrue($widget('catherine@waeltisa.lan'));
+        self::assertFalse($widget('stephane@waeltisa.lan'));
+        self::assertFalse($widget('valerie@waeltisa.lan'));
     }
 
     public function testUneFactureSousLeSeuilPasseDirectementDeControleAValidee(): void

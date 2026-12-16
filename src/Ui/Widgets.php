@@ -482,14 +482,17 @@ final class Widgets
             return ['etapes' => [], 'message' => 'Workflows indisponibles : base muette.'];
         }
         $local = explode('@', $this->utilisateur, 2)[0];
+        // Un compte voit ses tâches assignées ET celles dont il est l'acteur d'une transition
+        // sortante (par exemple une étape « Validée → Rangée » sans assigné explicite).
         $assignation = $this->administrateur
-            ? "(i.assigne_a = ? OR i.assigne_a = ? OR i.assigne_a = 'administrateur' OR i.assigne_a IS NULL)"
-            : '(i.assigne_a = ? OR i.assigne_a = ?)';
+            ? "(i.assigne_a = ? OR i.assigne_a = ? OR i.assigne_a = 'administrateur' OR i.assigne_a IS NULL OR i.assigne_a = '')"
+            : "(i.assigne_a = ? OR i.assigne_a = ? OR i.assigne_a IS NULL OR i.assigne_a = '')";
         // Même périmètre de lecture que les listes : une étape assignée ne révèle jamais un document
         // qu'un compte ne peut pas lire (fail-closed si le schéma de droits manque).
         [$predicat, $parametresLecture] = $this->predicatLecture('d');
         $sql = self::sql([
-            $compter ? 'SELECT COUNT(*)' : 'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, wd.nom AS circuit, wd.corps',
+            'SELECT i.id, i.document_id, i.etat, i.assigne_a, i.maj_le, d.titre, d.meta, d.type, d.emetteur,',
+            'd.date_document, d.montant, d.etiquettes, wd.nom AS circuit, wd.corps',
             'FROM workflow_instances i',
             'INNER JOIN documents d ON d.id = i.document_id AND d.supprime_le IS NULL AND d.absent_depuis IS NULL',
             'INNER JOIN workflow_definitions wd ON wd.id = i.definition_id',
@@ -497,14 +500,11 @@ final class Widgets
             $assignation,
             'AND',
             $predicat,
-            $compter ? '' : 'ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX,
+            $compter ? 'ORDER BY i.maj_le DESC, i.id DESC' : 'ORDER BY i.maj_le DESC, i.id DESC LIMIT ' . self::AFFICHAGE_MAX,
         ]);
         try {
             $requete = $pdo->prepare($sql);
             $requete->execute([$this->utilisateur, $local, ...$parametresLecture]);
-            if ($compter) {
-                return ['nombre' => (int) $requete->fetchColumn()];
-            }
             $lignes = $requete->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             return ['etapes' => [], 'message' => 'Workflows indisponibles : ' . $e->getMessage()];
@@ -519,11 +519,32 @@ final class Widgets
                     $transitions[] = $transition;
                 }
             }
+            $assigne = trim((string) ($ligne['assigne_a'] ?? ''));
+            $contexte = $this->contexteWorkflow($ligne);
+            $executables = [];
+            foreach ($transitions as $transition) {
+                $acteur = trim((string) ($transition['acteur'] ?? ''));
+                if ($acteur !== '' && mb_strtolower($acteur) !== 'systeme'
+                    && !self::memeCompte($acteur, $this->utilisateur, $local)) {
+                    continue;
+                }
+                $conditions = is_array($transition['conditions'] ?? null) ? $transition['conditions'] : [];
+                if ($conditions !== [] && !\Ged\Workflows\Conditions::satisfaites($conditions, $contexte)) {
+                    continue;
+                }
+                $executables[] = $transition;
+            }
+            $visible = $this->administrateur
+                || ($assigne !== '' && self::memeCompte($assigne, $this->utilisateur, $local))
+                || ($assigne === '' && $executables !== []);
+            if (!$visible) {
+                continue;
+            }
             $approuver = null;
             $refuser = null;
-            foreach ($transitions as $transition) {
+            foreach ($executables as $transition) {
                 $libelle = mb_strtolower((string) ($transition['libelle'] ?? ''));
-                if (str_contains($libelle, 'refus')) {
+                if (str_contains($libelle, 'refus') || str_contains($libelle, 'rejet')) {
                     $refuser = (string) $transition['vers'];
                 } elseif (str_contains($libelle, 'approuv') || str_contains($libelle, 'valid')) {
                     $approuver = (string) $transition['vers'];
@@ -536,13 +557,63 @@ final class Widgets
                 'titre' => (string) $ligne['titre'],
                 'circuit' => (string) $ligne['circuit'],
                 'etat' => (string) $ligne['etat'],
-                'assigne_a' => (string) ($ligne['assigne_a'] ?? ''),
+                'assigne_a' => $assigne,
                 'approuver' => $approuver,
                 'refuser' => $refuser,
             ];
         }
 
+        if ($compter) {
+            return ['nombre' => count($etapes), 'etapes' => [], 'message' => ''];
+        }
+
         return ['etapes' => $etapes, 'message' => $etapes === [] ? 'Aucune étape ne vous attend.' : ''];
+    }
+
+    /**
+     * Contexte de fiche pour évaluer les conditions de transition (mêmes champs que le moteur).
+     *
+     * @param array<string, mixed> $ligne
+     * @return array<string, mixed>
+     */
+    private function contexteWorkflow(array $ligne): array
+    {
+        $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+        $meta = is_array($meta) ? $meta : [];
+        $type = $ligne['type'] ?? ($meta['type'] ?? null);
+        $emetteur = $ligne['emetteur'] ?? ($meta['emetteur'] ?? null);
+        $date = $ligne['date_document'] ?? ($meta['date'] ?? null);
+        $montant = $ligne['montant'] ?? ($meta['montant'] ?? null);
+        $etiquettes = $ligne['etiquettes'] ?? ($meta['etiquettes'] ?? []);
+        if (is_string($etiquettes)) {
+            $decode = json_decode($etiquettes, true);
+            $etiquettes = is_array($decode) ? $decode : [];
+        }
+        $etiquettes = is_array($etiquettes) ? array_values($etiquettes) : [];
+
+        return [
+            'type' => $type,
+            'emetteur' => $emetteur,
+            'titre' => $ligne['titre'] ?? null,
+            'montant' => $montant,
+            'date' => $date,
+            'etiquettes' => $etiquettes,
+            'etiquette' => $etiquettes,
+            'texte' => trim((string) ($ligne['titre'] ?? '') . ' ' . (string) ($meta['texte'] ?? '')),
+            'delai_echeance_jours' => null,
+        ];
+    }
+
+    private static function memeCompte(string $attendu, string $utilisateur, string $local): bool
+    {
+        $attendu = mb_strtolower(trim($attendu));
+        $utilisateur = mb_strtolower(trim($utilisateur));
+        if ($attendu === '' || $utilisateur === '') {
+            return false;
+        }
+
+        return $attendu === $utilisateur || $attendu === mb_strtolower($local)
+            || explode('@', $attendu, 2)[0] === explode('@', $utilisateur, 2)[0];
     }
 
     /** @return array<string, mixed> */
