@@ -110,10 +110,10 @@ final class DepotInstantanes
 
             return [];
         }
-        /** @var list<array<string, mixed>> $entrees */
         // Seuls les instantanés de CE fonds : une entrée d'un autre fonds (autre instance sur le même
         // dépôt) ne doit ni s'afficher, ni servir de point de comparaison, ni être restaurée ici.
         $racine = rtrim($this->racine, '/');
+        /** @var list<array<string, mixed>> $entrees */
         $entrees = array_values(array_filter($decode['instantanes'], static fn (mixed $e): bool => is_array($e)
             && (!isset($e['racine']) || rtrim((string) $e['racine'], '/') === $racine)));
         usort($entrees, static fn (array $a, array $b): int => strcmp((string) ($b['date'] ?? ''), (string) ($a['date'] ?? '')));
