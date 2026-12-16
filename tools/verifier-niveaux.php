@@ -43,10 +43,11 @@ if ($vision->configure()) {
 $texte = ClientCompatibleOpenAi::depuisConfig($config);
 if ($texte->disponible()) {
     $url = rtrim(trim($config->get('IA_URL')), '/');
+    $urlModeles = ClientCompatibleOpenAi::pointEntreeModeles($url);
     $cle = trim($config->get('IA_CLE'));
     // `/v1/models` exige la clé : un 200 prouve l'écoute ET l'authentification.
     $joignable = false;
-    $requete = curl_init($url . '/models');
+    $requete = curl_init($urlModeles);
     if ($requete !== false) {
         curl_setopt_array($requete, [
             CURLOPT_RETURNTRANSFER => true,

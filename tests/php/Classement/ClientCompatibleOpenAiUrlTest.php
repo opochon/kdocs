@@ -58,4 +58,24 @@ final class ClientCompatibleOpenAiUrlTest extends TestCase
 
         self::assertSame(['http://127.0.0.1:9091/v1/chat/completions'], $vues);
     }
+
+    /**
+     * La décision du 08.12.2026 configure `IA_URL=http://hôte:port/v1/chat/completions` : la sonde
+     * de disponibilité doit viser `/v1/models`, jamais `/v1/chat/completions/models` (404).
+     */
+    public function testLaSondeModelesRetireLeCheminChatCompletions(): void
+    {
+        self::assertSame(
+            'http://127.0.0.1:9091/v1/models',
+            ClientCompatibleOpenAi::pointEntreeModeles('http://127.0.0.1:9091/v1/chat/completions'),
+        );
+        self::assertSame(
+            'http://127.0.0.1:9091/v1/models',
+            ClientCompatibleOpenAi::pointEntreeModeles('http://127.0.0.1:9091/v1/chat/completions/'),
+        );
+        self::assertSame(
+            'http://127.0.0.1:9091/v1/models',
+            ClientCompatibleOpenAi::pointEntreeModeles('http://127.0.0.1:9091/v1'),
+        );
+    }
 }

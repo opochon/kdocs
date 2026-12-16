@@ -178,6 +178,20 @@ class ClientCompatibleOpenAi implements ClientIa
     }
 
     /**
+     * Point d'entrée « models » d'un service compatible OpenAI. La décision du 08.12.2026 documente
+     * `IA_URL=http://hôte:port/v1/chat/completions` : la sonde de disponibilité ne doit pas coller
+     * `/models` derrière ce chemin complet (`.../chat/completions/models` répond 404) et déclarer à
+     * tort le moteur de classement indisponible.
+     */
+    public static function pointEntreeModeles(string $url): string
+    {
+        $url = rtrim(trim($url), '/');
+        $url = (string) preg_replace('#/chat/completions$#', '', $url);
+
+        return $url . '/models';
+    }
+
+    /**
      * @param list<string> $entetes
      */
     protected function appeler(string $url, array $entetes, string $corps, int $delai): ?string
