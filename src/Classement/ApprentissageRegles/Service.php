@@ -36,7 +36,7 @@ final class Service
         ?Correspondances $correspondances = null,
         ?Reproposition $reproposition = null,
     ) {
-        $this->analyseur = $analyseur ?? new Analyseur($config);
+        $this->analyseur = $analyseur ?? new Analyseur($config, $pdo);
         $this->ia = $ia ?? AssistantIa::depuisConfig($config);
         $this->depot = $depot ?? new DepotRegles($config);
         $this->correspondances = $correspondances ?? new Correspondances($config);
@@ -70,9 +70,9 @@ final class Service
      *               derniere_analyse:array<string, mixed>, groupements:list<array<string, mixed>>,
      *               ia:array{configuree:bool, utilisee:bool, modele:string}}
      */
-    public function analyser(string $dossier, string $auteur): array
+    public function analyser(string $dossier, string $auteur, ?int $sourceId = null): array
     {
-        $resultat = $this->analyseur->analyser($dossier);
+        $resultat = $this->analyseur->analyser($dossier, $sourceId);
         $groupements = $resultat['groupements'];
         $libelles = [];
         if ($groupements !== [] && $this->ia->disponible()) {
@@ -92,6 +92,7 @@ final class Service
         ];
         $meta = [
             'dossier' => (string) $resultat['dossier'],
+            'source_id' => $sourceId !== null && $sourceId > 1 ? $sourceId : 1,
             'le' => (string) $resultat['le'],
             'pieces' => (int) $resultat['pieces'],
             'pieces_ignorees' => (int) $resultat['pieces_ignorees'],

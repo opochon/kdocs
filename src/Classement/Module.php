@@ -43,6 +43,16 @@ final class Module
             $donnees['dossier'] = trim((string) ($parametres['dossier'] ?? ''));
             $donnees['message'] = trim((string) ($parametres['message'] ?? ''));
             $donnees['erreur'] = trim((string) ($donnees['erreur'] ?? ($parametres['erreur'] ?? '')));
+            $sourcesListe = [];
+            try {
+                foreach ((new \Ged\Sources\Sources($config, Base::pdo($config)))->accessibles(null, true) as $source) {
+                    $sourcesListe[] = ['id' => (int) $source['id'], 'nom' => (string) $source['nom']];
+                }
+            } catch (Throwable) {
+                $sourcesListe = [['id' => 1, 'nom' => 'Documents']];
+            }
+            $donnees['sources'] = $sourcesListe;
+            $donnees['source_id'] = max(1, (int) ($parametres['source'] ?? 1));
 
             return Page::repondre($rep, $req, $vue, 'Apprentissage du classement', 'pages/apprentissage.twig',
                 $donnees, 'metadonnees', 'ecran-apprentissage');
@@ -51,8 +61,10 @@ final class Module
         $app->post('/apprentissage/analyser', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $dossier = trim((string) ($corps['dossier'] ?? ''));
+            $sourceId = max(0, (int) ($corps['source'] ?? 0));
             try {
-                $resultat = (new Service($config))->analyser($dossier, self::auteur($req));
+                $resultat = (new Service($config, Base::pdo($config)))
+                    ->analyser($dossier, self::auteur($req), $sourceId > 0 ? $sourceId : null);
                 $analyse = $resultat['analyse'];
                 $message = sprintf(
                     'Analyse terminée : %d pièce(s) lue(s), %d règle(s) candidate(s)',
@@ -71,6 +83,7 @@ final class Module
                 }
 
                 return $rep->withHeader('Location', '/apprentissage?dossier=' . rawurlencode($dossier)
+                    . ($sourceId > 0 ? '&source=' . $sourceId : '')
                     . '&message=' . rawurlencode($message))->withStatus(303);
             } catch (Throwable $e) {
                 return self::erreur($vue, $rep, 422, 'POST /apprentissage/analyser', $e->getMessage());
@@ -87,7 +100,7 @@ final class Module
                             ? ' (' . (int) $resultat['reproposees'] . ' proposition(s) mise(s) à jour).'
                             : '.');
 
-                    return $rep->withHeader('Location', '/apprentissage?message=' . rawurlencode($message))->withStatus(303);
+                    return $rep->withHeader('Location', self::destination($req, $message))->withStatus(303);
                 } catch (Throwable $e) {
                     return self::erreur($vue, $rep, 422, 'POST /apprentissage/regle/{id}/valider', $e->getMessage());
                 }
@@ -106,8 +119,8 @@ final class Module
                 try {
                     (new Service($config, Base::pdo($config)))->modifier($id, $changements, self::auteur($req));
 
-                    return $rep->withHeader('Location', '/apprentissage?message='
-                        . rawurlencode('Règle modifiée : la modification est enregistrée.'))->withStatus(303);
+                    return $rep->withHeader('Location', self::destination($req,
+                        'Règle modifiée : la modification est enregistrée.'))->withStatus(303);
                 } catch (Throwable $e) {
                     return self::erreur($vue, $rep, 422, 'POST /apprentissage/regle/{id}/modifier', $e->getMessage());
                 }
@@ -119,12 +132,26 @@ final class Module
                 try {
                     (new Service($config, Base::pdo($config)))->refuser($id, self::auteur($req));
 
-                    return $rep->withHeader('Location', '/apprentissage?message='
-                        . rawurlencode('Règle refusée : elle reste visible avec l’état « refusée ».'))->withStatus(303);
+                    return $rep->withHeader('Location', self::destination($req,
+                        'Règle refusée : elle reste visible avec l’état « refusée ».'))->withStatus(303);
                 } catch (Throwable $e) {
                     return self::erreur($vue, $rep, 422, 'POST /apprentissage/regle/{id}/refuser', $e->getMessage());
                 }
             });
+    }
+
+    /** Retour à l'écran d'origine (éditeur visuel ou apprentissage), toujours local et borné. */
+    private static function destination(Requete $req, string $message): string
+    {
+        $corps = $req->getParsedBody();
+        $retour = is_array($corps) ? trim((string) ($corps['retour'] ?? '')) : '';
+        if ($retour !== '' && str_starts_with($retour, '/') && !str_starts_with($retour, '//')) {
+            $separateur = str_contains($retour, '?') ? '&' : '?';
+
+            return $retour . $separateur . 'message=' . rawurlencode($message);
+        }
+
+        return '/apprentissage?message=' . rawurlencode($message);
     }
 
     private static function auteur(Requete $req): string

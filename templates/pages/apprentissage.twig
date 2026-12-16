@@ -18,11 +18,18 @@
 
   <section class="kg-card kg-card--pad" aria-label="Analyser une arborescence">
     <h2>Analyser une arborescence</h2>
-    <p class="kg-muted kg-mt-4px kg-m-0">Dossier du fonds à analyser (chemin relatif ; vide = tout le fonds). L’analyse ne modifie aucun fichier.</p>
+    <p class="kg-muted kg-mt-4px kg-m-0">Arborescence à analyser : une source documentaire (partage monté) ou le fonds Documents, avec un sous-dossier relatif facultatif (vide = toute la racine). L’analyse ne modifie aucun fichier.</p>
     <form method="post" action="/apprentissage/analyser" data-testid="formulaire-analyse" class="kg-d-flex kg-gap-10px kg-items-flex-end kg-wrap-wrap kg-mt-8px">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label class="kg-field kg-flex-1 kg-minw-240px">Dossier
-        <input class="kg-input" name="dossier" value="{{ dossier|default('') }}" placeholder="p. ex. Fournisseurs" data-testid="champ-dossier-analyse">
+      <label class="kg-field kg-minw-200px">Source
+        <select class="kg-input" name="source" data-testid="champ-source-analyse">
+          {% for s in sources|default([{'id': 1, 'nom': 'Documents'}]) %}
+            <option value="{{ s.id }}"{% if s.id == source_id|default(1) %} selected{% endif %}>{{ s.nom }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="kg-field kg-flex-1 kg-minw-200px">Dossier
+        <input class="kg-input" name="dossier" value="{{ dossier|default('') }}" placeholder="p. ex. 01 Fournisseurs" data-testid="champ-dossier-analyse">
       </label>
       <button class="kg-btn kg-btn--pri kg-btn--sm" type="submit" data-testid="action-analyser">Lancer l’analyse</button>
     </form>
