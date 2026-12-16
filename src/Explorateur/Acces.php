@@ -70,12 +70,18 @@ final class Acces
                 throw new ErreurExplorateur(404, 'accès', 'document introuvable');
             }
             $chemin = trim(str_replace('\\', '/', (string) $doc['chemin_relatif']), '/');
+            if ($chemin !== '' && (new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($chemin)) {
+                throw new ErreurExplorateur(404, 'accès', 'document introuvable');
+            }
             $titre = (string) ($doc['titre'] !== '' ? $doc['titre'] : $doc['nom']);
             $dossierId = (new DroitsDossiers($this->pdo))->dossierPourChemin($chemin);
         } else {
             $chemin = trim(str_replace('\\', '/', (string) $dossier), '/');
             if ($chemin !== '' && str_contains($chemin, '..')) {
                 throw new ErreurExplorateur(400, 'accès', 'chemin de dossier invalide');
+            }
+            if ($chemin !== '' && (new \Ged\DepotFileserver\DossiersReception($this->config))->estMasque($chemin)) {
+                throw new ErreurExplorateur(404, 'accès', 'dossier introuvable');
             }
             $titre = $chemin === '' ? 'Documents' : self::libelle($chemin);
             $dossierId = $chemin === '' ? null : (new DroitsDossiers($this->pdo))->dossierPourChemin($chemin);

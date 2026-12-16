@@ -250,6 +250,14 @@ final class ReceptionMasqueeTest extends TestCase
                 'un dossier de réception imbriqué dans une source montée est relatif à la racine de cette source');
             self::assertTrue($reception->estMasque('Scans/scan-001.pdf'));
             self::assertFalse($reception->estMasque('01 Fournisseurs/Hornbach/2026/facture.pdf'));
+            // L'onglet Accès ne divulgue ni le chemin ni le titre d'un dossier de réception masqué.
+            $acces = new \Ged\Explorateur\Acces($this->config(), null, true, true);
+            try {
+                $acces->donnees('Scans', null);
+                self::fail('un dossier de réception masqué doit répondre 404 sur l’onglet Accès');
+            } catch (\Ged\Explorateur\ErreurExplorateur $e) {
+                self::assertSame(404, $e->statut);
+            }
         } finally {
             $this->pdo()->prepare('DELETE FROM sources_dossiers WHERE id = ?')->execute([$sourceId]);
         }
