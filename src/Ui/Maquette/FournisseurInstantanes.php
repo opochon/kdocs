@@ -54,6 +54,21 @@ final class FournisseurInstantanes implements Fournisseur
         $racine = $this->racine ?? dirname(__DIR__, 3);
         $config = new Config($racine);
         $query = $requete->getQueryParams();
+        $sourceId = max(1, (int) ($query['source'] ?? 1));
+        $sourcesDepot = [];
+        try {
+            foreach ((new \Ged\Sources\Sources($config))->tous() as $sourceDocumentaire) {
+                $sourcesDepot[] = [
+                    'id' => (int) $sourceDocumentaire['id'],
+                    'nom' => (string) $sourceDocumentaire['nom'],
+                ];
+            }
+        } catch (Throwable) {
+            // Base ou schéma absents : la source par défaut reste seule proposée.
+        }
+        if ($sourceId > 1 && !in_array($sourceId, array_column($sourcesDepot, 'id'), true)) {
+            $sourceId = 1;
+        }
         $donnees = [];
         $erreur = null;
         try {
@@ -70,7 +85,10 @@ final class FournisseurInstantanes implements Fournisseur
         $depotSepare = ['chemin' => '', 'dossier' => '', 'entrees' => [], 'erreur' => null];
         if ((string) ($donnees['onglet'] ?? $query['onglet'] ?? '') === 'restaurer') {
             try {
-                $depotSepare = ($this->restauration ?? Restauration::depuisConfig($config))->inventaire(
+                $serviceRestauration = $sourceId > 1
+                    ? Restauration::depuisConfig($config, $sourceId)
+                    : ($this->restauration ?? Restauration::depuisConfig($config));
+                $depotSepare = $serviceRestauration->inventaire(
                     (string) ($query['chemin'] ?? ''),
                     (string) ($query['dossier'] ?? ''),
                 );
@@ -174,6 +192,8 @@ final class FournisseurInstantanes implements Fournisseur
                 'message' => (string) (($donnees['message'] ?? '') !== '' ? $donnees['message']
                     : (is_string($query['succes'] ?? null) ? $query['succes'] : '')),
                 'depot_separe' => $depotSepare,
+                'depot_separe_source' => $sourceId,
+                'sources_depot' => $sourcesDepot,
                 'audit' => (array) ($donnees['audit'] ?? []),
                 'pastilles' => (array) ($donnees['pastilles'] ?? []),
                 'onglet' => (string) ($donnees['onglet'] ?? 'activite'),

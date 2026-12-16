@@ -133,12 +133,16 @@ final class Module
             $empreinte = is_array($corps) ? trim((string) ($corps['empreinte'] ?? '')) : '';
             $chemin = is_array($corps) ? trim((string) ($corps['chemin'] ?? '')) : '';
             $dossier = is_array($corps) ? trim((string) ($corps['dossier'] ?? '')) : '';
+            $sourceId = is_array($corps) ? max(1, (int) ($corps['source'] ?? 1)) : 1;
             $retour = ['onglet' => 'restaurer'];
+            if ($sourceId > 1) {
+                $retour['source'] = $sourceId;
+            }
             if ($dossier !== '') {
                 $retour['dossier'] = $dossier;
             }
             try {
-                $bilan = Restauration::depuisConfig($config)->restaurer($empreinte, $chemin, self::auteur($req));
+                $bilan = Restauration::depuisConfig($config, $sourceId)->restaurer($empreinte, $chemin, self::auteur($req));
 
                 return self::rediriger($rep, '/instantanes', $retour + ['succes' => $bilan['message']], false);
             } catch (Throwable $e) {

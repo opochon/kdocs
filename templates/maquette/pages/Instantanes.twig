@@ -86,6 +86,7 @@
 <p class="kg-fs-13px kg-c-var-kg-text-2 kg-m-0">Le dépôt séparé conserve chaque contenu par son empreinte sha256. Restaurer copie d’abord le fichier en place, écrit un temporaire puis renomme, et vérifie l’empreinte ; un fichier disparu revient à son emplacement d’origine, jamais par-dessus un autre.</p>
 <form method="get" action="/instantanes" class="kg-d-flex kg-gap-8px kg-items-end kg-wrap-wrap kg-m-0" data-testid="formulaire-depot-separe">
 <input type="hidden" name="onglet" value="restaurer">
+<label class="k-f">Source<select name="source" class="kg-h-32px" data-testid="depot-separe-source">{% for s in _meta.sources_depot|default([]) %}<option value="{{ s.id }}"{% if s.id == _meta.depot_separe_source|default(1) %} selected{% endif %}>{{ s.nom }}</option>{% endfor %}</select></label>
 <label class="k-f">Chemin exact<input name="chemin" value="{{ _meta.depot_separe.chemin|default('') }}" class="kg-h-32px" data-testid="depot-separe-chemin"></label>
 <label class="k-f">ou dossier<input name="dossier" value="{{ _meta.depot_separe.dossier|default('') }}" class="kg-h-32px" data-testid="depot-separe-dossier"></label>
 <button class="k-btn kg-h-32px" type="submit" data-testid="depot-separe-lister">Lister</button>
@@ -105,6 +106,7 @@
 {# Le geste n'agit que sur confirmation explicite (`Module::confirme`) : un POST forgé sans ce
    champ est refusé et l'erreur est nommée à l'écran. #}
 <input type="hidden" name="confirmation" value="1">
+<input type="hidden" name="source" value="{{ _meta.depot_separe_source|default(1) }}">
 <input type="hidden" name="empreinte" value="{{ e.empreinte }}">
 <input type="hidden" name="chemin" value="{{ e.chemin }}">
 <input type="hidden" name="dossier" value="{{ _meta.depot_separe.dossier|default('') }}">
