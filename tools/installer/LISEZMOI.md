@@ -40,6 +40,10 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--certificat=<fichier.pem>` | autorité locale générée | Certificat TLS fourni (chaîne PEM, peut contenir la clé). |
 | `--cle=<fichier.key>` | — | Clé privée TLS si elle n'est pas dans le fichier du certificat. |
 | `--http-clair` | désactivé | Sert aussi l'application en HTTP sur le port 80, sans redirection (accès de test sur réseau local de confiance ; HTTPS reste servi). Par défaut, le port 80 redirige en 301 vers HTTPS. |
+| `--catalogue-url=<url>` | `https://karbonic.net/versions.json` | URL du catalogue de versions de mise à jour. |
+| `--maj-mode=avertir\|auto` | `avertir` | Mode par défaut : bandeau + bouton (« avertir ») ou automatique la nuit dans la fenêtre. |
+| `--maj-debut=HH:MM` | `02:00` | Début de la fenêtre automatique (heure Europe/Zurich). |
+| `--maj-fin=HH:MM` | `05:00` | Fin de la fenêtre automatique (heure Europe/Zurich). |
 | `--smb-partage=//serveur/partage` | — | Partage SMB à monter dans le dossier surveillé ou de réception. |
 | `--smb-compte=<compte>` | — | Compte de service SMB (partage d'ingestion et dossiers sources ; ou variable `KGED_SMB_COMPTE`). |
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
@@ -155,6 +159,14 @@ les valeurs à enregistrer.
    niveau de l'application ; l'ingestion tourne toutes les 2 minutes (`# K-GED ingestion`) avec un
    budget de 900 s et jusqu'à 35 tours par passage, de quoi traiter un lot copieur complet avec un
    modèle local raisonneur.
+   **Canal de mise à jour** : l'installateur ajoute `INSTANCE_ID` (aléatoire, stable), `CATALOGUE_URL`,
+   `MISE_A_JOUR_MODE` (`avertir` par défaut), `MISE_A_JOUR_DEBUT`/`MISE_A_JOUR_FIN` et
+   `MAJ_DOSSIER=/srv/kged/maj` dans `/etc/kged/instance.env`. Il pose le lanceur privilégié
+   `/usr/local/sbin/kged-maj` (actions fixes, sudoers limité), une vérification quotidienne dans le
+   crontab de `www-data` et la tâche `/etc/cron.d/kged-maj` (toutes les 15 min, active seulement en
+   mode automatique dans la fenêtre). La mise à jour se déclenche depuis Administration › Application
+   (bandeau « nouvelle version disponible », bouton « Mettre à jour ») ou par
+   `tools/mise-a-jour.php verifier|telecharger|appliquer|revenir|auto`.
 10. **SMB et dossiers sources (facultatif)** : identifiants dans `/etc/kged/smb-credentials`
     (**0600**, `root:root`, jamais journalisé), entrée idempotente dans `/etc/fstab` (sauvegarde
     initiale dans `/etc/fstab.kged-avant`), montage immédiat.

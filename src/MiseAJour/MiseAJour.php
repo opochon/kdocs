@@ -460,14 +460,6 @@ final class MiseAJour
                 . ' exige au moins ' . $entree['version_minimale'] . ' (instance en ' . $courante . ')',
             );
         }
-        $dossierNouveau = $this->installation->dossierVersion($version);
-        if (file_exists($dossierNouveau) || is_link($dossierNouveau)) {
-            throw ErreurMiseAJour::refus(
-                'installation de la version',
-                'la version ' . $version . ' est déjà présente dans ' . $dossierNouveau . ' — aucune suppression n’est faite',
-            );
-        }
-
         // --- Préparation : téléchargement et vérification de l'archive, contrôle disque ---
         $archive = $this->telechargerEntree($entree, $courante, $reglages);
         $archivePath = $archive['archive'];
@@ -523,8 +515,11 @@ final class MiseAJour
 
             $etape = 'installation de la nouvelle version';
             $this->majEtat(['etape' => $etape]);
-            $this->installation->extraireVersion($archivePath, $version, $this->installation->fichierEnv());
-            $dossierNouveau = $this->installation->dossierVersion($version);
+            $dossierNouveau = $this->installation->installerVersion(
+                $archivePath,
+                $version,
+                $this->installation->fichierEnv(),
+            );
 
             $etape = 'bascule du lien courant';
             $this->majEtat(['etape' => $etape]);

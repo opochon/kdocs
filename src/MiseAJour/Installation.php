@@ -240,10 +240,19 @@ final class Installation
         }
         $lignes = $this->lireCrontab($utilisateur);
         $opt = $this->reglages->opt();
+        // Les tâches d'une instance doivent viser le lien `courant`, pas une version figée :
+        // après bascule (ou retour), elles exécutent donc toujours le code courant.
+        foreach ($lignes as $index => $existante) {
+            $lignes[$index] = self::normaliserLigneTache($existante, $opt);
+        }
+        $lignes = array_values(array_unique($lignes));
         foreach ($aReprendre as $ligne) {
-            // Les tâches d'une instance doivent viser le lien `courant`, pas une version figée :
-            // après bascule (ou retour), elles exécutent donc toujours le code courant.
             $ligne = self::normaliserLigneTache($ligne, $opt);
+            $marqueur = self::marqueurTache($ligne);
+            if ($marqueur !== '' && self::contientMarqueur($lignes, $marqueur)) {
+                // La tâche a déjà été reposée par la nouvelle version (ex. veille) : pas de doublon.
+                continue;
+            }
             if (!in_array($ligne, $lignes, true)) {
                 $lignes[] = $ligne;
             }
@@ -256,6 +265,35 @@ final class Installation
         $this->ecrireJson0600($fichier, $decode);
 
         return count($aReprendre);
+    }
+
+    /** Marqueur de fin d'une ligne planifiée K-GED (`# K-GED …` ou `# GEDv2 veille …`). */
+    public static function marqueurTache(string $ligne): string
+    {
+        $positions = [];
+        foreach (['# K-GED', '# GEDv2 veille'] as $motif) {
+            $position = strpos($ligne, $motif);
+            if ($position !== false) {
+                $positions[] = $position;
+            }
+        }
+        if ($positions === []) {
+            return '';
+        }
+
+        return trim(substr($ligne, min($positions)));
+    }
+
+    /** @param list<string> $lignes */
+    private static function contientMarqueur(array $lignes, string $marqueur): bool
+    {
+        foreach ($lignes as $ligne) {
+            if (self::marqueurTache($ligne) === $marqueur) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Remplace `/opt/kged/<version>/…` par `/opt/kged/courant/…` dans une ligne planifiée. */
@@ -324,6 +362,53 @@ final class Installation
         }
     }
 
+    /** Vrai si le dossier de version contient un code complet et la version annoncée. */
+    public function versionValide(string $dossier, string $version): bool
+    {
+        if (!is_dir($dossier) || is_link($dossier)) {
+            return false;
+        }
+        foreach ([
+            'public/index.php', 'vendor/autoload.php', 'tools/mettre-a-niveau.php',
+            'produit.json', 'distribution/karbonic/cle-publique.pub',
+        ] as $requis) {
+            if (!is_file(rtrim($dossier, '/\\') . '/' . $requis)) {
+                return false;
+            }
+        }
+        try {
+            return $this->lireVersionProduit($dossier) === $version;
+        } catch (ErreurMiseAJour) {
+            return false;
+        }
+    }
+
+    /**
+     * Installe la version à côté du lien courant. Une version déjà présente et INTÈGRE est
+     * réutilisée (aucune suppression, pratique après un retour arrière) ; un dossier incomplet
+     * est écarté par renommage (`<version>.essai-…`), jamais supprimé.
+     */
+    public function installerVersion(string $archive, string $version, string $fichierEnv): string
+    {
+        $cible = $this->dossierVersion($version);
+        if (file_exists($cible) || is_link($cible)) {
+            if ($this->versionValide($cible, $version)) {
+                $this->finaliserDossierVersion($cible, $version, $fichierEnv);
+
+                return $cible;
+            }
+            $ecart = $cible . '.essai-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(2));
+            if (!@rename($cible, $ecart)) {
+                throw new ErreurMiseAJour(
+                    'installation : dossier existant impossible à écarter — ' . $cible,
+                    'installation',
+                );
+            }
+        }
+
+        return $this->extraireVersion($archive, $version, $fichierEnv);
+    }
+
     /**
      * Installe l'archive extraite dans un dossier de version À CÔTÉ (`/opt/kged/<version>`), crée
      * `var` et le lien `.env`, sans toucher à la version courante.
@@ -389,6 +474,30 @@ final class Installation
         }
 
         return $cible;
+    }
+
+    /** Prépare `var` (www-data) et le lien `.env` d'un dossier de version réutilisé. */
+    private function finaliserDossierVersion(string $dossier, string $version, string $fichierEnv): void
+    {
+        $var = rtrim($dossier, '/\\') . '/var';
+        if (!is_dir($var) && !@mkdir($var, 0775, true)) {
+            throw new ErreurMiseAJour('installation : dossier var impossible', 'installation');
+        }
+        $build = $var . '/build.txt';
+        if (!is_file($build)) {
+            file_put_contents($build, Build::calculer($version, time()) . "\n");
+        }
+        $env = rtrim($dossier, '/\\') . '/.env';
+        if (is_file($fichierEnv) && !file_exists($env)) {
+            @symlink($fichierEnv, $env);
+        }
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            @chown($var, 'www-data');
+            @chgrp($var, 'www-data');
+            @chmod($var, 0775);
+            @chown($build, 'www-data');
+            @chgrp($build, 'www-data');
+        }
     }
 
     public function executerMigrations(string $dossierVersion, string $base): string
