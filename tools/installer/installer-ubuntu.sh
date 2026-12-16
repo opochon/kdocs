@@ -478,7 +478,7 @@ nombre_tables_base() {
 
 nombre_admins() {
     mariadb --protocol=socket -uroot -N -B "$BASE" -e \
-        "SELECT COUNT(*) FROM comptes WHERE role = 'admin'" 2>/dev/null || printf '0'
+        "SELECT COUNT(*) FROM comptes WHERE role IN ('admin', 'administrateur')" 2>/dev/null || printf '0'
 }
 
 retour_arriere() {

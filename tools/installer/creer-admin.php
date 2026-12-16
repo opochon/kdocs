@@ -18,6 +18,8 @@ require $racine . '/vendor/autoload.php';
 
 use Ged\Base;
 use Ged\Config;
+use Ged\Installation\CompteAdmin;
+use Ged\Securite\MigrationDroits;
 
 $options = [];
 foreach (array_slice($argv, 1) as $argument) {
@@ -38,8 +40,8 @@ try {
     $config = new Config($racine);
     $pdo = Base::pdo($config);
 
-    $requeteAdmin = $pdo->prepare('SELECT COUNT(*) FROM comptes WHERE role = ?');
-    $requeteAdmin->execute(['admin']);
+    $requeteAdmin = $pdo->prepare('SELECT COUNT(*) FROM comptes WHERE role IN (?, ?)');
+    $requeteAdmin->execute(['admin', MigrationDroits::ROLE_ADMIN]);
     if ((int) $requeteAdmin->fetchColumn() > 0) {
         echo (string) json_encode(['ok' => true, 'cree' => false, 'message' => 'un compte administrateur existe déjà'], JSON_UNESCAPED_UNICODE) . "\n";
         exit(0);
@@ -52,8 +54,8 @@ try {
 
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('INSERT INTO comptes (identifiant, empreinte, role) VALUES (?, ?, ?)')
-            ->execute([$admin, password_hash($motDePasse, PASSWORD_DEFAULT), 'admin']);
+        // Compte + rôle RBAC ensemble : sans l'affectation, le compte s'authentifie mais reçoit 403.
+        CompteAdmin::creer($config, $pdo, $admin, $motDePasse);
         $pdo->prepare('INSERT INTO installation (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
             ->execute(['admin', $admin]);
         $pdo->prepare('INSERT INTO installation (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)')
