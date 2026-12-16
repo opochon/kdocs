@@ -481,9 +481,10 @@ final class Widgets
         if ($pdo === null) {
             return ['etapes' => [], 'message' => 'Workflows indisponibles : base muette.'];
         }
+        $local = explode('@', $this->utilisateur, 2)[0];
         $assignation = $this->administrateur
-            ? "(i.assigne_a = ? OR i.assigne_a = 'administrateur' OR i.assigne_a IS NULL)"
-            : 'i.assigne_a = ?';
+            ? "(i.assigne_a = ? OR i.assigne_a = ? OR i.assigne_a = 'administrateur' OR i.assigne_a IS NULL)"
+            : '(i.assigne_a = ? OR i.assigne_a = ?)';
         // Même périmètre de lecture que les listes : une étape assignée ne révèle jamais un document
         // qu'un compte ne peut pas lire (fail-closed si le schéma de droits manque).
         [$predicat, $parametresLecture] = $this->predicatLecture('d');
@@ -500,7 +501,7 @@ final class Widgets
         ]);
         try {
             $requete = $pdo->prepare($sql);
-            $requete->execute([$this->utilisateur, ...$parametresLecture]);
+            $requete->execute([$this->utilisateur, $local, ...$parametresLecture]);
             if ($compter) {
                 return ['nombre' => (int) $requete->fetchColumn()];
             }

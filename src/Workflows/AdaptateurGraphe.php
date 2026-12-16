@@ -212,11 +212,26 @@ final class AdaptateurGraphe
                 throw new ErreurWorkflow("une liaison ne peut pas mêler un état et un nœud de règle ($de → $vers)");
             }
             if ($estEtatDe) {
-                $transitions[] = [
+                $transition = [
                     'de' => $etatParNoeud[$de], 'vers' => $etatParNoeud[$vers],
                     'libelle' => (string) ($lien['libelle'] ?? ''),
                     'permission' => (string) ($lien['permission'] ?? ('workflow.transition.' . $etatParNoeud[$vers])),
                 ];
+                // Contraintes portées par le dessin (éditeur visuel) : acteur nommé, assigné après,
+                // condition de passage (ex. montant > 1000) et destinataire de notification. Elles ne
+                // sont ajoutées que lorsqu'elles existent pour garder les circuits existants identiques.
+                foreach (['acteur', 'notifier'] as $cle) {
+                    if (array_key_exists($cle, $lien) && trim((string) $lien[$cle]) !== '') {
+                        $transition[$cle] = trim((string) $lien[$cle]);
+                    }
+                }
+                if (array_key_exists('assigne', $lien)) {
+                    $transition['assigne'] = trim((string) $lien['assigne']);
+                }
+                if (is_array($lien['conditions'] ?? null) && $lien['conditions'] !== []) {
+                    $transition['conditions'] = array_values($lien['conditions']);
+                }
+                $transitions[] = $transition;
             }
         }
 
@@ -455,8 +470,20 @@ final class AdaptateurGraphe
             if ($de === null || $vers === null) {
                 continue;
             }
-            $liens[] = ['id' => "t{$i}", 'de' => $de, 'vers' => $vers, 'sortie' => 'default',
+            $lien = ['id' => "t{$i}", 'de' => $de, 'vers' => $vers, 'sortie' => 'default',
                 'libelle' => (string) ($transition['libelle'] ?? ''), 'permission' => (string) ($transition['permission'] ?? '')];
+            foreach (['acteur', 'notifier'] as $cle) {
+                if (array_key_exists($cle, $transition) && trim((string) $transition[$cle]) !== '') {
+                    $lien[$cle] = trim((string) $transition[$cle]);
+                }
+            }
+            if (array_key_exists('assigne', $transition)) {
+                $lien['assigne'] = trim((string) $transition['assigne']);
+            }
+            if (is_array($transition['conditions'] ?? null) && $transition['conditions'] !== []) {
+                $lien['conditions'] = array_values($transition['conditions']);
+            }
+            $liens[] = $lien;
         }
 
         return ['noeuds' => $noeuds, 'liens' => $liens];

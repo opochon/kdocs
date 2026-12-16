@@ -159,39 +159,81 @@ final class Moteur
             if ($transition === null) {
                 continue;
             }
+            $depart = (string) $instance['etat'];
+            $detailsTransition = ['circuit' => $circuit['nom'], 'de' => $depart, 'vers' => $vers, 'acteur' => $auteur];
+
+            // 1. Acteur nommé par le dessin : une transition n'est jamais exécutable par quelqu'un d'autre,
+            //    même avec le rôle administrateur. Le refus est nommé et journalisé avant tout changement.
+            $acteurAttendu = trim((string) ($transition['acteur'] ?? ''));
+            if ($acteurAttendu !== '' && mb_strtolower($acteurAttendu) !== 'systeme'
+                && !self::acteurCorrespond($acteurAttendu, $auteur)) {
+                $this->refuserTransition($documentId, $circuit, $instance, $vers, $auteur,
+                    'acteur non autorisé (attendu : ' . $acteurAttendu . ')', ['acteur_attendu' => $acteurAttendu]);
+                throw new ErreurWorkflow(sprintf('transition refusée : acteur « %s » non autorisé pour « %s → %s » sur le document %d (attendu : %s)',
+                    $auteur, $depart, $vers, $documentId, $acteurAttendu));
+            }
+
+            // 2. Condition de passage (ex. montant > 1000) évaluée sur la fiche réelle du document.
+            $conditions = is_array($transition['conditions'] ?? null) ? $transition['conditions'] : [];
+            if ($conditions !== []) {
+                $contexte = $this->contexte($this->fichePourConditions($documentId), 'transition');
+                if (!Conditions::satisfaites($conditions, $contexte)) {
+                    $this->refuserTransition($documentId, $circuit, $instance, $vers, $auteur,
+                        'condition de passage non remplie', ['conditions' => $conditions]);
+                    throw new ErreurWorkflow(sprintf('transition refusée : condition de passage non remplie pour « %s → %s » sur le document %d',
+                        $depart, $vers, $documentId));
+                }
+            }
+
+            // 3. Droit historique de la transition (les circuits sans acteur nommé gardent ce contrôle).
             $permission = (string) ($transition['permission'] ?? '');
             if ($permission !== '' && !in_array('*', $permissions, true) && !in_array($permission, $permissions, true)) {
-                $this->journal->ajouter([
-                    'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
-                    'genre' => 'refus', 'de_etat' => $instance['etat'], 'vers_etat' => $vers, 'auteur' => $auteur,
-                    'horodatage' => $this->horloge->maintenant(),
-                    'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
-                ]);
-                $this->auditerGlobal('workflow_transition_refusee', $auteur, [
-                    'objet' => 'document:' . $documentId, 'document' => $documentId,
-                    'circuit' => (string) $circuit['nom'], 'de' => (string) $instance['etat'],
-                    'vers' => $vers, 'permission' => $permission,
-                    'cause' => 'droit ' . $permission . ' absent',
-                ]);
+                $this->refuserTransition($documentId, $circuit, $instance, $vers, $auteur,
+                    'droit ' . $permission . ' absent', ['permission' => $permission]);
                 throw new ErreurWorkflow(sprintf('transition refusée : droit « %s » requis pour « %s → %s » sur le document %d',
-                    $permission, $instance['etat'], $vers, $documentId));
+                    $permission, $depart, $vers, $documentId));
             }
 
             $this->circuits->changerEtat((int) $instance['id'], $vers);
+            $assigneApres = null;
+            if (array_key_exists('assigne', $transition)) {
+                $assigneApres = trim((string) ($transition['assigne'] ?? ''));
+                $this->circuits->assigner((int) $instance['id'], $assigneApres);
+                if ($assigneApres !== '') {
+                    $this->journal->ajouter([
+                        'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
+                        'genre' => 'assignation', 'vers_etat' => $vers, 'auteur' => $auteur,
+                        'horodatage' => $this->horloge->maintenant(),
+                        'details' => ['circuit' => $circuit['nom'], 'assigne' => $assigneApres],
+                    ]);
+                }
+            }
             $this->journal->ajouter([
                 'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
-                'genre' => 'transition', 'de_etat' => $instance['etat'], 'vers_etat' => $vers, 'auteur' => $auteur,
+                'genre' => 'transition', 'de_etat' => $depart, 'vers_etat' => $vers, 'auteur' => $auteur,
                 'horodatage' => $this->horloge->maintenant(),
-                'details' => ['circuit' => $circuit['nom'], 'permission' => $permission],
+                'details' => $detailsTransition + ['permission' => $permission, 'assigne_apres' => $assigneApres],
+            ]);
+            $destinataire = trim((string) ($transition['notifier'] ?? ''));
+            if ($destinataire === '') {
+                $destinataire = $assigneApres !== null && $assigneApres !== '' ? $assigneApres : 'service';
+            }
+            $this->journal->ajouter([
+                'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
+                'genre' => 'notification', 'de_etat' => $depart, 'vers_etat' => $vers, 'auteur' => $auteur,
+                'horodatage' => $this->horloge->maintenant(),
+                'details' => ['circuit' => $circuit['nom'], 'destinataire' => $destinataire,
+                    'message' => sprintf('Transition %s → %s effectuée', $depart, $vers),
+                    'assigne_apres' => $assigneApres],
             ]);
             $this->auditerGlobal('workflow_transition', $auteur, [
                 'objet' => 'document:' . $documentId, 'document' => $documentId,
-                'circuit' => (string) $circuit['nom'], 'de' => (string) $instance['etat'],
+                'circuit' => (string) $circuit['nom'], 'de' => $depart,
                 'vers' => $vers, 'permission' => $permission,
             ]);
 
-            return ['document_id' => $documentId, 'circuit' => $circuit['nom'], 'de_etat' => $instance['etat'],
-                'vers_etat' => $vers, 'auteur' => $auteur];
+            return ['document_id' => $documentId, 'circuit' => $circuit['nom'], 'de_etat' => $depart,
+                'vers_etat' => $vers, 'auteur' => $auteur, 'assigne_apres' => $assigneApres];
         }
 
         $this->auditerGlobal('workflow_transition_refusee', $auteur, [
@@ -199,6 +241,78 @@ final class Moteur
             'vers' => $vers, 'cause' => 'aucune transition disponible',
         ]);
         throw new ErreurWorkflow("transition refusée : aucune transition vers « $vers » pour le document $documentId");
+    }
+
+    /**
+     * Journalise un refus de transition (genre refus + audit global), sans modifier l'état.
+     *
+     * @param array<string, mixed> $circuit
+     * @param array<string, mixed> $instance
+     * @param array<string, mixed> $details
+     */
+    private function refuserTransition(int $documentId, array $circuit, array $instance, string $vers, string $auteur,
+        string $cause, array $details = []): void
+    {
+        $this->journal->ajouter([
+            'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
+            'genre' => 'refus', 'de_etat' => $instance['etat'], 'vers_etat' => $vers, 'auteur' => $auteur,
+            'horodatage' => $this->horloge->maintenant(),
+            'details' => ['circuit' => $circuit['nom'], 'cause' => $cause] + $details,
+        ]);
+        $this->auditerGlobal('workflow_transition_refusee', $auteur, [
+            'objet' => 'document:' . $documentId, 'document' => $documentId,
+            'circuit' => (string) $circuit['nom'], 'de' => (string) $instance['etat'],
+            'vers' => $vers, 'cause' => $cause,
+        ]);
+    }
+
+    /** Compare un acteur du dessin (nom court ou UPN) au compte de session, sans dépendre du domaine. */
+    private static function acteurCorrespond(string $attendu, string $auteur): bool
+    {
+        $attendu = mb_strtolower(trim($attendu));
+        $auteur = mb_strtolower(trim($auteur));
+        if ($attendu === '' || $attendu === '*' || $attendu === $auteur) {
+            return true;
+        }
+        $localAuteur = explode('@', $auteur, 2)[0];
+        $localAttendu = explode('@', $attendu, 2)[0];
+
+        return $localAuteur === $attendu || $localAuteur === $localAttendu;
+    }
+
+    /**
+     * Fiche réelle du document pour évaluer une condition de transition (colonnes + meta fusionnées).
+     *
+     * @return array<string, mixed>
+     */
+    private function fichePourConditions(int $documentId): array
+    {
+        $ligne = $this->depot?->fiche($documentId);
+        if ($ligne === null) {
+            $requete = $this->pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $requete->execute([$documentId]);
+            $trouvee = $requete->fetch(PDO::FETCH_ASSOC);
+            $ligne = is_array($trouvee) ? $trouvee : ['id' => $documentId];
+            $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+            $ligne['meta'] = is_array($meta) ? $meta : [];
+        }
+        $meta = is_array($ligne['meta'] ?? null) ? $ligne['meta'] : [];
+        foreach (['type', 'emetteur', 'date', 'montant', 'titre'] as $champ) {
+            if (($ligne[$champ] ?? null) === null && isset($meta[$champ])) {
+                $ligne[$champ] = $meta[$champ];
+            }
+        }
+        if (($ligne['date'] ?? null) === null && isset($ligne['date_document'])) {
+            $ligne['date'] = $ligne['date_document'];
+        }
+        $etiquettes = $ligne['etiquettes'] ?? ($meta['etiquettes'] ?? []);
+        if (is_string($etiquettes)) {
+            $decode = json_decode($etiquettes, true);
+            $etiquettes = is_array($decode) ? $decode : [];
+        }
+        $ligne['etiquettes'] = is_array($etiquettes) ? array_values($etiquettes) : [];
+
+        return $ligne;
     }
 
     // ------------------------------------------------------------------ planification
@@ -418,11 +532,22 @@ final class Moteur
                 break;
 
             case 'demarrer':
+                $circuit = $this->circuits->parId((int) $etape['circuit_id']);
+                $initial = $circuit !== null ? Circuits::etatInitial($circuit) : null;
                 $instanceId = $this->circuits->demarrer((int) $etape['circuit_id'], $documentId, (string) $etape['etat'],
                     $etape['assigne'] !== '' ? (string) $etape['assigne'] : null);
                 $this->journaliser(['document_id' => $documentId, 'definition_id' => (int) $etape['circuit_id'],
-                    'instance_id' => $instanceId, 'genre' => 'demarrage', 'vers_etat' => (string) $etape['etat'],
+                    'instance_id' => $instanceId, 'genre' => 'demarrage',
+                    'de_etat' => $initial !== null && $initial !== $etape['etat'] ? $initial : null,
+                    'vers_etat' => (string) $etape['etat'],
                     'auteur' => $auteur, 'details' => $details + ['circuit' => $etape['circuit'], 'assigne' => $etape['assigne']]]);
+                if ((string) $etape['assigne'] !== '') {
+                    $this->journaliser(['document_id' => $documentId, 'definition_id' => (int) $etape['circuit_id'],
+                        'instance_id' => $instanceId, 'genre' => 'notification', 'vers_etat' => (string) $etape['etat'],
+                        'auteur' => $auteur, 'details' => $details + ['circuit' => $etape['circuit'],
+                            'destinataire' => (string) $etape['assigne'], 'message' => 'Nouvelle tâche assignée',
+                            'assigne_apres' => (string) $etape['assigne']]]);
+                }
                 break;
 
             case 'assigner':

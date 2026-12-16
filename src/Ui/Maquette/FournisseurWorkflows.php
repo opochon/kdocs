@@ -37,27 +37,48 @@ final class FournisseurWorkflows implements Fournisseur
         $config = new Config($racine);
         $pdo = Base::pdo($config);
         $donnees = (new EcranWorkflows($config, $pdo))->donnees($requete->getQueryParams());
+        $session = $requete->getAttribute('ged.session');
+        $session = is_array($session) ? $session : [];
+        $connecte = trim((string) ($session['utilisateur'] ?? '')) !== '';
+        $utilisateur = trim((string) ($session['utilisateur'] ?? ''));
+        $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+        $administrateur = in_array('*', $permissions, true);
+        $compte = isset($session['compte']) && is_numeric($session['compte']) ? (int) $session['compte'] : null;
         $instances = $this->instances($pdo);
-        $familles = $this->familles($donnees['circuits'] ?? [], $instances);
+        $familles = $this->familles($donnees['circuits'] ?? [], $instances, $connecte, $administrateur,
+            $utilisateur, $permissions, $compte, $config, $pdo);
 
         $taches = [];
         $premiere = null;
         foreach ($familles as $famille) {
+            $etats = array_values((array) ($famille['circuit']['etats'] ?? []));
+            $transitions = array_values((array) ($famille['transitions'] ?? []));
+            $total = max(1, count($etats));
             foreach ($famille['ouvertes'] as $instance) {
                 if ($premiere === null) {
                     $premiere = $instance + ['famille' => $famille];
                 }
+                $etatCourant = (string) $instance['etat'];
+                $vers = $this->prochaineTransition($transitions, $etatCourant, $instance, $connecte, $administrateur,
+                    $utilisateur, $permissions, $pdo, $config, false);
+                $versRefus = $this->prochaineTransition($transitions, $etatCourant, $instance, $connecte, $administrateur,
+                    $utilisateur, $permissions, $pdo, $config, true);
+                $etape = $famille['etape'];
+                if (count($famille['ouvertes']) > 1) {
+                    $etape = 'Étape ' . (self::positionEtat($etats, $etatCourant) + 1) . '/' . $total
+                        . ' : ' . self::libelleEtat($etats, $etatCourant);
+                }
                 $taches[] = [
                     'doc' => (string) ($instance['document_titre'] ?: 'Document #' . (int) $instance['document_id']),
                     'circuit' => (string) $famille['circuit']['nom'],
-                    'etape' => $famille['etape'],
+                    'etape' => $etape,
                     'par' => (string) ($instance['assigne_a'] ?: '—'),
                     'echeance' => self::date((string) $instance['maj_le']),
                     'coul' => count($taches) === 0 ? '#c4314b' : '#616161',
                     'style' => self::styleTache(count($taches), $instance, $famille['approuver'], $famille['refuser']),
                     'document_id' => (int) $instance['document_id'],
-                    'vers' => (string) ($famille['approuver']['vers'] ?? ''),
-                    'vers_refus' => (string) ($famille['refuser']['vers'] ?? ''),
+                    'vers' => (string) $vers,
+                    'vers_refus' => (string) $versRefus,
                 ];
             }
         }
@@ -119,9 +140,11 @@ final class FournisseurWorkflows implements Fournisseur
      *
      * @param list<array<string, mixed>> $circuits
      * @param list<array<string, mixed>> $instances
+     * @param list<string> $permissions
      * @return list<array<string, mixed>>
      */
-    private function familles(array $circuits, array $instances): array
+    private function familles(array $circuits, array $instances, bool $connecte, bool $administrateur,
+        string $utilisateur, array $permissions, ?int $compte, Config $config, PDO $pdo): array
     {
         $familles = [];
         foreach ($circuits as $circuit) {
@@ -130,8 +153,16 @@ final class FournisseurWorkflows implements Fournisseur
             $etats = array_values((array) ($circuit['etats'] ?? []));
             $transitions = array_values((array) ($circuit['transitions'] ?? []));
             $finaux = self::etatsFinaux($etats, $transitions);
-            $ouvertes = array_values(array_filter($instances, static fn (array $i): bool =>
-                (int) $i['definition_id'] === $definition && !in_array((string) $i['etat'], $finaux, true)));
+            $ouvertes = array_values(array_filter($instances, function (array $i) use (
+                $definition, $finaux, $transitions, $connecte, $administrateur, $utilisateur, $permissions, $compte, $config, $pdo
+            ): bool {
+                if ((int) $i['definition_id'] !== $definition || in_array((string) $i['etat'], $finaux, true)) {
+                    return false;
+                }
+
+                return $this->instanceVisible($i, $transitions, $connecte, $administrateur,
+                    $utilisateur, $permissions, $compte, $config, $pdo);
+            }));
             $courant = $ouvertes[0] ?? null;
             $etatCourant = $courant === null ? '' : (string) $courant['etat'];
             $approuver = self::transitionDepuis($transitions, $etatCourant, false);
@@ -151,6 +182,7 @@ final class FournisseurWorkflows implements Fournisseur
             $familles[] = [
                 'circuit' => $circuit,
                 'ouvertes' => $ouvertes,
+                'transitions' => $transitions,
                 'approuver' => $approuver,
                 'refuser' => $refuser,
                 'etape' => 'Étape ' . ($position + 1) . '/' . $total . ' : ' . $libelleEtat,
@@ -178,6 +210,182 @@ final class FournisseurWorkflows implements Fournisseur
         }
 
         return $familles;
+    }
+
+    /**
+     * Une instance ouverte est une tâche du compte seulement si elle lui est assignée, ou si
+     * l'étape suivante lui revient (acteur nommé) ; un document hors de son périmètre ACL reste caché.
+     *
+     * @param array<string, mixed> $instance
+     * @param list<array<string, mixed>> $transitions
+     * @param list<string> $permissions
+     */
+    private function instanceVisible(array $instance, array $transitions, bool $connecte, bool $administrateur,
+        string $utilisateur, array $permissions, ?int $compte, Config $config, PDO $pdo): bool
+    {
+        if (!$connecte) {
+            return true;
+        }
+        if ($administrateur) {
+            return true;
+        }
+        if ($compte !== null && $compte > 0) {
+            try {
+                if (!(new \Ged\Explorateur\Portee($pdo, $compte, false, $config))
+                    ->documentLisible((int) $instance['document_id'])) {
+                    return false;
+                }
+            } catch (Throwable) {
+                return false;
+            }
+        }
+        $assigne = trim((string) ($instance['assigne_a'] ?? ''));
+        if ($assigne !== '') {
+            return self::memeCompte($assigne, $utilisateur);
+        }
+        $etat = (string) ($instance['etat'] ?? '');
+        foreach ($transitions as $transition) {
+            if ((string) ($transition['de'] ?? '') !== $etat) {
+                continue;
+            }
+            if ($this->transitionExecutable($transition, $instance, false, $utilisateur, $permissions, $pdo, $config)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Prochaine transition exécutable par le compte depuis l'état courant (condition, acteur, droit).
+     * Sans session (tests d'écran), garde l'ancien choix : première transition du type demandé.
+     *
+     * @param list<array<string, mixed>> $transitions
+     * @param array<string, mixed> $instance
+     * @param list<string> $permissions
+     */
+    private function prochaineTransition(array $transitions, string $de, array $instance, bool $connecte,
+        bool $administrateur, string $utilisateur, array $permissions, PDO $pdo, Config $config, bool $refus): ?string
+    {
+        foreach ($transitions as $transition) {
+            if ((string) ($transition['de'] ?? '') !== $de) {
+                continue;
+            }
+            $libelle = (string) ($transition['libelle'] ?? '');
+            $vers = (string) ($transition['vers'] ?? '');
+            $estRefus = str_contains(mb_strtolower($libelle . ' ' . $vers), 'refus')
+                || str_contains(mb_strtolower($libelle . ' ' . $vers), 'rejet');
+            if ($estRefus !== $refus) {
+                continue;
+            }
+            if (!$connecte) {
+                return $vers;
+            }
+            if ($this->transitionExecutable($transition, $instance, $administrateur, $utilisateur, $permissions, $pdo, $config)) {
+                return $vers;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $transition
+     * @param array<string, mixed> $instance
+     * @param list<string> $permissions
+     */
+    private function transitionExecutable(array $transition, array $instance, bool $administrateur,
+        string $utilisateur, array $permissions, PDO $pdo, Config $config): bool
+    {
+        $acteur = trim((string) ($transition['acteur'] ?? ''));
+        if ($acteur !== '' && mb_strtolower($acteur) !== 'systeme' && !self::memeCompte($acteur, $utilisateur)) {
+            return false;
+        }
+        $conditions = is_array($transition['conditions'] ?? null) ? $transition['conditions'] : [];
+        if ($conditions !== []) {
+            $fiche = $this->ficheDocument($pdo, (int) $instance['document_id']);
+            if (!\Ged\Workflows\Conditions::satisfaites($conditions, self::contexteFiche($fiche))) {
+                return false;
+            }
+        }
+        $permission = trim((string) ($transition['permission'] ?? ''));
+        if ($permission !== '' && !$administrateur && !in_array('*', $permissions, true)
+            && !in_array($permission, $permissions, true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function ficheDocument(PDO $pdo, int $documentId): array
+    {
+        try {
+            $requete = $pdo->prepare('SELECT * FROM documents WHERE id = ?');
+            $requete->execute([$documentId]);
+            $ligne = $requete->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable) {
+            return ['id' => $documentId];
+        }
+        if (!is_array($ligne)) {
+            return ['id' => $documentId];
+        }
+        $meta = json_decode((string) ($ligne['meta'] ?? '{}'), true);
+        $ligne['meta'] = is_array($meta) ? $meta : [];
+        foreach (['type', 'emetteur', 'date', 'montant', 'titre'] as $champ) {
+            if (($ligne[$champ] ?? null) === null && isset($ligne['meta'][$champ])) {
+                $ligne[$champ] = $ligne['meta'][$champ];
+            }
+        }
+        if (($ligne['date'] ?? null) === null && isset($ligne['date_document'])) {
+            $ligne['date'] = $ligne['date_document'];
+        }
+        $etiquettes = $ligne['etiquettes'] ?? ($ligne['meta']['etiquettes'] ?? []);
+        if (is_string($etiquettes)) {
+            $decode = json_decode($etiquettes, true);
+            $etiquettes = is_array($decode) ? $decode : [];
+        }
+        $ligne['etiquettes'] = is_array($etiquettes) ? array_values($etiquettes) : [];
+
+        return $ligne;
+    }
+
+    /**
+     * @param array<string, mixed> $fiche
+     * @return array<string, mixed>
+     */
+    private static function contexteFiche(array $fiche): array
+    {
+        $etiquettes = array_values((array) ($fiche['etiquettes'] ?? []));
+
+        return [
+            'type' => $fiche['type'] ?? null,
+            'emetteur' => $fiche['emetteur'] ?? null,
+            'titre' => $fiche['titre'] ?? null,
+            'montant' => $fiche['montant'] ?? null,
+            'date' => $fiche['date'] ?? ($fiche['date_document'] ?? null),
+            'etiquettes' => $etiquettes,
+            'etiquette' => $etiquettes,
+            'texte' => trim((string) ($fiche['titre'] ?? '') . ' ' . (string) ($fiche['meta']['texte'] ?? '')),
+            'delai_echeance_jours' => null,
+        ];
+    }
+
+    /** Deux identifiants désignent le même compte quand leur partie locale correspond (UPN ou nom court). */
+    private static function memeCompte(string $attendu, string $utilisateur): bool
+    {
+        $attendu = mb_strtolower(trim($attendu));
+        $utilisateur = mb_strtolower(trim($utilisateur));
+        if ($attendu === '' || $utilisateur === '') {
+            return false;
+        }
+        if ($attendu === $utilisateur) {
+            return true;
+        }
+
+        return explode('@', $attendu, 2)[0] === explode('@', $utilisateur, 2)[0];
     }
 
     /**

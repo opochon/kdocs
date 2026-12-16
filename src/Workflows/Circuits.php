@@ -148,9 +148,11 @@ final class Circuits
         return (int) $this->db->getLastInsertId();
     }
 
-    public function assigner(int $instanceId, string $role): void
+    /** Assigne l'instance à un compte ; une chaîne vide efface l'assigné (étape suivante portée par l'acteur). */
+    public function assigner(int $instanceId, ?string $role): void
     {
-        $this->db->createCommand('UPDATE workflow_instances SET assigne_a = ? WHERE id = ?', [1 => $role, $instanceId])->execute();
+        $valeur = $role !== null && trim($role) !== '' ? trim($role) : null;
+        $this->db->createCommand('UPDATE workflow_instances SET assigne_a = ? WHERE id = ?', [1 => $valeur, $instanceId])->execute();
     }
 
     public function changerEtat(int $instanceId, string $etat): void

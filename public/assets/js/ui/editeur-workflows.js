@@ -565,19 +565,87 @@
       const optsEtats = {};
       for (const e of etats) optsEtats[e.id] = e.config?.libelle || e.config?.nom || e.id;
 
-      transitions.forEach((tr) => {
+      transitions.forEach((tr, idx) => {
         const selDe = selectElement(optsEtats, tr.de, { disabled: !peutGerer, 'aria-label': 'État de départ' });
         selDe.addEventListener('change', () => { tr.de = selDe.value; });
         const selVers = selectElement(optsEtats, tr.vers, { disabled: !peutGerer, 'aria-label': 'État cible' });
         selVers.addEventListener('change', () => { tr.vers = selVers.value; });
         const inpLib = el('input', { className: 'kg-editeur-saisie', value: tr.libelle || '', placeholder: 'Libellé', disabled: !peutGerer });
+
         inpLib.addEventListener('input', () => { tr.libelle = inpLib.value; });
 
-        contTrans.appendChild(el('div', { className: 'kg-editeur-transition' }, [
+        // Contraintes portées par la transition : l'acteur nommé et l'assigné suivant sont
+        // enregistrés dans le dessin, et la condition (ex. montant > 1000) est évaluée par le moteur.
+        const inpActeur = el('input', {
+          className: 'kg-editeur-saisie', value: tr.acteur || '',
+          placeholder: 'ex. catherine, systeme', disabled: !peutGerer,
+          'data-testid': `transition-acteur-${idx}`,
+        });
+        inpActeur.addEventListener('input', () => {
+          const v = inpActeur.value.trim();
+          if (v) tr.acteur = v; else delete tr.acteur;
+        });
+        const inpAssigne = el('input', {
+          className: 'kg-editeur-saisie', value: tr.assigne || '',
+          placeholder: 'ex. stephane', disabled: !peutGerer,
+          'data-testid': `transition-assigne-${idx}`,
+        });
+        inpAssigne.addEventListener('input', () => {
+          // Une valeur vide est explicite : l'instance n'est plus assignée à l'étape suivante.
+          tr.assigne = inpAssigne.value.trim();
+        });
+        const inpNotifier = el('input', {
+          className: 'kg-editeur-saisie', value: tr.notifier || '',
+          placeholder: 'destinataire', disabled: !peutGerer,
+          'data-testid': `transition-notifier-${idx}`,
+        });
+        inpNotifier.addEventListener('input', () => {
+          const v = inpNotifier.value.trim();
+          if (v) tr.notifier = v; else delete tr.notifier;
+        });
+
+        const condition = Array.isArray(tr.conditions) && tr.conditions.length ? tr.conditions[0] : null;
+        const selChampCond = selectElement(
+          { '': 'Sans condition', montant: 'Montant', type: 'Type', emetteur: 'Émetteur' },
+          condition?.champ || '',
+          { disabled: !peutGerer, 'data-testid': `transition-condition-champ-${idx}` },
+        );
+        const selOpCond = selectElement(
+          { egal: '=', superieur: '>', superieur_ou_egal: '≥', inferieur: '<', inferieur_ou_egal: '≤' },
+          condition?.operateur || 'egal',
+          { disabled: !peutGerer, 'data-testid': `transition-condition-operateur-${idx}` },
+        );
+        const inpValCond = el('input', {
+          className: 'kg-editeur-saisie',
+          value: condition && condition.valeur !== undefined ? String(condition.valeur) : '',
+          placeholder: 'valeur (ex. 1000)', disabled: !peutGerer,
+          'data-testid': `transition-condition-valeur-${idx}`,
+        });
+        const majCondition = () => {
+          if (!selChampCond.value) {
+            delete tr.conditions;
+            return;
+          }
+          tr.conditions = [{ champ: selChampCond.value, operateur: selOpCond.value, valeur: inpValCond.value }];
+        };
+        selChampCond.addEventListener('change', majCondition);
+        selOpCond.addEventListener('change', majCondition);
+        inpValCond.addEventListener('input', majCondition);
+
+        contTrans.appendChild(el('div', {
+          className: 'kg-editeur-transition kg-d-flex kg-wrap-wrap kg-items-center kg-gap-8px',
+          'data-testid': `editeur-transition-${idx}`,
+        }, [
           selDe,
           flecheSvg(),
           selVers,
           inpLib,
+          el('label', { className: 'kg-editeur-champ' }, ['Acteur autorisé', inpActeur]),
+          el('label', { className: 'kg-editeur-champ' }, ['Assigné après', inpAssigne]),
+          el('label', { className: 'kg-editeur-champ' }, ['Condition', el('div', { className: 'kg-d-flex kg-gap-4px' }, [
+            selChampCond, selOpCond, inpValCond,
+          ])]),
+          el('label', { className: 'kg-editeur-champ' }, ['Notifier', inpNotifier]),
           peutGerer ? el('button', {
             type: 'button',
             className: 'kg-btn kg-btn--sm',
@@ -605,6 +673,9 @@
                 sortie: 'default',
                 libelle: 'Valider',
                 permission: 'workflow.transition.' + (etats[etats.length - 1].config?.nom || 'valide'),
+                acteur: '',
+                assigne: '',
+                notifier: '',
               });
               rendreEtatsEtTransitions();
             },
