@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ged\Edition;
 
 use Ged\Config;
+use Ged\Fiche\Verrou;
 use Ged\Jonctions\ErreurApi;
 use Ged\Jonctions\Jetons;
 use Ged\Securite\DroitsDossiers;
@@ -20,7 +21,7 @@ use Throwable;
  * et ne lit aucun cookie. Le jeton est lié à un compte réel ; les droits de dossier sont vérifiés ici,
  * document par document, avec la même décision que la garde web.
  *
- *   GET    /api/v1/edition/documents/{id}            état : {document, nom, mime, taille, empreinte, version}
+ *   GET    /api/v1/edition/documents/{id}            état : {document, nom, mime, taille, empreinte, version, verrou?}
  *   GET    /api/v1/edition/documents/{id}/fichier    le fichier courant + X-Ged-Empreinte / X-Ged-Version
  *   POST   /api/v1/edition/documents/{id}/versions   multipart « fichier » + « version_base »
  *   POST   /api/v1/edition/documents/{id}/ouverture  signal d'ouverture (l'agent s'attache au document)
@@ -53,10 +54,23 @@ final class Api
             $this->exigerDroit($jeton, $id, 'lire', $etape);
 
             // Contrat de l'état, sans exposer le chemin interne du fonds.
-            return $this->json($reponse, 200, [
+            $etat = [
                 'document' => $doc['id'], 'nom' => $doc['nom'], 'mime' => $doc['mime'],
                 'taille' => $doc['taille'], 'empreinte' => $doc['empreinte'], 'version' => $doc['version'],
-            ]);
+            ];
+            // Réservation (check-out) posée côté GED : le client de poste ouvre alors en lecture
+            // seule. En l'absence de verrou actif, le champ optionnel `verrou` est omis (aucune
+            // réservation inventée par le serveur).
+            $verrou = (new Verrou($this->config))->etat($id);
+            if ($verrou['verrouille']) {
+                $etat['verrou'] = [
+                    'verrouille' => true,
+                    'par' => $verrou['par'],
+                    'depuis' => $verrou['depuis'],
+                ];
+            }
+
+            return $this->json($reponse, 200, $etat);
         } catch (ErreurApi $e) {
             return $this->erreur($reponse, $e);
         } catch (Throwable $e) {

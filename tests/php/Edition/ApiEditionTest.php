@@ -8,6 +8,7 @@ use Ged\Edition\Droits;
 use Ged\Edition\Editeur;
 use Ged\Edition\Ouvertures;
 use Ged\Edition\Secours;
+use Ged\Fiche\Verrou;
 use Ged\Jonctions\Jetons;
 use Ged\Securite\DroitsRoutes;
 use PHPUnit\Framework\Attributes\Group;
@@ -55,6 +56,35 @@ final class ApiEditionTest extends TestCase
         self::assertSame(1, $etat['version']);
         self::assertSame(hash('sha256', $this->contenuV1), $etat['empreinte']);
         self::assertStringEndsWith('.docx', (string) $etat['nom']);
+    }
+
+    public function testLEtatExposeLaReservationCheckOutSansEnInventerSansVerrou(): void
+    {
+        // Sans réservation, le champ optionnel `verrou` est absent : le client n'invente aucun verrou.
+        [$code, , $corps] = $this->appel('GET', '/api/v1/edition/documents/' . $this->document, $this->jeton);
+        self::assertSame(200, $code, $corps);
+        $etat = json_decode($corps, true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayNotHasKey('verrou', $etat);
+
+        // Réservation (check-out) posée côté GED par un autre poste : l'état l'expose au client.
+        $verrou = new Verrou($this->config());
+        $pose = $verrou->poser($this->document, 'M3-RUST');
+        self::assertTrue($pose['verrouille']);
+
+        [$code, , $corps] = $this->appel('GET', '/api/v1/edition/documents/' . $this->document, $this->jeton);
+        self::assertSame(200, $code, $corps);
+        $etat = json_decode($corps, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([
+            'verrouille' => true,
+            'par' => 'M3-RUST',
+            'depuis' => $pose['depuis'],
+        ], $etat['verrou'] ?? null);
+
+        // Une fois la réservation levée, l'état ne prétend plus qu'elle existe.
+        $verrou->retirer($this->document, 'M3-RUST');
+        [$code, , $corps] = $this->appel('GET', '/api/v1/edition/documents/' . $this->document, $this->jeton);
+        self::assertSame(200, $code, $corps);
+        self::assertArrayNotHasKey('verrou', json_decode($corps, true, 512, JSON_THROW_ON_ERROR));
     }
 
     public function testJetonAbsentFauxOuRevoqueEstRefuseEtNomme(): void
