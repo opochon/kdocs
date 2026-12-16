@@ -30,9 +30,14 @@ use Ged\Socle\BaseYii;
 use Ged\Socle\BasesAutorisees;
 
 $base = null;
+$sansPlanification = false;
 foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--base=')) {
         $base = substr($arg, 7);
+    } elseif ($arg === '--sans-planification') {
+        // Appelé par le canal de mise à jour : celui-ci ne doit JAMAIS écrire dans le fonds
+        // documentaire (la planification vit dans `.depot-fileserver/planification.json`).
+        $sansPlanification = true;
     } elseif (!str_starts_with($arg, '--')) {
         $base = $arg;
     }
@@ -78,12 +83,15 @@ try {
         fwrite(STDERR, "mise à niveau : " . count($rapport['divergences']) . " divergence(s) de droits, rien n'a été masqué\n");
         exit(1);
     }
-    // La mise à jour enregistre (ou réenregistre) la planification de la veille du dépôt fichier,
-    // sans relancer tout le fonds. Idempotent : une seconde mise à niveau remplace la même tâche.
-    $planification = \Ged\DepotFileserver\Installation::depuisConfig($config)->planifier();
-    echo $planification['ok']
-        ? 'Veille du dépôt fichier : ' . $planification['message'] . "\n"
-        : 'Veille du dépôt fichier non planifiée : ' . $planification['message'] . "\n";
+    if (!$sansPlanification) {
+        // La mise à niveau directe enregistre (ou réenregistre) la planification de la veille du
+        // dépôt fichier, sans relancer tout le fonds. Le canal de mise à jour passe
+        // `--sans-planification` pour ne jamais écrire dans le fonds documentaire.
+        $planification = \Ged\DepotFileserver\Installation::depuisConfig($config)->planifier();
+        echo $planification['ok']
+            ? 'Veille du dépôt fichier : ' . $planification['message'] . "\n"
+            : 'Veille du dépôt fichier non planifiée : ' . $planification['message'] . "\n";
+    }
     exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, 'mise à niveau : ' . $e->getMessage() . "\n");

@@ -521,6 +521,8 @@ final class Installation
         $commande[] = $php;
         $commande[] = $script;
         $commande[] = $base;
+        // Aucune écriture dans le fonds documentaire : la planification de veille y vit.
+        $commande[] = '--sans-planification';
         $resultat = $this->commande($commande, 900);
         $sortie = trim($resultat['sortie'] . "\n" . $resultat['erreur']);
         if ($resultat['code'] !== 0) {

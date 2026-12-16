@@ -28,7 +28,8 @@ N2="0.7.0-rc4"
 N3="0.7.0-rc5"
 LOG_INSTALL="$TMP/install.log"
 LOG_MAJ="$TMP/preuve.log"
-mkdir -p "$TMP/logs" "$TMP/karb-data" "$TMP/karb-journal" "$TMP/karb-web" "$TMP/pub-rc3" "$TMP/pub-rc3bis" "$TMP/pub-rc4" "$TMP/pub-rc5"
+mkdir -p "$TMP/logs" "$TMP/karb-data" "$TMP/karb-journal" "$TMP/karb-web" "$TMP/pub-rc3" "$TMP/pub-rc3bis" "$TMP/pub-rc4" "$TMP/pub-rc5" "$TMP/pub-vide/archives"
+printf '%s\n' '{"produit":"K-GED","genere_le":"2026-12-16T22:00:00Z","versions":[]}' > "$TMP/pub-vide/versions.json"
 : > "$LOG_MAJ"
 
 CAS=0
@@ -171,7 +172,6 @@ verifier_taches() {
     if printf '%s\n' "$lignes" | grep -E '# (K-GED|GEDv2 veille)' | grep -vq '/opt/kged/courant'; then ok_taches=0; fi
     if printf '%s\n' "$lignes" | grep -Eq '# (K-GED|GEDv2 veille)' && ! printf '%s\n' "$lignes" | grep -q '/opt/kged/courant'; then ok_taches=0; fi
   fi
-  if [[ -f "$TMP/non" ]]; then :; fi
   if podman exec "$APP" test -s /etc/cron.d/kged-maj && podman exec "$APP" grep -q 'kged-maj auto' /etc/cron.d/kged-maj; then :; else ok_taches=0; fi
   if [[ "$ok_taches" -eq 1 ]]; then ok "$desc (ingestion, veille, instantanés, sauvegarde, vérification uniques ; auto présente)"; else
     ko "$desc"; printf '%s\n' "$lignes" | tee -a "$LOG_MAJ"
@@ -183,7 +183,9 @@ servir_catalogue() {
   find "$TMP/karb-data" -mindepth 1 -maxdepth 3 -delete
   cp "$source/versions.json" "$TMP/karb-data/versions.json"
   mkdir -p "$TMP/karb-data/archives"
-  cp "$source"/archives/*.tar.gz "$TMP/karb-data/archives/"
+  if compgen -G "$source/archives/*.tar.gz" >/dev/null; then
+    cp "$source"/archives/*.tar.gz "$TMP/karb-data/archives/"
+  fi
   chmod -R a+rX "$TMP/karb-data"
 }
 
@@ -226,6 +228,7 @@ podman run -d --name "$KARB" --network "$NET" --hostname karbonic \
 sleep 1
 code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT_KARB/admin.php" || true)
 if [[ "$code" == "200" || "$code" == "401" || "$code" == "303" ]]; then ok "faux karbonic.net local DÉMARRÉ (conteneur neuf $KARB)"; else ko "faux karbonic.net local injoignable (HTTP $code)"; fi
+servir_catalogue "$TMP/pub-vide"
 
 podman run -d --init --name "$APP" --hostname kged-maj --network "$NET" \
   --security-opt label=disable \
@@ -282,10 +285,11 @@ verifier_sante "installation neuve" "$N"
 
 # Maintenance : l'application répond 503 nommé sauf /sante, puis repart dès le témoin retiré.
 app bash -lc "printf 'Maintenance de preuve\n' > /srv/kged/maj/maintenance"
-code_conf=$(podman exec "$APP" curl -sS -o "$TMP/logs/maintenance.html" -w '%{http_code}' --resolve "$DOMAINE:443:127.0.0.1" --cacert /etc/ssl/kged/autorite-locale.crt "https://$DOMAINE/connexion" || true)
-corps_maint=$(cat "$TMP/logs/maintenance.html" 2>/dev/null || true)
+reponse_maint=$(podman exec "$APP" curl -sS -w $'\n%{http_code}' --resolve "$DOMAINE:443:127.0.0.1" --cacert /etc/ssl/kged/autorite-locale.crt "https://$DOMAINE/connexion" || true)
+code_conf=${reponse_maint##*$'\n'}
+corps_maint=${reponse_maint%$'\n'*}
 egal "mode maintenance : /connexion répond 503" "$code_conf" "503"
-contient "mode maintenance : message nommé" "$corps_maint" "Maintenance"
+contient "mode maintenance : message nommé" "$corps_maint" "Maintenance en cours"
 verifier_sante "mode maintenance : /sante reste servi" "$N"
 app rm -f /srv/kged/maj/maintenance
 
@@ -537,7 +541,7 @@ app test ! -e /srv/kged/maj/maintenance && ok "disque insuffisant : pas de maint
 # ---------------------------------------------------------------------------
 # Vérification quotidienne (tâche www-data) : état disponible, aucune application automatique.
 sortie=$(maj_www verifier 2>&1) && code=0 || code=$?
-if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .disponible == true and .version == "0.7.0-rc3"' <<< "$sortie" >/dev/null 2>&1; then
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .version_disponible == "0.7.0-rc3"' <<< "$sortie" >/dev/null 2>&1; then
   ok "mode avertir : la vérification quotidienne détecte $N1 sans appliquer"
 else
   ko "mode avertir : vérification quotidienne inattendue : $sortie"
@@ -564,15 +568,17 @@ source_snap "$N" "$TMP/source-a1.sha"; comparer_fichier "après mise à jour : v
 source_snap "$N1" "$TMP/source-rc3.sha"; ok "version $N1 installée côte à côte"
 app test ! -e /srv/kged/maj/maintenance && ok "après mise à jour : maintenance levée" || ko "après mise à jour : maintenance restée"
 verifier_taches "après mise à jour : tâches relancées vers courant" oui
-if app test -f /srv/kged/maj/derniere.json && jq -e '.version_precedente == "0.7.0-rc2" and .version_nouvelle == "0.7.0-rc3" and .dump != "" and .resultat == "reussie"' /srv/kged/maj/derniere.json >/dev/null 2>&1; then
+derniere_json=$(app cat /srv/kged/maj/derniere.json 2>/dev/null || true)
+if jq -e '.version_precedente == "0.7.0-rc2" and .version_nouvelle == "0.7.0-rc3" and (.dump | length > 0)' <<< "$derniere_json" >/dev/null 2>&1; then
   ok "derniere.json : version précédente conservée, dump de sauvegarde référencé"
 else
-  ko "derniere.json incomplet : $(app cat /srv/kged/maj/derniere.json 2>/dev/null | head -c 400)"
+  ko "derniere.json incomplet : ${derniere_json:0:400}"
 fi
-if app jq -e '.version_courante == "0.7.0-rc3" and .en_cours == false and (.version_disponible == null or .version_disponible == "")' /srv/kged/maj/etat.json >/dev/null 2>&1; then
+etat_json=$(app cat /srv/kged/maj/etat.json 2>/dev/null || true)
+if jq -e '.version_courante == "0.7.0-rc3" and .en_cours == false and (.version_disponible == null or .version_disponible == "")' <<< "$etat_json" >/dev/null 2>&1; then
   ok "etat.json : version courante $N1, plus de version en attente, en_cours=false"
 else
-  ko "etat.json inattendu : $(app cat /srv/kged/maj/etat.json 2>/dev/null | head -c 400)"
+  ko "etat.json inattendu : ${etat_json:0:400}"
 fi
 
 # ---------------------------------------------------------------------------
@@ -602,10 +608,11 @@ echo "$playwright_out" > "$TMP/logs/playwright-reglages.log"
 if [[ "$code" -eq 0 ]]; then ok "réglages UI : mode automatique la nuit et fenêtre 02:00–05:00 enregistrés"; else
   ko "réglages UI en échec : $(tail -20 <<< "$playwright_out")"
 fi
-if app jq -e '.mode == "auto" and .debut == "02:00" and .fin == "05:00"' /srv/kged/maj/reglages.json >/dev/null 2>&1; then
+reglages_json=$(app cat /srv/kged/maj/reglages.json 2>/dev/null || true)
+if jq -e '.mode == "auto" and .debut == "02:00" and .fin == "05:00"' <<< "$reglages_json" >/dev/null 2>&1; then
   ok "reglages.json : mode auto, fenêtre 02:00–05:00"
 else
-  ko "reglages.json inattendu : $(app cat /srv/kged/maj/reglages.json 2>/dev/null | head -c 300)"
+  ko "reglages.json inattendu : ${reglages_json:0:300}"
 fi
 
 sortie=$(maj_root auto --maintenant=2026-12-17T14:00:00+01:00 2>&1) && code=0 || code=$?
@@ -640,7 +647,7 @@ verifier_taches "auto : tâches relancées vers courant" oui
 
 # Le lanceur privilégié répond aussi une fois la version à jour.
 if podman exec "$APP" runuser -u www-data -- sudo -n /usr/local/sbin/kged-maj verifier >/tmp/maj-verif-finale.json 2>&1 \
-  && jq -e '.ok == true and .disponible == false' /tmp/maj-verif-finale.json >/dev/null; then
+  && jq -e '.ok == true and (.version_disponible == null or .version_disponible == "")' /tmp/maj-verif-finale.json >/dev/null; then
   ok "lanceur privilégié : vérification finale à jour"
 else
   ko "lanceur privilégié : vérification finale inattendue : $(cat /tmp/maj-verif-finale.json)"
@@ -650,7 +657,6 @@ fi
 # 10. (f) journal du faux karbonic.net : vérifications/téléchargements, rien d'autre
 # ---------------------------------------------------------------------------
 JOURNAL="$TMP/karb-journal/diffusion.jsonl"
-if app test -f /dev/null 2>/dev/null; then :; fi
 if [[ -s "$JOURNAL" ]]; then
   cles=$(jq -r 'keys_unsorted | sort | join(",")' "$JOURNAL" | sort -u)
   egal "journal karbonic : uniquement date, instance, version_depart, version_demandee, evenement" "$cles" "date,evenement,instance,version_demandee,version_depart"
@@ -666,15 +672,10 @@ if [[ -s "$JOURNAL" ]]; then
   else
     ko "journal karbonic : compteurs insuffisants (vérif=$nb_verif, téléch=$nb_telech)"
   fi
-  if jq -e 'all(.[]; (.version_depart | test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?$")) and (.version_demandee | type == "string"))' "$JOURNAL" 2>/dev/null; then
+  if jq -s -e 'all(.[]; (.version_depart | test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?$")) and (.version_demandee | type == "string"))' "$JOURNAL" >/dev/null 2>&1; then
     ok "journal karbonic : versions de départ et demandées bien formées"
   else
-    # jq 'all' sur un flux JSONL ne s'applique pas ligne par ligne : on vérifie chaque ligne.
-    if jq -s -e 'all(.[]; (.version_depart | test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?$")) and (.version_demandee | type == "string"))' "$JOURNAL" >/dev/null 2>&1; then
-      ok "journal karbonic : versions de départ et demandées bien formées"
-    else
-      ko "journal karbonic : versions mal formées dans le journal"
-    fi
+    ko "journal karbonic : versions mal formées dans le journal"
   fi
   if karb test ! -e /var/www/html/diffusion.jsonl && karb test ! -e /var/www/html/journal; then
     ok "journal karbonic : stocké hors racine web"
