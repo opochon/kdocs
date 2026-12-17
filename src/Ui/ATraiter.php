@@ -507,10 +507,10 @@ final class ATraiter
             return false;
         }
         foreach ($this->correspondances->regles() as $regle) {
-            if ((string) ($regle['champ'] ?? '') !== $champ) {
+            if ((string) $regle['champ'] !== $champ) {
                 continue;
             }
-            $condition = trim((string) ($regle['emetteur'] ?? ''));
+            $condition = trim((string) $regle['emetteur']);
             if ($condition === '') {
                 continue;
             }
