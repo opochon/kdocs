@@ -15,9 +15,9 @@ use Throwable;
  * de réception) DOIT être montée en lecture seule au niveau du noyau (`ro` dans `/proc/mounts`).
  *
  * Si le montage effectif est en écriture (`rw`), une tâche qui démarrerait pourrait écrire dans le
- * partage malgré la déclaration — c'est exactement le risque constaté chez Waelti quand le compte
- * de service hérite des droits Windows. La garde refuse donc la tâche avec une cause nommée au lieu
- * de poursuivre, et l'écran de santé affiche le même écart.
+ * partage malgré la déclaration — c'est exactement le risque quand le compte de service hérite des
+ * droits Windows côté serveur. La garde refuse donc la tâche avec une cause nommée au lieu de
+ * poursuivre, et l'écran de santé affiche le même écart.
  *
  * La garde se ferme en cas de doute : si la table des montages (`/proc/1/mounts` et `/proc/mounts`)
  * est illisible ou vide, ou si un chemin déclaré en lecture seule n'est couvert par aucun montage,

@@ -31,7 +31,7 @@ final class Module
             try {
                 $donnees = (new Sante($config))->donnees();
             } catch (Throwable $e) {
-                $donnees = ['sources' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
+                $donnees = ['sources' => [], 'receptions' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
                     'sauvegarde' => [], 'planification' => [], 'instantane' => null, 'le' => ''];
             }
 

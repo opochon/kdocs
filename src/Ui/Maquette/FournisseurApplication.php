@@ -181,7 +181,7 @@ final class FournisseurApplication implements Fournisseur
                 'stockage' => is_array($donnees['stockage'] ?? null) ? $donnees['stockage'] : [],
                 'sources' => self::sources($config),
                 'sante_sources' => is_array($donnees['sante_sources'] ?? null)
-                    ? $donnees['sante_sources'] : ['sources' => [], 'alertes' => []],
+                    ? $donnees['sante_sources'] : ['sources' => [], 'receptions' => [], 'alertes' => []],
                 'sources_message' => match ((string) ($requete->getQueryParams()['sources'] ?? '')) {
                     'creee' => 'Source enregistrée.',
                     'modifiee' => 'Source mise à jour.',
