@@ -29,7 +29,9 @@ une indexation en cours.
 - Installateur : lanceur `/usr/local/sbin/kged-maj` (sudoers limité aux actions fixes), vérification
   quotidienne dans le crontab de `www-data`, tâche auto `/etc/cron.d/kged-maj` (toutes les 15 min,
   sans effet en mode « avertir »), `@reboot` et unité systemd `kged-maj-reprise.service` qui
-  appellent `kged-maj reprendre` au démarrage.
+  appellent `kged-maj reprendre` au démarrage, filet `kged-maj reprendre --si-abandonnee` chaque
+  minute (le cron Debian/Ubuntu saute `@reboot` si `/run/crond.reboot` a survécu). Verrou `flock`
+  ouvert en close-on-exec, détenteur déclaré, verrou mort écarté (jamais supprimé).
 
 ## Garanties
 - La mise à jour ne lit ni n'écrit jamais dans les sources montées ni dans le fonds documentaire.

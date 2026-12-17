@@ -166,7 +166,8 @@ les valeurs à enregistrer.
    crontab de `www-data`, la tâche `/etc/cron.d/kged-maj` (toutes les 15 min, active seulement en
    mode automatique dans la fenêtre) et la reprise au démarrage (`@reboot` dans
    `/etc/cron.d/kged-maj` et unité systemd `kged-maj-reprise.service` appelant
-   `kged-maj reprendre`). Chaque étape d'une mise à jour est journalisée atomiquement avant
+   `kged-maj reprendre`, plus un filet chaque minute `kged-maj reprendre --si-abandonnee`, silencieux
+   tant que rien n'est abandonné, car le cron Debian/Ubuntu saute `@reboot` si `/run/crond.reboot` a survécu). Chaque étape d'une mise à jour est journalisée atomiquement avant
    d'être exécutée ; la migration passe avant la bascule du lien. Un arrêt brutal est détecté et
    réparé au démarrage ou au début de tout appel de l'outil. La mise à jour se déclenche depuis
    Administration › Application (bandeau « nouvelle version disponible », bouton « Mettre à jour »)

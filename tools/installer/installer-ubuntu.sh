@@ -1871,6 +1871,9 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */15 * * * * root /usr/local/sbin/kged-maj auto >> /var/log/kged-maj.log 2>&1
 # K-GED — reprise au démarrage d'une mise à jour interrompue (arrêt brutal, coupure de courant)
 @reboot root /usr/local/sbin/kged-maj reprendre >> /var/log/kged-maj.log 2>&1
+# K-GED — filet de reprise chaque minute : le cron Debian/Ubuntu saute @reboot si /run/crond.reboot
+# a survécu (cron relancé sans redémarrage, conteneur) ; silencieux tant que rien n'est abandonné.
+* * * * * root /usr/local/sbin/kged-maj reprendre --si-abandonnee >> /var/log/kged-maj.log 2>&1
 EOF
     installer_fichier /etc/systemd/system/kged-maj-reprise.service 0644 root:root <<'EOF'
 [Unit]

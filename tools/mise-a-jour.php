@@ -10,7 +10,7 @@ declare(strict_types=1);
  *   php tools/mise-a-jour.php appliquer [--version=<v>] [--env=…]
  *   php tools/mise-a-jour.php revenir [--sauvegarder] [--env=…]
  *   php tools/mise-a-jour.php auto [--maintenant=<ISO8601>] [--env=…]
- *   php tools/mise-a-jour.php reprendre [--env=…]
+ *   php tools/mise-a-jour.php reprendre [--si-abandonnee] [--env=…]
  *
  * Options de diagnostic : --opt=<dossier>, --courant=<lien>, --dossier=<dossier maj>,
  * --espace-libre-simule=<octets>, --cle-publique=<fichier>, --maintenant=<ISO8601>.
@@ -25,6 +25,9 @@ declare(strict_types=1);
  * tentée au début de chaque appel de l'outil. `revenir` refait le retour à la demande et refuse
  * nommément si des écritures ont eu lieu depuis la dernière mise à jour réussie, sauf avec
  * `--sauvegarder` (l'état présent est alors sauvegardé d'abord).
+ * `reprendre --si-abandonnee` est le filet posé chaque minute dans /etc/cron.d/kged-maj : il ne
+ * dit rien quand aucune opération n'est abandonnée (ou qu'une opération vivante tient le verrou)
+ * et ne dépend pas de `@reboot`, que le cron Debian/Ubuntu saute quand /run/crond.reboot survit.
  * Sortie : une ligne JSON ; code 0 si l'opération a réussi.
  */
 
@@ -86,6 +89,14 @@ try {
     }
     $config = new Config($racine);
     $service = new MiseAJour($config);
+    if ($action === MiseAJour::ACTION_REPRENDRE && isset($options['si-abandonnee']) && $options['si-abandonnee'] !== '0') {
+        $resultat = $service->reprendre();
+        if (in_array($resultat['etat'] ?? '', ['aucune', 'en_cours'], true)) {
+            exit(0);
+        }
+        maj_json(['ok' => true, 'action' => $action] + $resultat);
+        exit(0);
+    }
     $resultat = match ($action) {
         MiseAJour::ACTION_VERIFIER => $service->verifier(),
         MiseAJour::ACTION_TELECHARGER => $service->telecharger(
