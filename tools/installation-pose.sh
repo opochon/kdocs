@@ -3,7 +3,7 @@
 # fichiers, un serveur SFTP et une GED MariaDB/PHP 8.4 en conteneurs jetables.
 #
 # Rejoue sans geste manuel :
-#   - installation neuve (40 tables, compte admin) ;
+#   - installation neuve (41 tables, compte admin) ;
 #   - déclaration de la source SMB montée, puis pose complète (indexation sur place, veille,
 #     premier instantané, test de la destination SFTP, première sauvegarde vérifiée) ;
 #   - F1 relevé avant/après identique (chemins + SHA-256) ;
@@ -228,13 +228,13 @@ podman exec "$APP" mount -t cifs "//$SAMBA_IP/scan" /sources/entreprise \
     -o credentials=/creds,uid=33,gid=33,file_mode=0640,dir_mode=0750,vers=3.0,iocharset=utf8 \
     || echec "montage CIFS du partage source impossible"
 
-echo "== 4/9 installation neuve (40 tables) et déclaration de la source"
+echo "== 4/9 installation neuve (41 tables) et déclaration de la source"
 printf 'témoin de sauvegarde de la pose\n' > "$FONDS/temoin.txt"
 printf '{"titre":"Témoin de sauvegarde","type":"Divers"}\n' > "$FONDS/temoin.txt.meta.json"
 chown 33:33 "$FONDS/temoin.txt" "$FONDS/temoin.txt.meta.json"
 podman exec -u www-data "$APP" sh -c 'cd /app && php tools/installer.php gedv2_test --admin=admin@example.test --motdepasse=motdepasse-fictif --sans-pose' \
     > "$TMP/installation.log" 2>&1 || { cat "$TMP/installation.log" >&2; echec "installation neuve en échec"; }
-grep -q 'Installation de « gedv2_test » : 40 tables' "$TMP/installation.log" || echec "schéma 40 tables non atteint"
+grep -q 'Installation de « gedv2_test » : 41 tables' "$TMP/installation.log" || echec "schéma 41 tables non atteint"
 podman exec -u www-data "$APP" sh -c 'cd /app && php tools/installer/controler.php source Entreprise /sources/entreprise' \
     > "$TMP/source.json" 2> "$TMP/source.err" || { cat "$TMP/source.json" "$TMP/source.err" >&2; echec "déclaration de la source SMB en échec"; }
 jq -e '.ok == true and .source.nom == "Entreprise"' "$TMP/source.json" >/dev/null || echec "source SMB non relue"

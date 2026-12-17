@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 40 tables
+ * Oracle V2-01 §1 : `php tools/installer.php gedv2_test --admin=admin@gedv2.test` pose exactement 41 tables
  * refuse une base peuplée sans --remplacer, et fait alors un dump AVANT de remplacer.
  * La commande réelle est exécutée comme le juge la rejouera.
  */
@@ -141,7 +141,7 @@ final class InstallateurTest extends TestCase
         [$code, $sortie] = $this->installer('--admin=admin@gedv2.test');
 
         self::assertSame(0, $code, $sortie);
-        self::assertCount(40, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(41, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
         self::assertSame(self::TABLES_ATTENDUES, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
     }
 }

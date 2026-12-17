@@ -74,12 +74,14 @@ use Ged\Ingestion\EditeurPdf;
 use Ged\Socle\Nomenclature;
 
 $TABLES_ATTENDUES = [
-    // 40 tables : 25 de l’ancien schéma + securite_totp + les trois files du moteur à niveaux +
+    // 41 tables : 25 de l’ancien schéma + securite_totp + les trois files du moteur à niveaux +
     // ui_dispositions + ingestion_imports (bilan d’import persistant du lot v5-traiter-import) +
     // les six tables des sources distantes (M261205000100SourcesDistantes) + les deux tables des
     // recherches personnelles (M261215000100RecherchesUtilisateur) + sources_dossiers (dossiers
-    // sources locaux, M261215000200SourcesDossiers).
-    'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'document_collaboration',
+    // sources locaux, M261215000200SourcesDossiers) + depot_evenements (journal persistant des
+    // évènements hors GED sur source montée, M261217000100DepotEvenements).
+    'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'depot_evenements',
+    'document_collaboration',
     'document_deplacements', 'document_versions', 'documents', 'ingestion_imports', 'ingestion_messages',
     'ingestion_ocr_amelioration', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration',
     'recherche_textes', 'recherches_enregistrees', 'recherches_recentes', 'securite_dossiers',
@@ -238,9 +240,9 @@ try {
     }
     $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     // Une ancienne recette peut conserver la table abandonnée V2-13 `securite_audit` : elle n'est
-    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 40 tables du schéma.
+    // ni lue ni supprimée (zéro suppression), mais n'est plus comptée dans les 41 tables du schéma.
     $tablesSansReliquat = array_values(array_filter($tables, static fn (string $table): bool => $table !== 'securite_audit'));
-    if (count($TABLES_ATTENDUES) !== 40 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 40) {
+    if (count($TABLES_ATTENDUES) !== 41 || $tablesSansReliquat !== $TABLES_ATTENDUES || count($tablesSansReliquat) > 41) {
         throw new RuntimeException('schéma posé inattendu : ' . implode(', ', $tables)
             . ' ; attendu : ' . implode(', ', $TABLES_ATTENDUES));
     }
