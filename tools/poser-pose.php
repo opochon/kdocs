@@ -54,6 +54,15 @@ if (isset($options['base'])) {
 try {
     $config = new Config($racine);
     $pdo = Base::pdo($config);
+    // Même garde qu'au démarrage des tâches et que dans les classes d'indexation/ingestion : une
+    // source déclarée en lecture seule doit être réellement montée `ro` dans /proc/mounts, sinon la
+    // pose refuse de s'exécuter (une table de montages illisible ferme aussi la garde).
+    $refusMontage = (new \Ged\Sources\GardeMontage($config, $pdo))->refus();
+    if ($refusMontage !== null) {
+        fwrite(STDERR, 'pose : ' . $refusMontage . "\n");
+        echo json_encode(['ok' => false, 'erreurs' => [$refusMontage]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+        exit(1);
+    }
     $budget = max(1, (int) ($options['budget'] ?? 15));
     $dureeMax = max(0, (int) ($options['duree-max'] ?? 0));
     $silencieux = isset($options['silencieux']);

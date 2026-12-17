@@ -64,6 +64,8 @@ SMB_COMPTE="${KGED_SMB_COMPTE:-}"
 SMB_SECRET="${KGED_SMB_SECRET:-}"
 SMB_POINT="$DATA/depot-surveille"
 SMB_RECEPTION=0
+RECEPTION_ECRITURE=0
+SOURCE_ECRITURE=0
 SAUVEGARDE_TYPE=""
 SAUVEGARDE_TYPE_EXPLICITE=0
 SAUVEGARDE_DESTINATION_EXPLICITE=0
@@ -124,8 +126,11 @@ Usage :
 Options principales :
   --version=<version>        version déployée sous /opt/kged/<version> (défaut : produit.json)
   --source=<dossier>         dossier du code source (défaut : racine du dépôt de ce script)
-  --source "nom=//serveur/partage"  dossier source documentaire CIFS (répétable ; monté sous
-                             /srv/kged/sources/<nom> avec le compte de service SMB)
+  --source "nom=//serveur/partage"  dossier source documentaire CIFS (répétable ; monté en
+                             lecture seule `ro` par défaut sous /srv/kged/sources/<nom> avec le
+                             compte de service SMB ; --source-ecriture pour le monter en écriture)
+  --source-ecriture          choix explicite : monte les dossiers sources (`--source`) en
+                             écriture (`rw`) au lieu de la lecture seule `ro` par défaut
   --domaine=<fqdn>           nom public du serveur (défaut : kged.localhost)
   --base=<kged_xxxx>         nom de la base MariaDB (défaut : kged_prod, formes kged_<nom>)
   --admin=<courriel>         compte administrateur initial (défaut : admin@<domaine>)
@@ -145,6 +150,8 @@ Partage SMB (facultatif, dossier d'ingestion surveillé ou de réception) :
   --smb-point=<dossier>             point de montage (défaut : /srv/kged/depot-surveille)
   --smb-reception                   dossier de réception : les originaux restent dans le partage
                                     (la GED en copie une pièce stable ; ni déplacement ni suppression)
+  --reception-ecriture              choix explicite : monte le partage de réception en écriture
+                                    (`rw`) ; par défaut il est monté en lecture seule (`ro`)
 
 Destination de sauvegarde (facultatif ; défaut : dossier local $SAUVEGARDES) :
   --sauvegarde-destination=<dossier>  dossier local de sauvegarde
@@ -225,6 +232,39 @@ journaliser_fichier() {
             journal "  $ligne"
         fi
     done < "$fichier"
+}
+
+# MODE DE MONTAGE RÉEL lu dans /proc/mounts : source de vérité du drapeau effectif (`ro`/`rw`) du
+# montage noyau, et non de la seule option demandée. Affiche ro, rw, absent ou inconnu.
+mode_montage_reel() {
+    local point="$1" fichier="${2:-/proc/mounts}" point_proc options
+    point_proc=$(printf '%s' "$point" | sed 's/ /\\040/g')
+    options=$(awk -v p="$point_proc" '$2 == p { print $4; exit }' "$fichier" 2>/dev/null || true)
+    if [ -z "$options" ]; then
+        printf 'absent'
+    elif printf ',%s,' "$options" | grep -q ',ro,'; then
+        printf 'ro'
+    elif printf ',%s,' "$options" | grep -q ',rw,'; then
+        printf 'rw'
+    else
+        printf 'inconnu'
+    fi
+}
+
+# Applique le mode demandé à un montage déjà présent quand /proc/mounts dit l'inverse (mise à jour
+# d'une installation existante) puis revérifie le mode réel. Refus nommé si le mode ne correspond pas.
+exiger_mode_montage() {
+    local point="$1" attendu="$2" contexte="$3" mode_reel
+    mode_reel=$(mode_montage_reel "$point")
+    if [ "$mode_reel" != "$attendu" ]; then
+        if ! mount -o "remount,$attendu" "$point" >/dev/null 2>&1; then
+            echec "$contexte : $point est monté en mode « $mode_reel » alors que « $attendu » est exigé (remontage impossible ; démontez puis relancez)"
+        fi
+        mode_reel=$(mode_montage_reel "$point")
+    fi
+    if [ "$mode_reel" != "$attendu" ]; then
+        echec "$contexte : $point est monté en mode « $mode_reel » dans /proc/mounts alors que « $attendu » est exigé"
+    fi
 }
 
 executer() {
@@ -566,6 +606,8 @@ while [ $# -gt 0 ]; do
         --smb-secret) SMB_SECRET="$val" ;;
         --smb-point) SMB_POINT="$val" ;;
         --smb-reception) SMB_RECEPTION=1 ;;
+        --reception-ecriture) RECEPTION_ECRITURE=1 ;;
+        --source-ecriture) SOURCE_ECRITURE=1 ;;
         --sauvegarde-destination) SAUVEGARDES="$val"; SAUVEGARDE_DESTINATION_EXPLICITE=1 ;;
         --sauvegarde-smb) SAUVEGARDE_SMB_PARTAGE="$val"; SAUVEGARDE_TYPE="smb"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
         --sauvegarde-sftp-hote) SAUVEGARDE_SFTP_HOTE="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
@@ -665,6 +707,12 @@ elif [ -n "$CLE" ]; then
 fi
 if [ "$SMB_RECEPTION" -eq 1 ] && [ -z "$SMB_PARTAGE" ]; then
     echec "--smb-reception exige --smb-partage"
+fi
+if [ "$RECEPTION_ECRITURE" -eq 1 ] && [ "$SMB_RECEPTION" -ne 1 ]; then
+    echec "--reception-ecriture exige --smb-reception et --smb-partage"
+fi
+if [ "$SOURCE_ECRITURE" -eq 1 ] && [ "${#SOURCES_CIFS[@]}" -eq 0 ]; then
+    echec "--source-ecriture exige au moins un --source nom=//serveur/partage"
 fi
 if [ -n "$SMB_PARTAGE" ] || [ "${#SOURCES_CIFS[@]}" -gt 0 ] || [ -n "$SMB_COMPTE" ] || [ -n "$SMB_SECRET" ]; then
     if [ -n "$SMB_PARTAGE" ] || [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
@@ -1523,7 +1571,20 @@ ecrire_identifiants_smb() {
 configurer_smb() {
     ecrire_identifiants_smb
     local creds="$SMB_CREDS"
-    local tmpfstab
+    local tmpfstab options mode_attendu mode_reel
+    # La réception (scans) est montée en lecture seule PAR DÉFAUT : le noyau refuse alors toute
+    # écriture, même quand le compte de service a les droits côté serveur. Seule l'option explicite
+    # --reception-ecriture demande rw. Le dossier surveillé d'ingestion garde rw (il déplace).
+    mode_attendu="rw"
+    if [ "$SMB_RECEPTION" -eq 1 ] && [ "$RECEPTION_ECRITURE" -eq 0 ]; then
+        mode_attendu="ro"
+    fi
+    options="credentials=$creds,uid=$WSUSER,gid=$WSGROUP,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev"
+    if [ "$mode_attendu" = "ro" ]; then
+        options="ro,$options"
+    else
+        options="rw,$options"
+    fi
 
     mkdir -p "$SMB_POINT"
     chown "$WSUSER:$WSGROUP" "$SMB_POINT"
@@ -1534,8 +1595,7 @@ configurer_smb() {
     tmpfstab=$(mktemp /etc/.fstab.kged.XXXXXX)
     awk -v point="$SMB_POINT" -v marque="# kged-depot-smb" '$0 != marque && $2 != point { print }' /etc/fstab > "$tmpfstab"
     printf '%s\n' "# kged-depot-smb" >> "$tmpfstab"
-    printf '%s %s cifs credentials=%s,uid=%s,gid=%s,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev 0 0\n' \
-        "$SMB_PARTAGE" "$SMB_POINT" "$creds" "$WSUSER" "$WSGROUP" >> "$tmpfstab"
+    printf '%s %s cifs %s 0 0\n' "$SMB_PARTAGE" "$SMB_POINT" "$options" >> "$tmpfstab"
     chmod 0644 "$tmpfstab"
     chown root:root "$tmpfstab"
     if cmp -s "$tmpfstab" /etc/fstab; then
@@ -1544,9 +1604,9 @@ configurer_smb() {
         mv -f "$tmpfstab" /etc/fstab
     fi
     if [ "$SMB_RECEPTION" -eq 1 ]; then
-        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier de réception SMB)."
+        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier de réception SMB, mode demandé : $mode_attendu)."
     else
-        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier surveillé INGESTION_DOSSIER)."
+        journal "Entrée /etc/fstab posée pour $SMB_PARTAGE → $SMB_POINT (dossier surveillé INGESTION_DOSSIER, mode demandé : $mode_attendu)."
     fi
     if mountpoint -q "$SMB_POINT"; then
         journal "Partage SMB déjà monté sur $SMB_POINT."
@@ -1556,9 +1616,21 @@ configurer_smb() {
         fi
         journal "Partage SMB monté sur $SMB_POINT."
     fi
+    mode_reel=$(mode_montage_reel "$SMB_POINT")
+    journal "Partage SMB $SMB_POINT : mode de montage réel lu dans /proc/mounts = $mode_reel (demandé : $mode_attendu)."
+    exiger_mode_montage "$SMB_POINT" "$mode_attendu" "partage SMB $SMB_PARTAGE"
     if [ "$SMB_RECEPTION" -eq 1 ]; then
+        if [ "$RECEPTION_ECRITURE" -eq 1 ]; then
+            journal "CHOIX EXPLICITE : --reception-ecriture — le partage de réception $SMB_POINT est monté en écriture (rw) et déclaré lecture/écriture."
+        fi
+        local -a args_reception=("$VERSION_DIR/tools/installer/controler.php" reception "$SMB_POINT" "Partage SMB (réception)")
+        if [ "$RECEPTION_ECRITURE" -eq 0 ]; then
+            args_reception+=(--lecture-seule)
+        else
+            args_reception+=(--ecriture)
+        fi
         if ! executer_www "déclaration du partage SMB $SMB_PARTAGE comme dossier de réception (originaux conservés)" \
-            "$VERSION_DIR/tools/installer/controler.php" reception "$SMB_POINT" "Partage SMB (réception)"; then
+            "${args_reception[@]}"; then
             echec "déclaration du dossier de réception SMB $SMB_POINT en échec"
         fi
     fi
@@ -1571,6 +1643,17 @@ configurer_sources_cifs() {
     [ "${#SOURCES_CIFS[@]}" -gt 0 ] || return 0
     ecrire_identifiants_smb
     local creds="$SMB_CREDS"
+    local mode_attendu="ro" options mode_reel
+    if [ "$SOURCE_ECRITURE" -eq 1 ]; then
+        mode_attendu="rw"
+        journal "CHOIX EXPLICITE : --source-ecriture — les dossiers sources seront montés en écriture (rw) au lieu de la lecture seule ro par défaut."
+    fi
+    options="credentials=$creds,uid=$WSUSER,gid=$WSGROUP,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev"
+    if [ "$mode_attendu" = "ro" ]; then
+        options="ro,$options"
+    else
+        options="rw,$options"
+    fi
     mkdir -p "$DATA/sources"
     chown "$WSUSER:$WSGROUP" "$DATA/sources"
     chmod 0750 "$DATA/sources"
@@ -1599,9 +1682,8 @@ configurer_sources_cifs() {
         chown "$WSUSER:$WSGROUP" "$point"
         chmod 0750 "$point"
         printf '%s\n' "# kged-source-$slug" >> "$tmpfstab"
-        printf '%s %s cifs credentials=%s,uid=%s,gid=%s,file_mode=0640,dir_mode=0750,iocharset=utf8,nofail,_netdev 0 0\n' \
-            "$partage" "$point" "$creds" "$WSUSER" "$WSGROUP" >> "$tmpfstab"
-        journal "Dossier source CIFS déclaré : $nom → $partage sur $point (credentials $creds, 0600)."
+        printf '%s %s cifs %s 0 0\n' "$partage" "$point" "$options" >> "$tmpfstab"
+        journal "Dossier source CIFS déclaré : $nom → $partage sur $point (credentials $creds, 0600, mode demandé : $mode_attendu)."
     done
 
     chmod 0644 "$tmpfstab"
@@ -1625,6 +1707,9 @@ configurer_sources_cifs() {
             fi
             journal "Dossier source CIFS $partage monté sur $point."
         fi
+        mode_reel=$(mode_montage_reel "$point")
+        journal "Dossier source CIFS $nom ($point) : mode de montage réel lu dans /proc/mounts = $mode_reel (demandé : $mode_attendu)."
+        exiger_mode_montage "$point" "$mode_attendu" "dossier source CIFS $nom"
     done
 }
 
@@ -1756,12 +1841,18 @@ poser_sauvegarde() {
 declarer_sources_cifs() {
     [ "${#SOURCES_CIFS[@]}" -gt 0 ] || return 0
     local entree nom slug point
+    local -a args_source
     for entree in "${SOURCES_CIFS[@]}"; do
         nom="${entree%%=*}"
         slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
         point="$DATA/sources/$slug"
-        if ! executer_www "déclaration de la source documentaire $nom ($point)" \
-            "$COURANT/tools/installer/controler.php" source "$nom" "$point"; then
+        args_source=("$COURANT/tools/installer/controler.php" source "$nom" "$point")
+        if [ "$SOURCE_ECRITURE" -eq 0 ]; then
+            args_source+=(--lecture-seule)
+        else
+            args_source+=(--ecriture)
+        fi
+        if ! executer_www "déclaration de la source documentaire $nom ($point)" "${args_source[@]}"; then
             echec "déclaration de la source CIFS $nom en échec"
         fi
     done
@@ -2001,9 +2092,9 @@ recapitulatif() {
     fi
     if [ -n "$SMB_PARTAGE" ]; then
         if [ "$SMB_RECEPTION" -eq 1 ]; then
-            journal "Partage SMB réception: $SMB_PARTAGE monté sur $SMB_POINT (originaux conservés)"
+            journal "Partage SMB réception: $SMB_PARTAGE monté sur $SMB_POINT (mode réel lu dans /proc/mounts : $(mode_montage_reel "$SMB_POINT"), originaux conservés)"
         else
-            journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT"
+            journal "Partage SMB surveillé: $SMB_PARTAGE monté sur $SMB_POINT (mode réel lu dans /proc/mounts : $(mode_montage_reel "$SMB_POINT"))"
         fi
     fi
     if [ "${#SOURCES_CIFS[@]}" -gt 0 ]; then
@@ -2011,7 +2102,7 @@ recapitulatif() {
             nom="${entree%%=*}"
             partage="${entree#*=}"
             slug=$(printf '%s' "$nom" | tr '[:upper:]_' '[:lower:]-')
-            journal "Dossier source CIFS   : $nom → $partage monté sur $DATA/sources/$slug (déclaré et indexé sur place, veille hors GED)"
+            journal "Dossier source CIFS   : $nom → $partage monté sur $DATA/sources/$slug (mode réel lu dans /proc/mounts : $(mode_montage_reel "$DATA/sources/$slug"), déclaré et indexé sur place, veille hors GED)"
         done
     fi
     if [ "$AD" -eq 1 ]; then

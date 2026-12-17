@@ -92,11 +92,12 @@
 </div>
 {% if _meta.sante_sources.alertes|default([])|length %}<div class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" role="status">{{ _meta.sante_sources.alertes|length }} alerte(s) : {{ _meta.sante_sources.alertes|join(' ; ') }}</div>{% endif %}
 <table class="kg-table kg-table--auto" data-testid="application-sante-sources-table">
-<thead><tr><th>Source</th><th>Indexée</th><th>Dernier instantané</th><th>Dernière sauvegarde</th><th>Destination</th><th>Prochaine exécution</th><th>Alerte</th></tr></thead>
+<thead><tr><th>Source</th><th>Montage</th><th>Indexée</th><th>Dernier instantané</th><th>Dernière sauvegarde</th><th>Destination</th><th>Prochaine exécution</th><th>Alerte</th></tr></thead>
 <tbody>
 {% for s in _meta.sante_sources.sources|default([]) %}
 <tr data-testid="application-sante-source-{{ s.id }}">
 <td data-testid="application-sante-source-{{ s.id }}-nom">{{ s.nom }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-montage">{{ s.montage_affichage|default('—') }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-indexee">{{ s.indexee_affichage }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}<br><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="application-sante-source-{{ s.id }}-couverture">{{ s.instantane_couverture_affichage|default('—') }}</span>{% if s.instantane_limite|default('') %}<br><span class="kg-fs-12px kg-c-var-kg-warn" data-testid="application-sante-source-{{ s.id }}-limite">{{ s.instantane_limite }}</span>{% endif %}</td>
 <td data-testid="application-sante-source-{{ s.id }}-sauvegarde">{{ s.derniere_sauvegarde_affichage }}</td>
@@ -104,14 +105,29 @@
 <td data-testid="application-sante-source-{{ s.id }}-prochaine">{{ s.prochaine_execution_affichage }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-alerte">{{ s.alerte|default('—') }}</td>
 </tr>
-{% else %}<tr><td colspan="7" class="kg-c-var-kg-text-2" data-testid="application-sante-sources-vide">Aucune source déclarée.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="8" class="kg-c-var-kg-text-2" data-testid="application-sante-sources-vide">Aucune source déclarée.</td></tr>{% endfor %}
 </tbody>
 </table>
+{% if _meta.sante_sources.receptions|default([])|length %}
+<table class="kg-table kg-table--auto" data-testid="application-sante-receptions-table">
+<thead><tr><th>Dossier de réception</th><th>Déclaré</th><th>Montage réel (/proc/mounts)</th><th>Alerte</th></tr></thead>
+<tbody>
+{% for r in _meta.sante_sources.receptions %}
+<tr data-testid="application-sante-reception-{{ r.id }}">
+<td data-testid="application-sante-reception-{{ r.id }}-nom">{{ r.nom }} <span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace">{{ r.chemin }}</span></td>
+<td data-testid="application-sante-reception-{{ r.id }}-declare">{{ r.lecture_seule ? 'lecture seule' : 'lecture/écriture' }}</td>
+<td data-testid="application-sante-reception-{{ r.id }}-montage">{{ r.montage_affichage|default('—') }}</td>
+<td data-testid="application-sante-reception-{{ r.id }}-alerte">{{ r.alerte|default('—') }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
 </div>
 
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="dossiers-sources">
 <div class="kg-fw-600">Dossiers sources</div>
-<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Chaque source montée sur le poste est une racine de premier niveau de la Bibliothèque. Les groupes autorisés acceptent les noms de groupes AD et GED (séparés par des virgules ; vide = tous les comptes).</p>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2">Chaque source montée sur le poste est une racine de premier niveau de la Bibliothèque. Les groupes autorisés acceptent les noms de groupes AD et GED (séparés par des virgules ; vide = tous les comptes). Toute source distante (CIFS/SMB) est déclarée en lecture seule par défaut ; le passage en lecture/écriture est un choix explicite et journalisé.</p>
 {% if _meta.sources_message|default('') != '' %}<div class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success" role="status" data-testid="source-message">{{ _meta.sources_message }}</div>{% endif %}
 <ul class="kg-m-0 kg-p-0 kg-list-none kg-d-flex kg-dir-column kg-gap-6px" data-testid="dossiers-sources-liste">
 {% for s in _meta.sources|default([]) %}
@@ -138,7 +154,7 @@
 <input type="hidden" name="csrf" value="{{ c }}">
 <label class="k-f kg-flex-1 kg-minw-180px">Nom de la source<input name="nom" placeholder="p. ex. Entreprise" data-testid="source-nom" required></label>
 <label class="k-f kg-flex-1 kg-minw-220px">Chemin monté sur le poste<input name="chemin" placeholder="/srv/kged/sources/entreprise" data-testid="source-chemin" required></label>
-<label class="k-f">Mode<select name="lecture_seule" data-testid="source-mode"><option value="0">Lecture/écriture</option><option value="1">Lecture seule</option></select></label>
+<label class="k-f">Mode<select name="lecture_seule" data-testid="source-mode"><option value="1" selected>Lecture seule</option><option value="0">Lecture/écriture (choix explicite)</option></select></label>
 <label class="k-f kg-flex-1 kg-minw-180px">Groupes autorisés<input name="groupes" placeholder="comptabilite, direction (vide = tous)" data-testid="source-groupes"></label>
 <button class="k-btn k-pri" type="submit" data-testid="source-ajouter">Ajouter la source</button>
 </form>

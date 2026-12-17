@@ -13,16 +13,19 @@ declare(strict_types=1);
  *       extrait l'archive dans un dossier temporaire, rejoue le manifeste (tailles + SHA-256) et
  *       vérifie la présence du dump SQL, de la configuration et du fonds.
  *
- *   php tools/installer/controler.php reception <dossier> <nom>
+ *   php tools/installer/controler.php reception <dossier> <nom> [--lecture-seule|--ecriture]
  *       déclare un partage monté comme dossier de RÉCEPTION (reception=true) : les originaux n'y
  *       sont jamais déplacés ni supprimés, la GED en copie une pièce stable pour l'ingestion.
+ *       La réception est déclarée en LECTURE SEULE par défaut (lecture_seule=1) ; `--ecriture`
+ *       est le choix explicite et journalisé qui permet la lecture/écriture.
  *
  *   php tools/installer/controler.php etat-reception <dossier>
  *       vérifie en lecture seule que ce dossier est bien déclaré dossier de réception actif.
  *
- *   php tools/installer/controler.php source <nom> <dossier> [lecture-seule]
+ *   php tools/installer/controler.php source <nom> <dossier> [--lecture-seule|--ecriture]
  *       déclare (ou met à jour, sans doublon) un dossier source documentaire : il sera indexé
- *       sur place et surveillé par la veille, sans rien écrire dans le partage.
+ *       sur place et surveillé par la veille, sans rien écrire dans le partage. Déclaré en
+ *       lecture seule par défaut ; `--ecriture` est un choix explicite et journalisé.
  *
  *   php tools/installer/controler.php sante-sources
  *       rend la santé par source (indexation, instantané, sauvegarde, destination, prochaine
@@ -62,6 +65,26 @@ function controle_echec(string $message): void
     fwrite(STDERR, 'contrôle installation : ' . $message . "\n");
     echo controle_json(['ok' => false, 'message' => $message]);
     exit(1);
+}
+
+/** Trace le choix explicite d'écriture sur une source distante (audit, jamais de secret). */
+function controle_journal_ecriture(Config $config, string $cible, string $nom, string $chemin, string $genre): void
+{
+    try {
+        $journal = new \Ged\Securite\JournalAudit(
+            $config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson',
+        );
+        $journal->ajouter('source_ecriture_explicite', 'installateur', [
+            'cible' => $cible,
+            'nom' => $nom,
+            'chemin' => $chemin,
+            'genre' => $genre,
+            'mode' => 'rw',
+            'choix_explicite' => 'oui',
+        ]);
+    } catch (\Throwable $e) {
+        error_log('contrôle installation : écriture explicite non journalisée : ' . $e->getMessage());
+    }
 }
 
 /** Supprime uniquement un dossier temporaire d'extraction créé par ce contrôle. */
@@ -200,7 +223,8 @@ try {
     if ($commande === 'source') {
         $nom = trim((string) ($argv[2] ?? ''));
         $dossier = rtrim(str_replace('\\', '/', trim((string) ($argv[3] ?? ''))), '/');
-        $lectureSeule = in_array('--lecture-seule', $argv, true) || in_array('lecture-seule', $argv, true);
+        $ecriture = in_array('--ecriture', $argv, true) || in_array('ecriture', $argv, true);
+        $lectureSeule = !$ecriture;
         if ($nom === '' || $dossier === '' || !is_dir($dossier)) {
             controle_echec('source : nom et dossier monté requis (dossier introuvable : ' . $dossier . ')');
         }
@@ -222,6 +246,9 @@ try {
         $source = $sources->parId($enregistre);
         if ($source === null) {
             controle_echec('source non relue après enregistrement : ' . $nom);
+        }
+        if (!$lectureSeule) {
+            controle_journal_ecriture($config, 'source:' . $enregistre, $nom, $dossier, 'source');
         }
         echo controle_json(['ok' => true, 'action' => 'source', 'source' => $source]);
         exit(0);
@@ -294,6 +321,8 @@ try {
     if ($commande === 'reception') {
         $dossier = rtrim(str_replace('\\', '/', (string) ($argv[2] ?? '')), '/');
         $nom = trim((string) ($argv[3] ?? 'Partage SMB (réception)'));
+        $ecriture = in_array('--ecriture', $argv, true) || in_array('ecriture', $argv, true);
+        $lectureSeule = !$ecriture;
         if ($dossier === '' || !is_dir($dossier)) {
             controle_echec('dossier de réception introuvable : ' . $dossier);
         }
@@ -307,6 +336,7 @@ try {
             'ocr' => true,
             'separer' => false,
             'reception' => true,
+            'lecture_seule' => $lectureSeule,
             'actif' => true,
         ]);
         $source = null;
@@ -318,6 +348,9 @@ try {
         }
         if ($source === null) {
             controle_echec('dossier de réception non relu après enregistrement : ' . $dossier);
+        }
+        if (!$lectureSeule) {
+            controle_journal_ecriture($config, 'reception:smb-reception', $nom, $dossier, 'reception');
         }
         echo controle_json(['ok' => true, 'action' => 'reception', 'source' => $source]);
         exit(0);
@@ -344,7 +377,7 @@ try {
         exit(0);
     }
 
-    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz> | verifier-sauvegarde <archive.tar.gz> | tester-sauvegarde | source <nom> <dossier> [lecture-seule] | sante-sources | reception <dossier> <nom> | etat-reception <dossier>');
+    controle_echec('commande attendue : piece | sauvegarde <archive.tar.gz> | verifier-sauvegarde <archive.tar.gz> | tester-sauvegarde | source <nom> <dossier> [--lecture-seule|--ecriture] | sante-sources | reception <dossier> <nom> [--lecture-seule|--ecriture] | etat-reception <dossier>');
 } catch (Throwable $e) {
     controle_echec($e->getMessage());
 }

@@ -145,6 +145,11 @@ final class Module
 
         // Traitement à la demande : mêmes règles que la tâche de fond, borné à un passage.
         $app->post('/courrier/comptes/{id:[0-9]+}/traiter', function (Requete $req, Reponse $rep, array $args) use ($pdo, $config, $admin, $vue): Reponse {
+            // La route HTTP d'ingestion consulte la garde de montage avant d'ouvrir la boîte.
+            $refus = (new \Ged\Sources\GardeMontage($config, $pdo))->refus();
+            if ($refus !== null) {
+                return self::erreur($vue, $rep, 503, 'POST /courrier/comptes/' . (int) $args['id'] . '/traiter', $refus);
+            }
             $compte = Fabrique::comptes($config)->parId((int) $args['id']);
             if ($compte === null) {
                 return self::erreur($vue, $rep, 404, 'POST /courrier/comptes/' . (int) $args['id'] . '/traiter', 'ce compte n’existe pas');

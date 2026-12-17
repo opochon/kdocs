@@ -31,7 +31,7 @@ final class Module
             try {
                 $donnees = (new Sante($config))->donnees();
             } catch (Throwable $e) {
-                $donnees = ['sources' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
+                $donnees = ['sources' => [], 'receptions' => [], 'alertes' => ['santé des sources indisponible : ' . $e->getMessage()],
                     'sauvegarde' => [], 'planification' => [], 'instantane' => null, 'le' => ''];
             }
 
@@ -55,13 +55,31 @@ final class Module
                     ? (int) $corps['id'] : null;
                 $enregistre = $sources->enregistrer($corps, $id);
                 $source = $sources->parId($enregistre);
+                $cheminSource = $source === null ? null : $source['chemin'];
+                $montageType = $sources->typeMontage($cheminSource);
+                $distant = $sources->estDistante($cheminSource);
+                $choixExplicite = array_key_exists('lecture_seule', $corps) ? 'oui' : 'non';
                 try {
                     $journal = new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
                     $journal->ajouter($id === null ? 'creation_source' : 'modification_source', $acteur, [
                         'cible' => 'source:' . $enregistre,
                         'nom' => (string) ($source['nom'] ?? ''),
                         'lecture_seule' => ($source['lecture_seule'] ?? false) ? 'oui' : 'non',
+                        'montage_type' => $montageType ?? ($distant ? 'inconnu' : 'local'),
+                        'choix_explicite' => $choixExplicite,
                     ]);
+                    // Toute écriture sur une source distante est un choix explicite : elle est tracée
+                    // par une action dédiée, lisible dans le journal d'audit.
+                    if ($source !== null && !$source['lecture_seule'] && $distant) {
+                        $journal->ajouter('source_ecriture_explicite', $acteur, [
+                            'cible' => 'source:' . $enregistre,
+                            'nom' => (string) $source['nom'],
+                            'chemin' => (string) ($cheminSource ?? ''),
+                            'montage_type' => $montageType ?? 'inconnu',
+                            'mode' => 'rw',
+                            'choix_explicite' => 'oui',
+                        ]);
+                    }
                 } catch (Throwable $e) {
                     error_log('[GEDv2 sources] journalisation de la source impossible : ' . $e->getMessage());
                 }

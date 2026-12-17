@@ -1,6 +1,6 @@
 <section class="kg-d-flex kg-dir-column kg-gap-16px kg-p-20px-24px" data-testid="ecran-sante-sources">
 <h1 class="kg-m-0 kg-fs-24px kg-fw-600">Santé des sources</h1>
-<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Pour chaque dossier source : indexation sur place, dernier instantané, dernière sauvegarde vérifiée et sa destination, prochaine exécution planifiée et alerte nommée. Aucune valeur n’est inventée : une mesure absente s’affiche « — ».</p>
+<p class="kg-m-0 kg-fs-13px kg-c-var-kg-text-2">Pour chaque dossier source : mode de montage réel lu dans <span class="kg-font-consolas-monospace">/proc/mounts</span>, indexation sur place, dernier instantané, dernière sauvegarde vérifiée et sa destination, prochaine exécution planifiée et alerte nommée. Aucune valeur n’est inventée : une mesure absente s’affiche « — ».</p>
 {% if alertes|default([])|length %}
 <div class="kg-m-0 kg-p-10px-12px kg-r-4px kg-bg-var-kg-danger-soft kg-c-var-kg-danger" role="alert" data-testid="sante-alertes">
 {% for a in alertes %}<div>{{ a }}</div>{% endfor %}
@@ -8,11 +8,12 @@
 {% endif %}
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px">
 <table class="kg-table kg-table--auto" data-testid="sante-sources-table">
-<thead><tr><th>Source</th><th>Indexée</th><th>Dernier instantané</th><th>Dernière sauvegarde</th><th>Destination</th><th>Prochaine exécution</th><th>Alerte</th></tr></thead>
+<thead><tr><th>Source</th><th>Montage</th><th>Indexée</th><th>Dernier instantané</th><th>Dernière sauvegarde</th><th>Destination</th><th>Prochaine exécution</th><th>Alerte</th></tr></thead>
 <tbody>
 {% for s in sources|default([]) %}
 <tr data-testid="sante-source-{{ s.id }}">
 <td data-testid="sante-source-{{ s.id }}-nom"><strong>{{ s.nom }}</strong><br><span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace">{{ s.chemin }}</span></td>
+<td data-testid="sante-source-{{ s.id }}-montage">{% if s.montage_en_ecart|default(false) %}<span class="kg-badge kg-bg-var-kg-danger-soft kg-c-var-kg-danger">{{ s.montage_affichage|default('—') }}</span>{% else %}<span class="kg-fs-12px kg-font-consolas-monospace">{{ s.montage_affichage|default('—') }}</span>{% endif %}</td>
 <td data-testid="sante-source-{{ s.id }}-indexee">{% if s.indexee %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success">{{ s.indexee_affichage }}</span>{% else %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn">{{ s.indexee_affichage }}</span>{% endif %}<br><span class="kg-fs-12px kg-c-var-kg-text-2">{{ s.documents }} document(s) · {{ s.avec_texte }} texte(s)</span></td>
 <td data-testid="sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}<br><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="sante-source-{{ s.id }}-couverture">{{ s.instantane_couverture_affichage|default('—') }}</span>{% if s.instantane_limite|default('') %}<br><span class="kg-fs-12px kg-c-var-kg-warn" data-testid="sante-source-{{ s.id }}-limite">{{ s.instantane_limite }}</span>{% endif %}</td>
 <td data-testid="sante-source-{{ s.id }}-sauvegarde">{{ s.derniere_sauvegarde_affichage }}</td>
@@ -21,10 +22,28 @@
 <td data-testid="sante-source-{{ s.id }}-alerte">{% if s.alerte %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn">{{ s.alerte }}</span>{% else %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success">aucune</span>{% endif %}</td>
 </tr>
 {% else %}
-<tr><td colspan="7" class="kg-c-var-kg-text-2" data-testid="sante-sources-vide">Aucune source déclarée.</td></tr>
+<tr><td colspan="8" class="kg-c-var-kg-text-2" data-testid="sante-sources-vide">Aucune source déclarée.</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
+{% if receptions|default([])|length %}
+<div class="k-card kg-d-flex kg-dir-column kg-gap-10px">
+<div class="kg-fw-600">Dossiers de réception</div>
+<table class="kg-table kg-table--auto" data-testid="sante-receptions-table">
+<thead><tr><th>Dossier</th><th>Déclaré</th><th>Montage réel (/proc/mounts)</th><th>Alerte</th></tr></thead>
+<tbody>
+{% for r in receptions %}
+<tr data-testid="sante-reception-{{ r.id }}">
+<td data-testid="sante-reception-{{ r.id }}-nom"><strong>{{ r.nom }}</strong><br><span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace">{{ r.chemin }}</span></td>
+<td data-testid="sante-reception-{{ r.id }}-declare">{{ r.lecture_seule ? 'lecture seule' : 'lecture/écriture' }}</td>
+<td data-testid="sante-reception-{{ r.id }}-montage">{% if r.montage_en_ecart %}<span class="kg-badge kg-bg-var-kg-danger-soft kg-c-var-kg-danger">{{ r.montage_affichage|default('—') }}</span>{% else %}<span class="kg-fs-12px kg-font-consolas-monospace">{{ r.montage_affichage|default('—') }}</span>{% endif %}</td>
+<td data-testid="sante-reception-{{ r.id }}-alerte">{% if r.alerte %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn">{{ r.alerte }}</span>{% else %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success">aucune</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
 <div class="kg-fs-12px kg-c-var-kg-text-2" data-testid="sante-le">Relevé {{ le|default('') }}</div>
 </section>

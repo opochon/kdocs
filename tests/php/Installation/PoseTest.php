@@ -16,6 +16,7 @@ use Ged\Securite\Schema as SchemaSecurite;
 use Ged\Socle\BaseYii;
 use Ged\Socle\Schema as SchemaSocle;
 use Ged\Sources\Indexation;
+use Ged\Sources\Montages;
 use Ged\Sources\Sante;
 use Ged\Sources\Schema as SchemaSources;
 use Ged\Sources\Sources;
@@ -192,7 +193,8 @@ final class PoseTest extends TestCase
             'ordre' => 100,
         ]);
         $this->sourcesCreees[] = $sourceId;
-        (new Indexation($this->config, $this->pdo))->passer($sourceId);
+        $montages = new Montages($this->montageSourceRo());
+        (new Indexation($this->config, $this->pdo, $montages))->passer($sourceId);
 
         $depot = new DepotInstantanes($this->config, null, null, null, static fn (string $dossier): int => 1);
         $entree = $depot->creer('test-fallback', 'applicatif');
@@ -214,7 +216,7 @@ final class PoseTest extends TestCase
         self::assertFileDoesNotExist(InstantaneApplicatif::blob($this->bac . '/instantanes', hash('sha256', $contenu)),
             'aucun contenu n’est copié quand la destination ne suffit pas');
 
-        $sante = Sante::depuisConfig($this->config, $this->pdo)->donnees();
+        $sante = Sante::depuisConfig($this->config, $this->pdo, $montages)->donnees();
         $ligne = null;
         foreach ($sante['sources'] as $candidat) {
             if ((int) $candidat['id'] === $sourceId) {
@@ -230,6 +232,19 @@ final class PoseTest extends TestCase
             static fn (mixed $alerte): bool => is_string($alerte) && str_contains($alerte, 'registre seul')));
         self::assertNotEmpty($alertes, 'la limite est nommée sur l’écran de santé');
         self::assertStringContainsString('copie complète impossible', $alertes[0]);
+    }
+
+    /** Table de montages synthétique : la source du test est un partage CIFS monté ro. */
+    private function montageSourceRo(): string
+    {
+        $fichier = $this->bac . '/mounts-ro';
+        file_put_contents($fichier, implode("\n", [
+            '/dev/sda2 / ext4 rw,relatime 0 0',
+            '//samba/partage ' . $this->source . ' cifs ro,relatime,vers=3.0 0 0',
+            '',
+        ]));
+
+        return $fichier;
     }
 
     /**
