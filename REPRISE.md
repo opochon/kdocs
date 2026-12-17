@@ -15,17 +15,23 @@ Ce fichier décrit l'état présent ; l'historique est dans `git log` et dans le
 | IA locale | M4 via haproxy : 9091 = `kged-classement` (Gemma 4 26B-A4B), 9092 = `lightonocr-2-1b` ; M1 y accède par le tunnel `\GED\tunnels-gmktec` |
 | Lots | M4 `/srv/lots/<lot>` ; `/usr/local/bin/dc-but` (DeepCode) ou `cl-but` (Claude, compte Team) ; objectif `obj-<id>.txt`, état `ETAT-DC-<id>.md` / `ETAT-CL-<id>.md`, journal `/root/<lot>.log` |
 
-## Flux de travail
+## Flux de travail (gouvernance allégée du 17.12, audit `docs/rapports/lots/2026-12-17-audit-gouvernance.md`)
 
-1. **Objectif écrit** (`obj-<id>.txt`) : ce qu'il faut faire, les seuils fixés d'avance, ce qu'on n'a pas le droit de toucher. Un lot travaille sur sa branche `lot/<id>` et ne pousse jamais dans `main`.
-2. **L'agent note son avancement pendant le travail** et termine par « FAIT <id> : » ou « INACHEVÉ ».
-3. **Le pilote vérifie, sans croire le rapport sur parole** :
-   - il rejoue les tests annoncés ;
-   - il compare les assertions avant et après : **aucun contrôle retiré ni assoupli** ;
-   - il contrôle lui-même un échantillon contre l'oracle.
-4. **Contre-expertise à l'aveugle** pour tout ce qui ouvre une porte (RC, pose client) : elle établit ses chiffres avant de lire le rapport.
-5. **Intégration** dans `main` en avance rapide. M1 et GitHub suivent dans l'heure, et k-ged2.local se redéploie dans les 5 min.
-6. **Un seul banc de conteneurs à la fois sur M4** (panne du 17.12, voir plus bas). Les lots qui ne font que du code peuvent tourner en parallèle.
+Constat de l'audit : du 15 au 17.12, 39 % du temps était de l'attente, surtout des lots finis qui attendaient une intégration groupée. Un petit lot mettait 67 min pour 28 min de travail. Gain visé : 40 à 60 % sur les lots ordinaires.
+
+1. **Objectif court** (gabarit de 12 lignes, un seul sujet) : BUT, PÉRIMÈTRE et INTERDIT, FAIRE (5 puces au plus), PREUVE OBLIGATOIRE (commande exacte et attendu), `JOURNAL-PREUVE: <chemin>` si une preuve est exigée, SORTIE. Le lanceur refuse un objectif vide.
+2. **L'agent lance lui-même sa preuve.** Pas de « FAIT » sans journal de preuve : le lanceur écrit « ÉCHEC » sinon. Si une preuve est rouge, il écrit INACHEVÉ avec la cause.
+3. **Vérification du pilote** : revue automatique des différences de tests (aucune assertion retirée ni assouplie), tests ciblés selon les chemins modifiés, PHPStan 6. Pas de suite complète par lot.
+4. **Intégration immédiate** après vérification, jamais d'attente groupée. La suite PHPUnit complète tourne une fois avant `main` pour un ensemble de lots (environ toutes les 2 h), et la nuit.
+
+| | Correction d'interface | Fonction | Porte client (RC, pose, mise à jour, droits, import) |
+|---|---|---|---|
+| Budget | 30 min | 90 min | 180 min |
+| Tests | suite Ui ciblée et specs e2e touchées | domaines touchés et transverses | preuve sur installation neuve et suite complète une fois |
+| Contre-expertise à l'aveugle | non | non | **oui, avant l'intégration** (20 à 30 min) |
+| Banc de conteneurs | non | si preuve ciblée | oui ; **2 bancs en parallèle au plus**, noms, ports et bases distincts, aucune installation de paquets en parallèle |
+
+Lots en cours d'outillage (`outil1`) : base de test par lot (`gedv2_test_<lot>`), choix des tests ciblés, revue des tests, registre de ports, nettoyage automatique des bancs, échecs connus datés.
 
 ## Contrôles
 
