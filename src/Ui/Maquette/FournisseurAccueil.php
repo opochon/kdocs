@@ -64,16 +64,18 @@ final class FournisseurAccueil implements Fournisseur
             in_array('*', (array) ($session['permissions'] ?? []), true));
         $etat = $widgets->contenu('tableau-de-bord', 'etat-fonds');
         $file = $widgets->contenu('tableau-de-bord', 'a-classer');
-        $workflows = $widgets->contenu('tableau-de-bord', 'workflows');
         $recents = $widgets->contenu('tableau-de-bord', 'recents');
         $activite = $widgets->contenu('tableau-de-bord', 'activite');
-        foreach ([$workflows, $recents] as $source) {
+        foreach ([$recents] as $source) {
             if (str_contains((string) ($source['message'] ?? ''), 'indisponible')) {
                 throw new RuntimeException('Accueil : ' . $source['message']);
             }
         }
         $courant = (array) ($file['courant'] ?? []);
-        $nombreWorkflows = $widgets->compterWorkflows();
+        // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre).
+        $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session);
+        $nombreWorkflows = $tachesWorkflow === null ? null : count($tachesWorkflow);
+        $tachesAffichees = array_slice($tachesWorkflow ?? [], 0, 10);
         $liens = (array) ($etat['liens'] ?? []);
         $chiffres = [(int) ($etat['a_classer'] ?? 0), (int) ($etat['classes_semaine'] ?? 0),
             $nombreWorkflows === null ? null : $nombreWorkflows, (int) ($etat['documents'] ?? 0)];
@@ -153,10 +155,10 @@ final class FournisseurAccueil implements Fournisseur
             ],
             'noop' => null,
             'taches' => array_map(static fn (array $t): array => [
-                'titre' => (string) $t['titre'], 'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etat'],
+                'titre' => (string) $t['doc'], 'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etape'],
                 // Le service ne fournit AUCUNE échéance : la colonne reste vide, jamais une date inventée.
                 'echeance' => '—', 'coul' => '#616161',
-            ], (array) ($workflows['etapes'] ?? [])),
+            ], $tachesAffichees),
             'recents' => array_map(static fn (array $r): array => [
                 'titre' => (string) $r['titre'], 'quand' => self::date((string) $r['quand']), 'coul' => '#0f6cbd',
             ], (array) ($recents['documents'] ?? [])),
@@ -208,14 +210,14 @@ final class FournisseurAccueil implements Fournisseur
                 ],
                 'types' => array_map('strval', (array) ($file['types'] ?? [])),
                 'taches' => array_map(static fn (array $t): array => [
-                    'id' => (int) $t['id'],
-                    'document' => (int) $t['document'],
-                    'titre' => (string) $t['titre'],
-                    'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etat'],
-                    'approuver' => $t['approuver'] === null ? '' : (string) $t['approuver'],
-                    'refuser' => $t['refuser'] === null ? '' : (string) $t['refuser'],
-                    'ouvrir' => '/documents/' . (int) $t['document'],
-                ], (array) ($workflows['etapes'] ?? [])),
+                    'id' => (int) $t['document_id'],
+                    'document' => (int) $t['document_id'],
+                    'titre' => (string) $t['doc'],
+                    'etape' => (string) $t['circuit'] . ' · ' . (string) $t['etape'],
+                    'approuver' => (string) $t['vers'],
+                    'refuser' => (string) $t['vers_refus'],
+                    'ouvrir' => '/documents/' . (int) $t['document_id'],
+                ], $tachesAffichees),
                 'recents' => array_map(static fn (array $r): array => [
                     'id' => (int) $r['id'],
                     'href' => '/documents/' . (int) $r['id'],

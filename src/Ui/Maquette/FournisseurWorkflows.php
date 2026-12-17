@@ -39,6 +39,67 @@ final class FournisseurWorkflows implements Fournisseur
         $donnees = (new EcranWorkflows($config, $pdo))->donnees($requete->getQueryParams());
         $session = $requete->getAttribute('ged.session');
         $session = is_array($session) ? $session : [];
+        ['taches' => $taches, 'familles' => $familles, 'premiere' => $premiere] = $this->calculer($config, $pdo, $donnees, $session);
+
+        return [
+            'taches' => $taches,
+            'circuits' => array_map(static fn (array $famille): array => $famille['ligne'], $familles),
+            'suivi' => $premiere === null ? [] : $this->suivi($pdo, $premiere),
+            // Administration réelle des workflows dans le cadre unique : création d'un circuit,
+            // installation des gabarits, bascule d'une règle. Ce sont les routes existantes.
+            '_meta' => [
+                'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
+                'installe' => (bool) ($donnees['installe'] ?? true),
+                'regles' => array_values((array) ($donnees['regles'] ?? [])),
+                'gabarits' => array_values((array) ($donnees['gabarits'] ?? [])),
+                'circuits' => array_values((array) ($donnees['circuits'] ?? [])),
+            ],
+        ];
+    }
+
+    /**
+     * SOURCE UNIQUE de « mes tâches de workflow » : l'écran /workflows, l'accueil et le badge du menu
+     * lisent cette même liste, donc le même nombre. Rend null quand la base ne répond pas (jamais un
+     * zéro mensonger).
+     *
+     * @param array<string, mixed> $session session courante (utilisateur, permissions, compte)
+     * @param PDO|null $base connexion à réutiliser (tests) ; sinon celle du fonds
+     * @return list<array<string, mixed>>|null
+     */
+    public function tachesDuCompte(array $session, ?PDO $base = null): ?array
+    {
+        try {
+            $config = new Config($this->racine ?? dirname(__DIR__, 3));
+            $pdo = $base ?? Base::pdo($config);
+            $donnees = (new EcranWorkflows($config, $pdo))->donnees([]);
+
+            return $this->calculer($config, $pdo, $donnees, $session)['taches'];
+        } catch (Throwable $erreur) {
+            error_log('[GEDv2 workflows] tâches du compte illisibles : ' . $erreur->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Nombre de tâches du compte (même liste que l'écran Workflows), null si indisponible.
+     *
+     * @param array<string, mixed> $session
+     */
+    public function compterTaches(array $session, ?PDO $base = null): ?int
+    {
+        $taches = $this->tachesDuCompte($session, $base);
+
+        return $taches === null ? null : count($taches);
+    }
+
+    /**
+     * @param array<string, mixed> $donnees
+     * @param array<string, mixed> $session
+     * @return array{taches:list<array<string, mixed>>, familles:list<array<string, mixed>>, premiere:?array<string, mixed>}
+     */
+    private function calculer(Config $config, PDO $pdo, array $donnees, array $session): array
+    {
         $connecte = trim((string) ($session['utilisateur'] ?? '')) !== '';
         $utilisateur = trim((string) ($session['utilisateur'] ?? ''));
         $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
@@ -83,20 +144,7 @@ final class FournisseurWorkflows implements Fournisseur
             }
         }
 
-        return [
-            'taches' => $taches,
-            'circuits' => array_map(static fn (array $famille): array => $famille['ligne'], $familles),
-            'suivi' => $premiere === null ? [] : $this->suivi($pdo, $premiere),
-            // Administration réelle des workflows dans le cadre unique : création d'un circuit,
-            // installation des gabarits, bascule d'une règle. Ce sont les routes existantes.
-            '_meta' => [
-                'csrf' => \Ged\Ui\Ecrans::jetonCsrf($requete),
-                'installe' => (bool) ($donnees['installe'] ?? true),
-                'regles' => array_values((array) ($donnees['regles'] ?? [])),
-                'gabarits' => array_values((array) ($donnees['gabarits'] ?? [])),
-                'circuits' => array_values((array) ($donnees['circuits'] ?? [])),
-            ],
-        ];
+        return ['taches' => $taches, 'familles' => $familles, 'premiere' => $premiere];
     }
 
     /**

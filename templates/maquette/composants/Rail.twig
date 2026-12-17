@@ -24,7 +24,7 @@
   {% endif %}
 
   {% if admin|default([]) is not empty and admin_permanent|default(false) %}
-  <div class="kg-rail__admin-permanente" data-testid="rail-administration-permanente">
+  <div class="kg-rail__admin-permanente" data-menu="administration" data-testid="rail-administration-permanente">
     <div class="kg-rail__titre">Administration</div>
     {% for g in admin_groupes|default([]) %}
     <div class="kg-rail__groupe" data-testid="admin-groupe-{{ loop.index }}">
@@ -39,7 +39,7 @@
     {% endfor %}
   </div>
   {% elseif admin|default([]) is not empty or admin_sans_session|default(false) %}
-  <details class="kg-rail__admin"{% if admin_ouvert|default(false) %} open{% endif %} data-admin-details>
+  <details class="kg-rail__admin"{% if admin_ouvert|default(false) %} open{% endif %} data-admin-details data-menu="administration">
     <summary data-testid="menu-administration"{% if admin_actif|default(false) and not admin_ouvert|default(false) %} aria-current="page"{% endif %}>Administration</summary>
     {% for g in admin_groupes|default([]) %}
     <div class="kg-rail__groupe" data-testid="admin-groupe-{{ loop.index }}">
@@ -69,7 +69,7 @@
       {% endfor %}
       {% endif %}
       {% if admin|default([]) is not empty %}
-      <div class="kg-rail__titre kg-rail__titre--groupe">Administration</div>
+      <div class="kg-rail__titre kg-rail__titre--groupe" data-menu="administration-telephone">Administration</div>
       {% for m in admin %}
       <a href="{{ m.href }}" data-testid="onglet-{{ m.testid|replace({'menu-': ''}) }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
         <span>{{ m.label }}</span>

@@ -40,13 +40,13 @@ final class RailAdministrationTest extends TestCase
 
         self::assertStringContainsString('class="kg-rail__admin"', $rail);
         self::assertStringNotContainsString('class="kg-rail__admin" open', $rail, 'Administration est fermée par défaut');
-        foreach (['menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-partages'] as $entree) {
+        foreach (['menu-tableau-de-bord', 'menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-favoris', 'menu-workflows', 'menu-partages'] as $entree) {
             self::assertStringContainsString('data-testid="' . $entree . '"', $rail);
         }
         $debutAdmin = strpos($rail, '<details class="kg-rail__admin"');
         self::assertNotFalse($debutAdmin);
         $haut = substr($rail, 0, (int) $debutAdmin);
-        foreach (['menu-tableau-de-bord', 'menu-favoris', 'menu-workflows', 'menu-corbeille', 'menu-application'] as $absent) {
+        foreach (['menu-corbeille', 'menu-application'] as $absent) {
             self::assertStringNotContainsString('data-testid="' . $absent . '"', $haut, "$absent n’est plus une entrée permanente");
         }
         foreach (['Utilisateurs et accès', 'Organisation documentaire', 'Ingestion', 'Connexions', 'Protection des données', 'Maintenance'] as $responsabilite) {

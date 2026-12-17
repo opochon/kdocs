@@ -59,10 +59,7 @@
         <span data-testid="entete-initiales">{{ initiales|default('?') }}</span>
       </summary>
       <div class="kg-menu__liste">
-        {# Les vues enregistrées vivent dans la section principale du rail (une seule place).
-           Mon espace et Mes validations restent joignables par ce menu, sans encombrer le rail. #}
-        {% if permission('documents:lire') %}<a href="/favoris" data-testid="menu-favoris">Mon espace</a>{% endif %}
-        {% if permission('workflows:lire') %}<a href="/workflows" data-testid="menu-workflows">Mes validations{% if compte_workflows|default(null) is not null %} <span class="kg-rail__badge">{{ compte_workflows }}</span>{% endif %}</a>{% endif %}
+        {# Mon espace et Workflows sont dans le rail de gauche (une seule place, un seul testid). #}
         <a href="/reglages" data-testid="avatar-reglages">Mes réglages</a>
         <a href="/reglages/appareils" data-testid="avatar-outils-poste">Outils du poste (Office, disque, Chrome)</a>
         <a href="/asn" data-testid="avatar-asn">Ouvrir par n° d’archive</a>
