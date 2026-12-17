@@ -14,6 +14,32 @@ mkdir -p tools/ui; cp -n /root/classes-orphelines.py tools/ui/classes-orphelines
 touch $E
 CADRE="K-GED, GED PHP 8.4 pour PME, dépôt $W (branche lot/dc-$id, partie de main du jour). Tu travailles en autonomie avec tes sous-agents si utile. Règles non négociables : aucun test existant retiré ni affaibli ; rien n'est jamais supprimé (fichiers, versions, journal) ; SQL paramétré ; base de test gedv2_test uniquement (DB_NAME=gedv2_test APP_ENV=test vendor/bin/phpunit <fichiers>) ; tests e2e : GED_PORT_TESTS=$port npx playwright test <specs> (jamais le port 8871) ; une seule feuille de style public/assets/css/kg.css (classes kg-*/k-*, variables --kg-*), aucune classe sans définition (python3 tools/ui/classes-orphelines.py . ne doit pas augmenter) ; ne lance ni porte-rapide ni la suite complète ; ne relis ni REPRISE.md ni CADRE.md ; ne touche ni à /srv/ged-k2 ni à Apache ni aux bases kged_m4/kged_recette. Commit en français par étape. Si l objectif contient une ligne JOURNAL-PREUVE: <chemin>, tu lances toi-même la preuve et tu y écris sa sortie complète ; sans ce journal, pas de FAIT. Suite PHPUnit complète interdite dans le lot : tests ciblés seulement. Note ton avancement DURANT le travail dans $E (une ligne datée par étape), et termine par une ligne qui commence exactement par « FAIT $id : » avec le résumé et ce qui reste, puis arrête-toi. OBJECTIF : "
 echo "$(date '+%F %T') démarrage" >> $J
-systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$CADRE $(cat $obj)" < /dev/null >> $J 2>&1
+lancer_agent() { # lancer_agent <prompt complet>
+systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$1" < /dev/null >> $J 2>&1
+}
+LOT=dc-$id
+LIB=${KGED_OUTILS:-/usr/local/lib/kged-conducteur}
+KGED_LOTS=/srv/lots "$LIB/etat.sh" "$LOT" EN_COURS "depot=$W" >/dev/null 2>&1 || true
+lancer_agent "$CADRE $(cat $obj)"
 echo "$(date '+%F %T') fin (code $?)" >> $J
-if grep -qE "^([0-9][-0-9T:+. ]* )?(— )?FAIT $id" $E; then P=$(grep -oP "^JOURNAL-PREUVE: \K\S+" "$obj" | head -1); if [ -n "$P" ] && [ ! -s "$P" ]; then echo "ÉCHEC $id à $(date +%H:%M) : FAIT sans journal de preuve $P" >> $E; fi; else echo "INACHEVÉ $id à $(date +%H:%M) (voir $J)" >> $E; fi
+# Sortie de l'agent : c'est le LANCEUR qui juge (conducteur, docs/GOUVERNANCE.md §2).
+# « FAIT <lot> » reconnu où qu'il soit dans la ligne ; preuve jouée sur base isolée via la file de porte ;
+# état JSON /srv/lots/etat/<lot>.json ; au plus 2 relances par commit, puis BLOQUE + ESCALADE.md.
+LIB=${KGED_OUTILS:-/usr/local/lib/kged-conducteur}
+export KGED_LOTS=/srv/lots
+for relance in 1 2 3; do
+  "$LIB/sortie-agent.sh" "$LOT" "$obj" "$E" --racine "$W" > /tmp/sortie-$LOT.$$ 2>&1; rc=$?
+  DERNIERE=$(tail -1 /tmp/sortie-$LOT.$$); rm -f /tmp/sortie-$LOT.$$
+  echo "$(date '+%F %T') sortie-agent code $rc : $DERNIERE" >> $J
+  [ $rc -eq 10 ] || break
+  [ $relance -le 2 ] || break
+  echo "$(date '+%F %T') relance $relance/2 : $DERNIERE" >> $E
+  RELANCE="RELANCE $relance/2 du lanceur : $DERNIERE. Le journal de la preuve est /srv/lots/preuve-$LOT.log. Corrige la cause, commite, puis termine par la ligne « FAIT $id : ... »."
+  lancer_agent "$CADRE $(cat $obj) $RELANCE"
+  echo "$(date '+%F %T') fin relance $relance (code $?)" >> $J
+done
+case $rc in
+  0) echo "PREUVE $id à $(date +%H:%M) : $DERNIERE" >> $E ;;
+  11) echo "BLOQUÉ $id à $(date +%H:%M) : $DERNIERE (voir /srv/lots/etat/ESCALADE.md)" >> $E ;;
+  *) echo "INACHEVÉ $id à $(date +%H:%M) : $DERNIERE (voir $J)" >> $E ;;
+esac

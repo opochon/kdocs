@@ -1,0 +1,7 @@
+[Unit]
+Description=Garde du conducteur K-GED (signale s'il s'arrête)
+
+[Service]
+Type=oneshot
+Environment=KGED_LOTS=/srv/lots
+ExecStart=/usr/local/lib/kged-conducteur/garde-conducteur.sh
