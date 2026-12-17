@@ -8,6 +8,8 @@ use Ged\Base;
 use Ged\Config;
 use Ged\DepotFileserver\OrdonnanceurNeutre;
 use Ged\Installation\Pose;
+use Ged\Instantanes\DepotInstantanes;
+use Ged\Instantanes\InstantaneApplicatif;
 use Ged\Recherche\Schema as SchemaRecherche;
 use Ged\Securite\RbacSchema;
 use Ged\Securite\Schema as SchemaSecurite;
@@ -144,7 +146,104 @@ final class PoseTest extends TestCase
         self::assertNotSame('', $ligne['destination']);
         self::assertNotSame('—', $ligne['prochaine_execution_affichage']);
         self::assertArrayHasKey('alerte', $ligne);
+        self::assertTrue($ligne['instantane_couvert'], 'le premier instantané couvre 100 % de la source montée');
+        self::assertSame(1, $ligne['instantane_fichiers']);
+        self::assertTrue($ligne['instantane_copie_complete']);
+        self::assertStringContainsString('copie complète', $ligne['instantane_couverture_affichage']);
         self::assertSame(1, (new Indexation($this->config, $this->pdo))->etat($sourceId)['documents']);
+
+        $entree = (new DepotInstantanes($this->config))->registre()[0] ?? null;
+        self::assertIsArray($entree);
+        $resume = self::resumeSource($entree, $sourceId);
+        self::assertSame(1, $resume['fichiers']);
+        self::assertSame(strlen('contenu de la pose'), $resume['octets']);
+        self::assertTrue($resume['copie_complete']);
+        self::assertFalse($resume['registre_seul']);
+        self::assertSame('', $resume['limite']);
+        $fichierRegistre = $this->bac . '/instantanes/' . (string) ($entree['dossier'] ?? $entree['id']) . '/' . $resume['registre'];
+        self::assertFileExists($fichierRegistre);
+        $registre = json_decode((string) file_get_contents($fichierRegistre), true);
+        self::assertIsArray($registre);
+        $fichiers = $registre['fichiers'] ?? [];
+        self::assertIsArray($fichiers);
+        self::assertCount(1, $fichiers);
+        $premier = $fichiers[0];
+        self::assertSame('preuve.txt', $premier['chemin']);
+        self::assertSame(strlen('contenu de la pose'), $premier['taille']);
+        self::assertSame(hash('sha256', 'contenu de la pose'), $premier['empreinte']);
+        foreach (['mtime', 'ctime', 'atime', 'date_modification', 'date_changement', 'date_acces'] as $champ) {
+            self::assertArrayHasKey($champ, $premier);
+        }
+        self::assertNotSame('', (string) ($premier['proprietaire'] ?? ''));
+        self::assertSame('contenu de la pose', file_get_contents($this->source . '/preuve.txt'),
+            'la source n’est jamais modifiée par l’instantané');
+        self::assertSame(['preuve.txt'], array_values(array_filter(scandir($this->source) ?: [],
+            static fn (string $n): bool => $n !== '.' && $n !== '..')), 'aucun fichier écrit dans la source');
+    }
+
+    public function testSansEspaceLePremierInstantaneGardeLeRegistreSeulEtLaSanteDitLaLimite(): void
+    {
+        $contenu = str_repeat('A', 4096);
+        file_put_contents($this->source . '/volumineux.txt', $contenu);
+        $sourceId = (new Sources($this->config, $this->pdo))->enregistrer([
+            'nom' => $this->prefixe . ' Source volumineuse',
+            'chemin' => $this->source,
+            'lecture_seule' => true,
+            'ordre' => 100,
+        ]);
+        $this->sourcesCreees[] = $sourceId;
+        (new Indexation($this->config, $this->pdo))->passer($sourceId);
+
+        $depot = new DepotInstantanes($this->config, null, null, null, static fn (string $dossier): int => 1);
+        $entree = $depot->creer('test-fallback', 'applicatif');
+        $resume = self::resumeSource($entree, $sourceId);
+        self::assertFalse($resume['copie_complete']);
+        self::assertTrue($resume['registre_seul']);
+        self::assertSame(1, $resume['espace_disponible']);
+        self::assertSame(strlen($contenu), $resume['espace_requis']);
+        self::assertStringContainsString('copie complète impossible', $resume['limite']);
+        self::assertStringContainsString('registre seul', $resume['limite']);
+
+        $fichierRegistre = $this->bac . '/instantanes/' . (string) ($entree['dossier'] ?? $entree['id']) . '/' . $resume['registre'];
+        self::assertFileExists($fichierRegistre, 'le registre des fichiers est conservé même sans copie');
+        $registre = json_decode((string) file_get_contents($fichierRegistre), true);
+        self::assertIsArray($registre);
+        self::assertTrue($registre['registre_seul']);
+        self::assertSame('volumineux.txt', $registre['fichiers'][0]['chemin']);
+        self::assertSame(hash('sha256', $contenu), $registre['fichiers'][0]['empreinte']);
+        self::assertFileDoesNotExist(InstantaneApplicatif::blob($this->bac . '/instantanes', hash('sha256', $contenu)),
+            'aucun contenu n’est copié quand la destination ne suffit pas');
+
+        $sante = Sante::depuisConfig($this->config, $this->pdo)->donnees();
+        $ligne = null;
+        foreach ($sante['sources'] as $candidat) {
+            if ((int) $candidat['id'] === $sourceId) {
+                $ligne = $candidat;
+            }
+        }
+        self::assertIsArray($ligne);
+        self::assertTrue($ligne['instantane_couvert']);
+        self::assertFalse($ligne['instantane_copie_complete']);
+        self::assertStringContainsString('registre seul', $ligne['instantane_couverture_affichage']);
+        self::assertStringContainsString('copie complète impossible', $ligne['instantane_limite']);
+        $alertes = array_values(array_filter((array) $ligne['alertes'],
+            static fn (mixed $alerte): bool => is_string($alerte) && str_contains($alerte, 'registre seul')));
+        self::assertNotEmpty($alertes, 'la limite est nommée sur l’écran de santé');
+        self::assertStringContainsString('copie complète impossible', $alertes[0]);
+    }
+
+    /**
+     * @param array<string, mixed> $entree
+     * @return array<string, mixed>
+     */
+    private static function resumeSource(array $entree, int $sourceId): array
+    {
+        foreach ((array) ($entree['sources'] ?? []) as $resume) {
+            if (is_array($resume) && (int) ($resume['source_id'] ?? 0) === $sourceId) {
+                return $resume;
+            }
+        }
+        self::fail('aucun résumé d’instantané pour la source ' . $sourceId);
     }
 
     public function testLaPosePlanifieLaVeilleLesInstantanesEtLaSauvegarde(): void

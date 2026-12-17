@@ -98,7 +98,7 @@
 <tr data-testid="application-sante-source-{{ s.id }}">
 <td data-testid="application-sante-source-{{ s.id }}-nom">{{ s.nom }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-indexee">{{ s.indexee_affichage }}</td>
-<td data-testid="application-sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}</td>
+<td data-testid="application-sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}<br><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="application-sante-source-{{ s.id }}-couverture">{{ s.instantane_couverture_affichage|default('—') }}</span>{% if s.instantane_limite|default('') %}<br><span class="kg-fs-12px kg-c-var-kg-warn" data-testid="application-sante-source-{{ s.id }}-limite">{{ s.instantane_limite }}</span>{% endif %}</td>
 <td data-testid="application-sante-source-{{ s.id }}-sauvegarde">{{ s.derniere_sauvegarde_affichage }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-destination">{{ s.destination }}</td>
 <td data-testid="application-sante-source-{{ s.id }}-prochaine">{{ s.prochaine_execution_affichage }}</td>

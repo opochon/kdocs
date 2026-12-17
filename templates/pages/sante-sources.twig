@@ -14,7 +14,7 @@
 <tr data-testid="sante-source-{{ s.id }}">
 <td data-testid="sante-source-{{ s.id }}-nom"><strong>{{ s.nom }}</strong><br><span class="kg-fs-12px kg-c-var-kg-text-2 kg-font-consolas-monospace">{{ s.chemin }}</span></td>
 <td data-testid="sante-source-{{ s.id }}-indexee">{% if s.indexee %}<span class="kg-badge kg-bg-var-kg-success-soft kg-c-var-kg-success">{{ s.indexee_affichage }}</span>{% else %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn">{{ s.indexee_affichage }}</span>{% endif %}<br><span class="kg-fs-12px kg-c-var-kg-text-2">{{ s.documents }} document(s) · {{ s.avec_texte }} texte(s)</span></td>
-<td data-testid="sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}</td>
+<td data-testid="sante-source-{{ s.id }}-instantane">{{ s.dernier_instantane_affichage }}<br><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="sante-source-{{ s.id }}-couverture">{{ s.instantane_couverture_affichage|default('—') }}</span>{% if s.instantane_limite|default('') %}<br><span class="kg-fs-12px kg-c-var-kg-warn" data-testid="sante-source-{{ s.id }}-limite">{{ s.instantane_limite }}</span>{% endif %}</td>
 <td data-testid="sante-source-{{ s.id }}-sauvegarde">{{ s.derniere_sauvegarde_affichage }}</td>
 <td data-testid="sante-source-{{ s.id }}-destination"><span class="kg-font-consolas-monospace kg-fs-12px">{{ s.destination }}</span></td>
 <td data-testid="sante-source-{{ s.id }}-prochaine">{{ s.prochaine_execution_affichage }}</td>

@@ -21,18 +21,25 @@ final class DepotInstantanes
     private readonly Executeur $executeur;
     private readonly Horloge $horloge;
     private readonly JournalAudit $audit;
+    /** @var (\Closure(string): (int|false))|null */
+    private readonly ?\Closure $espaceLibre;
 
+    /**
+     * @param (\Closure(string): (int|false))|null $espaceLibre mesure d'espace injectable pour les tests
+     */
     public function __construct(
         private readonly Config $config,
         ?Executeur $executeur = null,
         ?Horloge $horloge = null,
         ?JournalAudit $audit = null,
+        ?\Closure $espaceLibre = null,
     ) {
         $this->racine = $config->chemin('STORAGE_ROOT', 'storage/documents');
         $this->depot = $config->chemin('INSTANTANES_ROOT', 'var/instantanes');
         $this->executeur = $executeur ?? new ExecuteurSysteme();
         $this->horloge = $horloge ?? new HorlogeSysteme();
         $this->audit = $audit ?? new JournalAudit($config->chemin('SECURITE_DOSSIER', 'var/securite') . '/audit.ndjson');
+        $this->espaceLibre = $espaceLibre;
     }
 
     public function racine(): string
@@ -165,6 +172,7 @@ final class DepotInstantanes
         // Le fonds photographié voyage avec l'entrée : deux instances qui partagent un dépôt
         // d'instantanés (même code, `INSTANTANES_ROOT` par défaut) ne mélangent plus leurs registres.
         $entree['racine'] = $this->racine;
+        $entree = $this->enregistrerSources($entree, $id);
         $this->enregistrerEntree($entree);
         $this->journaliser('instantane_cree', $auteur, [
             'instantane' => $id,
@@ -332,6 +340,67 @@ final class DepotInstantanes
         }
 
         throw new ErreurInstantane('instantané introuvable : ' . $id);
+    }
+
+    /**
+     * Couvre les SOURCES MONTÉES (id > 1) dans l'instantané : registre complet de chaque fichier
+     * (chemin, taille, dates, SHA-256, propriétaire), contenu copié si l'espace destination le
+     * permet, sinon registre seul avec la limite inscrite dans l'entrée et l'écran de santé.
+     * Aucune écriture dans la source ; la source par défaut (id 1) est déjà le fonds photographié.
+     *
+     * @param array<string, mixed> $entree
+     * @return array<string, mixed>
+     */
+    private function enregistrerSources(array $entree, string $id): array
+    {
+        try {
+            $sources = (new \Ged\Sources\Sources($this->config))->tous();
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 instantanes] sources indisponibles pour le registre : ' . $e->getMessage());
+
+            return $entree;
+        }
+        $montees = array_values(array_filter(
+            $sources,
+            static fn (array $source): bool => $source['id'] !== 1,
+        ));
+        if ($montees === []) {
+            return $entree;
+        }
+        $dossier = rtrim($this->depot, '/') . '/' . $id;
+        if (!is_dir($dossier) && !mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            error_log('[GEDv2 instantanes] dossier de registre source impossible : ' . $dossier);
+
+            return $entree;
+        }
+        $registre = new RegistreSource($this->espaceLibre);
+        $resumes = [];
+        foreach ($montees as $source) {
+            try {
+                $resumes[] = $registre->enregistrer($source, $dossier, $this->depot);
+            } catch (\Throwable $e) {
+                $sourceId = $source['id'];
+                error_log('[GEDv2 instantanes] registre source ' . $sourceId . ' impossible : ' . $e->getMessage());
+                $resumes[] = [
+                    'source_id' => $sourceId,
+                    'nom' => $source['nom'],
+                    'racine' => $source['racine'],
+                    'fichiers' => 0,
+                    'fichiers_avec_empreinte' => 0,
+                    'octets' => 0,
+                    'espace_requis' => 0,
+                    'espace_disponible' => null,
+                    'copie_complete' => false,
+                    'registre_seul' => true,
+                    'blobs_copies' => 0,
+                    'limite' => 'registre source impossible : ' . $e->getMessage(),
+                    'registre' => 'sources/source-' . $sourceId . '.json',
+                ];
+            }
+        }
+        $entree['sources'] = $resumes;
+
+        return $entree;
     }
 
     /** @param array<string, mixed> $entree */

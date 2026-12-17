@@ -53,6 +53,14 @@ final class Sante
         $indexation = new Indexation($this->config, $pdo);
 
         $instantane = $this->dernierInstantane();
+        $sourcesInstantane = [];
+        if (is_array($instantane) && is_array($instantane['sources'] ?? null)) {
+            foreach ($instantane['sources'] as $resume) {
+                if (is_array($resume) && (int) ($resume['source_id'] ?? 0) > 0) {
+                    $sourcesInstantane[(int) $resume['source_id']] = $resume;
+                }
+            }
+        }
         $sauvegarde = $this->etatSauvegarde();
         $planification = $this->planificationVeille($maintenant);
 
@@ -98,8 +106,45 @@ final class Sante
             } elseif (!$etatIndex['complet']) {
                 $alertes[] = sprintf('indexation en cours (%d %%)', $etatIndex['pourcentage']);
             }
+            $couvert = false;
+            $copieComplete = false;
+            $fichiersInstantane = 0;
+            $limiteInstantane = '';
+            $couvertureAffichage = '—';
             if ($instantane === null) {
                 $alertes[] = 'aucun instantané pris';
+            } elseif ($id === 1) {
+                // La source par défaut EST le fonds photographié par l'instantané principal.
+                $couvert = true;
+                $copieComplete = true;
+                $fichiersInstantane = (int) ($instantane['fichiers'] ?? 0);
+                $couvertureAffichage = $fichiersInstantane > 0
+                    ? sprintf('%d fichiers · copie complète', $fichiersInstantane)
+                    : 'fonds inclus dans l’instantané';
+            } elseif (!isset($sourcesInstantane[$id])) {
+                $alertes[] = 'instantané : source non couverte';
+                $couvertureAffichage = 'non couverte';
+            } else {
+                $resume = $sourcesInstantane[$id];
+                $fichiersInstantane = (int) ($resume['fichiers'] ?? 0);
+                $copieComplete = (bool) ($resume['copie_complete'] ?? false);
+                $limiteInstantane = trim((string) ($resume['limite'] ?? ''));
+                $attendus = max((int) $etatIndex['fichiers'], (int) $etatIndex['documents']);
+                $couvert = $attendus <= 0 || $fichiersInstantane >= $attendus;
+                $couvertureAffichage = sprintf(
+                    '%d/%d fichiers · %s',
+                    $fichiersInstantane,
+                    $attendus,
+                    $copieComplete ? 'copie complète' : 'registre seul',
+                );
+                if (!$couvert) {
+                    $alertes[] = sprintf('instantané incomplet : %d/%d fichiers de la source',
+                        $fichiersInstantane, $attendus);
+                }
+                if (!$copieComplete) {
+                    $alertes[] = 'instantané en registre seul : '
+                        . ($limiteInstantane !== '' ? $limiteInstantane : 'copie complète non réalisée');
+                }
             }
             if ($sauvegarde['derniere'] === null) {
                 $alertes[] = 'aucune sauvegarde vérifiée';
@@ -137,6 +182,11 @@ final class Sante
                 'dernier_passage_indexation' => $etatIndex['dernier_passage'],
                 'dernier_instantane' => is_array($instantane) ? (string) ($instantane['date'] ?? '') : null,
                 'dernier_instantane_affichage' => is_array($instantane) ? (string) ($instantane['date_affichage'] ?? '—') : '—',
+                'instantane_couvert' => $couvert,
+                'instantane_fichiers' => $fichiersInstantane,
+                'instantane_copie_complete' => $copieComplete,
+                'instantane_limite' => $limiteInstantane,
+                'instantane_couverture_affichage' => $couvertureAffichage,
                 'derniere_sauvegarde' => is_array($sauvegarde['derniere']) ? (string) ($sauvegarde['derniere']['date'] ?? '') : null,
                 'derniere_sauvegarde_affichage' => is_array($sauvegarde['derniere']) ? (string) ($sauvegarde['derniere']['date_affichage'] ?? '—') : '—',
                 'destination' => (string) $sauvegarde['destination_affichee'],
