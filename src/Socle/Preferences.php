@@ -45,6 +45,11 @@ final class Preferences
         // Écran Documents : mode du volet d'aperçu choisi par l'utilisateur (`droite` ou `par-dessus`).
         // Le choix est personnel et suit le compte, comme la page d'ouverture.
         'apercu_mode' => 'string',
+        // Lot dc-essentiel (navigation) : état replié/déplié de l'entrée « Administration » du rail,
+        // mémorisé PAR UTILISATEUR (`''` = jamais choisi, `ouvert` ou `ferme`), et réglage personnel
+        // « Afficher les outils d'administration en permanence » (désactivé par défaut).
+        'rail_administration_etat' => 'string',
+        'administration_toujours_visible' => 'bool',
     ];
 
     private readonly Registre $registre;
@@ -110,6 +115,9 @@ final class Preferences
             'absence_du' => (string) ($brut['absence_du'] ?? ''),
             'absence_au' => (string) ($brut['absence_au'] ?? ''),
             'apercu_mode' => in_array($apercuMode, ['droite', 'par-dessus'], true) ? $apercuMode : 'droite',
+            'rail_administration_etat' => in_array((string) ($brut['rail_administration_etat'] ?? ''), ['ouvert', 'ferme'], true)
+                ? (string) $brut['rail_administration_etat'] : '',
+            'administration_toujours_visible' => (bool) ($brut['administration_toujours_visible'] ?? false),
         ];
     }
 

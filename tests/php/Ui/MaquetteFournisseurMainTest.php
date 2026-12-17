@@ -149,7 +149,11 @@ final class MaquetteFournisseurMainTest extends TestCase
         $rail = substr($html, (int) $debutRail, (int) $finRail - (int) $debutRail);
         self::assertStringNotContainsString('data-rail-biblio', $rail, 'le rail commun ne porte pas la bibliothèque');
         self::assertStringNotContainsString('explorateur-arbre', $rail, 'l’arbre de Documents n’est pas dans le rail');
-        self::assertStringContainsString('menu-administration', $rail, 'le rail garde ses entrées communes');
+        // La session de cet oracle ne porte aucun droit d'administration : le rail commun garde
+        // néanmoins ses entrées de travail (l'entrée Administration n'apparaît qu'avec son droit).
+        foreach (['menu-explorateur', 'menu-recherche', 'menu-partages'] as $commune) {
+            self::assertStringContainsString('data-testid="' . $commune . '"', $rail, 'le rail garde ses entrées communes');
+        }
 
         // 2. Le volet est rendu ENTRE le rail et la colonne principale : en haut, à sa place.
         $debutVolet = strpos($html, 'data-testid="volet-arbre"');

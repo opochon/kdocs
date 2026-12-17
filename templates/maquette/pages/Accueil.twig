@@ -1,7 +1,8 @@
 {# Gabarit de l'écran Accueil : source de l'interface, à modifier directement (aucun générateur).
-   Point 6b : « Vos derniers fichiers », « Dossiers favoris », « Fichiers favoris » puis
-   « À traiter » en bloc compact (nombre + 5 premiers + lien). Toutes les valeurs viennent du
-   fournisseur (`meta`), aucune réécriture HTML après rendu. #}
+   Lot dc-essentiel : en tête ce que j'ai à faire (À traiter, mes validations), puis où j'en étais
+   (derniers documents ouverts) et mes dossiers habituels ; l'état technique (OCR, indexation,
+   stockage) tient en une ligne discrète, détaillée seulement si quelque chose ne va pas.
+   Toutes les valeurs viennent du fournisseur (`meta`), aucune réécriture HTML après rendu. #}
 
 <div data-testid="ecran-accueil" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
@@ -15,41 +16,14 @@
 <button class="k-btn" data-testid="{{ gestes['accueil.modifier-la-page'].testid|default('modifier-la-page') }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#424242" stroke-width="1.4" aria-hidden="true"><path d="M3 13h3l7-7-3-3-7 7z"/></svg>Modifier la page</button>
 </div>
 
-<div class="kg-d-grid kg-cols-repeat-auto-fit-minmax-180px-1fr kg-gap-12px accueil-compteurs">
-{% for k in kpi %}
-<a href="{{k.href}}" class="k-card kg-p-14px-16px kg-deco-none kg-c-var-kg-text kg-gap-2px" ><span class="kg-fs-28px kg-fw-600 {{ k.coul|encre }}">{{k.n}}</span><span class="kg-c-var-kg-text-2">{{k.label}}</span></a>
-{% endfor %}
-</div>
+{% set technique = meta.etat_technique|default({}) %}
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2 kg-d-flex kg-wrap-wrap kg-items-center kg-gap-8px" data-testid="accueil-etat-technique" data-etat="{{ technique.problemes|default([]) is empty ? 'ok' : 'attention' }}">
+<span data-testid="accueil-etat-ocr">OCR : {{ technique.ocr|default('inconnu') }}</span><span aria-hidden="true">·</span><span data-testid="accueil-etat-index">Indexation : {{ technique.index|default('inconnue') }}</span><span aria-hidden="true">·</span><span data-testid="accueil-etat-stockage">Stockage : {{ technique.stockage|default('inconnu') }}</span>
+{% if technique.problemes|default([]) is not empty %}<span class="kg-c-var-kg-warn kg-fw-600" role="status" data-testid="accueil-etat-technique-detail">{{ technique.problemes|join(' ') }}</span>{% if technique.detail_url|default('') != '' %}<a href="{{ technique.detail_url }}" class="kg-fs-12px" data-testid="accueil-etat-technique-lien">Voir l’état détaillé</a>{% endif %}{% endif %}
+</p>
 
-<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start">
-<section class="k-card kg-col-span-4" data-testid="accueil-derniers">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Vos derniers fichiers</h2><a href="/documents?tri=date_desc" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-voir-recents">Tout voir</a></div>
-{% for f in meta.derniers|default([]) %}
-<a href="{{ f.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-dernier-{{ f.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ f.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ f.quand }}</span></a>
-{% else %}
-<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-derniers-vide">Aucun fichier ouvert ou modifié récemment.</p>
-{% endfor %}
-</section>
-
-<section class="k-card kg-col-span-4" data-testid="accueil-favoris-dossiers">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Dossiers favoris</h2><a href="/documents" class="kg-ml-auto kg-fs-13px">Documents</a></div>
-{% for d in meta.favoris_dossiers|default([]) %}
-<a href="{{ d.href|default('/documents') }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-favori-dossier-{{ loop.index }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.nom|default(d.titre|default('')) }}</span></a>
-{% else %}
-<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-favoris-dossiers-vide">Aucun dossier favori.</p>
-{% endfor %}
-</section>
-
-<section class="k-card kg-col-span-4" data-testid="accueil-favoris-fichiers">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Fichiers favoris</h2><a href="/favoris" class="kg-ml-auto kg-fs-13px">Mon espace</a></div>
-{% for f in meta.favoris_fichiers|default([]) %}
-<a href="{{ f.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-favori-fichier-{{ f.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ f.titre }}</span></a>
-{% else %}
-<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-favoris-fichiers-vide">Aucun fichier favori.</p>
-{% endfor %}
-</section>
-
-<section class="k-card kg-col-span-8" data-widget="a-classer" data-testid="accueil-a-traiter">
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start" data-testid="accueil-a-faire">
+<section class="k-card kg-col-span-7" data-widget="a-classer" data-testid="accueil-a-traiter">
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>À traiter</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px">{{ meta.a_traiter.nombre|default(0) }}</span><a href="{{ meta.a_traiter.lien|default('/a-traiter') }}" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-a-traiter">Tout voir</a></div>
 {% for d in meta.a_traiter.premiers|default([]) %}
 <a href="{{ d.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-document-{{ d.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ d.type }}{% if d.emetteur != '' %} · {{ d.emetteur }}{% endif %}</span></a>
@@ -58,17 +32,8 @@
 {% endfor %}
 </section>
 
-<section class="k-card kg-col-span-4" >
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Activité</h2></div>
-{% for v in activite %}
-<div class="kg-d-flex kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3"><span class="kg-avatar--xs {{ v.coul|fond }}">{{v.ini}}</span><span class="kg-fs-13px kg-minw-0 accueil-activite-texte"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-c-var-kg-text-2 kg-fs-12px">{{v.quand}}</span></span></div>
-{% else %}
-<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-activite-vide">Aucune activité enregistrée à votre nom.</p>
-{% endfor %}
-</section>
-
-<section class="k-card kg-col-span-12" >
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes tâches de workflow</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('/workflows') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tb-tout-voir-workflows') }}">Tout voir</a></div>
+<section class="k-card kg-col-span-5" data-widget="workflows" data-testid="accueil-validations">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes validations</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('/workflows') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tb-tout-voir-workflows') }}">Tout voir</a></div>
 {% for t in taches %}
 <div class="kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-6px">
 <div class="kg-d-flex kg-gap-8px"><span class="kg-fw-600 kg-flex-1 kg-minw-0">{{t.titre}}</span><span class="kg-fs-12px {{ t.coul|encre }}">{{t.echeance}}</span></div>
@@ -78,6 +43,55 @@
 {% else %}
 <p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-taches-vide">Aucune étape ne vous attend.</p>
 {% endfor %}
+</section>
+</div>
+
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start">
+<section class="k-card kg-col-span-6" data-widget="recents" data-testid="accueil-derniers">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Vos derniers fichiers</h2><a href="/documents?tri=date_desc" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-voir-recents">Tout voir</a></div>
+{% for f in meta.derniers|default([]) %}
+<a href="{{ f.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-dernier-{{ f.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ f.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ f.quand }}</span></a>
+{% else %}
+<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-derniers-vide">Aucun fichier ouvert ou modifié récemment.</p>
+{% endfor %}
+</section>
+
+<section class="k-card kg-col-span-3" data-testid="accueil-favoris-dossiers">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Dossiers favoris</h2><a href="/documents" class="kg-ml-auto kg-fs-13px">Documents</a></div>
+{% for d in meta.favoris_dossiers|default([]) %}
+<a href="{{ d.href|default('/documents') }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-favori-dossier-{{ loop.index }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.nom|default(d.titre|default('')) }}</span></a>
+{% else %}
+<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-favoris-dossiers-vide">Aucun dossier favori.</p>
+{% endfor %}
+</section>
+
+<section class="k-card kg-col-span-3" data-testid="accueil-favoris-fichiers">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Fichiers favoris</h2><a href="/favoris" class="kg-ml-auto kg-fs-13px">Mon espace</a></div>
+{% for f in meta.favoris_fichiers|default([]) %}
+<a href="{{ f.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-favori-fichier-{{ f.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ f.titre }}</span></a>
+{% else %}
+<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-favoris-fichiers-vide">Aucun fichier favori.</p>
+{% endfor %}
+</section>
+</div>
+
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start">
+<section class="k-card kg-col-span-6" data-widget="activite" data-testid="accueil-activite">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Activité</h2></div>
+{% for v in activite %}
+<div class="kg-d-flex kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3"><span class="kg-avatar--xs {{ v.coul|fond }}">{{v.ini}}</span><span class="kg-fs-13px kg-minw-0 accueil-activite-texte"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-c-var-kg-text-2 kg-fs-12px">{{v.quand}}</span></span></div>
+{% else %}
+<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-activite-vide">Aucune activité enregistrée à votre nom.</p>
+{% endfor %}
+</section>
+
+<section class="k-card kg-col-span-6" data-testid="accueil-etat-fonds">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>État du fonds</h2></div>
+<div class="kg-d-grid kg-cols-repeat-auto-fit-minmax-180px-1fr kg-gap-12px kg-p-14px-16px accueil-compteurs">
+{% for k in kpi %}
+<a href="{{k.href}}" class="k-card kg-p-14px-16px kg-deco-none kg-c-var-kg-text kg-gap-2px" ><span class="kg-fs-28px kg-fw-600 {{ k.coul|encre }}">{{k.n}}</span><span class="kg-c-var-kg-text-2">{{k.label}}</span></a>
+{% endfor %}
+</div>
 </section>
 </div>
 </main>

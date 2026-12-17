@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enregistrerParcours, type Geste } from './parcours';
+import { enregistrerParcours, ouvrirDossierPersona, type Geste } from './parcours';
 
 /**
  * Persona « auditeur » — rôle Manager, droit de dossier Lecture seule sur son dossier : il consulte,
@@ -18,6 +18,7 @@ const gestes: Geste[] = [
       await page.getByTestId('menu-explorateur').click();
       await expect(page.getByTestId('ecran-documents')).toBeVisible();
       await expect(page.getByTestId('arbre-dossiers')).toBeVisible();
+      await page.getByTestId('dossier-personas').click();
       await expect(page.getByTestId(`dossier-personas-${PERSONA}`)).toBeVisible();
     },
   },
@@ -26,9 +27,7 @@ const gestes: Geste[] = [
     fonction: 'F10',
     libelle: 'Se restreindre à son dossier et n’y voir que ses pièces',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-explorateur').click();
-      await page.getByTestId(`dossier-personas-${PERSONA}`).click();
-      await expect(page).toHaveURL(/dossier=personas/);
+      await ouvrirDossierPersona(page, PERSONA);
       await expect(page.getByTestId(`ligne-${preparation.documents.auditeur.id}`)).toBeVisible();
       await expect(page.getByTestId(`ligne-${preparation.documents.fiduciaire.id}`)).toHaveCount(0);
     },
@@ -48,7 +47,7 @@ const gestes: Geste[] = [
     fonction: 'F6',
     libelle: 'Ouvrir sa fiche document et trouver le téléchargement',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-explorateur').click();
+      await ouvrirDossierPersona(page, PERSONA);
       await page.getByTestId(`ligne-${preparation.documents.auditeur.id}`).click();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();

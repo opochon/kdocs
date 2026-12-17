@@ -25,7 +25,7 @@
 </div>
 <div id="tri-traitement" class="kg-atraiter-tri" role="group" aria-label="Trier la file">
 <span class="kg-fs-12px kg-c-var-kg-text-2">Trier</span>
-{% for t in tris %}<button class="k-chip {{ t.actif ? 'kg-chip--actif' : '' }}" type="button" data-url="{{t.url}}" data-tri="{{t.cle}}" aria-pressed="{{ t.actif ? 'true' : 'false' }}" data-testid="tri-a-traiter-{{t.cle}}">{{t.label}}</button>{% endfor %}
+{% for t in tris %}<button class="k-chip {{ t.actif ? 'kg-chip--actif' : '' }}" type="button" data-url="{{t.url}}" data-tri="{{t.cle}}" data-action="trier" aria-pressed="{{ t.actif ? 'true' : 'false' }}" data-testid="tri-a-traiter-{{t.cle}}">{{t.label}}</button>{% endfor %}
 </div>
 <button class="k-btn" type="button" data-testid="action-valider-lot" disabled data-lot-form="formulaire-validation-lot">Valider la sélection ({{selection_nombre}})</button>
 <span data-raccourcis class="kg-fs-12px kg-c-var-kg-text-2">↑ ↓ naviguer · Entrée valider · S passer</span>

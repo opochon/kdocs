@@ -1,41 +1,81 @@
 {# Rail commun : la même source que le layout historique (Rail::donnees), sans style en ligne.
-   Référence validée : icônes de trait 18 px, « Administration » déplié sous un filet.
-   Les liens sont DIRECTIONNEMENT enfants de nav (cadre v5, R10). #}
-<nav class="rail kg-rail" data-testid="menu" aria-label="Menu principal">
-  {% set adminActif = false %}
-  {% for m in admin %}{% if m.actif|default(false) %}{% set adminActif = true %}{% endif %}{% endfor %}
-  {% for m in haut %}
-  <a {% if loop.index > 4 %}data-secondaire {% endif %}href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+   Lot dc-essentiel : la section principale ne garde que le travail quotidien (Documents, À traiter,
+   Recherche, Partagés avec moi, vues enregistrées). Tout l'administratif est replié dans UNE entrée
+   « Administration », groupée par responsabilité ; son état ouvert/fermé vient des préférences du
+   compte (ou du réglage personnel « afficher en permanence »). Les liens de la section principale
+   sont DIRECTIONNEMENT enfants de nav (cadre v5, R10). #}
+<nav class="rail kg-rail" data-testid="menu" aria-label="Menu principal" data-admin-etat="{{ admin_etat|default('') }}">
+  {% for m in haut|default([]) %}
+  <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
     {% if m.ico|default('') %}<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>{% endif %}
     <span>{{ m.label }}</span>
     <span class="kg-rail__badge">{{ m.badge }}</span>
   </a>
   {% endfor %}
-  <details class="kg-rail__admin"{% if adminActif %} open{% endif %}>
-    <summary data-testid="menu-administration">Administration</summary>
-    {% for m in admin %}
-    <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>
-      <span>{{ m.label }}</span>
-    </a>
+
+  {% if vues|default([]) is not empty %}
+  <div class="kg-rail__titre" data-testid="rail-vues-titre">Mes vues</div>
+  {% for v in vues %}
+  <a class="kg-rail__lien-vue" data-secondaire href="{{ v.href }}" data-testid="{{ v.testid }}"{% if v.actif|default(false) %} aria-current="page"{% endif %}>
+    {% if v.ico|default('') %}<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ v.ico }}"/></svg>{% endif %}
+    <span>{{ v.label }}</span>
+  </a>
+  {% endfor %}
+  {% endif %}
+
+  {% if admin|default([]) is not empty and admin_permanent|default(false) %}
+  <div class="kg-rail__admin-permanente" data-testid="rail-administration-permanente">
+    <div class="kg-rail__titre">Administration</div>
+    {% for g in admin_groupes|default([]) %}
+    <div class="kg-rail__groupe" data-testid="admin-groupe-{{ loop.index }}">
+      <div class="kg-rail__titre kg-rail__titre--groupe">{{ g.titre }}</div>
+      {% for m in g.entrees %}
+      <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>
+        <span>{{ m.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% elseif admin|default([]) is not empty or admin_sans_session|default(false) %}
+  <details class="kg-rail__admin"{% if admin_ouvert|default(false) %} open{% endif %} data-admin-details>
+    <summary data-testid="menu-administration"{% if admin_actif|default(false) and not admin_ouvert|default(false) %} aria-current="page"{% endif %}>Administration</summary>
+    {% for g in admin_groupes|default([]) %}
+    <div class="kg-rail__groupe" data-testid="admin-groupe-{{ loop.index }}">
+      <div class="kg-rail__titre kg-rail__titre--groupe">{{ g.titre }}</div>
+      {% for m in g.entrees %}
+      <a href="{{ m.href }}" data-testid="{{ m.testid }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="{{ m.ico }}"/></svg>
+        <span>{{ m.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
     {% endfor %}
   </details>
-  {# Barre d'onglets du TÉLÉPHONE : l'ancien écran avait un onglet « Plus » qui ouvrait les entrées
-     d'administration, masquées dans la barre. Sans lui, un administrateur ne pouvait PLUS atteindre
-     les écrans d'administration sur téléphone (défaut relevé le 09.12). #}
+  {% endif %}
+
+  {# Barre d'onglets du TÉLÉPHONE : elle ouvre les vues et l'administration, masquées dans la barre
+     du bas. Sans elle, un administrateur ne pourrait plus atteindre ces écrans sur téléphone. #}
   <details class="kg-rail__plus">
     <summary data-testid="onglet-plus" aria-label="Plus" data-icone="navigation">Plus</summary>
     <div class="kg-rail__plus-panneau">
-      {% for m in haut|slice(4) %}
-      <a href="{{ m.href }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
-        <span>{{ m.label }}</span><span>{{ m.badge }}</span>
+      {% if vues|default([]) is not empty %}
+      <div class="kg-rail__titre kg-rail__titre--groupe">Mes vues</div>
+      {% for v in vues %}
+      <a href="{{ v.href }}" data-testid="onglet-vue-{{ v.id }}"{% if v.actif|default(false) %} aria-current="page"{% endif %}>
+        <span>{{ v.label }}</span>
       </a>
       {% endfor %}
+      {% endif %}
+      {% if admin|default([]) is not empty %}
+      <div class="kg-rail__titre kg-rail__titre--groupe">Administration</div>
       {% for m in admin %}
       <a href="{{ m.href }}" data-testid="onglet-{{ m.testid|replace({'menu-': ''}) }}"{% if m.actif|default(false) %} aria-current="page"{% endif %}>
         <span>{{ m.label }}</span>
       </a>
       {% endfor %}
+      {% endif %}
     </div>
   </details>
 </nav>

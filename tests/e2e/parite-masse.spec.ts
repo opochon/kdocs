@@ -3,7 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ouvrirAdministration } from './connexion';
+import { ouvrirAdministration, ouvrirMenuCompte } from './connexion';
 
 /**
  * Oracle E2E du lot ged-parite-masse — modification en masse par l'écran, et écrans jamais parcourus.
@@ -240,6 +240,8 @@ test('les écrans d’administration s’ouvrent par le menu, comme un utilisate
     // L'arbre de l'écran historique garde son adresse `/explorateur` ; sur Documents, l'URL est
     // `/documents`. Les deux ouvrent le MÊME dossier réel, seule la vérification suit.
     await expect(page).toHaveURL(/\/(documents|explorateur)\?dossier=/, { timeout: 30_000 });
+    // Les commandes de la bibliothèque vivent dans le menu « … » de la barre de Documents.
+    await page.getByTestId('documents-plus').click();
     await expect(page.getByTestId('lien-droits-dossier')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('lien-droits-dossier').click();
     await expect(page).toHaveURL(/\/dossiers\/\d+\/droits$/);
@@ -256,6 +258,7 @@ test('le catalogue des workflows s’ouvre par le menu, comme un utilisateur', a
   const { page, fermer } = await pageConnectee(browser, prep.admin, prep.mot_de_passe_admin);
   const erreurs = surveillerConsole(page);
   try {
+    await ouvrirMenuCompte(page);
     await page.getByTestId('menu-workflows').click();
     await expect(page).toHaveURL(/\/workflows$/);
     await page.goto('/workflows?classique=1');

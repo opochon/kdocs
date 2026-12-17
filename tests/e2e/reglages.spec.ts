@@ -119,6 +119,40 @@ test('une section de reglages s ouvre par son adresse', async ({ page }) => {
   expect(erreurs).toEqual([]);
 });
 
+test('le réglage « afficher l’administration en permanence » est désactivé par défaut et mémorisé', async ({ page }) => {
+  test.setTimeout(60_000);
+  const erreurs = surveillerConsole(page);
+
+  await connecter(page);
+  await page.goto('/reglages/reglages-generaux');
+  const reglage = page.getByTestId('reglage-administration-permanente');
+  await expect(reglage).not.toBeChecked();
+
+  await reglage.check();
+  await page.getByTestId('action-enregistrer-reglages').click({ timeout: 20_000 });
+  await expect(page.getByTestId('reglage-message')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('reglage-administration-permanente')).toBeChecked();
+
+  // Le rail montre alors les responsabilités d'administration sans repli, pour CE compte.
+  await page.goto('/documents');
+  await expect(page.getByTestId('rail-administration-permanente')).toBeVisible();
+  await expect(page.locator('nav.rail details.kg-rail__admin')).toHaveCount(0);
+  await expect(page.getByTestId('rail-administration-permanente')).toContainText('Protection des données');
+
+  // Remise au repos par le même réglage : le groupe replié revient, fermé par défaut.
+  await page.goto('/reglages/reglages-generaux');
+  await page.getByTestId('reglage-administration-permanente').uncheck();
+  await page.getByTestId('action-enregistrer-reglages').click({ timeout: 20_000 });
+  await expect(page.getByTestId('reglage-message')).toBeVisible();
+  await page.goto('/documents');
+  const details = page.locator('nav.rail details.kg-rail__admin');
+  await expect(details).toBeVisible();
+  await expect(details).not.toHaveAttribute('open', '');
+
+  expect(erreurs).toEqual([]);
+});
+
 test('un utilisateur règle son profil et son absence, et lit sa session', async ({ page }) => {
   test.setTimeout(60_000);
   const erreurs = surveillerConsole(page);

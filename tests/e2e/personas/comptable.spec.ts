@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { enregistrerParcours, type Geste } from './parcours';
-import { ouvrirAdministration } from '../connexion';
+import { enregistrerParcours, ouvrirDossierPersona, type Geste } from './parcours';
+import { ouvrirAdministration, ouvrirMenuCompte } from '../connexion';
 
 /**
  * Persona « comptable » — rôle Manager, droit de dossier Gestion sur son dossier.
@@ -20,6 +20,7 @@ const gestes: Geste[] = [
     fonction: 'F8',
     libelle: 'Trouver les circuits et règles de workflow par le menu',
     jouer: async (page) => {
+      await ouvrirMenuCompte(page);
       await page.getByTestId('menu-workflows').click();
       await expect(page.getByTestId('ecran-workflows')).toBeVisible();
       await expect(page.getByTestId('action-nouveau-circuit')).toBeVisible();
@@ -32,8 +33,7 @@ const gestes: Geste[] = [
     libelle: 'Ouvrir un contrat dans la bibliothèque et poser son échéance (horloge figée)',
     jouer: async (page, preparation) => {
       await page.clock.install({ time: AUJOURDHUI_FIGE });
-      await page.getByTestId('menu-explorateur').click();
-      await expect(page.getByTestId('ecran-documents')).toBeVisible();
+      await ouvrirDossierPersona(page, 'comptable');
       await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).click();
       await page.getByTestId('details-onglet-proprietes').click();
       const champ = page.getByTestId(`saisie-champ-${preparation.champ_echeance}`);
@@ -48,7 +48,7 @@ const gestes: Geste[] = [
     fonction: 'F11',
     libelle: 'Ouvrir la fiche d’un document validé et trouver le scellement',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-explorateur').click();
+      await ouvrirDossierPersona(page, 'comptable');
       await page.getByTestId(`ligne-${preparation.documents.comptable.id}`).click();
       await page.getByTestId('details-onglet-proprietes').click();
       await page.getByTestId('ouvrir-fiche').click();

@@ -41,6 +41,9 @@ final class ReglagesSaisie extends Formulaire
     #[Number(min: 1, max: 1000, skipOnEmpty: true)]
     public ?int $taille_page = null;
 
+    #[In(['0', '1'], skipOnEmpty: true)]
+    public string $administration_toujours_visible = '';
+
     public string $nom_affiche = '';
     public string $absence_delegue = '';
     public string $absence_du = '';
@@ -63,6 +66,7 @@ final class ReglagesSaisie extends Formulaire
         $formulaire->absence_au = trim((string) ($corps['absence_au'] ?? ''));
         $formulaire->taille_page = isset($corps['taille_page']) && $corps['taille_page'] !== ''
             ? (int) $corps['taille_page'] : null;
+        $formulaire->administration_toujours_visible = trim((string) ($corps['administration_toujours_visible'] ?? ''));
 
         return $formulaire;
     }
@@ -73,6 +77,7 @@ final class ReglagesSaisie extends Formulaire
             'section' => 'section', 'langue' => 'langue', 'theme' => 'thème',
             'mode_affichage' => 'mode d’affichage', 'densite' => 'densité',
             'page_accueil' => 'page d’accueil', 'tri' => 'tri', 'taille_page' => 'taille de page',
+            'administration_toujours_visible' => 'affichage permanent de l’administration',
             'nom_affiche' => 'nom affiché', 'absence_delegue' => 'délégué',
             'absence_du' => 'début d’absence', 'absence_au' => 'fin d’absence',
         ];

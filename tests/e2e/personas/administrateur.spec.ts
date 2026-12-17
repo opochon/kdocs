@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { enregistrerParcours, type Geste } from './parcours';
+import { enregistrerParcours, ouvrirGroupeApplication, type Geste } from './parcours';
 import { ouvrirAdministration } from '../connexion';
 
 /**
@@ -19,7 +19,9 @@ const gestes: Geste[] = [
       await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
       await expect(page.getByTestId('ecran-application')).toBeVisible();
+      await ouvrirGroupeApplication(page, 's-5');
       await expect(page.getByTestId('reglage-ingestion')).toBeVisible();
+      await ouvrirGroupeApplication(page, 's-3');
       await expect(page.getByTestId('reglage-stockage')).toBeVisible();
     },
   },
@@ -30,6 +32,7 @@ const gestes: Geste[] = [
     jouer: async (page) => {
       await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
+      await ouvrirGroupeApplication(page, 's-8');
       await expect(page.getByTestId('etat-ktime')).toBeVisible();
       await expect(page.getByTestId('etat-cmm')).toBeVisible();
     },
@@ -41,6 +44,7 @@ const gestes: Geste[] = [
     jouer: async (page) => {
       await ouvrirAdministration(page);
       await page.getByTestId('menu-application').click();
+      await ouvrirGroupeApplication(page, 's-3');
       await page.getByTestId('reconstruction-lancer').click();
       await expect(page.getByTestId('reconstruction-progression')).toBeVisible({ timeout: 20_000 });
       // Le fonds partagé compte des pièces dont les fichiers ne sont pas dans ce fonds : une tranche

@@ -8,9 +8,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Ged\Config;
 use Ged\EspacePartage\EspacePerso;
+use Ged\Ingestion\Ocr\Tesseract;
+use Ged\Socle\ReconstructionIndex;
 use Ged\Ui\Widgets;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use RuntimeException;
+use Throwable;
 
 /**
  * Fournisseur de l'écran Accueil (gabarit de la maquette).
@@ -39,7 +42,7 @@ final class FournisseurAccueil implements Fournisseur
     private const CARTES = [
         'À traiter' => 'a-classer',
         'Vos derniers fichiers' => 'recents',
-        'Mes tâches de workflow' => 'workflows',
+        'Mes validations' => 'workflows',
         'Activité' => 'activite',
     ];
 
@@ -232,6 +235,10 @@ final class FournisseurAccueil implements Fournisseur
                 // maquette validée ne porte pas : remise à côté de « Modifier la page ».
                 'mes_imports' => '/imports',
                 'valide' => (string) ($requete->getQueryParams()['valide'] ?? '') === '1',
+                // Ligne discrète d'état technique (OCR, indexation, stockage) : détaillée seulement
+                // si quelque chose ne va pas ; le lien de diagnostic ne s'affiche qu'à qui peut ouvrir
+                // l'écran Application.
+                'etat_technique' => $this->etatTechnique($requete, (int) ($etat['documents'] ?? 0)),
             ],
         ];
     }
@@ -300,5 +307,76 @@ final class FournisseurAccueil implements Fournisseur
     {
         return $date === '' ? '—' : (new DateTimeImmutable($date, new DateTimeZone('Europe/Zurich')))
             ->setTimezone(new DateTimeZone('Europe/Zurich'))->format(strlen($date) <= 10 ? 'd.m.Y' : 'd.m.Y H:i');
+    }
+
+    /**
+     * État technique réel de l'installation, réduit à trois faits : OCR, indexation, stockage.
+     * Aucune sonde réseau ; la disponibilité OCR utilise le cache court du moteur. Un problème
+     * (OCR absent, reconstruction en échec, écart d'index, stockage presque plein) est nommé dans
+     * `problemes` ; sans problème, l'écran n'affiche que la ligne discrète.
+     *
+     * @return array{ocr:string, index:string, stockage:string, problemes:list<string>, detail_url:string}
+     */
+    private function etatTechnique(Requete $requete, int $documents): array
+    {
+        $config = new Config($this->racine ?? dirname(__DIR__, 3));
+        $problemes = [];
+
+        $ocr = false;
+        try {
+            $ocr = (new Tesseract($config))->disponible();
+        } catch (Throwable) {
+            $ocr = false;
+        }
+        if (!$ocr) {
+            $problemes[] = 'OCR indisponible : le moteur local n’est pas installé.';
+        }
+
+        $index = number_format($documents, 0, ',', ' ') . ' document' . ($documents > 1 ? 's' : '');
+        try {
+            $reconstruction = (new ReconstructionIndex($config))->etat();
+            if (is_array($reconstruction)) {
+                $etatIndex = $reconstruction['etat'];
+                if ($etatIndex === 'echec') {
+                    $index = 'reconstruction en échec';
+                    $problemes[] = 'Indexation : la reconstruction de l’index a échoué.';
+                } elseif ($reconstruction['ecart'] > 0) {
+                    $ecart = $reconstruction['ecart'];
+                    $index .= ' · ' . $ecart . ' écart' . ($ecart > 1 ? 's' : '');
+                    $problemes[] = 'Indexation : ' . $ecart . ' écart' . ($ecart > 1 ? 's' : '') . ' à vérifier.';
+                }
+            }
+        } catch (Throwable) {
+            $index = 'état inconnu';
+        }
+
+        $stockage = 'espace inconnu';
+        try {
+            $fonds = $config->chemin('STORAGE_ROOT', 'storage/documents');
+            $total = @disk_total_space($fonds);
+            $libre = @disk_free_space($fonds);
+            if (is_float($total) && is_float($libre) && $total > 0) {
+                $pourcent = (int) round(max(0.0, $total - $libre) / $total * 100);
+                $stockage = $pourcent . ' % utilisé';
+                if ($pourcent >= 90) {
+                    $problemes[] = 'Stockage : ' . $stockage . ', espace faible.';
+                }
+            }
+        } catch (Throwable) {
+            $stockage = 'espace inconnu';
+        }
+
+        $session = $requete->getAttribute('ged.session');
+        $permissions = is_array($session) ? array_values(array_map('strval', (array) ($session['permissions'] ?? []))) : [];
+        $detail = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true)
+            ? '/application' : '';
+
+        return [
+            'ocr' => $ocr ? 'disponible' : 'indisponible',
+            'index' => $index,
+            'stockage' => $stockage,
+            'problemes' => $problemes,
+            'detail_url' => $detail,
+        ];
     }
 }

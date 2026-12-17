@@ -78,8 +78,7 @@
     const texte = (valeur === null || valeur === undefined) ? '' : String(valeur).trim();
     return texte !== '' ? texte : '—';
   };
-  const enfantsTexte = (parent, texte) =>
-    [...parent.children].find((enfant) => (enfant.textContent || '').trim() === texte) || null;
+  // Les liens et notes sont rendus par le serveur dans leur onglet : aucune réécriture DOM ici.
 
   if (typeof meta.titre === 'string' && meta.titre.trim() !== '') {
     const titre = document.querySelector('main h1');
@@ -195,60 +194,11 @@
       }
     }
 
-    // Liens et notes réels de l'onglet « Liens et notes ».
-    const panneauLiens = [...document.querySelectorAll('aside div')]
-      .find((bloc) => (bloc.textContent || '').trim() === 'Documents liés')?.parentElement;
-    if (panneauLiens) {
-      const libelleLiens = enfantsTexte(panneauLiens, 'Documents liés');
-      const libelleNotes = enfantsTexte(panneauLiens, 'Notes');
-      if (libelleLiens) {
-        for (const ancre of [...panneauLiens.children].filter((enfant) => enfant.tagName === 'A')) ancre.remove();
-        let position = libelleLiens;
-        for (const lien of (Array.isArray(meta.liens) ? meta.liens : [])) {
-          if (!lien || typeof lien.url !== 'string' || lien.url === '') continue;
-          const ancre = document.createElement('a');
-          ancre.href = lien.url;
-          ancre.textContent = (lien.titre || '').trim() || 'Document lié';
-          ancre.dataset.testid = 'document-lien-reel';
-          position.after(ancre);
-          position = ancre;
-        }
-        if (position === libelleLiens) {
-          const vide = document.createElement('span');
-          vide.textContent = 'Aucun document lié.';
-          position.after(vide);
-        }
-      }
-      if (libelleNotes) {
-        let suivant = libelleNotes.nextElementSibling;
-        while (suivant !== null && suivant.getAttribute('data-testid') !== 'fiche-actions') {
-          const apres = suivant.nextElementSibling;
-          suivant.remove();
-          suivant = apres;
-        }
-        const notes = Array.isArray(meta.notes) ? meta.notes : [];
-        if (notes.length === 0) {
-          const vide = document.createElement('span');
-          vide.textContent = 'Aucune note.';
-          libelleNotes.after(vide);
-        }
-        for (const note of notes) {
-          if (!note) continue;
-          const bloc = document.createElement('div');
-          bloc.className = 'k-note';
-          const auteur = (note.auteur || '').trim();
-          const quand = (note.quand || '').trim();
-          bloc.textContent = `${(note.texte || '').trim()}${auteur !== '' ? ' — ' + auteur : ''}${quand !== '' && quand !== '—' ? ', ' + quand : ''}`;
-          libelleNotes.after(bloc);
-        }
-      }
-    }
   }
 
   const corps = document.querySelector('[data-corps-fiche]');
   const bascule = document.querySelector('[data-bascule]');
-  const menuMobile = document.querySelector('[data-menu-fiche]');
-  if (corps && bascule && menuMobile) {
+  if (corps && bascule) {
     const afficher = vue => {
       corps.dataset.corpsFiche = vue;
       for (const bouton of bascule.children) {
@@ -260,20 +210,6 @@
     bascule.addEventListener('click', e => {
       if (e.target.dataset.vue) afficher(e.target.dataset.vue);
     });
-    const fermer = () => menuMobile.setAttribute('aria-expanded', 'false');
-    menuMobile.addEventListener('click', () => menuMobile.setAttribute('aria-expanded', String(menuMobile.getAttribute('aria-expanded') !== 'true')));
-    document.addEventListener('click', e => {
-      if (!menuMobile.contains(e.target)) fermer();
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && menuMobile.getAttribute('aria-expanded') === 'true') {
-        fermer();
-        menuMobile.focus();
-      }
-    });
-    document.querySelector('[data-commandes-fiche]').addEventListener('click', e => {
-      if (matchMedia('(max-width: 900px)').matches && e.target.closest('button')?.textContent.trim() === 'Nouvelle version') afficher('proprietes');
-    }, true);
   }
 
   // ---- Onglets et panneaux ---------------------------------------------------
@@ -323,70 +259,21 @@
       autres.style.right = `${innerWidth - cadre.right}px`;
     });
     autres.addEventListener('click', () => {
+      // Les liens du popover naviguent vers leur onglet ; aucun panneau « Plus d'actions »
+      // n'est ouvert par contagion.
       autres.hidePopover();
-      const actions = document.querySelector('[data-testid="fiche-actions"]');
-      if (actions) actions.open = true;
     });
   }
 
   // ---- Version courante et lignes de version ---------------------------------
+  // Les lignes (vN, actions Télécharger/Restaurer, formulaire POST de restauration) sont
+  // rendues par le serveur dans l'onglet Versions : un seul geste par version, sans doublon.
   if (typeof meta.version_courante === 'string' && meta.version_courante !== '') {
     for (const span of document.querySelectorAll('h1 ~ span, h1 + span, span')) {
       if (!/^v[0-9]+$/.test((span.textContent || '').trim())) continue;
       span.textContent = `v${meta.version_courante}`;
       span.dataset.testid = 'document-version-courante';
       break;
-    }
-  }
-  if (panneau && panneauParLibelle[actif] === 'panneau-versions') {
-    for (const span of panneau.querySelectorAll('span')) {
-      const trouve = (span.textContent || '').trim().match(/^v([0-9]+|copie)$/);
-      if (trouve === null) continue;
-      const ligne = span.parentElement;
-      if (!ligne) continue;
-      ligne.dataset.testid = `version-ligne-${trouve[1]}`;
-      const action = ligne.querySelector('a');
-      if (!action) continue;
-      const versionCourante = typeof meta.version_courante === 'string' ? meta.version_courante : '';
-      if (trouve[1] === 'copie') {
-        action.dataset.testid = 'telecharger-copie-conflit';
-        action.setAttribute('href', `/documents/${identifiant}?vue=classique`);
-      } else if ((action.textContent || '').trim() === 'Télécharger' || trouve[1] === versionCourante) {
-        action.setAttribute('href', `/documents/${identifiant}/versions/${trouve[1]}/fichier`);
-        action.dataset.testid = `telecharger-version-${trouve[1]}`;
-        if ((action.textContent || '').trim() !== 'Télécharger') action.textContent = 'Télécharger';
-      } else {
-        action.setAttribute('href', `/documents/${identifiant}?vue=classique`);
-        action.dataset.testid = `action-version-${trouve[1]}`;
-      }
-      // Menu « … » de la ligne : le geste RESTAURER est un vrai POST (même route que l'ancien
-      // écran), avec le jeton de la page. Jamais sur la version COURANTE : la restaurer sur
-      // elle-même ne ferait que dupliquer le contenu courant.
-      if (trouve[1] !== 'copie' && trouve[1] !== versionCourante
-        && !ligne.querySelector('[data-testid^="version-menu-"]')) {
-        const menuVersion = document.createElement('details');
-        menuVersion.className = 'kg-menu kg-menu--ligne';
-        const resume = document.createElement('summary');
-        resume.className = 'k-btn kg-h-26px kg-p-0-6px';
-        resume.dataset.testid = `version-menu-${trouve[1]}`;
-        resume.textContent = '…';
-        const liste = document.createElement('div');
-        liste.className = 'kg-menu__liste';
-        const formulaire = document.createElement('form');
-        formulaire.method = 'post';
-        formulaire.action = `/documents/${identifiant}/versions/${trouve[1]}/restaurer`;
-        formulaire.className = 'kg-m-0';
-        const jeton = document.createElement('input');
-        jeton.type = 'hidden'; jeton.name = 'csrf'; jeton.value = csrf ? csrf.value : '';
-        const restaurer = document.createElement('button');
-        restaurer.type = 'submit';
-        restaurer.dataset.testid = `restaurer-version-${trouve[1]}`;
-        restaurer.textContent = `Restaurer v${trouve[1]}`;
-        formulaire.append(jeton, restaurer);
-        liste.append(formulaire);
-        menuVersion.append(resume, liste);
-        ligne.append(menuVersion);
-      }
     }
   }
 
@@ -585,6 +472,7 @@
     if (menuOuvert === null) return;
     menuOuvert.remove();
     menuOuvert = null;
+    document.querySelector('[data-menu-fiche]')?.setAttribute('aria-expanded', 'false');
   };
   document.addEventListener('click', (evenement) => {
     if (menuOuvert !== null && !menuOuvert.contains(evenement.target)) fermerMenu();
@@ -612,12 +500,14 @@
     }
     fermerMenu();
     const boite = document.createElement('div');
-    boite.className = 'menu-maquette';
+    boite.className = 'kg-menu__liste kg-menu--flottant';
+    boite.setAttribute('role', 'menu');
     boite.dataset.bouton = marque;
     contenu(boite);
     document.body.append(boite);
     positionner(boite, bouton);
     menuOuvert = boite;
+    if (bouton.hasAttribute('data-menu-fiche')) bouton.setAttribute('aria-expanded', 'true');
   };
   const lienMenu = (href, libelle, testid) => {
     const a = document.createElement('a');
@@ -631,117 +521,135 @@
     bouton.type = 'button';
     bouton.textContent = libelle;
     if (testid) bouton.dataset.testid = testid;
-    if (testid === 'action-partager') bouton.dataset.icone = 'partager';
     bouton.addEventListener('click', () => {
       fermerMenu();
       action();
     });
     return bouton;
   };
+  const ouvrirDialogueNouvelleVersion = () => {
+    const dialogue = document.querySelector('[data-testid="dialogue-nouvelle-version"]');
+    if (dialogue instanceof HTMLElement) {
+      const actions = document.querySelector('[data-testid="fiche-actions"]');
+      if (actions instanceof HTMLDetailsElement) actions.open = true;
+      if (dialogue instanceof HTMLDetailsElement) dialogue.open = true;
+      dialogue.setAttribute('open', '');
+      dialogue.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const champ = dialogue.querySelector('input[type="file"]');
+      if (champ instanceof HTMLElement) champ.focus({ preventScroll: true });
+      return;
+    }
+    // Le formulaire vit dans l'onglet Propriétés : on y revient sans quitter la fiche.
+    const cible = url();
+    cible.searchParams.set('onglet', 'Propriétés');
+    cible.searchParams.set('action', 'nouvelle-version');
+    location.assign(cible.toString());
+  };
 
-  for (const bouton of document.querySelectorAll('button')) {
-    if (!(bouton.getAttribute('aria-label') || '').includes("Plus d'actions")) continue;
-    bouton.dataset.testid = 'document-menu-plus';
-    bouton.dataset.action = 'menu-fiche';
-    bouton.addEventListener('click', (evenement) => {
+  // Le bouton « Plus » de la barre est l'UNIQUE menu des gestes secondaires. Les actions
+  // courantes (Ouvrir, Télécharger, Déplacer, Partager) restent dehors ; droits, versions,
+  // restauration, journal, liens et notes vivent dans leurs onglets (ni doublon ni cul-de-sac).
+  const boutonPlus = document.querySelector('[data-menu-fiche]');
+  if (boutonPlus) {
+    boutonPlus.dataset.action = 'menu-fiche';
+    if (!boutonPlus.dataset.testid) boutonPlus.dataset.testid = 'document-menu-plus';
+    boutonPlus.addEventListener('click', (evenement) => {
       evenement.preventDefault();
       evenement.stopPropagation();
-      menu(bouton, (boite) => {
+      menu(boutonPlus, (boite) => {
+        const scelle = meta.archivage && meta.archivage.scelle === true;
+        if (!scelle) {
+          const nouvelleVersion = boutonMenu('Nouvelle version…', 'action-nouvelle-version', ouvrirDialogueNouvelleVersion);
+          const enveloppe = document.createElement('span');
+          enveloppe.dataset.testid = 'document-nouvelle-version';
+          enveloppe.textContent = 'Nouvelle version…';
+          nouvelleVersion.replaceChildren(enveloppe);
+          boite.append(nouvelleVersion);
+        }
+        if (meta.extraction && meta.extraction.active === true) {
+          boite.append(boutonMenu('Réintégrer…', 'reintegrer', () => {
+            const extra = document.querySelector('[data-testid="extraction-actions"]');
+            if (extra instanceof HTMLDetailsElement) {
+              extra.open = true;
+              extra.scrollIntoView({ block: 'center', behavior: 'smooth' });
+              extra.querySelector('summary')?.focus();
+            } else {
+              classique();
+            }
+          }));
+        }
+        boite.append(boutonMenu('Verrouiller / libérer…', 'action-verrou', () => {
+          const boutonVerrou = document.querySelector('[data-testid="verrou-liberer"], [data-testid="verrou-poser"]');
+          if (boutonVerrou instanceof HTMLButtonElement) boutonVerrou.click();
+          else classique();
+        }));
+        boite.append(boutonMenu('☆ Favori', 'favori', () => {
+          const favori = document.querySelector('[data-testid="favori-retirer"], [data-testid="favori-ajouter"]');
+          if (favori instanceof HTMLButtonElement) favori.click();
+          else classique();
+        }));
+        boite.append(boutonMenu('Lancer un workflow', 'lancer-un-workflow', () => location.assign('/workflows')));
+        if (meta.peut_sceller === true) {
+          if (meta.tsa_configuree === false) {
+            const absence = document.createElement('p');
+            absence.className = 'kg-fs-12px kg-c-var-kg-text-2 kg-p-8px-10px kg-m-0';
+            absence.setAttribute('data-testid', 'archivage-tsa-absente');
+            absence.textContent = 'Horodatage non configuré : le scellement est indisponible.';
+            boite.append(absence);
+          } else {
+            const confirmation = document.createElement('label');
+            confirmation.className = 'kg-d-flex kg-items-center kg-gap-8px kg-p-8px-10px kg-fs-13px';
+            const caseSceller = document.createElement('input');
+            caseSceller.type = 'checkbox';
+            caseSceller.setAttribute('data-testid', 'document-confirmer-scellement');
+            confirmation.append(caseSceller, document.createTextNode('Je confirme le scellement (horodatage)'));
+            boite.append(confirmation);
+            const sceller = document.createElement('button');
+            sceller.type = 'button';
+            sceller.textContent = 'Sceller (horodatage)';
+            sceller.setAttribute('data-testid', 'document-sceller');
+            sceller.addEventListener('click', () => {
+              fermerMenu();
+              const formulaire = document.createElement('form');
+              formulaire.method = 'post';
+              formulaire.action = `/documents/${identifiant}/sceller`;
+              const jeton = document.createElement('input');
+              jeton.type = 'hidden';
+              jeton.name = 'csrf';
+              jeton.value = csrf ? csrf.value : '';
+              formulaire.appendChild(jeton);
+              document.body.appendChild(formulaire);
+              formulaire.submit();
+            });
+            boite.append(sceller);
+          }
+        }
         boite.append(lienMenu(`/documents/${identifiant}?vue=classique`, 'Toutes les actions (vue classique)', 'action-vue-classique'));
-        boite.append(boutonMenu('Partager…', 'action-partager', classique));
-        boite.append(boutonMenu('Nouvelle version…', 'action-nouvelle-version', classique));
-        boite.append(boutonMenu('Réintégrer…', 'action-reintegrer', classique));
-        boite.append(boutonMenu('Verrouiller / libérer…', 'action-verrou', classique));
-        const confirmation = document.createElement('label');
-        confirmation.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:13px';
-        const caseSceller = document.createElement('input');
-        caseSceller.type = 'checkbox';
-        caseSceller.setAttribute('data-testid', 'document-confirmer-scellement');
-        confirmation.append(caseSceller, document.createTextNode('Je confirme le scellement (horodatage)'));
-        boite.append(confirmation);
-        const sceller = document.createElement('button');
-        sceller.type = 'button';
-        sceller.textContent = 'Sceller (horodatage)';
-        sceller.setAttribute('data-testid', 'document-sceller');
-        sceller.addEventListener('click', () => {
-          fermerMenu();
-          const formulaire = document.createElement('form');
-          formulaire.method = 'post';
-          formulaire.action = `/documents/${identifiant}/sceller`;
-          const jeton = document.createElement('input');
-          jeton.type = 'hidden';
-          jeton.name = 'csrf';
-          jeton.value = csrf ? csrf.value : '';
-          formulaire.appendChild(jeton);
-          document.body.appendChild(formulaire);
-          formulaire.submit();
-        });
-        boite.append(sceller);
-        const cible = url();
-        cible.searchParams.set('onglet', 'Versions');
-        boite.append(lienMenu(cible.toString(), 'Historique des versions', 'action-historique-versions'));
-        boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-4`, 'Notes', 'action-notes'));
-        boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-5`, 'Liens', 'action-liens'));
-        boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-7`, 'Relations', 'action-relations'));
-        boite.append(lienMenu(urlRetour, 'Retour à la bibliothèque', 'action-retour'));
       });
     });
   }
 
-  // ---- Commandes simples de la barre -----------------------------------------
-  const routes = {
-    'Télécharger': `/documents/${identifiant}/fichier`,
-    'Partager': null,
-    'Nouvelle version': null,
-    'Réintégrer': null,
-    'Lancer un workflow': '/workflows',
-    'Déplacer vers': `/explorateur?doc=${identifiant}`,
-  };
-  for (const bouton of document.querySelectorAll('button.k-btn')) {
+  // Paramètre de repli sans JavaScript d'écran : `?action=nouvelle-version` ouvre le formulaire réel.
+  if (new URLSearchParams(location.search).get('action') === 'nouvelle-version') {
+    ouvrirDialogueNouvelleVersion();
+  }
+
+  // ---- Commandes courantes de la barre ----------------------------------------
+  const commandesBarre = document.querySelectorAll('[data-commandes-fiche] button.k-btn');
+  for (const bouton of commandesBarre) {
+    if (bouton === boutonPlus) continue;
     const libelle = (bouton.textContent || '').trim();
-    if (!(libelle in routes) || bouton.dataset.action) continue;
-    bouton.dataset.action = 'commande-fiche';
-    // Un document SCELLE n'offre plus de nouvelle version (le serveur refuse de toute façon).
-    if (libelle === 'Nouvelle version' && meta.archivage && meta.archivage.scelle === true) {
-      bouton.remove();
-      continue;
+    if (libelle.startsWith('Ouvrir') || libelle === 'Ouvrir') continue; // géré par l'ouverture de poste/aperçu
+    if (libelle === 'Télécharger') {
+      bouton.dataset.action = 'commande-fiche';
+      bouton.addEventListener('click', () => location.assign(`/documents/${identifiant}/fichier`));
+    } else if (libelle === 'Déplacer vers') {
+      bouton.dataset.action = 'commande-fiche';
+      bouton.addEventListener('click', () => location.assign(`/explorateur?doc=${identifiant}`));
+    } else if (libelle === 'Partager') {
+      // Le dialogue commun (partage.js) écoute data-partager-document sur ce bouton.
+      bouton.dataset.action = 'partager';
     }
-    // Repère historique du geste (le même que celui du menu « … »).
-    if (libelle === 'Nouvelle version') {
-      bouton.dataset.testid = 'action-nouvelle-version';
-      // Repère de la fiche historique, posé sur l'enveloppe VISIBLE du bouton (pas dans un volet fermé).
-      if (bouton.parentElement && !bouton.parentElement.hasAttribute('data-nouvelle-version')) {
-        const enveloppe = document.createElement('span');
-        enveloppe.setAttribute('data-nouvelle-version', '');
-        enveloppe.setAttribute('data-testid', 'document-nouvelle-version');
-        bouton.parentElement.insertBefore(enveloppe, bouton);
-        enveloppe.appendChild(bouton);
-      }
-    }
-    const cible = routes[libelle];
-    if (cible !== null) bouton.addEventListener('click', () => location.assign(cible));
-    else if (libelle === 'Nouvelle version') {
-      bouton.addEventListener('click', () => {
-        // Le bouton « Nouvelle version » OUVRE le formulaire réel de dépôt et l'amène à l'écran.
-        // Avant, il basculait vers `?vue=classique` : sur la fiche maquette, rien ne semblait se
-        // passer (constat 2 de la recette). Le geste reste le même formulaire, jamais un second.
-        const dialogue = document.querySelector('[data-testid="dialogue-nouvelle-version"]');
-        if (dialogue instanceof HTMLDetailsElement || dialogue instanceof HTMLElement) {
-          if (dialogue instanceof HTMLDetailsElement) dialogue.open = true;
-          dialogue.setAttribute('open', '');
-          dialogue.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          const champ = dialogue.querySelector('input[type="file"]');
-          if (champ instanceof HTMLElement) champ.focus({ preventScroll: true });
-          return;
-        }
-        // Le bloc « Plus d'actions » vit dans l'onglet Propriétés : depuis un autre onglet, on y
-        // revient au lieu de basculer sur l'ancien écran.
-        const cible = url();
-        cible.searchParams.set('onglet', 'Propriétés');
-        location.assign(cible.toString());
-      });
-    }
-    else bouton.addEventListener('click', classique);
   }
 
   // Actions avancées de la vue complète.

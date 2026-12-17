@@ -1,0 +1,47 @@
+{# Liens et notes réels du document, portés par leur onglet (plus de doublon dans « Plus d'actions »).
+   Mêmes routes et mêmes services que l'ancien écran ; aucun style en ligne. #}
+{% set docId = _meta.id|default(0) %}
+<div class="kg-d-flex kg-dir-column kg-gap-12px" data-testid="fiche-liens-notes">
+{% if docId > 0 %}
+<div class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="bloc-liens">
+<div class="kg-fs-13px kg-c-var-kg-text-2">Documents liés</div>
+<form method="post" action="/documents/{{ docId }}/liens" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="formulaire-lien">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="lier">
+<label class="k-f">Document cible (n°)<input type="number" min="1" name="cible" data-testid="lien-cible" required></label>
+<label class="k-f kg-flex-1 kg-minw-140px">Libellé<input name="libelle" data-testid="lien-libelle"></label>
+<button class="k-btn" type="submit" data-testid="lien-enregistrer">Lier</button>
+</form>
+<div data-testid="liste-liens" class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-6px">
+{% for l in _meta.liens|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="lien-{{ l.id }}">
+<span class="kg-fs-12px kg-c-var-kg-text-2">{{ l.libelle }}</span>
+{% if l.url %}<a href="{{ l.url }}">{{ l.titre }}</a>{% else %}<span>{{ l.titre }}</span>{% endif %}
+<form method="post" action="/documents/{{ docId }}/liens" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="lien" value="{{ l.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="lien-retirer-{{ l.id }}">Retirer</button></form>
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2" data-testid="liens-vides">Aucun lien.</p>{% endfor %}
+</div>
+</div>
+<div class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="bloc-notes">
+<div class="kg-fs-13px kg-c-var-kg-text-2">Notes</div>
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-dir-column kg-gap-6px" data-testid="formulaire-note">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="ajouter">
+<label class="k-f">Note<textarea name="texte" rows="2" data-testid="note-texte"></textarea></label>
+<button class="k-btn kg-self-flex-start" type="submit" data-testid="note-enregistrer">Ajouter la note</button>
+</form>
+<div data-testid="panneau-notes" class="kg-d-flex kg-dir-column kg-gap-6px kg-mt-6px">
+{% for n in _meta.notes|default([]) %}
+<div class="kg-d-flex kg-gap-6px kg-items-center kg-wrap-wrap" data-testid="note-{{ n.id }}">
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-d-flex kg-gap-6px kg-items-center kg-m-0" data-testid="note-modifier-{{ n.id }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="modifier"><input type="hidden" name="note" value="{{ n.id }}">
+<input name="texte" value="{{ n.texte }}" data-testid="note-texte-{{ n.id }}" class="kg-flex-1 kg-minw-160px">
+<button class="k-btn kg-h-26px" type="submit" data-testid="note-enregistrer-{{ n.id }}">Enregistrer</button>
+</form>
+<form method="post" action="/documents/{{ docId }}/notes" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="note" value="{{ n.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="note-retirer-{{ n.id }}">Retirer</button></form>
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucune note.</p>{% endfor %}
+</div>
+</div>
+{% else %}
+<p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les liens et les notes sont indisponibles.</p>
+{% endif %}
+</div>

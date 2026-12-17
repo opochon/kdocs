@@ -186,6 +186,11 @@ final class Reglages
         if (array_key_exists('taille_page', $corps)) {
             $valeurs['taille_page'] = (int) $corps['taille_page'];
         }
+        // Lot dc-essentiel : réglage personnel « Afficher les outils d'administration en
+        // permanence », désactivé par défaut. Absent d'un autre formulaire, il n'est pas écrasé.
+        if (array_key_exists('administration_toujours_visible', $corps)) {
+            $valeurs['administration_toujours_visible'] = (string) $corps['administration_toujours_visible'] === '1';
+        }
         $valeurs['colonnes'] = array_values(array_filter(
             array_map('strval', (array) ($corps['colonnes'] ?? [])),
             static fn (string $c): bool => in_array($c, Vues::AFFICHAGES, true),

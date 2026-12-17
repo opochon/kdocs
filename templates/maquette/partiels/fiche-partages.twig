@@ -1,0 +1,40 @@
+{# Partage réel du document (interne et lien externe), porté par l'onglet « Accès ».
+   Mêmes routes et mêmes services que l'ancien écran ; aucun style en ligne. #}
+{% set docId = _meta.id|default(0) %}
+<div id="partages-fiche" data-testid="panneau-partager" class="kg-d-flex kg-dir-column kg-gap-8px">
+{% if docId > 0 %}
+<form method="post" action="/documents/{{ docId }}/partages" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-interne">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="interne">
+<label class="k-f">Cible<select name="cible_type"><option value="compte">Compte</option><option value="groupe">Groupe</option></select></label>
+<label class="k-f">N° de la cible<input type="number" min="1" name="cible" data-testid="partage-cible" required></label>
+<button class="k-btn" type="submit" data-testid="partage-interne-envoyer" data-icone="partager">Partager en interne</button>
+</form>
+{% if _meta.peut_partager_externe|default(false) %}
+<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-d-flex kg-gap-8px kg-items-flex-end kg-wrap-wrap" data-testid="partage-externe-creer">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="k-f">Lien externe valable jusqu’au<input type="date" name="expiration" data-testid="partage-expiration"></label>
+<button class="k-btn" type="submit" data-testid="partage-externe-envoyer">Créer le lien externe</button>
+</form>
+{% endif %}
+{% if _meta.partage_lien|default('') != '' %}<p class="kg-fs-13px" data-testid="partage-lien">Lien externe : <code>{{ _meta.partage_lien }}</code></p>{% endif %}
+{% if _meta.partage_succes|default(false) %}<p class="kg-fs-13px kg-c-var-kg-success" role="status" data-testid="partage-succes">Partage enregistré.</p>{% endif %}
+<div data-testid="panneau-partages-liste" class="kg-d-flex kg-dir-column kg-gap-6px">
+{% for p in _meta.partages|default([]) %}
+<div class="kg-d-flex kg-gap-8px kg-items-center kg-wrap-wrap" data-testid="partage-{{ p.id }}">
+<span class="kg-fs-12px kg-fw-600">{{ p.cible|default('') }}</span>
+{% if p.expire_le|default('') != '' %}<span class="kg-fs-12px kg-c-var-kg-text-2">expire le {{ p.expire_le }}</span>{% endif %}
+{% if p.revoque_le|default('') != '' %}
+<span class="kg-badge kg-bg-var-kg-warn-soft" data-testid="partage-revoque-{{ p.id }}">révoqué</span>
+{% elseif p.type|default('') == 'externe' %}
+<form method="post" action="/documents/{{ docId }}/partages/externe" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ p.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="partage-externe-revoquer-{{ p.id }}">Révoquer</button></form>
+{% else %}
+<form method="post" action="/documents/{{ docId }}/partages" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoquer"><input type="hidden" name="partage" value="{{ p.id }}"><button class="k-btn kg-h-26px" type="submit" data-testid="partage-interne-revoquer-{{ p.id }}">Révoquer</button></form>
+{% endif %}
+</div>
+{% else %}<p class="kg-fs-13px kg-c-var-kg-text-2">Aucun partage actif.</p>{% endfor %}
+</div>
+{% else %}
+<p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les partages sont indisponibles.</p>
+{% endif %}
+</div>

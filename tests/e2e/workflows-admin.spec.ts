@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { connecter } from './connexion';
+import { connecter, ouvrirMenuCompte } from './connexion';
 
 /**
  * Oracle E2E du lot ged-parite-modele-1 — administration des workflows du modèle Paperless.
@@ -24,7 +24,8 @@ test('un administrateur crée, édite, active et lit l’historique d’un workf
 
   await connecter(page);
 
-  // Le menu mène à l'écran Workflows, puis au lien d'administration (barre d'actions à gauche sous le titre).
+  // Le menu du compte mène à Mes validations (Workflows), puis au lien d'administration.
+  await ouvrirMenuCompte(page);
   await page.getByTestId('menu-workflows').click();
   await expect(page).toHaveURL(/\/workflows$/);
   // Le lien d'administration vit sur l'ancien écran conservé à la même adresse.

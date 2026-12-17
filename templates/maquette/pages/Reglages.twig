@@ -47,6 +47,7 @@
 <label class="k-f">Page d'accueil<select name="page_accueil" data-testid="reglage-page-accueil">{% for a in _meta.pages_accueil %}<option value="{{ a }}"{% if p.page_accueil|default('accueil') == a %} selected{% endif %}>{{ a == 'a-traiter' ? 'À traiter' : a|libelle }}</option>{% endfor %}</select></label>
 <label class="k-f">Documents par page<input type="number" min="1" max="1000" name="taille_page" value="{{ p.taille_page|default(50) }}" data-testid="reglage-taille"></label>
 <label class="k-f">Langue<select name="langue" data-testid="reglage-langue">{% for l in _meta.langues %}<option value="{{ l }}"{% if p.langue|default('fr') == l %} selected{% endif %}>{{ l|libelle }}</option>{% endfor %}</select></label>
+<label class="kg-d-flex kg-items-center kg-gap-8px"><input type="hidden" name="administration_toujours_visible" value="0"><input type="checkbox" name="administration_toujours_visible" value="1" data-testid="reglage-administration-permanente"{% if p.administration_toujours_visible|default(false) %} checked{% endif %}> Afficher les outils d'administration en permanence</label>
 </fieldset>
 <div><button class="k-btn k-pri" type="submit" data-testid="action-enregistrer-reglages">Enregistrer</button></div>
 </form>

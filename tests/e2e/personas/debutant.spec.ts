@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { enregistrerParcours, pdfUnique, type Geste } from './parcours';
-import { ouvrirAdministration } from '../connexion';
+import { ouvrirAdministration, ouvrirMenuCompte } from '../connexion';
 
 /**
  * Persona « débutant » — rôle Manager, droit de dossier Dépôt sur son dossier : il découvre l'écran,
@@ -22,6 +22,8 @@ const gestes: Geste[] = [
       await expect(page.getByTestId('menu-recherche')).toBeVisible();
       await ouvrirAdministration(page);
       await expect(page.getByTestId('menu-archives')).toBeVisible();
+      // Mes validations reste joignable par le menu du compte du cadre commun.
+      await ouvrirMenuCompte(page);
       await expect(page.getByTestId('menu-workflows')).toBeVisible();
       await expect(page.getByTestId('action-deposer')).toBeVisible();
     },
@@ -58,7 +60,9 @@ const gestes: Geste[] = [
       await page.getByTestId('recherche-globale-champ').fill('Debutant');
       await page.getByTestId('recherche-globale-champ').press('Enter');
       await page.getByTestId(`resultat-${preparation.documents.debutant.id}`)
-        .locator(`a[href="/documents/${preparation.documents.debutant.id}"]`).click();
+        .locator(`a[href="/documents/${preparation.documents.debutant.id}"]`).first().click();
+      // Un clic sur le résultat le sélectionne (aperçu à droite) ; « Ouvrir » ouvre la fiche.
+      await page.getByTestId('details-recherche-ouvrir').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
     },
   },

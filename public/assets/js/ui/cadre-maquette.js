@@ -32,10 +32,12 @@
       .replaceAll('box-shadow:inset 3px 0 #0f6cbd;', ''));
   }
 
-  // Groupe Administration : ouvert dès que l'écran courant en fait partie, sans clic. Le lien
-  // courant porte le repère (aria-current) et reste la seule entrée active visible ; le résumé
-  // ne le duplique pas. L'adresse sert de repli si le serveur n'a pas marqué l'entrée.
+  // Groupe Administration : fermé par défaut, l'ouverture initiale vient du serveur (préférence
+  // DU COMPTE). Le script ne force jamais l'ouverture ; il pose le repère courant sur l'entrée
+  // (ou sur le résumé quand le groupe est fermé) et mémorise le choix ouvert/fermé de CE compte.
   const groupeAdministration = rail ? rail.querySelector('details.kg-rail__admin') : null;
+  const jetonPage = () => document.querySelector('meta[name="ged-csrf"]')?.getAttribute('content') || '';
+  let chaineRail = Promise.resolve();
   if (groupeAdministration) {
     const liensAdmin = [...groupeAdministration.querySelectorAll('a')];
     const chemin = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -44,12 +46,40 @@
         const href = (lien.getAttribute('href') || '').replace(/\/+$/, '');
         return href !== '' && (chemin === href || chemin.startsWith(href + '/'));
       });
+    const resumeAdmin = groupeAdministration.querySelector('summary');
+    const marquerResume = () => {
+      if (!resumeAdmin || !actifAdmin) return;
+      if (groupeAdministration.open) resumeAdmin.removeAttribute('aria-current');
+      else resumeAdmin.setAttribute('aria-current', 'page');
+    };
     if (actifAdmin) {
-      groupeAdministration.open = true;
       actifAdmin.setAttribute('aria-current', 'page');
-      const resume = groupeAdministration.querySelector('summary');
-      if (resume) resume.removeAttribute('aria-current');
+      marquerResume();
     }
+    groupeAdministration.addEventListener('toggle', () => {
+      const ouvert = groupeAdministration.open;
+      marquerResume();
+      chaineRail = chaineRail.then(async () => {
+        try {
+          const reponse = await fetch('/reglages/rail-administration', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ csrf: jetonPage(), ouvert: ouvert ? '1' : '0' }).toString(),
+          });
+          const donnees = await reponse.json().catch(() => null);
+          if (donnees && typeof donnees.csrf === 'string' && donnees.csrf !== '') {
+            document.querySelector('meta[name="ged-csrf"]')?.setAttribute('content', donnees.csrf);
+            // Le jeton est à usage unique : les formulaires déjà rendus reprennent le jeton renouvelé,
+            // sinon leur envoi suivant (corbeille, reconstruction…) serait refusé.
+            for (const champ of document.querySelectorAll('input[name="csrf"]')) champ.value = donnees.csrf;
+          }
+          if (rail) rail.setAttribute('data-admin-etat', ouvert ? 'ouvert' : 'ferme');
+        } catch {
+          // réseau coupé : l'état visuel reste celui du clic, la prochaine page repart du serveur.
+        }
+      });
+    });
   }
 
   // Compteur du rail : la maquette rend le badge sans classe ; les parcours et les budgets le

@@ -643,6 +643,10 @@ final class Ecrans
             static fn (mixed $copie): bool => is_array($copie),
         ));
         $metaFiche['peut_modifier'] = ($donnees['peut_modifier'] ?? false) === true;
+        // Lot dc-essentiel : le scellement n'apparaît dans le menu « Plus » que pour un compte qui
+        // en a le droit ; sans horodatage configuré, l'écran nomme l'absence au lieu d'un bouton mort.
+        $metaFiche['peut_sceller'] = ($donnees['peut_sceller'] ?? false) === true;
+        $metaFiche['tsa_configuree'] = ($donnees['tsa_configuree'] ?? false) === true;
         // Lot v5-zero-factice : le geste d'ouverture suit le TYPE du fichier. Un format éditable
         // (liste blanche de Ged\Edition\Formats) ouvre dans Word/Excel/PowerPoint avec le lien
         // kdocs:// de Ged\Edition\Pieces ; tout autre format propose « Ouvrir » et l'aperçu.

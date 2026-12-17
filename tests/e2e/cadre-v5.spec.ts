@@ -52,36 +52,37 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('recherche-globale-champ')).toBeFocused();
     const menu = page.locator('nav.rail[data-testid="menu"]');
-    // Verdict v5 : Administration est repliée en UNE entrée (details fermé). On ne lit donc que les
-    // entrées VISIBLES : les liens d'administration existent dans le DOM mais s'ouvrent d'un clic.
-    // L'onglet mobile « Plus » (details.kg-rail__plus) n'est pas une entrée du menu principal :
-    // il n'existe que pour la barre d'onglets du téléphone.
-    const textes = await menu.locator(':scope > a, :scope > details.kg-rail__admin > summary').evaluateAll((liens) => liens
+    // Lot dc-essentiel : la section principale ne garde que le travail quotidien ; tout
+    // l'administratif est replié dans UNE entrée fermée par défaut. Les vues enregistrées,
+    // quand il y en a, sont les seules entrées supplémentaires de la section principale.
+    const principaux = await menu.locator(':scope > a[data-testid^="menu-"]:not([data-testid^="menu-vue-"])')
+      .evaluateAll((liens) => liens.map((a) => a.getAttribute('data-testid')));
+    expect(principaux).toEqual(['menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-partages']);
+    for (const absent of ['menu-tableau-de-bord', 'menu-favoris', 'menu-workflows', 'menu-corbeille']) {
+      await expect(menu.locator(`:scope > a[data-testid="${absent}"]`)).toHaveCount(0);
+    }
+    const textes = await menu.locator(':scope > a[data-testid^="menu-"]:not([data-testid^="menu-vue-"])').evaluateAll((liens) => liens
       .map((a) => {
         const copie = a.cloneNode(true) as HTMLElement;
         copie.querySelectorAll('svg,.compte,.chevron').forEach((n) => n.remove());
         return (copie.textContent || '').trim();
       }));
-    // Le menu suit le droit de CHAQUE route : ce compte porte `application:administrer` mais pas
-    // `archivage:consulter`, donc « Archives » est absent (la route répond 403, vérifié juste après).
-    // C'est le lien mort d'avant ce correctif. Les 16 routes mesurées par `verifier-ecrans.mjs` le sont
-    // avec un compte administrateur complet : « Archives » y est présent et mesuré.
-    expect(textes).toEqual([
-      'Accueil', 'À traiter', 'Documents', 'Recherche', 'Partagés avec moi', 'Mon espace', 'Workflows',
-      'Corbeille', 'Administration',
-    ]);
+    expect(textes).toEqual(['Documents', 'À traiter', 'Recherche', 'Partagés avec moi']);
     await expect(page.getByTestId('menu-administration')).toBeVisible();
+    const detailsAdmin = menu.locator('details.kg-rail__admin');
+    await expect(detailsAdmin).not.toHaveAttribute('open', '');
     await expect(page.getByTestId('menu-reglages')).toHaveCount(0);
     await expect(page.getByTestId('menu-archives')).toHaveCount(0);
     if (menuReference === undefined) {
       // Preuve que l'absence du lien n'est pas un oubli : c'est bien la route qui refuserait.
       expect((await page.request.get('/archives')).status()).toBe(403);
     }
-    if (menuReference) expect(textes).toEqual(menuReference);
-    else menuReference = textes;
-    // Une seule entrée ACTIVE VISIBLE : sur un écran d'administration, le groupe replié porte
-    // lui-même le repère, et l'entrée réelle (cachée) garde le sien pour le lecteur d'écran.
-    await expect(menu.locator('[aria-current="page"]:visible')).toHaveCount(1);
+    if (menuReference) expect(principaux).toEqual(menuReference);
+    else menuReference = principaux;
+    // Une seule entrée ACTIVE VISIBLE quand la route a une entrée dans le rail (ou le résumé
+    // Administration sur un écran d'administration fermé) ; Accueil et Mon espace vivent hors rail.
+    const actifAttendu = ['/documents', '/recherche', '/application'].includes(route) ? 1 : 0;
+    await expect(menu.locator('[aria-current="page"]:visible')).toHaveCount(actifAttendu);
   }
 });
 

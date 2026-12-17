@@ -60,8 +60,16 @@ final class AccueilWidgetsTest extends TestCase
         self::assertSame(200, $reponse->getStatusCode(), $html);
         self::assertStringContainsString('data-testid="ecran-accueil"', $html, 'gabarit de la maquette');
         self::assertStringContainsString('data-testid="ecran-tableau-de-bord"', $html, 'repère historique des parcours');
-        foreach (['Vos derniers fichiers', 'Dossiers favoris', 'Fichiers favoris', 'À traiter', 'Mes tâches de workflow', 'Activité'] as $titre) {
+        foreach (['À traiter', 'Mes validations', 'Vos derniers fichiers', 'Dossiers favoris', 'Fichiers favoris', 'Activité'] as $titre) {
             self::assertStringContainsString('<h2>' . $titre . '</h2>', $html);
+        }
+        // Lot dc-essentiel : ce que j'ai à faire passe avant les listes personnelles.
+        self::assertLessThan(strpos($html, '<h2>Vos derniers fichiers</h2>'), strpos($html, '<h2>À traiter</h2>'));
+        self::assertLessThan(strpos($html, '<h2>Dossiers favoris</h2>'), strpos($html, '<h2>Mes validations</h2>'));
+        // Ligne technique discrète : OCR, indexation, stockage réels.
+        self::assertStringContainsString('data-testid="accueil-etat-technique"', $html);
+        foreach (['OCR :', 'Indexation :', 'Stockage :'] as $libelle) {
+            self::assertStringContainsString($libelle, $html);
         }
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
         self::assertSame(1, substr_count($html, '<h1 '), 'un seul titre de page');

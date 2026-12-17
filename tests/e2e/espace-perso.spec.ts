@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ouvrirAutresOnglets, ouvrirPanneauProprietes } from './connexion';
 
 /**
  * Lot ged-mfiles-espace-1 : espace personnel (favoris, récemment consultés) et liens de partage.
@@ -83,7 +84,10 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));
       await expect(page.getByTestId('favori-retirer')).toBeVisible();
 
-      // « Mon espace » (menu) est le gabarit de la maquette : favoris, vues enregistrées, récents.
+      // « Mon espace » (menu du compte) est le gabarit de la maquette : favoris, vues enregistrées, récents.
+      // Lot dc-essentiel : la section principale du rail ne garde que le travail quotidien ; Mon espace
+      // reste joignable en un clic dans le menu du compte.
+      await page.getByTestId('utilisateur').click();
       await page.getByTestId('menu-favoris').click({ timeout: 15_000 });
       await expect(page.getByTestId('ecran-espace-perso')).toBeVisible();
       await expect(page.getByTestId('ecran-monespace')).toBeVisible();
@@ -133,7 +137,7 @@ test('Liens de partage, téléphone : créer, lister, télécharger par le lien,
     try {
       await connecter(page, prep);
       await page.goto(`/documents/${prep.document}?vue=classique`);
-      await page.getByTestId('onglet-partager').click();
+      await ouvrirPanneauProprietes(page); await ouvrirAutresOnglets(page); await page.getByTestId('onglet-partager').click();
       await page.getByTestId('partage-expiration').fill('2099-01-01');
       await page.getByTestId('partage-externe-envoyer').click();
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));

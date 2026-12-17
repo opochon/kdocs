@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { ouvrirAdministration } from './connexion';
+import { ouvrirAdministration, ouvrirMenuCompte } from './connexion';
 
 /**
  * Contrat visuel des six écrans maîtres (lot MAQUETTES). Chaque écran : répond, se désigne, ne produit
@@ -60,13 +60,14 @@ test('menu : chaque entrée mène à son écran', async ({ page }) => {
   await page.goto('/a-traiter');
   for (const [menu, ecran] of [['menu-explorateur', 'ecran-documents'], ['menu-recherche', 'ecran-recherche'],
     ['menu-workflows', 'ecran-workflows'], ['menu-application', 'ecran-application'], ['menu-a-traiter', 'ecran-a-traiter']]) {
+    if (menu === 'menu-workflows') await ouvrirMenuCompte(page);
     if (menu === 'menu-application') await ouvrirAdministration(page);
     await page.getByTestId(menu).click();
     await expect(page.getByTestId(ecran)).toBeVisible();
   }
 });
 
-test('menu : l’écran d’administration ouvre le groupe et souligne son entrée sans clic', async ({ page }) => {
+test('menu : Administration est fermée par défaut, mémorisée par compte, et chaque écran est à deux clics', async ({ page }) => {
   const ecransAdmin = [
     ['/metadonnees', 'menu-metadonnees'],
     ['/administration/comptes', 'menu-comptes'],
@@ -76,17 +77,52 @@ test('menu : l’écran d’administration ouvre le groupe et souligne son entr�
     ['/coffre', 'menu-coffre'],
     ['/application', 'menu-application'],
   ];
-  for (const [url, entree] of ecransAdmin) {
-    const rep = await page.goto(url);
+  // État de repos : le groupe est fermé ; sur un écran d'administration, le résumé porte le repère.
+  // (Le parcours précédent a pu mémoriser « ouvert » pour ce compte : on referme par le geste réel.)
+  let rep = await page.goto(ecransAdmin[0][0]);
+  expect(rep?.status()).toBe(200);
+  let details = page.locator('nav.rail details.kg-rail__admin');
+  if (await details.evaluate((n) => (n as HTMLDetailsElement).open)) {
+    const fermeture = page.waitForResponse((r) => r.url().includes('/reglages/rail-administration'));
+    await page.getByTestId('menu-administration').click();
+    expect((await fermeture).ok()).toBe(true);
+  }
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(details.locator('summary')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('nav.rail').getByTestId(ecransAdmin[0][1])).toBeHidden();
+  await expect(page.locator('nav.rail [aria-current="page"]:visible')).toHaveCount(1);
+
+  // Un clic ouvre le groupe (deuxième clic = l'écran) et le choix est mémorisé pour ce compte.
+  const enregistrement = page.waitForResponse((r) => r.url().includes('/reglages/rail-administration'));
+  await page.getByTestId('menu-administration').click();
+  expect((await enregistrement).ok()).toBe(true);
+  await expect(details).toHaveAttribute('open', '');
+  await expect(details.locator('summary')).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('nav.rail').getByTestId(ecransAdmin[0][1])).toBeVisible();
+  await expect(page.locator('nav.rail').getByTestId(ecransAdmin[0][1])).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('nav.rail [aria-current="page"]:visible')).toHaveCount(1);
+
+  // Le choix ouvert suit le compte sur les écrans d'administration suivants.
+  for (const [url, entree] of ecransAdmin.slice(1)) {
+    rep = await page.goto(url);
     expect(rep?.status()).toBe(200);
-    const details = page.locator('nav.rail details.kg-rail__admin');
+    details = page.locator('nav.rail details.kg-rail__admin');
     await expect(details).toHaveAttribute('open', '');
-    await expect(details.locator('summary')).not.toHaveAttribute('aria-current', 'page');
     await expect(page.locator('nav.rail').getByTestId(entree)).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('nav.rail').getByTestId(entree)).toBeVisible();
     await expect(page.locator('nav.rail [aria-current="page"]:visible')).toHaveCount(1);
   }
+
+  // Un écran de travail garde le groupe ouvert tant que le compte ne le referme pas.
   await page.goto('/documents');
+  details = page.locator('nav.rail details.kg-rail__admin');
+  await expect(details).toHaveAttribute('open', '');
+  const fermeture = page.waitForResponse((r) => r.url().includes('/reglages/rail-administration'));
+  await page.getByTestId('menu-administration').click();
+  expect((await fermeture).ok()).toBe(true);
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(details.locator('summary')).not.toHaveAttribute('aria-current', 'page');
+  await page.reload();
   await expect(page.locator('nav.rail details.kg-rail__admin')).not.toHaveAttribute('open', '');
 });
 

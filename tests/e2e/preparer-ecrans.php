@@ -31,6 +31,7 @@ use Ged\Securite\JournalAudit;
 use Ged\Socle\Collaboration;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Fichiers;
+use Ged\Socle\Preferences;
 use Ged\Socle\Taches;
 use Ged\Socle\Vues;
 
@@ -270,6 +271,14 @@ try {
             'objet' => 'Facture fictive ' . $jeton, 'document' => (int) $aClasser['id'],
             'avant' => 'Fournisseur inconnu', 'apres' => 'Fournisseur Fictif SA',
         ]);
+
+    // Lot dc-essentiel : le rail Administration est fermé par défaut et le réglage « en permanence »
+    // est désactivé, pour que chaque parcours parte d'un état déterministe (choix mémorisé par compte).
+    $preferences = new Preferences($config);
+    $reglages = $preferences->lire('testeur@gedv2.test');
+    $reglages['rail_administration_etat'] = '';
+    $reglages['administration_toujours_visible'] = false;
+    $preferences->enregistrer('testeur@gedv2.test', $reglages);
 
     $etat = [
         'jeton' => $jeton,

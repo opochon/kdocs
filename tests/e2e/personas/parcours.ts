@@ -247,3 +247,26 @@ export function enregistrerParcours(persona: string, gestes: Geste[]): void {
     });
   }
 }
+
+
+/**
+ * Documents n'affiche plus les pièces à plat : les documents d'un persona sont dans
+ * `personas/<slug>`. Le geste réel est de descendre par l'arbre (Personas, puis le dossier du persona).
+ */
+export async function ouvrirDossierPersona(page: Page, slug: string): Promise<void> {
+  await page.getByTestId('menu-explorateur').click();
+  await expect(page.getByTestId('ecran-documents')).toBeVisible();
+  const dossier = page.getByTestId(`dossier-personas-${slug}`);
+  if (!(await dossier.isVisible())) await page.getByTestId('dossier-personas').click();
+  await expect(dossier).toBeVisible();
+  await dossier.click();
+  await expect(page).toHaveURL(/dossier=personas/);
+}
+
+/** Les groupes de l'écran Application sont repliés : le geste réel est d'ouvrir le groupe voulu (`s-3`, `s-5`, `s-8`…). */
+export async function ouvrirGroupeApplication(page: Page, ancre: string): Promise<void> {
+  const groupe = page.locator(`details#${ancre}`);
+  await expect(groupe).toBeAttached();
+  if (!(await groupe.evaluate((n) => (n as HTMLDetailsElement).open))) await groupe.locator('> summary').click();
+  await expect(groupe).toHaveAttribute('open', '');
+}

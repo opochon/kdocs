@@ -70,16 +70,24 @@ test.afterAll(() => {
   execFileSync('php', ['tests/e2e/nettoyer-ecrans.php'], { cwd: RACINE, env: ENV });
 });
 
-test('l’accueil montre les listes personnelles puis À traiter en bloc compact', async ({ page }) => {
+test('l’accueil met en tête ce que j’ai à faire puis les listes personnelles et la ligne technique', async ({ page }) => {
   test.setTimeout(90_000);
   const erreurs = surveillerConsole(page);
   const corpus = etat();
 
   await connecter(page);
-  await page.getByTestId('menu-tableau-de-bord').click({ timeout: 20_000 });
+  await page.getByTestId('logo-accueil').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
   await expect(page.getByTestId('ecran-tableau-de-bord')).toBeVisible();
   await expect(page.getByTestId('ecran-accueil')).toBeVisible();
+
+  // Ligne technique discrète : OCR, indexation, stockage réels ; pas de détail quand tout va bien.
+  const technique = page.getByTestId('accueil-etat-technique');
+  await expect(technique).toBeVisible();
+  await expect(technique).toContainText('OCR :');
+  await expect(technique).toContainText('Indexation :');
+  await expect(technique).toContainText('Stockage :');
+  await expect(page.getByTestId('accueil-etat-technique-detail')).toHaveCount(0);
 
   // En-tête : prénom du lecteur (jamais « Olivier »), date du jour, compteurs réels.
   await expect(page.locator('main h1')).toHaveText('Bonjour Testeur');
@@ -92,12 +100,14 @@ test('l’accueil montre les listes personnelles puis À traiter en bloc compact
     await expect(page.getByTestId(testid)).toBeVisible();
   }
 
-  // Les quatre blocs demandés, dans l'ordre.
+  // Lot dc-essentiel : « À traiter » et « Mes validations » d'abord, puis les listes personnelles.
   const titres = await page.locator('main section h2').allTextContents();
-  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThanOrEqual(0);
+  expect(titres.indexOf('À traiter')).toBeGreaterThanOrEqual(0);
+  expect(titres.indexOf('Mes validations')).toBeGreaterThan(titres.indexOf('À traiter'));
+  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThan(titres.indexOf('Mes validations'));
   expect(titres.indexOf('Dossiers favoris')).toBeGreaterThan(titres.indexOf('Vos derniers fichiers'));
   expect(titres.indexOf('Fichiers favoris')).toBeGreaterThan(titres.indexOf('Dossiers favoris'));
-  expect(titres.indexOf('À traiter')).toBeGreaterThan(titres.indexOf('Fichiers favoris'));
+  await expect(page.getByTestId('accueil-validations').locator('h2')).toHaveText('Mes validations');
 
   // « À traiter » : le nombre réel et AU PLUS cinq lignes, plus un lien — jamais la page entière.
   const bloc = page.getByTestId('accueil-a-traiter');
@@ -124,7 +134,7 @@ test('l’accueil montre les listes personnelles puis À traiter en bloc compact
   }
 
   // Activité : le journal qui me concerne (la connexion de ce parcours y figure).
-  await expect(page.locator('[data-widget="activite"]')).toContainText('connexion');
+  await expect(page.locator('[data-widget="activite"]')).toContainText(/connexion/i);
 
   // Aucune fonction de l'ancien accueil perdue : « Mes imports » reste dans la barre de commandes.
   await expect(page.getByTestId('tb-mes-imports')).toHaveAttribute('href', '/imports');
