@@ -8,7 +8,8 @@ namespace Ged\MiseAJour;
  * Signature Ed25519 d'une version K-GED (ext-sodium, RFC 8032 / libsodium).
  *
  * La charge signée est canonique et indépendante du JSON du catalogue :
- *     "kged-version-v1\n<version>\n<sha256 hexadécimal>\n"
+ *     "kged-ed25519-v1\n<version>\n<sha256 hexadécimal>\n"
+ * (en-tête `kged-ed25519-v1`, aussi celui de `cle-publique.pub` et de la notice de diffusion).
  *
  * La clé publique est livrée dans le dépôt (`distribution/karbonic/cle-publique.pub`,
  * 32 octets bruts en Base64). La clé privée n'entre JAMAIS dans le dépôt : son chemin est

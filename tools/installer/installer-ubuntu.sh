@@ -1818,7 +1818,7 @@ SCRIPT=/opt/kged/courant/tools/mise-a-jour.php
 action="${1:-}"
 shift || true
 case "$action" in
-    verifier|telecharger|appliquer|revenir|auto) ;;
+    verifier|telecharger|appliquer|revenir|auto|reprendre) ;;
     *) echo "kged-maj : action inconnue" >&2; exit 64 ;;
 esac
 detache=0
@@ -1869,8 +1869,29 @@ SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # K-GED — mise à jour automatique de nuit (ne fait rien en mode « avertir »)
 */15 * * * * root /usr/local/sbin/kged-maj auto >> /var/log/kged-maj.log 2>&1
+# K-GED — reprise au démarrage d'une mise à jour interrompue (arrêt brutal, coupure de courant)
+@reboot root /usr/local/sbin/kged-maj reprendre >> /var/log/kged-maj.log 2>&1
 EOF
-    journal "Tâches de mise à jour posées : vérification quotidienne (www-data) et fenêtre automatique (/etc/cron.d/kged-maj)."
+    installer_fichier /etc/systemd/system/kged-maj-reprise.service 0644 root:root <<'EOF'
+[Unit]
+Description=K-GED — reprise d'une mise à jour interrompue
+After=local-fs.target mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kged-maj reprendre
+TimeoutStartSec=600
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    if est_systemd; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl enable kged-maj-reprise.service >/dev/null 2>&1 || true
+    fi
+    journal "Tâches de mise à jour posées : vérification quotidienne (www-data), fenêtre automatique et reprise au démarrage (/etc/cron.d/kged-maj, unité systemd kged-maj-reprise)."
 }
 
 poser_sauvegarde() {
@@ -2054,6 +2075,8 @@ controle_final() {
     [ -x /usr/local/sbin/kged-maj ] || echec "contrôle final : lanceur /usr/local/sbin/kged-maj absent ou non exécutable"
     [ -f /etc/sudoers.d/kged-maj ] || echec "contrôle final : règle sudoers de mise à jour absente"
     [ -f /etc/cron.d/kged-maj ] || echec "contrôle final : tâche cron automatique de mise à jour absente"
+    grep -q '@reboot.*kged-maj reprendre' /etc/cron.d/kged-maj || echec "contrôle final : reprise @reboot de mise à jour absente"
+    [ -f /etc/systemd/system/kged-maj-reprise.service ] || echec "contrôle final : unité systemd de reprise de mise à jour absente"
     grep -q '^INSTANCE_ID=' "$ENVFILE" || echec "contrôle final : identifiant d'instance absent de $ENVFILE"
     grep -q '^CATALOGUE_URL=' "$ENVFILE" || echec "contrôle final : URL du catalogue absente de $ENVFILE"
     journal "Contrôle planificateur : veille, instantanés, sauvegarde, ingestion et mise à jour posés pour $WSUSER."

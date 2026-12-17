@@ -8,8 +8,9 @@ declare(strict_types=1);
  *   php tools/mise-a-jour.php verifier [--env=/etc/kged/instance.env]
  *   php tools/mise-a-jour.php telecharger [--version=<v>] [--env=…]
  *   php tools/mise-a-jour.php appliquer [--version=<v>] [--env=…]
- *   php tools/mise-a-jour.php revenir [--env=…]
+ *   php tools/mise-a-jour.php revenir [--sauvegarder] [--env=…]
  *   php tools/mise-a-jour.php auto [--maintenant=<ISO8601>] [--env=…]
+ *   php tools/mise-a-jour.php reprendre [--env=…]
  *
  * Options de diagnostic : --opt=<dossier>, --courant=<lien>, --dossier=<dossier maj>,
  * --espace-libre-simule=<octets>, --cle-publique=<fichier>, --maintenant=<ISO8601>.
@@ -17,9 +18,14 @@ declare(strict_types=1);
  * `verifier` interroge le catalogue (INSTANCE_ID + CATALOGUE_URL dans instance.env) ;
  * `telecharger` contrôle l'empreinte SHA-256 et la signature Ed25519 avant de déposer l'archive ;
  * `appliquer` passe en maintenance, arrête les tâches, sauvegarde la base (dump vérifié), installe
- * la nouvelle version à côté, migre, contrôle /sante et un parcours minimal, bascule le lien puis
- * relance les tâches ; tout échec après le début du geste déclenche le retour automatique.
- * `revenir` refait ce retour à la demande. Sortie : une ligne JSON ; code 0 si l'opération a réussi.
+ * la nouvelle version à côté, MIGRE AVANT la bascule du lien, contrôle /sante et un parcours
+ * minimal, puis relance les tâches ; chaque étape est écrite dans un journal atomique (`fsync`)
+ * avant d'être exécutée, et tout échec déclenche le retour automatique.
+ * `reprendre` détecte et répare une mise à jour abandonnée (arrêt brutal) ; la même reprise est
+ * tentée au début de chaque appel de l'outil. `revenir` refait le retour à la demande et refuse
+ * nommément si des écritures ont eu lieu depuis la dernière mise à jour réussie, sauf avec
+ * `--sauvegarder` (l'état présent est alors sauvegardé d'abord).
+ * Sortie : une ligne JSON ; code 0 si l'opération a réussi.
  */
 
 $racine = dirname(__DIR__);
@@ -50,12 +56,12 @@ function maj_json(array $donnees): void
 
 function maj_usage(): void
 {
-    fwrite(STDERR, "Usage : php tools/mise-a-jour.php verifier|telecharger|appliquer|revenir|auto"
-        . " [--env=<fichier>] [--version=<v>] [--maintenant=<ISO8601>]\n");
+    fwrite(STDERR, "Usage : php tools/mise-a-jour.php verifier|telecharger|appliquer|revenir|auto|reprendre"
+        . " [--env=<fichier>] [--version=<v>] [--maintenant=<ISO8601>] [--sauvegarder]\n");
 }
 
 if (!in_array($action, [MiseAJour::ACTION_VERIFIER, MiseAJour::ACTION_TELECHARGER, MiseAJour::ACTION_APPLIQUER,
-    MiseAJour::ACTION_REVENIR, MiseAJour::ACTION_AUTO], true)) {
+    MiseAJour::ACTION_REVENIR, MiseAJour::ACTION_AUTO, MiseAJour::ACTION_REPRENDRE], true)) {
     maj_usage();
     exit(64);
 }
@@ -90,7 +96,10 @@ try {
             'espace_libre_simule' => isset($options['espace-libre-simule']) && is_numeric($options['espace-libre-simule'])
                 ? (int) $options['espace-libre-simule'] : null,
         ], static fn (mixed $valeur): bool => $valeur !== null)),
-        MiseAJour::ACTION_REVENIR => $service->revenir(),
+        MiseAJour::ACTION_REVENIR => $service->revenir([
+            'sauvegarder' => isset($options['sauvegarder']) && $options['sauvegarder'] !== '0',
+        ]),
+        MiseAJour::ACTION_REPRENDRE => $service->reprendre(),
         MiseAJour::ACTION_AUTO => $service->auto(array_filter([
             'maintenant' => isset($options['maintenant']) && is_string($options['maintenant']) ? $options['maintenant'] : null,
             'espace_libre_simule' => isset($options['espace-libre-simule']) && is_numeric($options['espace-libre-simule'])

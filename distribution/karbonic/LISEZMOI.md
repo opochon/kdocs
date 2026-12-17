@@ -64,7 +64,9 @@ avec le `vendor` de production (`composer install --no-dev --optimize-autoloader
 sans tests, sans `var`, sans `.env`. La clé privée par défaut est `/root/.kged-signature/cle.sec`
 (droits 600 exigés) ; `--cle-privee=<chemin>` permet de la désigner ailleurs. Le catalogue porte
 pour chaque version : `version`, `date`, `empreinte` (SHA-256), `signature` (Ed25519 détachée sur
+la charge canonique dont l'en-tête est **`kged-ed25519-v1`** :
 `kged-ed25519-v1\n<version>\n<sha256>\n`), `archive`, `migrations`, `notes`, `version_minimale`.
+Aucune autre valeur d'en-tête n'est signée ni acceptée par le client (`Signature::EN_TETE`).
 
 ## Déploiement sur Infomaniak (karbonic.net)
 

@@ -119,6 +119,96 @@ final class Reglages
         return $this->dossier() . '/mise-a-jour.lock';
     }
 
+    /**
+     * Journal d'étapes de l'opération en cours (ou de la dernière opération). Écrit de façon
+     * atomique et synchronisé sur disque (`fsync`) AVANT chaque étape, pour qu'un arrêt brutal
+     * laisse toujours un état lisible et reprenable.
+     */
+    public function cheminOperation(): string
+    {
+        return $this->dossier() . '/operation.json';
+    }
+
+    /** @return array<string, mixed>|null */
+    public function lireOperation(): ?array
+    {
+        $fichier = $this->cheminOperation();
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $decode = json_decode((string) @file_get_contents($fichier), true);
+
+        return is_array($decode) ? $decode : null;
+    }
+
+    /** @param array<string, mixed> $operation */
+    public function ecrireOperation(array $operation): void
+    {
+        $this->assurerDossier();
+        $this->ecrireJsonAtomique($this->cheminOperation(), $operation, 0640, true);
+    }
+
+    /**
+     * Écriture atomique (fichier temporaire, `fflush`, `fsync`, `rename`) : un arrêt brutal ne
+     * laisse jamais un JSON tronqué.
+     *
+     * @param array<string, mixed> $donnees
+     */
+    public function ecrireJsonAtomique(string $fichier, array $donnees, int $mode = 0600, bool $proprietaireWeb = false): void
+    {
+        $json = json_encode($donnees, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (!is_string($json)) {
+            throw new ErreurMiseAJour('écriture JSON impossible : ' . $fichier, 'etat');
+        }
+        $this->ecrireTexteAtomique($fichier, $json . "\n", $mode, $proprietaireWeb);
+    }
+
+    public function ecrireTexteAtomique(string $fichier, string $contenu, int $mode = 0600, bool $proprietaireWeb = false): void
+    {
+        $dossier = dirname($fichier);
+        if (!is_dir($dossier) && !@mkdir($dossier, 0775, true) && !is_dir($dossier)) {
+            throw new ErreurMiseAJour('dossier inaccessible : ' . $dossier, 'etat');
+        }
+        $temporaire = $fichier . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $flux = @fopen($temporaire, 'wb');
+        if ($flux === false) {
+            throw new ErreurMiseAJour('écriture impossible : ' . $fichier, 'etat');
+        }
+        try {
+            $longueur = strlen($contenu);
+            $ecrit = 0;
+            while ($ecrit < $longueur) {
+                $bloc = fwrite($flux, substr($contenu, $ecrit));
+                if ($bloc === false || $bloc === 0) {
+                    throw new ErreurMiseAJour('écriture incomplète : ' . $fichier, 'etat');
+                }
+                $ecrit += $bloc;
+            }
+            if (!fflush($flux)) {
+                throw new ErreurMiseAJour('vidage du tampon impossible : ' . $fichier, 'etat');
+            }
+            if (function_exists('fsync') && !fsync($flux)) {
+                throw new ErreurMiseAJour('synchronisation disque impossible : ' . $fichier, 'etat');
+            }
+        } catch (\Throwable $e) {
+            fclose($flux);
+            @unlink($temporaire);
+            if ($e instanceof ErreurMiseAJour) {
+                throw $e;
+            }
+            throw new ErreurMiseAJour('écriture impossible : ' . $fichier . ' — ' . $e->getMessage(), 'etat');
+        }
+        fclose($flux);
+        @chmod($temporaire, $mode);
+        if (!@rename($temporaire, $fichier)) {
+            @unlink($temporaire);
+            throw new ErreurMiseAJour('remplacement impossible : ' . $fichier, 'etat');
+        }
+        if ($proprietaireWeb) {
+            $this->proprietaireWeb($fichier);
+        }
+    }
+
     public function cheminMaintenance(): string
     {
         return $this->dossier() . '/maintenance';
@@ -201,18 +291,7 @@ final class Reglages
             'modifie_le' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich')))->format(DATE_ATOM),
         ];
         $this->assurerDossier();
-        $fichier = $this->cheminReglages();
-        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        $json = json_encode($contenu, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if (!is_string($json) || file_put_contents($temporaire, $json . "\n", LOCK_EX) === false) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('réglages de mise à jour : écriture impossible', 'reglages');
-        }
-        @chmod($temporaire, 0640);
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('réglages de mise à jour : remplacement impossible', 'reglages');
-        }
+        $this->ecrireJsonAtomique($this->cheminReglages(), $contenu, 0640, false);
 
         return ['mode' => $mode, 'debut' => $debut, 'fin' => $fin];
     }
@@ -286,20 +365,7 @@ final class Reglages
     public function ecrireEtat(array $etat): void
     {
         $this->assurerDossier();
-        $fichier = $this->cheminEtat();
-        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        $json = json_encode($etat, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if (!is_string($json) || file_put_contents($temporaire, $json . "\n", LOCK_EX) === false) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('état de mise à jour : écriture impossible', 'etat');
-        }
-        @chmod($temporaire, 0644);
-        $this->proprietaireWeb($temporaire);
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('état de mise à jour : remplacement impossible', 'etat');
-        }
-        $this->proprietaireWeb($fichier);
+        $this->ecrireJsonAtomique($this->cheminEtat(), $etat, 0644, true);
     }
 
     /**

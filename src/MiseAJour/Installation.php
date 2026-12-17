@@ -84,35 +84,109 @@ final class Installation
     }
 
     /**
-     * Contrôle l'espace libre pour l'archive, le dump et la nouvelle version AVANT de commencer.
-     * Refus nommé si insuffisant, ou mesure illisible.
+     * Contrôle l'espace libre de TOUTES les destinations réellement écrites (nouvelle version
+     * sous `MAJ_OPT`, archive téléchargée, dump de sauvegarde, et volume de données MariaDB pour
+     * la migration) AVANT de commencer. Refus nommé si insuffisant, ou mesure illisible.
+     *
+     * Plusieurs destinations peuvent partager un même volume : leurs besoins sont alors additionnés
+     * avant comparaison, pour ne pas accepter un volume qui ne porterait qu'une partie des écritures.
      */
     public function verifierEspaceDisque(int $tailleArchive, int $tailleExtraite, int $tailleDump, ?int $simule = null): void
     {
         $opt = $this->reglages->opt();
         $dossier = $this->reglages->dossier();
+        $archives = $dossier . '/archives';
+        $sauvegardes = $dossier . '/sauvegardes';
         $this->assurerDossier($dossier);
+        $this->assurerDossier($archives);
+        $this->assurerDossier($sauvegardes);
         $simule ??= $this->reglages->espaceLibreSimule();
-        $besoinNouvelleVersion = max(0, $tailleExtraite);
-        $besoinDossier = max(0, $tailleArchive) + max(0, $tailleDump);
-        $besoinTotal = $besoinNouvelleVersion + $besoinDossier;
+        $besoinArchive = max(0, $tailleArchive);
+        $besoinDump = max(0, $tailleDump);
+        $besoinVersion = max(0, $tailleExtraite);
+        $besoinTotal = $besoinArchive + $besoinDump + $besoinVersion;
+        $datadir = $this->dossierDonneesBase();
+        $detail = 'archive ' . self::octets($tailleArchive) . ', dump ' . self::octets($tailleDump)
+            . ', nouvelle version ' . self::octets($tailleExtraite)
+            . ($datadir !== null ? ', base ' . self::octets($besoinDump) : '');
+
         if ($simule !== null) {
-            $libreOpt = $simule;
-            $libreDossier = $simule;
-        } else {
-            $libreOpt = $this->mesurerEspace($opt);
-            $libreDossier = $this->mesurerEspace($dossier);
+            if ($simule < $besoinTotal + ($datadir !== null ? $besoinDump : 0)) {
+                throw ErreurMiseAJour::refus(
+                    'espace disque',
+                    'espace disque insuffisant : il faut ' . self::octets($besoinTotal + ($datadir !== null ? $besoinDump : 0))
+                    . ' (' . $detail . '), il ne reste que ' . self::octets($simule)
+                    . ' — mise à jour refusée avant toute modification',
+                );
+            }
+
+            return;
         }
-        if ($libreOpt < $besoinNouvelleVersion || $libreDossier < $besoinDossier) {
-            $libreMin = min($libreOpt, $libreDossier);
-            throw ErreurMiseAJour::refus(
-                'espace disque',
-                'espace disque insuffisant : il faut ' . self::octets($besoinTotal)
-                . ' (archive ' . self::octets($tailleArchive) . ', dump ' . self::octets($tailleDump)
-                . ', nouvelle version ' . self::octets($tailleExtraite) . '), il ne reste que '
-                . self::octets($libreMin) . ' — mise à jour refusée avant toute modification',
-            );
+
+        /** @var array<string, array{chemins:list<string>, besoin:int}> $volumes */
+        $volumes = [];
+        $destinations = $this->besoinsParDestination($tailleArchive, $tailleExtraite, $tailleDump);
+        foreach ($destinations as $chemin => $besoin) {
+            $stat = @stat($chemin);
+            $cle = is_array($stat) ? 'dev:' . (string) $stat['dev'] : 'chemin:' . $chemin;
+            if (!isset($volumes[$cle])) {
+                $volumes[$cle] = ['chemins' => [], 'besoin' => 0];
+            }
+            $volumes[$cle]['chemins'][] = $chemin;
+            $volumes[$cle]['besoin'] += $besoin;
         }
+        foreach ($volumes as $volume) {
+            $cheminMesure = $volume['chemins'][0];
+            $libre = $this->mesurerEspace($cheminMesure);
+            if ($libre < $volume['besoin']) {
+                throw ErreurMiseAJour::refus(
+                    'espace disque',
+                    'espace disque insuffisant : il faut ' . self::octets($volume['besoin'])
+                    . ' (' . $detail . '), il ne reste que ' . self::octets($libre)
+                    . ' sur ' . $cheminMesure . ' — mise à jour refusée avant toute modification',
+                );
+            }
+        }
+    }
+
+    /**
+     * Destinations réellement écrites par une mise à jour et octets nécessaires sur chacune :
+     * nouvelle version sous `MAJ_OPT`, archive téléchargée, dump de sauvegarde, et volume de
+     * données MariaDB (migration).
+     *
+     * @return array<string, int>
+     */
+    public function besoinsParDestination(int $tailleArchive, int $tailleExtraite, int $tailleDump): array
+    {
+        $dossier = $this->reglages->dossier();
+        $destinations = [
+            $this->reglages->opt() => max(0, $tailleExtraite),
+            rtrim($dossier, '/\\') . '/archives' => max(0, $tailleArchive),
+            rtrim($dossier, '/\\') . '/sauvegardes' => max(0, $tailleDump),
+        ];
+        $datadir = $this->dossierDonneesBase();
+        if ($datadir !== null) {
+            $destinations[$datadir] = max(0, $tailleDump);
+        }
+
+        return $destinations;
+    }
+
+    /** Volume de données de MariaDB (destination des écritures de migration), s'il est lisible. */
+    public function dossierDonneesBase(): ?string
+    {
+        try {
+            $pdo = Base::pdo($this->config);
+            $requete = $pdo->query('SELECT @@datadir');
+            $valeur = $requete === false ? false : $requete->fetchColumn();
+            if (is_string($valeur) && $valeur !== '' && is_dir($valeur)) {
+                return rtrim($valeur, '/\\');
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
     }
 
     public function mesurerEspace(string $chemin): int
@@ -195,22 +269,59 @@ final class Installation
         return $taches;
     }
 
-    /** @return array{nombre:int,fichier:string} */
-    public function suspendreTaches(): array
+    /**
+     * Suspend les tâches K-GED du crontab. IDEMPOTENT : si une suspension est déjà active, elle
+     * est conservée telle quelle (jamais écrasée par une liste vide). Une copie horodatée du
+     * crontab complet est prise AVANT toute modification, pour la reprise après arrêt brutal.
+     *
+     * @return array{nombre:int,fichier:string,sauvegarde:string,deja_suspendues:bool}
+     */
+    public function suspendreTaches(?string $identifiant = null): array
     {
+        $fichier = $this->reglages->dossier() . '/crontab-pause.json';
+        $existant = $this->lireJson($fichier);
+        if (is_array($existant) && ($existant['actif'] ?? false) === true) {
+            $lignesExistantes = [];
+            foreach ((array) ($existant['lignes'] ?? []) as $ligne) {
+                if (is_string($ligne) && $ligne !== '') {
+                    $lignesExistantes[] = $ligne;
+                }
+            }
+            $copie = is_string($existant['sauvegarde'] ?? null) ? $existant['sauvegarde'] : '';
+
+            return [
+                'nombre' => count($lignesExistantes),
+                'fichier' => $fichier,
+                'sauvegarde' => $copie,
+                'deja_suspendues' => true,
+            ];
+        }
         $utilisateur = $this->reglages->utilisateurCron();
         $lignes = $this->lireCrontab($utilisateur);
         $taches = self::lignesTaches($lignes);
+        $suffixe = $identifiant !== null && preg_match('/^[A-Za-z0-9._-]+$/', $identifiant) === 1
+            ? $identifiant
+            : gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
+        $copie = $this->reglages->dossier() . '/crontab-avant-' . $suffixe . '.json';
+        while (file_exists($copie)) {
+            $copie = $this->reglages->dossier() . '/crontab-avant-' . $suffixe . '-' . bin2hex(random_bytes(2)) . '.json';
+        }
+        $this->ecrireJson0600($copie, [
+            'utilisateur' => $utilisateur,
+            'lignes' => $lignes,
+            'taches' => $taches,
+            'copie_le' => gmdate(DATE_ATOM),
+        ]);
         $etat = [
             'utilisateur' => $utilisateur,
             'lignes' => $taches,
+            'sauvegarde' => $copie,
             'pause_le' => gmdate(DATE_ATOM),
             'actif' => $taches !== [],
         ];
-        $fichier = $this->reglages->dossier() . '/crontab-pause.json';
         $this->ecrireJson0600($fichier, $etat);
         if ($taches === []) {
-            return ['nombre' => 0, 'fichier' => $fichier];
+            return ['nombre' => 0, 'fichier' => $fichier, 'sauvegarde' => $copie, 'deja_suspendues' => false];
         }
         $restantes = array_values(array_filter(
             $lignes,
@@ -218,25 +329,47 @@ final class Installation
         ));
         $this->ecrireCrontab($utilisateur, $restantes);
 
-        return ['nombre' => count($taches), 'fichier' => $fichier];
+        return ['nombre' => count($taches), 'fichier' => $fichier, 'sauvegarde' => $copie, 'deja_suspendues' => false];
     }
 
-    public function reprendreTaches(): int
+    /**
+     * Reprend les tâches suspendues. Utilise la copie `crontab-pause.json` si elle est active,
+     * sinon la copie complète prise avant la mise à jour (`$copie`) pour ne jamais perdre les
+     * tâches après un arrêt brutal. Ne supprime ni la copie ni le journal.
+     */
+    public function reprendreTaches(?string $copie = null): int
     {
         $fichier = $this->reglages->dossier() . '/crontab-pause.json';
-        if (!is_file($fichier)) {
-            return 0;
-        }
-        $decode = json_decode((string) file_get_contents($fichier), true);
-        if (!is_array($decode) || empty($decode['actif'])) {
-            return 0;
-        }
-        $utilisateur = is_string($decode['utilisateur'] ?? null) ? $decode['utilisateur'] : $this->reglages->utilisateurCron();
+        $decode = $this->lireJson($fichier);
+        $actif = is_array($decode) && ($decode['actif'] ?? false) === true;
+        $utilisateur = is_array($decode) && is_string($decode['utilisateur'] ?? null)
+            ? $decode['utilisateur']
+            : $this->reglages->utilisateurCron();
         $aReprendre = [];
-        foreach ((array) ($decode['lignes'] ?? []) as $ligne) {
-            if (is_string($ligne) && $ligne !== '') {
-                $aReprendre[] = $ligne;
+        if ($actif) {
+            foreach ((array) ($decode['lignes'] ?? []) as $ligne) {
+                if (is_string($ligne) && $ligne !== '') {
+                    $aReprendre[] = $ligne;
+                }
             }
+        }
+        if ($aReprendre === [] && $copie !== null && $copie !== '' && is_file($copie)) {
+            $sauvegarde = $this->lireJson($copie);
+            if (is_array($sauvegarde)) {
+                if (is_string($sauvegarde['utilisateur'] ?? null) && $sauvegarde['utilisateur'] !== '') {
+                    $utilisateur = $sauvegarde['utilisateur'];
+                }
+                $lignesCopie = [];
+                foreach ((array) ($sauvegarde['lignes'] ?? []) as $ligne) {
+                    if (is_string($ligne) && $ligne !== '') {
+                        $lignesCopie[] = $ligne;
+                    }
+                }
+                $aReprendre = self::lignesTaches($lignesCopie);
+            }
+        }
+        if (!$actif && $aReprendre === []) {
+            return 0;
         }
         $lignes = $this->lireCrontab($utilisateur);
         $opt = $this->reglages->opt();
@@ -260,11 +393,24 @@ final class Installation
         if ($aReprendre !== []) {
             $this->ecrireCrontab($utilisateur, $lignes);
         }
-        $decode['actif'] = false;
-        $decode['reprise_le'] = gmdate(DATE_ATOM);
-        $this->ecrireJson0600($fichier, $decode);
+        if (is_array($decode)) {
+            $decode['actif'] = false;
+            $decode['reprise_le'] = gmdate(DATE_ATOM);
+            $this->ecrireJson0600($fichier, $decode);
+        }
 
         return count($aReprendre);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function lireJson(string $fichier): ?array
+    {
+        if (!is_file($fichier)) {
+            return null;
+        }
+        $decode = json_decode((string) @file_get_contents($fichier), true);
+
+        return is_array($decode) ? $decode : null;
     }
 
     /** Marqueur de fin d'une ligne planifiée K-GED (`# K-GED …` ou `# GEDv2 veille …`). */
@@ -536,18 +682,113 @@ final class Installation
         return $sortie;
     }
 
+    /**
+     * Dump vérifié de la base. Le fichier final n'apparaît que complet (dump dans un `.part`,
+     * vérification, `fsync`, puis `rename` atomique) : un arrêt brutal ne laisse jamais un dump
+     * tronqué sous le nom définitif.
+     */
     public function sauvegarderBase(string $fichier): int
     {
         $dossier = dirname($fichier);
         if (!is_dir($dossier) && !@mkdir($dossier, 0700, true) && !is_dir($dossier)) {
             throw new ErreurMiseAJour('sauvegarde de la base : dossier inaccessible — ' . $dossier, 'sauvegarde');
         }
-        (new DumperMariaDb($this->config))->produire($this->config, $fichier);
+        $partiel = $fichier . '.part-' . bin2hex(random_bytes(4));
+        try {
+            (new DumperMariaDb($this->config))->produire($this->config, $partiel);
+            @chmod($partiel, 0600);
+            $this->verifierDump($partiel);
+            $flux = @fopen($partiel, 'rb');
+            if ($flux === false) {
+                throw new ErreurMiseAJour('sauvegarde de la base : relecture du dump impossible', 'sauvegarde');
+            }
+            try {
+                if (function_exists('fsync') && !fsync($flux)) {
+                    throw new ErreurMiseAJour('sauvegarde de la base : synchronisation disque impossible', 'sauvegarde');
+                }
+            } finally {
+                fclose($flux);
+            }
+            if (!@rename($partiel, $fichier)) {
+                throw new ErreurMiseAJour('sauvegarde de la base : dépôt du dump impossible — ' . $fichier, 'sauvegarde');
+            }
+        } catch (\Throwable $e) {
+            @unlink($partiel);
+            throw $e;
+        }
         @chmod($fichier, 0600);
-        $this->verifierDump($fichier);
         $taille = filesize($fichier);
 
         return $taille === false ? 0 : $taille;
+    }
+
+    /** Cible actuelle du lien `courant` (chemin absolu), ou chaîne vide s'il est absent. */
+    public function lienCible(): string
+    {
+        $courant = $this->reglages->courant();
+        if (!is_link($courant)) {
+            return '';
+        }
+        $cible = readlink($courant);
+
+        return is_string($cible) ? rtrim($cible, '/\\') : '';
+    }
+
+    /**
+     * Empreinte de l'état des tables de la base (comptes + CHECKSUM par table). Sert de témoin
+     * pour savoir si des écritures ont eu lieu depuis une mise à jour réussie avant `revenir`.
+     *
+     * @return array{empreinte:string,tables:array<string,array{nombre:int,somme:string}>}
+     */
+    public function empreinteBase(): array
+    {
+        $pdo = Base::pdo($this->config);
+        $requete = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
+        if ($requete === false) {
+            throw new ErreurMiseAJour('empreinte de la base : liste des tables illisible', 'revenir');
+        }
+        $noms = $requete->fetchAll(\PDO::FETCH_COLUMN, 0);
+        $noms = array_values(array_filter($noms, 'is_string'));
+        sort($noms, SORT_STRING);
+        $tables = [];
+        $lignes = [];
+        foreach ($noms as $nom) {
+            if (preg_match('/^[A-Za-z0-9_$]+$/', $nom) !== 1) {
+                throw new ErreurMiseAJour('empreinte de la base : nom de table inattendu — ' . $nom, 'revenir');
+            }
+            $compte = $pdo->query('SELECT COUNT(*) FROM `' . $nom . '`');
+            $nombre = $compte === false ? 0 : (int) $compte->fetchColumn();
+            $somme = '';
+            try {
+                $checksum = $pdo->query('CHECKSUM TABLE `' . $nom . '`');
+                $ligne = $checksum === false ? false : $checksum->fetch(\PDO::FETCH_NUM);
+                if (is_array($ligne) && array_key_exists(1, $ligne)) {
+                    $somme = (string) $ligne[1];
+                }
+            } catch (\Throwable) {
+                $somme = 'indisponible';
+            }
+            $tables[$nom] = ['nombre' => $nombre, 'somme' => $somme];
+            $lignes[] = $nom . ':' . $nombre . ':' . $somme;
+        }
+
+        return [
+            'empreinte' => hash('sha256', implode("\n", $lignes)),
+            'tables' => $tables,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $temoin
+     * @param array<string, mixed> $actuel
+     * @return bool Vrai si l'état actuel est strictement identique au témoin (aucune écriture).
+     */
+    public static function memesEmpreintesBase(array $temoin, array $actuel): bool
+    {
+        $avant = $temoin['empreinte'] ?? null;
+        $apres = $actuel['empreinte'] ?? null;
+
+        return is_string($avant) && $avant !== '' && is_string($apres) && hash_equals($avant, $apres);
     }
 
     public function verifierDump(string $fichier): void
@@ -763,17 +1004,7 @@ final class Installation
     /** @param array<string, mixed> $donnees */
     private function ecrireJson0600(string $fichier, array $donnees): void
     {
-        $json = json_encode($donnees, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $temporaire = $fichier . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (!is_string($json) || file_put_contents($temporaire, $json . "\n", LOCK_EX) === false) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('écriture impossible : ' . $fichier, 'etat');
-        }
-        @chmod($temporaire, 0600);
-        if (!rename($temporaire, $fichier)) {
-            @unlink($temporaire);
-            throw new ErreurMiseAJour('remplacement impossible : ' . $fichier, 'etat');
-        }
+        $this->reglages->ecrireJsonAtomique($fichier, $donnees, 0600, false);
     }
 
     private function chownRecursifProprietaire(string $dossier, string $utilisateur, string $groupe): void
