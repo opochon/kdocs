@@ -130,6 +130,103 @@ final class Correspondances
         return $ajoutee;
     }
 
+    /**
+     * FUSIONNE une correction humaine avec la règle existante du même émetteur et du même champ.
+     * Une correction ne crée donc jamais une seconde règle pour le même émetteur : elle met à jour
+     * la règle en place (identifiant et date de création conservés), y compris une règle apprise
+     * validée dans l'éditeur. Les règles d'étiquettes ne fusionnent qu'à action et valeur égales
+     * (une règle ne porte qu'une étiquette).
+     *
+     * @param array<string, mixed> $regle
+     * @return array<string, mixed>
+     */
+    public function fusionner(array $regle, string $auteur): array
+    {
+        $regle['auteur'] = trim($auteur) !== '' ? trim($auteur) : 'systeme';
+        $regle['cree_le'] ??= gmdate(DATE_ATOM);
+        $propre = self::normaliser($regle);
+        if ($propre === null) {
+            throw new RuntimeException('règle refusée : champ, motif ou valeur invalide');
+        }
+        $fusionnee = $propre;
+        (new Registre($this->config))->modifier(
+            'correspondances',
+            static function (array $etat) use ($propre, &$fusionnee): array {
+                $regles = self::normaliserListe($etat);
+                $indexCible = null;
+                foreach ($regles as $index => $existante) {
+                    if ($existante['id'] === $propre['id']) {
+                        $indexCible = $index;
+                        break;
+                    }
+                    if (self::memeCibleCorrection($existante, $propre)) {
+                        $indexCible = $index;
+                    }
+                }
+                if ($indexCible === null) {
+                    $regles[] = $propre;
+                    $fusionnee = $propre;
+
+                    return ['regles' => $regles];
+                }
+                $existante = $regles[$indexCible];
+                $modifiee = $existante;
+                foreach (['champ', 'algorithme', 'motif', 'valeur', 'insensible', 'emetteur', 'action'] as $champ) {
+                    $modifiee[$champ] = $propre[$champ];
+                }
+                if ($propre['condition_type'] !== '') {
+                    $modifiee['condition_type'] = $propre['condition_type'];
+                }
+                $modifiee['id'] = $existante['id'];
+                $modifiee['cree_le'] = $existante['cree_le'] !== '' ? $existante['cree_le'] : $propre['cree_le'];
+                $modifiee['auteur'] = $propre['auteur'];
+                $modifiee['modifie_le'] = gmdate(DATE_ATOM);
+                $modifiee['desactive_le'] = null;
+                $modifiee['desactive_par'] = '';
+                $normalisee = self::normaliser($modifiee, $existante['id']);
+                if ($normalisee !== null) {
+                    $regles[$indexCible] = $normalisee;
+                    $fusionnee = $normalisee;
+                }
+
+                return ['regles' => $regles];
+            },
+        );
+
+        return $fusionnee;
+    }
+
+    /**
+     * Deux règles de correction visent-elles le même émetteur ET le même résultat ?
+     * Pour type et dossier : même champ et même émetteur (accents, casse et forme sociale ignorés).
+     * Pour les étiquettes : même action et même étiquette.
+     *
+     * @param array<string, mixed> $existante
+     * @param array<string, mixed> $propre
+     */
+    private static function memeCibleCorrection(array $existante, array $propre): bool
+    {
+        if ($existante['champ'] !== $propre['champ'] || $existante['action'] !== $propre['action']) {
+            return false;
+        }
+        $emetteurA = trim((string) ($existante['emetteur'] ?? ''));
+        $emetteurB = trim((string) ($propre['emetteur'] ?? ''));
+        if ($emetteurA === '' || $emetteurB === '') {
+            return false;
+        }
+        $memeEmetteur = Regles::normaliser($emetteurA) === Regles::normaliser($emetteurB);
+        if (!$memeEmetteur) {
+            $cleA = EmetteursEnDouble::cle($emetteurA);
+            $cleB = EmetteursEnDouble::cle($emetteurB);
+            $memeEmetteur = $cleA !== '' && $cleA === $cleB;
+        }
+        if (!$memeEmetteur) {
+            return false;
+        }
+
+        return $propre['champ'] !== 'etiquettes' || $existante['valeur'] === $propre['valeur'];
+    }
+
     /** Désactivation DATÉE : la règle reste dans le fichier, elle n'est plus appliquée. */
     public function desactiver(string $id, string $auteur): bool
     {

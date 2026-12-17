@@ -8,10 +8,11 @@ namespace Ged\Classement;
  * Aides pures des règles de correction : elles proposent le mot le plus discriminant de la pièce
  * et disent si une règle explicite correspond au texte. Aucune écriture, aucun accès réseau.
  *
- * Le mot proposé n'est jamais inventé : il est TOUJOURS un extrait réel de la pièce. Priorité :
- * 1. un mot de la valeur corrigée (type, dossier) réellement présent dans le texte — « tribunal » ;
- * 2. un numéro de dossier ou de référence ;
- * 3. le mot le plus rare du texte, hors mots vides et hors nom de l'émetteur.
+ * Le mot proposé n'est jamais inventé : il est TOUJOURS un extrait réel de la pièce ET un mot de la
+ * valeur corrigée (ou de la nomenclature). Aucun numéro de facture, de dossier ou de référence n'est
+ * retenu comme motif : une règle collée à « N° W-S19 » ne servirait qu'une seule pièce. Quand aucun
+ * mot de la valeur corrigée n'est lisible, le motif est vide et la règle reste conditionnée par le
+ * seul émetteur — une règle stable, pas une règle parasite par pièce.
  */
 final class ReglesCorrection
 {
@@ -92,38 +93,7 @@ final class ReglesCorrection
             }
         }
 
-        // 2. Un numéro de dossier ou de référence est discriminant par nature.
-        if (preg_match('/\b(?:n[°o]\s*|no\s+|r[ée]f(?:[ée]rence)?\s*[:.\-]?\s*|dossier\s*[:.\-]?\s*)'
-            . '([A-Z0-9][A-Z0-9._\/-]{2,})/iu', $texte, $trouve) === 1) {
-            return trim((string) $trouve[0]);
-        }
-
-        if ($candidatGenerique !== null) {
-            return $candidatGenerique;
-        }
-
-        // 3. Le mot le plus rare du texte, hors émetteur et hors vocabulaire administratif.
-        $frequence = [];
-        $forme = [];
-        foreach ($tokens as $token) {
-            $mot = $token['normalise'];
-            if (mb_strlen($mot) < 4 || in_array($mot, self::MOTS_VIDES, true)
-                || in_array($mot, $motsEmetteur, true) || preg_match('/^\d+$/', $mot) === 1) {
-                continue;
-            }
-            $frequence[$mot] = ($frequence[$mot] ?? 0) + 1;
-            $forme[$mot] ??= $token['brut'];
-        }
-        $meilleur = '';
-        $meilleureFrequence = PHP_INT_MAX;
-        foreach ($frequence as $mot => $n) {
-            if ($n < $meilleureFrequence) {
-                $meilleur = $mot;
-                $meilleureFrequence = $n;
-            }
-        }
-
-        return $meilleur !== '' ? (string) ($forme[$meilleur] ?? $meilleur) : '';
+        return $candidatGenerique ?? '';
     }
 
     /**

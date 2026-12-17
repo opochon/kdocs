@@ -52,34 +52,36 @@ final class Corrections
         $regles = [];
         $emetteurAvant = trim((string) ($emetteurAvant ?? ''));
         $emetteurCorrige = $emetteurAvant !== '' && $emetteurAvant !== $emetteur;
+        // Quand l'émetteur lui-même est corrigé, la règle vaut pour tout l'émetteur (sans motif
+        // collé à un numéro de facture) : la pièce suivante du même fournisseur la suit. Dans les
+        // autres cas, un mot de la valeur corrigée réellement présent dans la pièce peut préciser
+        // la règle ; à défaut elle reste conditionnée par le seul émetteur.
+        $motifForce = $emetteurCorrige ? '' : $motif;
+        $suggerer = !$emetteurCorrige;
 
         $typeAvant = trim((string) ($avant['type'] ?? ''));
         $typeApres = trim((string) ($apres['type'] ?? ''));
         if ($typeApres !== '' && $typeApres !== $typeAvant) {
-            $regles[] = $this->creer('type', $typeApres, $emetteur, $texte, $motif, $auteur);
-            if ($emetteurCorrige) {
-                $regles[] = $this->creer('type', $typeApres, $emetteur, $texte, null, $auteur, Correspondances::AJOUTER, false);
-            }
+            $regles[] = $this->creer('type', $typeApres, $emetteur, $texte, $motifForce, $auteur,
+                Correspondances::AJOUTER, $suggerer);
         }
 
         $dossierAvant = trim((string) ($avant['dossier'] ?? ''));
         $dossierApres = trim((string) ($apres['dossier'] ?? ''));
         if ($dossierApres !== '' && $dossierApres !== $dossierAvant) {
-            $regles[] = $this->creer('dossier', $dossierApres, $emetteur, $texte, $motif, $auteur);
-            if ($emetteurCorrige) {
-                $regles[] = $this->creer('dossier', $dossierApres, $emetteur, $texte, null, $auteur, Correspondances::AJOUTER, false);
-            }
+            $regles[] = $this->creer('dossier', $dossierApres, $emetteur, $texte, $motifForce, $auteur,
+                Correspondances::AJOUTER, $suggerer);
         }
 
         $etiquettesAvant = self::etiquettes($avant['etiquettes'] ?? []);
         $etiquettesApres = self::etiquettes($apres['etiquettes'] ?? []);
         foreach (array_values(array_diff($etiquettesApres, $etiquettesAvant)) as $ajoutee) {
-            $regles[] = $this->creer('etiquettes', $ajoutee, $emetteur, $texte, $motif,
-                $auteur, Correspondances::AJOUTER);
+            $regles[] = $this->creer('etiquettes', $ajoutee, $emetteur, $texte, $motifForce,
+                $auteur, Correspondances::AJOUTER, $suggerer);
         }
         foreach (array_values(array_diff($etiquettesAvant, $etiquettesApres)) as $retiree) {
-            $regles[] = $this->creer('etiquettes', $retiree, $emetteur, $texte, $motif,
-                $auteur, Correspondances::RETIRER);
+            $regles[] = $this->creer('etiquettes', $retiree, $emetteur, $texte, $motifForce,
+                $auteur, Correspondances::RETIRER, $suggerer);
         }
 
         return $regles;
@@ -96,20 +98,14 @@ final class Corrections
         ?string $motif,
         string $auteur,
         string $action = Correspondances::AJOUTER,
-        bool $avecMotif = true,
+        bool $suggerer = true,
     ): array {
         $motif = trim((string) $motif);
-        if ($avecMotif && $motif === '') {
-            $motif = ReglesCorrection::motifSuggere($texte, $emetteur, $valeur);
-            // Le motif rendu peut être un numéro de dossier : on le garde tel quel, il est lu dans
-            // la pièce. À défaut, la règle reste conditionnée par le seul émetteur.
-            $motif = trim($motif);
-        }
-        if (!$avecMotif) {
-            $motif = '';
+        if ($suggerer && $motif === '') {
+            $motif = trim(ReglesCorrection::motifSuggere($texte, $emetteur, $valeur));
         }
 
-        return $this->correspondances->ajouter([
+        return $this->correspondances->fusionner([
             'champ' => $champ,
             'algorithme' => Correspondance::LITTERAL,
             'motif' => $motif,

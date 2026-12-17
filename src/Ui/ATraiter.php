@@ -405,7 +405,7 @@ final class ATraiter
         // Portée explicite : « ce document et les prochains de <émetteur> » écrit une règle dans les
         // métadonnées. Un choix « ce document seulement » n'écrit aucune règle.
         if (($champs['portee'] ?? 'document') === 'emetteur') {
-            $this->enregistrerPortee($fiche, $meta, $emetteur);
+            $this->enregistrerPortee($fiche, $meta, $emetteur, $auteur);
         }
         // Les pièces encore dans « À traiter » sont ré-proposées sans être rangées ni déplacées.
         // Ce passage vient APRÈS l'enregistrement de la portée : sinon la règle générale
@@ -466,13 +466,12 @@ final class ATraiter
      * @param array<string, mixed> $fiche
      * @param array<string, mixed> $meta
      */
-    private function enregistrerPortee(array $fiche, array $meta, string $emetteur): void
+    private function enregistrerPortee(array $fiche, array $meta, string $emetteur, string $auteur): void
     {
         if ($this->correspondances === null || $emetteur === '') {
             return;
         }
         $avant = is_array($fiche['meta'] ?? null) ? $fiche['meta'] : [];
-        $regles = $this->correspondances->regles();
         foreach (['type', 'dossier'] as $champ) {
             $ancienne = trim((string) ($avant[$champ] ?? ''));
             $nouvelle = trim((string) ($meta[$champ] ?? ''));
@@ -482,22 +481,19 @@ final class ATraiter
             if ($nouvelle === '' || $nouvelle === $ancienne) {
                 continue;
             }
-            $remplacee = false;
-            foreach ($regles as $index => $regle) {
-                if ($regle['champ'] === $champ && $regle['motif'] === $emetteur) {
-                    $regles[$index] = ['champ' => $champ, 'algorithme' => Correspondance::LITTERAL,
-                        'motif' => $emetteur, 'valeur' => $nouvelle, 'insensible' => true];
-                    $remplacee = true;
-                    break;
-                }
-            }
-            if (!$remplacee) {
-                $regles[] = ['champ' => $champ, 'algorithme' => Correspondance::LITTERAL,
-                    'motif' => $emetteur, 'valeur' => $nouvelle, 'insensible' => true];
-            }
-        }
-        if ($regles !== []) {
-            $this->correspondances->enregistrer($regles);
+            // Même règle que la correction : une seule règle par émetteur et par champ, fusionnée
+            // avec la règle existante (apprise ou déjà corrigée), pas un doublon.
+            $this->correspondances->fusionner([
+                'champ' => $champ,
+                'algorithme' => Correspondance::LITTERAL,
+                'motif' => '',
+                'valeur' => $nouvelle,
+                'insensible' => true,
+                'emetteur' => $emetteur,
+                'action' => Correspondances::AJOUTER,
+                'auteur' => $auteur,
+                'cree_le' => gmdate(DATE_ATOM),
+            ], $auteur);
         }
     }
 
