@@ -7,9 +7,11 @@ namespace Ged\MiseAJour;
 use Closure;
 use Ged\Base;
 use Ged\Config;
+use Ged\Migrations\RestaurationTables;
 use Ged\Sauvegarde\DumperMariaDb;
 use Ged\Sauvegarde\Processus;
 use Ged\Sauvegarde\RestaurateurMariaDb;
+use Ged\Socle\BaseYii;
 use Ged\Ui\Build;
 use Ged\Ui\Produit;
 
@@ -756,11 +758,13 @@ final class Installation
             if (preg_match('/^[A-Za-z0-9_$]+$/', $nom) !== 1) {
                 throw new ErreurMiseAJour('empreinte de la base : nom de table inattendu — ' . $nom, 'revenir');
             }
-            $compte = $pdo->query('SELECT COUNT(*) FROM `' . $nom . '`');
+            // Identifiant échappé par le quoteur de yiisoft/db (QuoterInterface::quoteTableName), pas concaténé.
+            $table = BaseYii::connexionPourPdo($pdo)->getQuoter()->quoteTableName($nom);
+            $compte = $pdo->query(sprintf('SELECT COUNT(*) FROM %s', $table));
             $nombre = $compte === false ? 0 : (int) $compte->fetchColumn();
             $somme = '';
             try {
-                $checksum = $pdo->query('CHECKSUM TABLE `' . $nom . '`');
+                $checksum = $pdo->query(sprintf('CHECKSUM TABLE %s', $table));
                 $ligne = $checksum === false ? false : $checksum->fetch(\PDO::FETCH_NUM);
                 if (is_array($ligne) && array_key_exists(1, $ligne)) {
                     $somme = (string) $ligne[1];
@@ -796,7 +800,7 @@ final class Installation
         if (!is_file($fichier) || filesize($fichier) === 0) {
             throw new ErreurMiseAJour('dump de la base vide ou absent — sauvegarde refusée', 'sauvegarde');
         }
-        if (!$this->fichierContient($fichier, 'CREATE TABLE') || !$this->fichierContient($fichier, '-- Dump completed on')) {
+        if (!$this->fichierContient($fichier, RestaurationTables::MARQUE_TABLE) || !$this->fichierContient($fichier, '-- Dump completed on')) {
             throw new ErreurMiseAJour('dump de la base incomplet : marques SQL de fin ou de tables absentes', 'sauvegarde');
         }
     }
@@ -804,20 +808,13 @@ final class Installation
     public function restaurerBase(string $fichier): void
     {
         $this->verifierDump($fichier);
-        // Un dump ne contient de `DROP TABLE` que pour les tables qu'il connaît : une migration
-        // interrompue peut avoir créé une table absente du dump. On retire d'abord CES tables
-        // supplémentaires (jamais une table présente dans le dump), puis on rejoue le dump.
+        // On retire d'abord les tables absentes du dump (DDL rangé dans migrations/, hors HTTP), puis on rejoue le dump.
         $tablesDump = $this->tablesDansDump($fichier);
         $pdo = Base::pdo($this->config);
-        $courantes = $pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
-        foreach ($courantes as $table) {
-            if (!is_string($table) || isset($tablesDump[$table])) {
-                continue;
-            }
-            if (preg_match('/^[A-Za-z0-9_$]+$/', $table) !== 1) {
-                throw new ErreurMiseAJour('restauration : table supplémentaire au nom inattendu — ' . $table, 'restauration');
-            }
-            $pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');
+        try {
+            RestaurationTables::retirerSupplementaires($pdo, $tablesDump);
+        } catch (\RuntimeException $e) {
+            throw new ErreurMiseAJour($e->getMessage(), 'restauration');
         }
         (new RestaurateurMariaDb($this->config))->rejouer($fichier, $this->config);
     }
@@ -832,7 +829,7 @@ final class Installation
         $tables = [];
         try {
             while (($ligne = fgets($flux)) !== false) {
-                if (preg_match('/^CREATE TABLE `([^`]+)`/', $ligne, $trouve) === 1) {
+                if (preg_match(RestaurationTables::MOTIF_TABLE, $ligne, $trouve) === 1) {
                     $tables[$trouve[1]] = true;
                 }
             }
@@ -840,7 +837,7 @@ final class Installation
             fclose($flux);
         }
         if ($tables === []) {
-            throw new ErreurMiseAJour('dump de la base sans CREATE TABLE lisible — ' . $fichier, 'restauration');
+            throw new ErreurMiseAJour('dump de la base sans création de table lisible — ' . $fichier, 'restauration');
         }
 
         return $tables;
