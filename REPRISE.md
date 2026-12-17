@@ -41,31 +41,58 @@ Lots en cours d'outillage (`outil1`) : base de test par lot (`gedv2_test_<lot>`)
 | Tests | `vendor/bin/phpunit`, base `gedv2_test` ; **référence sous Linux (M4)** | dossiers concernés verts (1 381 tests après `reswl`) ; sur M1 (Windows), 83 rouges dus à l'environnement (sodium, bash, liens symboliques, disque) |
 | Interface | un seul moteur de rendu ; feuille `kg.css` | 7 feuilles mortes retirées ; `fluent-ged.css` ne sert plus qu'au test e2e `cadre-v5` |
 
-## État au 17.12, 9 h — `main` = `2936a2d6`
+## Points ouverts — état au 17.12, 15 h (tenu à jour ici, pas de mémoire)
 
-**Prouvé et intégré**
-- **rc3** : OUI sur tous les seuils, confirmé par contre-expertise (`rapport-rc3.md`, `contre-rc3.md`). Vraies factures 10/10, PDF 88 %, scans 87 %, 0 erreur ; 148/148 originaux intacts ; pose sur 3 100 fichiers sans modification, restaurations exactes.
-- **« Waelti simulé »** : OUI sur les 6 scénarios, confirmé par contre-expertise avec réserves (`rapport-waelti-sim.md`, `contre-wl.md`). Pose, apprentissage, scans, circuit facture dans l'éditeur visuel, droits par compte, versions Excel et restauration.
-- **Réserves corrigées** (`rapport-reswl.md`) :
-  - l'instantané couvre la source ;
-  - les modifications faites hors GED sont persistées, avec un « qui » certain ou probable ;
-  - un canon unique par émetteur fixe aussi le nom du dossier ;
-  - plus de règles parasites ;
-  - les refus du circuit sont couverts et `/taches` est lisible.
+`main` = `d32e6d2a` ; servi sur k-ged2.local : `f47ea0d3` (12 h 50).
 
-  Le pilote a vérifié 30/30 dossiers synthétiques et 10/10 vraies factures à la lettre contre l'oracle.
-- **Repassage Gemma** des 56 pièces « À traiter » de k-ged.localhost : 37 reclassées, 0 erreur, empreintes identiques.
+**Dans `main` et servi aujourd'hui**
+- ui1 : titre « type + numéro », suggestions de recherche lisibles et champ trouvé indiqué,
+  sous-dossiers visibles, retour contextuel depuis la fiche, version courante non restaurable.
+- Gouvernance allégée, outils de lot (`tools/lots/`), gouvernance v2 (`docs/GOUVERNANCE.md`).
+
+**Prouvé, en attente du train RC1**
+- Montage des partages en lecture seule (ro3) : contre-expertise OUI.
+- Canal de mise à jour (majfix4) : contre-expertise OUI, 296/296 ; suites MiseAJour, Casse,
+  Installation vertes. Réserve à afficher à l'écran : `revenir` retire de la base les écritures
+  faites depuis la mise à jour (elles restent dans le dump de sécurité).
 
 **En cours sur M4**
-- **Canal de mise à jour** (`lot/dc-majfix`, `ed932e09`) : **contre-expertise NON** (`/srv/lots/contre-maj.md`). Les pannes rattrapées par le programme sont confirmées (migration ratée, archive ou signature fausse, disque plein, version ancienne ou inconnue). En revanche, un arrêt brutal après la bascule laisse l'instance en maintenance, sans migration ni tâches cron ; « auto » répond alors « à jour », et `revenir` restaure un dump trop ancien. Correction : `lot/dc-majfix2` (reprise automatique au démarrage, journal d'étapes, `revenir` sûr, arrêt brutal prouvé à chaque étape).
-- **Montage des partages en lecture seule** (`lot/dc-ro`) : en cours depuis 9 h 20. `majfix2` démarre automatiquement après lui (`/root/chaine-ro.sh`, un banc à la fois, sous le verrou du déployeur pour éviter la course sur `/srv/ged-k2`).
+- essentiel2 (Sonnet, fin ≈ 15 h 40) : interface épurée — Documents, À traiter, Recherche en
+  avant ; droits, restaurations et administration rangés hors de la vue permanente.
+- ui3 (Sonnet, fin ≈ 15 h 25) : compteurs de l'arbre (2022 = 19, pas 7), « Émetteur à identifier »
+  de nouveau compté, extrait surligné ou exclusion du résultat « pelle », titre de la facture Waelti.
+- multipage2 (Sonnet, fin ≤ 16 h 25) : numérisation multipage sur smartphone, en réutilisant le
+  découpeur CMD v4 (DeepCode s'est coupé trois fois sur ce lot).
+- garde-base : inachevé (garde produit `src/Socle/BasesAutorisees.php` et 39 `putenv` forcés).
+  Le train RC1 ne l'attend pas : il tourne sur `gedv2_test` une fois les lots finis.
 
-**Restes connus, à traiter en lots**
-- Aperçu d'une pièce de source externe quand le `.meta.json` manque (reste de rc3).
-- 74 avertissements `yiisoft/db` (`replacePlaceholders`) pendant l'écriture du reclassement.
-- 41 marques `skip`/`fixme` dans `tests/` à trier.
-- Signature Authenticode des connecteurs Windows : il faut un certificat.
-- Microsoft 365, Google Drive et kDrive en réel : après la pose.
+**Retours du test manuel (build 0917) → où ils sont traités**
+
+| Retour | Traité par | État |
+|---|---|---|
+| Interface pas plus simple | essentiel2 | en cours |
+| Compteurs de l'arbre, « Émetteur à identifier » à 0 | ui3 | en cours (régression de ui1) |
+| « pelle » sans raison visible, extrait non surligné | ui3 | en cours |
+| Titre « Payable à 30 jours… » au lieu de « Facture 2026-118 » | ui3 + reclassement | en cours |
+| « IA indisponible » | reclassement IA de k-ged2 | prêt (essai : 135 changements), après ui3 |
+| Numérisation multipage (critère 10) | multipage2 | en cours |
+| Ctrl K illisible, retour arrière, clic dossier vide | ui1 | servi : à revérifier sur k-ged2 |
+| Restauration limitée à v1 (critère 6), clavier partiel (3), Office (5) | — | après RC1 (ergonomie) |
+
+**Ensuite, dans l'ordre**
+1. Train RC1 : ro3, majfix4, essentiel2, ui3, multipage2 — une seule suite complète.
+2. Reclassement IA de k-ged2 (nombre de fichiers et empreintes identiques avant / après).
+3. Simulation Waelti sur M4 : instance séparée `kged_waelti`, fonds généré depuis l'import WinBiz de
+   Waelti (`ktime_wbimport`) et l'arborescence du partage (lecture des noms via `svc-ged`, rien
+   d'écrit). k-ged2 garde les documents de test d'Olivier.
+4. Étiquette RC1, REPRISE à jour.
+5. Pose WAELTIGED01 après 22 h : Ubuntu, GED, montage en lecture seule, indexation, premier
+   instantané, pont IA vers M4, aucun accès utilisateur.
+
+**Répartition des machines** : M4 sert k-ged2, l'IA locale et les portes K-Time ; les lots GED
+passent sur M2/M3 après la pose (environnement Linux à préparer), ce soir ils restent sur M4.
+
+**Décision en attente d'Olivier** : supprimer les ~60 anciens dossiers de lots de M4 (≈ 4 Go).
 
 ## Pose chez Waelti (jeu à blanc, sans accès utilisateur)
 
