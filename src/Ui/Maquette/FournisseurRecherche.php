@@ -619,6 +619,25 @@ final class FournisseurRecherche implements Fournisseur
         if ($meilleur === null) {
             return null;
         }
+        // Règle « OCR bruité » (V2-10d) respectée : le repli ne s'applique qu'à un VRAI mot, entouré de
+        // texte lisible (au moins deux mots ordinaires dans les trois mots voisins). Un jeton hexadécimal
+        // ou un mot noyé dans des fragments (« Ps TC iar ee ») ne produit toujours aucun extrait.
+        if (preg_match('/^\p{L}{3,}$/u', $meilleur[1]) !== 1) {
+            return null;
+        }
+        $voisins = array_merge(
+            array_slice(preg_split('/\s+/u', trim(substr($texte, 0, $meilleur[0]))) ?: [], -3),
+            array_slice(preg_split('/\s+/u', trim(substr($texte, $meilleur[0] + strlen($meilleur[1])))) ?: [], 0, 3),
+        );
+        $ordinaires = 0;
+        foreach ($voisins as $mot) {
+            if (preg_match('/^(?:\p{Ll}{2,}|\p{Lu}\p{Ll}{2,})$/u', $mot) === 1 && preg_match('/[aeiouyàâéèêëîïôöùûü]/iu', $mot) === 1) {
+                ++$ordinaires;
+            }
+        }
+        if ($ordinaires < 2) {
+            return null;
+        }
         $debut = mb_strlen(substr($texte, 0, $meilleur[0]));
         $longueur = mb_strlen($meilleur[1]);
         $avant = mb_substr($texte, max(0, $debut - 60), min(60, $debut));
