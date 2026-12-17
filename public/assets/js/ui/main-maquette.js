@@ -89,6 +89,7 @@
 
   const naviguer = (mutations, remplacements = {}) => {
     const cible = new URL(window.location.href);
+    if (!('defilement' in mutations) && !('defilement' in remplacements)) cible.searchParams.delete('defilement');
     for (const [cle, valeur] of Object.entries(mutations)) {
       if (valeur === null || valeur === '' || valeur === false) cible.searchParams.delete(cle);
       else cible.searchParams.set(cle, String(valeur));
@@ -511,6 +512,46 @@
   // ---------------------------------------------------------------- sélection
   const selectionIds = (url.searchParams.get('sel') || '').split(',').map(Number).filter(Boolean);
   const selection = new Set(selectionIds);
+  // Contexte de la fiche : l'URL de la fiche reste `/documents/<id>` (contrat des parcours) ; le
+  // contexte de l'écran d'origine (dossier, filtres, sélection vivante, défilement) voyage dans
+  // sessionStorage, relu par le bouton « Retour » de la fiche.
+  const cleOrigineFiche = 'ged:fiche:origine';
+  const conteneurListe = racine.querySelector('[role="grid"]');
+  const defilementCourant = () => {
+    if (conteneurListe && conteneurListe.scrollHeight > conteneurListe.clientHeight + 1) {
+      return Math.round(conteneurListe.scrollTop || 0);
+    }
+    return Math.round(window.scrollY || document.scrollingElement?.scrollTop || 0);
+  };
+  const memoriserOrigineFiche = (id) => {
+    if (!id) return;
+    const params = new URLSearchParams(window.location.search);
+    for (const nom of ['doc', 'details', 'tab', 'masse', 'defilement']) params.delete(nom);
+    const choisis = [...selection].filter(Boolean);
+    if (choisis.length > 0) params.set('sel', choisis.join(','));
+    else params.delete('sel');
+    params.set('defilement', String(defilementCourant()));
+    try {
+      sessionStorage.setItem(cleOrigineFiche, JSON.stringify({
+        id: Number(id),
+        url: window.location.pathname + '?' + params.toString(),
+      }));
+    } catch { /* stockage indisponible : la fiche retombe sur la bibliothèque */ }
+  };
+  const restaurerDefilement = () => {
+    const valeur = Number(new URL(window.location.href).searchParams.get('defilement') || 0);
+    if (!Number.isFinite(valeur) || valeur <= 0) return;
+    const appliquer = () => {
+      if (conteneurListe && conteneurListe.scrollHeight > conteneurListe.clientHeight + 1) {
+        conteneurListe.scrollTop = Math.min(valeur, conteneurListe.scrollHeight);
+      } else if (Math.abs(window.scrollY - valeur) > 1) {
+        window.scrollTo(0, valeur);
+      }
+    };
+    appliquer();
+    requestAnimationFrame(appliquer);
+    window.setTimeout(appliquer, 80);
+  };
   let barreSelection = null;
   let annulerSelection = null;
   // Barre de modification en masse : visible seulement avec une sélection, elle annonce le nombre de
@@ -716,7 +757,10 @@
       if (testid === 'documents-renommer' && total !== 1) bouton.disabled = true;
       bouton.addEventListener('click', () => {
         const premier = [...selection][0];
-        if (premier) window.location.assign('/documents/' + premier);
+        if (premier) {
+          memoriserOrigineFiche(premier);
+          window.location.assign('/documents/' + premier);
+        }
       });
       barreSelection.appendChild(bouton);
     }
@@ -792,22 +836,27 @@
     }
   }
   // Retour depuis le cache navigateur (bfcache) : le DOM restauré peut montrer des cases cochées et
-  // une sélection qui n'existent plus côté serveur. La sélection est un état VOLATIL : on la vide.
+  // une sélection qui n'existent plus côté serveur. La sélection est un état VOLATIL : on la vide,
+  // SAUF quand le bouton « Retour » de la fiche a explicitement restauré un contexte (`sel=`).
   window.addEventListener('pageshow', (evenement) => {
     if (!evenement.persisted) {
       return;
     }
+    const selUrl = (new URL(window.location.href).searchParams.get('sel') || '')
+      .split(',').map(Number).filter(Boolean);
     selection.clear();
+    for (const id of selUrl) selection.add(id);
     for (const ccase of cases) {
-      ccase.checked = false;
+      ccase.checked = selection.has(Number(ccase.value));
     }
     const tout = racine.querySelector('[data-selection-tout]');
     if (tout) {
-      tout.checked = false;
+      tout.checked = cases.length > 0 && cases.every((ccase) => ccase.checked);
     }
     if (typeof afficherSelection === 'function') {
       afficherSelection();
     }
+    restaurerDefilement();
   });
   const compteSelection = [...racine.querySelectorAll('span')].find((s) => /document\(s\) sélectionné/.test(s.textContent || ''));
   if (compteSelection) {
@@ -882,7 +931,7 @@
       }]);
     }
     actions.push(
-      ['Ouvrir', `ligne-${id}-ouvrir`, () => { window.location.assign('/documents/' + id); }],
+      ['Ouvrir', `ligne-${id}-ouvrir`, () => { memoriserOrigineFiche(id); window.location.assign('/documents/' + id); }],
       ['Télécharger', `ligne-${id}-telecharger`, () => { window.location.assign('/documents/' + id + '/fichier'); }],
       ['Partager', `ligne-${id}-partager`, () => { window.location.assign('/documents/' + id + '#partages'); }],
       ['Historique des versions', `ligne-${id}-historique`, () => { window.location.assign('/documents/' + id + '?onglet=Versions'); }],
@@ -1551,6 +1600,7 @@
       fiche.className = 'k-btn';
       fiche.style.cssText = 'border:1px solid #d1d1d1;text-decoration:none;color:#242424';
       fiche.textContent = 'Ouvrir la fiche';
+      fiche.addEventListener('click', () => memoriserOrigineFiche(docId));
       // Ancien repère conservé (lecteurs d'écran et parcours antérieurs).
       const ancienFiche = document.createElement('span');
       ancienFiche.setAttribute('data-testid', 'details-ouvrir-fiche');
@@ -1791,7 +1841,10 @@
   }
 
   function ouvrirFiche(id) {
-    if (id > 0) window.location.assign('/documents/' + id);
+    if (id > 0) {
+      memoriserOrigineFiche(id);
+      window.location.assign('/documents/' + id);
+    }
   }
 
   function marquerLigneApercue(id) {
@@ -1925,6 +1978,7 @@
       fiche.className = 'k-btn';
       fiche.style.cssText = 'border:1px solid #d1d1d1;text-decoration:none;color:#242424';
       fiche.textContent = 'Ouvrir la fiche';
+      fiche.addEventListener('click', () => memoriserOrigineFiche(id));
       const ancienFiche = document.createElement('span');
       ancienFiche.setAttribute('data-testid', 'details-ouvrir-fiche');
       ancienFiche.hidden = true;
@@ -2176,4 +2230,8 @@
       services.hidden = true;
     }
   });
+
+  // Le défilement de la liste est restauré APRÈS l'insertion des lignes de dossiers (le retour de
+  // la fiche retrouve donc le dossier, la sélection, les filtres et la position de lecture).
+  restaurerDefilement();
 })();

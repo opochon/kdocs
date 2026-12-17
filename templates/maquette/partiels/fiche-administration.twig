@@ -2,6 +2,9 @@
    partages) portés dans le cadre unique. Mêmes routes et mêmes services que l'ancien
    écran supprimé ; aucun style en ligne. #}
 {% set docId = _meta.id|default(0) %}
+{# « Plus d'actions sur ce document » n'appartient qu'à l'onglet Propriétés : il ne revient plus
+   sous Versions, Accès, Activité ou Liens et notes. Le panneau Relations reste, lui, atteignable. #}
+{% if tProps %}
 <details open class="kg-mt-8px kg-border-1px-solid-var-kg-border kg-r-6px kg-p-10px-12px kg-fs-13px" data-testid="fiche-actions">
 <summary class="kg-fw-600 kg-cursor-pointer">Plus d’actions sur ce document</summary>
 {% if docId > 0 %}
@@ -93,6 +96,7 @@
 <p class="kg-c-var-kg-text-2 kg-m-0">Aucun document ouvert : les actions de la fiche sont indisponibles.</p>
 {% endif %}
 </details>
+{% endif %}
 {% if docId > 0 %}
 {# Relations typées : onglet propre de la fiche (atteignable d'un clic, hors du volet « Plus d'actions »).
    Le dossier fait foi : la relation est écrite dans les deux .meta.json. #}

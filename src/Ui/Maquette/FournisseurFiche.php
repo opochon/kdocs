@@ -316,13 +316,20 @@ final class FournisseurFiche implements Fournisseur
     private function versions(array $document): array
     {
         $versions = [];
+        $courante = '';
         foreach ((array) ($document['versions'] ?? []) as $version) {
             if (!is_array($version)) {
                 continue;
             }
-            $restaurable = (bool) ($version['restaurable'] ?? false);
+            $n = (string) ($version['n'] ?? '');
+            if ($courante === '' && $n !== '' && $n !== 'copie') {
+                // Les versions arrivent de la plus récente à la plus ancienne : la première
+                // numérique est la version courante. On ne propose jamais de la « restaurer ».
+                $courante = $n;
+            }
+            $restaurable = (bool) ($version['restaurable'] ?? false) && $n !== $courante;
             $versions[] = [
-                'n' => (string) ($version['n'] ?? ''),
+                'n' => $n,
                 'quoi' => (string) ($version['quoi'] ?? ''),
                 'quand' => self::quand((string) ($version['quand'] ?? '')),
                 'qui' => (string) ($version['qui'] ?? '—'),

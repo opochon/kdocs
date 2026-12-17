@@ -8,7 +8,10 @@
 <main class="kg-flex-999-1-560px kg-minw-0 kg-d-flex kg-dir-column">
 <div class="kg-p-14px-20px-0">
 {% set niveaux = (_meta.dossier_lisible|default('—'))|split(' › ') %}
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+<a class="k-btn kg-deco-none" href="{{ _meta.retour_url|default('/documents') }}" data-testid="fiche-retour" data-action="retour">← Retour</a>
 <div class="kg-d-flex kg-gap-6px kg-fs-13px kg-c-var-kg-text-2" data-fil-ariane><a href="/documents" data-testid="{{ gestes['fiche.documents'].testid|default('documents') }}">Documents</a>{% for niveau in niveaux %}{% if niveau != '' and niveau != '—' %}›<a href="/documents?dossier={{ niveau|url_encode }}" data-testid="{{ gestes['fiche.' ~ niveau].testid|default(niveau|lower) }}">{{ niveau }}</a>{% endif %}{% endfor %}</div>
+</div>
 <div class="kg-d-flex kg-wrap-wrap kg-items-center kg-gap-10px kg-mt-6px">
 <h1 class="kg-m-0 kg-fs-24px kg-fw-600">{{ _meta.titre|default('—') }}</h1>
 {% if _meta.statut|default('') != '' %}<span class="kg-fs-12px kg-r-10px kg-p-1px-8px {{ _meta.statut == 'valide' ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-warn-soft kg-c-var-kg-warn' }}">{{ _meta.statut|libelle }}</span>{% endif %}

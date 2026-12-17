@@ -32,6 +32,35 @@
   };
   const meta = lireJson();
   const csrf = document.querySelector('[data-testid="nom-fichier-form"] input[name="csrf"]');
+  // Retour à l'écran d'origine : l'URL locale transmise par `?retour=`, sinon le contexte posé par
+  // l'écran appelant dans sessionStorage (dossier, filtres, sélection, défilement). Seule une URL
+  // locale sans `//` ni caractère de contrôle est acceptée ; sinon la bibliothèque du document.
+  const retourLocal = (valeur) => {
+    const texte = typeof valeur === 'string' ? valeur.trim() : '';
+    if (texte === '' || !texte.startsWith('/') || texte.startsWith('//')) return '';
+    if (/[\u0000-\u001f\u007f\\]/.test(texte)) return '';
+    try {
+      const u = new URL(texte, location.origin);
+      if (u.origin !== location.origin) return '';
+    } catch { return ''; }
+    return texte;
+  };
+  const retourOrigine = () => {
+    const direct = retourLocal(new URLSearchParams(location.search).get('retour'));
+    if (direct !== '') return direct;
+    try {
+      const brut = sessionStorage.getItem('ged:fiche:origine');
+      const origine = brut ? JSON.parse(brut) : null;
+      if (origine && Number(origine.id) === Number(identifiant)) {
+        const url = retourLocal(origine.url);
+        if (url !== '') return url;
+      }
+    } catch { /* sessionStorage indisponible : repli sur la bibliothèque */ }
+    return identifiant !== '' ? `/documents?doc=${identifiant}` : '/documents';
+  };
+  const urlRetour = retourOrigine();
+  const boutonRetour = document.querySelector('[data-testid="fiche-retour"]');
+  if (boutonRetour) boutonRetour.setAttribute('href', urlRetour);
   // Le parcours mobile nomme le geste « action-telecharger » : la fiche maquette porte le même bouton.
   const boutonTelecharger = document.querySelector('[data-testid="telecharger"]');
   if (boutonTelecharger) boutonTelecharger.setAttribute('data-testid', 'action-telecharger');
@@ -295,7 +324,8 @@
     });
     autres.addEventListener('click', () => {
       autres.hidePopover();
-      document.querySelector('[data-testid="fiche-actions"]').open = true;
+      const actions = document.querySelector('[data-testid="fiche-actions"]');
+      if (actions) actions.open = true;
     });
   }
 
@@ -317,19 +347,23 @@
       ligne.dataset.testid = `version-ligne-${trouve[1]}`;
       const action = ligne.querySelector('a');
       if (!action) continue;
+      const versionCourante = typeof meta.version_courante === 'string' ? meta.version_courante : '';
       if (trouve[1] === 'copie') {
         action.dataset.testid = 'telecharger-copie-conflit';
         action.setAttribute('href', `/documents/${identifiant}?vue=classique`);
-      } else if ((action.textContent || '').trim() === 'Télécharger') {
+      } else if ((action.textContent || '').trim() === 'Télécharger' || trouve[1] === versionCourante) {
         action.setAttribute('href', `/documents/${identifiant}/versions/${trouve[1]}/fichier`);
         action.dataset.testid = `telecharger-version-${trouve[1]}`;
+        if ((action.textContent || '').trim() !== 'Télécharger') action.textContent = 'Télécharger';
       } else {
         action.setAttribute('href', `/documents/${identifiant}?vue=classique`);
         action.dataset.testid = `action-version-${trouve[1]}`;
       }
-      // Menu « … » de la ligne : le geste RESTAURER est un vrai POST (meme route que l'ancien
-      // ecran), avec le jeton de la page.
-      if (!ligne.querySelector('[data-testid^="version-menu-"]')) {
+      // Menu « … » de la ligne : le geste RESTAURER est un vrai POST (même route que l'ancien
+      // écran), avec le jeton de la page. Jamais sur la version COURANTE : la restaurer sur
+      // elle-même ne ferait que dupliquer le contenu courant.
+      if (trouve[1] !== 'copie' && trouve[1] !== versionCourante
+        && !ligne.querySelector('[data-testid^="version-menu-"]')) {
         const menuVersion = document.createElement('details');
         menuVersion.className = 'kg-menu kg-menu--ligne';
         const resume = document.createElement('summary');
@@ -649,7 +683,7 @@
         boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-4`, 'Notes', 'action-notes'));
         boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-5`, 'Liens', 'action-liens'));
         boite.append(lienMenu(`/documents/${identifiant}?vue=classique#p-7`, 'Relations', 'action-relations'));
-        boite.append(lienMenu(`/documents?doc=${identifiant}`, 'Retour à la bibliothèque', 'action-retour'));
+        boite.append(lienMenu(urlRetour, 'Retour à la bibliothèque', 'action-retour'));
       });
     });
   }
@@ -700,7 +734,11 @@
           if (champ instanceof HTMLElement) champ.focus({ preventScroll: true });
           return;
         }
-        classique();
+        // Le bloc « Plus d'actions » vit dans l'onglet Propriétés : depuis un autre onglet, on y
+        // revient au lieu de basculer sur l'ancien écran.
+        const cible = url();
+        cible.searchParams.set('onglet', 'Propriétés');
+        location.assign(cible.toString());
       });
     }
     else bouton.addEventListener('click', classique);
