@@ -1239,6 +1239,9 @@
         }
       }
       if (noeud.hasAttribute('data-source-dossier')) {
+        // Une source se choisit d'un clic sur sa ligne : son chevron n'a aucun geste propre, on ne
+        // laisse pas un bouton visible sans mécanisme.
+        noeud.querySelector('button[aria-label="Déplier"]')?.remove();
         noeud.setAttribute('data-id', 'source:' + sourceNoeud);
         noeud.addEventListener('click', (evenement) => {
           if (evenement.target.closest('button')) return;
@@ -1286,6 +1289,7 @@
   const priseDossiers = poignees[0];
   if (voletDossiers && priseDossiers) {
     const bascule = racine.querySelector('.kg-bascule-arbre');
+    bascule.setAttribute('data-action', 'basculer-arbre');
     const mobile = window.matchMedia('(max-width: 900px)');
     const afficher = (ouvert) => {
       bascule.setAttribute('aria-expanded', String(ouvert));
