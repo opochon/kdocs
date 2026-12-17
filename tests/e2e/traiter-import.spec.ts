@@ -94,6 +94,7 @@ test('À traiter : « Pourquoi ? » mène au passage, la portée est explicite',
   const { page, fermer } = await pageConnectee(browser);
   try {
     await page.goto(`/a-traiter?doc=${prep.a_controler}`);
+    await page.getByTestId('pourquoi-resume').click(); // bloc « Pourquoi » replié par défaut
     await expect(page.getByTestId('pourquoi')).toBeVisible();
     await expect(page.getByTestId('justification-montant')).toContainText('Total CHF 1 254.00');
     await expect(page.getByTestId('justification-montant')).toContainText('page 1');

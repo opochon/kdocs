@@ -142,7 +142,8 @@ test('le bloc Suggéré explique chaque valeur et le dialogue de règle s’ouvr
   try {
     await page.goto('/a-traiter');
 
-    // Chaque valeur suggérée porte sa source et sa raison courte.
+    // Chaque valeur suggérée porte sa source et sa raison courte (bloc « Pourquoi », replié par défaut).
+    await page.getByTestId('pourquoi-resume').click();
     await expect(page.getByTestId('bloc-suggere')).toBeVisible();
     await expect(page.getByTestId('suggestion-type')).toBeVisible();
     await expect(page.getByTestId('suggestion-dossier')).toBeVisible();

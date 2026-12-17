@@ -1989,14 +1989,19 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 
 @media (min-width: 901px) {
   .kg-rail > a { margin: var(--kg-demi-pas) var(--kg-esp-2); border-radius: var(--kg-r); height: var(--kg-ligne); }
-  .kg-atraiter-rangee [data-testid="bloc-file"] { width: min(300px, 25%); }
+  .kg-atraiter-rangee [data-testid="bloc-file"] { width: min(260px, 22%); }
   .kg-atraiter-rangee .volet-proposition { width: min(350px, 34%); padding: var(--kg-esp-3); }
   .volet-proposition [data-testid="resume-proposition"] { display: none; }
   .kg-atraiter-outils { flex-wrap: wrap; }
-  .volet-proposition .kg-atraiter-actions {
-    position: sticky; top: 0; z-index: 2; padding: var(--kg-esp-2) 0; background: var(--kg-surface);
+  .volet-proposition .kg-atraiter-barre {
+    position: sticky; top: calc(-1 * var(--kg-esp-3)); z-index: 2; margin: 0 calc(-1 * var(--kg-esp-3));
+    padding: var(--kg-esp-2) var(--kg-esp-3); background: var(--kg-surface);
     border-bottom: var(--kg-trait) solid var(--kg-border);
   }
+}
+/* Volet de classement : 420 px au minimum par défaut (largeur mémorisée), la liste se réduit, l'aperçu prend le reste. */
+@media (min-width: 1100px) {
+  .kg-atraiter-rangee .volet-proposition { width: var(--kg-volet-classement, 420px); min-width: 420px; max-width: 60%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2537,7 +2542,10 @@ main > .kg-flex-1.kg-overflow-auto:has(> [data-testid$="-vide"]:not([hidden])):n
 .kg-atraiter-detail > .kg-overflow-auto, .kg-atraiter-apercu [data-testid="visionneuse-pages"] { padding: var(--kg-esp-1); }
 .kg-atraiter-apercu [data-testid="visionneuse-pages"] { align-items: safe center; }
 .kg-atraiter-apercu .visionneuse-feuille canvas { max-width: none; }
-.volet-proposition [data-testid="action-corriger"] { margin-left: auto; }
+.kg-modifie {
+  display: inline-block; margin-left: var(--kg-esp-2); padding: 0 var(--kg-esp-2); border-radius: var(--kg-r);
+  background: var(--kg-warn-soft); color: var(--kg-warn); font-size: var(--kg-fs-sm); font-weight: 600;
+}
 .volet-proposition :is([data-testid="bloc-suggere"], [data-testid="portee-correction"], [data-testid="pourquoi"]) { font-size: inherit; gap: var(--kg-esp-2); }
 .volet-proposition [data-testid="portee-correction"] { min-width: 0; }
 .volet-proposition [data-testid="portee-correction"] label { flex-wrap: nowrap; align-items: flex-start; }

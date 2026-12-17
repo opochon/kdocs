@@ -49,26 +49,10 @@ if (racine) {
     filtres.setAttribute('aria-expanded', String(filtres.getAttribute('aria-expanded') !== 'true'));
   });
 
-  // Geste conservé de l'écran historique : « Corriger » ramène au premier champ de la proposition.
+  // Plus de mode « Corriger » : les champs du volet sont directement éditables, préremplis par la
+  // proposition. Valider enregistre la proposition telle quelle OU corrigée (le serveur compare).
   const formulaireValidation = $('[data-testid="formulaire-validation"]');
-  if (formulaireValidation && !$('[data-testid="action-corriger"]')) {
-    const corriger = document.createElement('button');
-    corriger.type = 'button';
-    corriger.className = 'k-btn';
-    corriger.dataset.testid = 'action-corriger';
-    corriger.textContent = 'Corriger';
-    corriger.addEventListener('click', () => {
-      // Constat 8 : « Corriger » amenait au TYPE et le volet défilait jusqu'en bas, cachant
-      // « Valider ». On ouvre directement le premier champ qui BLOQUE la validation, sans perdre
-      // les boutons (rendus collants juste après).
-      const incomplet = premierChampManquant(formulaireValidation) || $('[data-testid="champ-type"]');
-      if (incomplet instanceof HTMLElement) {
-        incomplet.focus({ preventScroll: false });
-        incomplet.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
-    });
-    formulaireValidation.querySelector('h2')?.after(corriger);
-
+  if (formulaireValidation) {
     // Validation en FRANÇAIS, jamais la bulle native du navigateur : on nomme le champ qui manque,
     // on l'ouvre et on laisse l'utilisateur cocher l'exception quand elle existe.
     formulaireValidation.setAttribute('novalidate', '');
@@ -88,6 +72,78 @@ if (racine) {
       manquant.focus();
       manquant.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
+
+    // Un champ modifié (valeur ≠ proposition d'origine) est marqué « modifié » ; le choix de
+    // portée de la correction n'apparaît que s'il y en a au moins un.
+    const portee = formulaireValidation.querySelector('[data-testid="portee-correction"]');
+    const valeurChamp = (champ) => (champ.value || '').trim();
+    const origine = (champ) => (champ instanceof HTMLSelectElement
+      ? (champ.querySelector('option[selected]')?.value ?? champ.options[0]?.value ?? '')
+      : champ.defaultValue).trim();
+    const majModifies = () => {
+      let modifie = false;
+      for (const etiquette of formulaireValidation.querySelectorAll('label[data-champ]')) {
+        const champ = etiquette.querySelector('input, select');
+        const marque = etiquette.querySelector('.kg-modifie');
+        if (!(champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement) || !marque) continue;
+        const change = valeurChamp(champ) !== origine(champ);
+        marque.hidden = !change;
+        if (change) etiquette.dataset.modifie = '1'; else delete etiquette.dataset.modifie;
+        modifie = modifie || change;
+      }
+      if (portee instanceof HTMLElement) portee.hidden = !modifie;
+    };
+    formulaireValidation.addEventListener('input', majModifies);
+    formulaireValidation.addEventListener('change', majModifies);
+    majModifies();
+
+    // Largeur du volet de classement : 420 px au minimum par défaut ; la poignée la règle
+    // (souris ou flèches) et le choix est mémorisé par compte.
+    const volet = $('aside.volet-proposition');
+    const poignee = volet?.previousElementSibling;
+    if (volet && poignee instanceof HTMLElement && poignee.classList.contains('k-split')) {
+      const MIN = 420;
+      const MAX = 720;
+      const cle = 'ged-largeurs:' + (document.body?.getAttribute('data-utilisateur') || 'anonyme') + ':a-traiter';
+      const lire = () => { try { return JSON.parse(localStorage.getItem(cle) || '{}') || {}; } catch { return {}; } };
+      const ecrire = (px) => { try { localStorage.setItem(cle, JSON.stringify({ classement: px })); } catch { /* stockage refusé : largeur de session */ } };
+      const appliquer = (px) => {
+        const valeur = Math.max(MIN, Math.min(MAX, Math.round(px)));
+        volet.style.setProperty('--kg-volet-classement', valeur + 'px');
+        poignee.setAttribute('aria-valuenow', String(valeur));
+        return valeur;
+      };
+      poignee.dataset.testid = 'poignee-classement';
+      poignee.setAttribute('aria-orientation', 'vertical');
+      poignee.setAttribute('aria-valuemin', String(MIN));
+      poignee.setAttribute('aria-valuemax', String(MAX));
+      poignee.tabIndex = 0;
+      const memo = Number(lire().classement);
+      appliquer(memo >= MIN ? memo : MIN);
+      let depart = null;
+      poignee.addEventListener('pointerdown', (e) => {
+        depart = { x: e.clientX, largeur: volet.getBoundingClientRect().width };
+        poignee.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      poignee.addEventListener('pointermove', (e) => {
+        if (depart) appliquer(depart.largeur - (e.clientX - depart.x));
+      });
+      const terminer = () => {
+        if (!depart) return;
+        ecrire(Number(poignee.getAttribute('aria-valuenow')));
+        depart = null;
+      };
+      poignee.addEventListener('pointerup', terminer);
+      poignee.addEventListener('pointercancel', terminer);
+      poignee.addEventListener('dblclick', () => ecrire(appliquer(MIN)));
+      poignee.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const largeur = Number(poignee.getAttribute('aria-valuenow'));
+        ecrire(appliquer(e.key === 'Home' ? MIN : e.key === 'End' ? MAX : largeur + (e.key === 'ArrowLeft' ? 16 : -16)));
+      });
+    }
   }
 
   // Au téléphone, la file est un compteur replié (comme l'ancien écran), pas une colonne fixe.

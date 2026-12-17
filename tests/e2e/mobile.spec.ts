@@ -371,7 +371,8 @@ for (const appareil of ['iPhone 13', 'Pixel 7'] as const) {
 
       // Validation au pouce : le type proposé par l'ingestion est pré-rempli, le gros bouton valide.
       await expect(page.getByTestId('champ-type')).toHaveValue('Facture');
-      await expect(page.getByTestId('action-corriger')).toBeVisible();
+      await expect(page.getByTestId('action-corriger')).toHaveCount(0); // plus de mode « Corriger » : les champs sont éditables
+      await expect(page.getByTestId('champ-emetteur')).toBeAttached();
       await page.getByTestId('action-valider').click();
       await expect(page.getByTestId(`file-item-${prep.id_pilote}`)).toHaveCount(0);
       await verifierMobile(page);

@@ -284,11 +284,12 @@ test('Recherche : un document Word propose le téléchargement sans erreur PDF',
   await expect(page.getByTestId('recherche-apercu-visionneuse')).toHaveCount(0);
 });
 
-test('À traiter : la proposition précède les actions et Entrée respecte le menu du compte', async ({ page }) => {
+test('À traiter : les actions précèdent la proposition et Entrée respecte le menu du compte', async ({ page }) => {
   await page.goto('/a-traiter');
+  await page.getByTestId('pourquoi-resume').click();
   const proposition = page.getByTestId('bloc-suggere');
   await expect(proposition).toBeVisible();
-  expect((await proposition.boundingBox())!.y).toBeLessThan((await page.getByTestId('action-valider').boundingBox())!.y);
+  expect((await page.getByTestId('action-valider').boundingBox())!.y).toBeLessThan((await proposition.boundingBox())!.y);
   await expect(page.getByTestId('bilan-auto').locator('.valeur')).toHaveCSS('margin-right', '6px');
   await page.setViewportSize({ width: 412, height: 839 });
   await expect(page.locator('[data-raccourcis]')).toBeHidden();
