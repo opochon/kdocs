@@ -41,56 +41,50 @@ Lots en cours d'outillage (`outil1`) : base de test par lot (`gedv2_test_<lot>`)
 | Tests | `vendor/bin/phpunit`, base `gedv2_test` ; **référence sous Linux (M4)** | dossiers concernés verts (1 381 tests après `reswl`) ; sur M1 (Windows), 83 rouges dus à l'environnement (sodium, bash, liens symboliques, disque) |
 | Interface | un seul moteur de rendu ; feuille `kg.css` | 7 feuilles mortes retirées ; `fluent-ged.css` ne sert plus qu'au test e2e `cadre-v5` |
 
-## Points ouverts — état au 17.12, 15 h (tenu à jour ici, pas de mémoire)
+## Points ouverts — état au 17.12, 16 h 10 (tenu à jour ici, pas de mémoire)
 
-`main` = `d32e6d2a` ; servi sur k-ged2.local : `f47ea0d3` (12 h 50).
+`main` = `4396538b`, servi sur k-ged2.local depuis 16 h 00 (build `rc2_261217_1551`).
 
-**Dans `main` et servi aujourd'hui**
-- ui1 : titre « type + numéro », suggestions de recherche lisibles et champ trouvé indiqué,
-  sous-dossiers visibles, retour contextuel depuis la fiche, version courante non restaurable.
-- Gouvernance allégée, outils de lot (`tools/lots/`), gouvernance v2 (`docs/GOUVERNANCE.md`).
+**Train 1217-1 intégré à 16 h** (ro3, majfix4, ui3, essentiel2, multipage2) : une suite complète,
+2 461 tests, 7 échecs, tous déjà rouges sur `main` avant le train (contrôlé étape par étape) ;
+PHPStan 0. Inscrits dans `tests/echecs-connus.txt` jusqu'au 31.12.
+- Lecture seule des partages, canal de mise à jour sans casse, interface simplifiée, compteurs de
+  l'arbre, extrait de recherche, titre de facture, numérisation multipage sur smartphone.
+- Réserve de la mise à jour à afficher à l'écran : `revenir` retire de la base les écritures faites
+  depuis la mise à jour (elles restent dans le dump de sécurité).
 
-**Prouvé, en attente du train RC1**
-- Montage des partages en lecture seule (ro3) : contre-expertise OUI.
-- Canal de mise à jour (majfix4) : contre-expertise OUI, 296/296 ; suites MiseAJour, Casse,
-  Installation vertes. Réserve à afficher à l'écran : `revenir` retire de la base les écritures
-  faites depuis la mise à jour (elles restent dans le dump de sécurité).
+**En cours** : reclassement IA de k-ged2 (essai lancé à 16 h 03 ; puis application, empreintes de
+966 originaux contrôlées avant / après). Il fait disparaître « IA indisponible ».
 
-**En cours sur M4**
-- essentiel2 (Sonnet, fin ≈ 15 h 40) : interface épurée — Documents, À traiter, Recherche en
-  avant ; droits, restaurations et administration rangés hors de la vue permanente.
-- ui3 (Sonnet, fin ≈ 15 h 25) : compteurs de l'arbre (2022 = 19, pas 7), « Émetteur à identifier »
-  de nouveau compté, extrait surligné ou exclusion du résultat « pelle », titre de la facture Waelti.
-- multipage2 (Sonnet, fin ≤ 16 h 25) : numérisation multipage sur smartphone, en réutilisant le
-  découpeur CMD v4 (DeepCode s'est coupé trois fois sur ce lot).
-- garde-base : inachevé (garde produit `src/Socle/BasesAutorisees.php` et 39 `putenv` forcés).
-  Le train RC1 ne l'attend pas : il tourne sur `gedv2_test` une fois les lots finis.
-
-**Retours du test manuel (build 0917) → où ils sont traités**
+**Retours du test manuel (build 0917) → où ils en sont**
 
 | Retour | Traité par | État |
 |---|---|---|
-| Interface pas plus simple | essentiel2 | en cours |
-| Compteurs de l'arbre, « Émetteur à identifier » à 0 | ui3 | en cours (régression de ui1) |
-| « pelle » sans raison visible, extrait non surligné | ui3 | en cours |
-| Titre « Payable à 30 jours… » au lieu de « Facture 2026-118 » | ui3 + reclassement | en cours |
-| « IA indisponible » | reclassement IA de k-ged2 | prêt (essai : 135 changements), après ui3 |
-| Numérisation multipage (critère 10) | multipage2 | en cours |
-| Ctrl K illisible, retour arrière, clic dossier vide | ui1 | servi : à revérifier sur k-ged2 |
-| Restauration limitée à v1 (critère 6), clavier partiel (3), Office (5) | — | après RC1 (ergonomie) |
+| Interface pas plus simple | essentiel2 | servi, à vérifier par Olivier |
+| Compteurs de l'arbre | ui3 | servi |
+| « Émetteur à identifier » à 0 | ui3 | non reproduit par ui3 : à revérifier sur k-ged2 |
+| « pelle » sans raison, extrait non surligné | ui3 | servi |
+| Titre « Payable à 30 jours… » | ui3 + reclassement | servi / reclassement en cours |
+| « IA indisponible » | reclassement | en cours |
+| Numérisation multipage (critère 10) | multipage2 | servi ; à valider sur un vrai téléphone |
+| Ctrl K, retour arrière, clic dossier vide | ui1 | servi : à revérifier |
+| Restauration au-delà de v1 (6), clavier (3), Office (5) | — | après RC1 |
+
+**Défauts trouvés par le train, à traiter en lot** : l'arbre complet fait 4 011 requêtes au lieu
+de 8 (lenteur de Documents) ; visionneuse mobile (2 tests) ; `tools/lots/base-test.php` ouvre un PDO.
 
 **Ensuite, dans l'ordre**
-1. Train RC1 : ro3, majfix4, essentiel2, ui3, multipage2 — une seule suite complète.
-2. Reclassement IA de k-ged2 (nombre de fichiers et empreintes identiques avant / après).
-3. Simulation Waelti sur M4 : instance séparée `kged_waelti`, fonds généré depuis l'import WinBiz de
-   Waelti (`ktime_wbimport`) et l'arborescence du partage (lecture des noms via `svc-ged`, rien
-   d'écrit). k-ged2 garde les documents de test d'Olivier.
-4. Étiquette RC1, REPRISE à jour.
-5. Pose WAELTIGED01 après 22 h : Ubuntu, GED, montage en lecture seule, indexation, premier
+1. Fin du reclassement IA, puis étiquette RC1.
+2. Simulation Waelti sur M4 : instance séparée `kged_waelti`, fonds généré depuis l'import WinBiz de
+   Waelti (`ktime_wbimport`) et l'arborescence du partage (noms lus via `svc-ged`, rien d'écrit).
+3. Pose WAELTIGED01 après 22 h : Ubuntu, GED, montage en lecture seule, indexation, premier
    instantané, pont IA vers M4, aucun accès utilisateur.
 
+**Leçon du jour (outillage)** : un `vendor` lié par lien symbolique fait charger le `src` du dossier
+d'origine (Composer résout le chemin réel). Toujours copier `vendor` et régénérer l'autoload.
+
 **Répartition des machines** : M4 sert k-ged2, l'IA locale et les portes K-Time ; les lots GED
-passent sur M2/M3 après la pose (environnement Linux à préparer), ce soir ils restent sur M4.
+passent sur M2/M3 après la pose (environnement Linux à préparer).
 
 **Décision en attente d'Olivier** : supprimer les ~60 anciens dossiers de lots de M4 (≈ 4 Go).
 

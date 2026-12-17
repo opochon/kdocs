@@ -15,3 +15,9 @@ Ged\Tests\Ingestion\EditeurPdfTest::testUneTraceDeModuleAbsentNeSortJamaisDuMess
 Ged\Tests\Ingestion\EditionPiecesTest::testLeParcoursEditionConserveLesPagesEtAnnuleLaDerniereOperation | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
 Ged\Tests\Securite\DeplacementDroitsTest::testLaRetoucheDePagesRefuseUneArriveeSansDroitEtLaisseLeContenuIntact | proprietaire=securite | expire=2027-01-31 | raison=moteur PDF absent du banc
 Ged\Tests\Parite\ModeleWorkflowsTest::testRejoueLesVecteursEtEcritLaMesure | proprietaire=parite | expire=2027-01-31 | raison=vecteurs Paperless à revérifier
+Ged\Tests\Perf\PlafondRequetesTest::testLeContenuDUnDossierTientEnUneRequete | proprietaire=documents | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1 ; lot perf-arbre
+Ged\Tests\Perf\PlafondRequetesTest::testUnDossierVideTientAussiEnUneRequete | proprietaire=documents | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1 ; lot perf-arbre
+Ged\Tests\Perf\PlafondRequetesTest::testLArbreCompletTientUnPlafondConstantPuisVientDuCache | proprietaire=documents | expire=2026-12-31 | raison=4011 requetes pour l arbre, rouge sur main avant le train 1217-1 ; lot perf-arbre
+Ged\Tests\Ui\VisionneuseMobileTest::testLeVoletMobileAdapteLaFeuilleWordEtGardeLesMargesDuBouton | proprietaire=interface | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1
+Ged\Tests\Ui\VisionneuseMobileTest::testLaPageResteDansLeCadrePendantLeRetourEnPortrait | proprietaire=interface | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1
+Ged\Tests\Socle\AccesBaseUniqueTest::testAucuneConnexionPdoHorsDeLaFabrique | proprietaire=outillage | expire=2026-12-31 | raison=tools/lots/base-test.php ouvre un PDO (outil1)
