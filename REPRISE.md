@@ -43,6 +43,17 @@ Lots en cours d'outillage (`outil1`) : base de test par lot (`gedv2_test_<lot>`)
 
 ## Points ouverts — état au 17.12, 17 h (tenu à jour ici, pas de mémoire)
 
+**Mise à jour 18 h 45 — train 1217-2 servi (`4089969d`)** : À traiter refait (actions en haut,
+champs directs, volet 420 px), menu à 7 entrées + Administration rendue une fois, compteur unique
+des tâches de workflow, portail à clé + parc (inventaire, version poussée / tirée, vérification
+15 min), conducteur GED (file prioritaire, train automatique, à installer sur M4). Suite :
+2 495 tests, 7 échecs connus, 0 nouveau ; PHPStan 0. Revue des tests : les assertions retirées
+sont remplacées par les nouvelles règles voulues (menu, ordre du volet) — vérifié à la main ;
+défaut de `/root/train2.sh` : il fusionne malgré un REFUS de revue (le conducteur doit arrêter).
+**Bloquant pour la mise en ligne du portail** : la clé d'hôte SSH de l'hébergement karbonic.net
+(6d65o.ftp.infomaniak.com) ne correspond plus à celle connue ; le FTP est enfermé dans la racine
+web, donc la configuration hors web exige SSH. À vérifier dans le manager Infomaniak.
+
 **RC1 = `rc1` sur `58536b00`**, servie sur k-ged2.local depuis 16 h 50.
 
 **Contenu de la RC1** (train 1217-1 + raison-ia) : lecture seule des partages, canal de mise à
