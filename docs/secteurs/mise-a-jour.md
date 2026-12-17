@@ -57,3 +57,9 @@ une indexation en cours.
   volume.
 - Charge signée Ed25519 : en-tête canonique `kged-ed25519-v1` (`Signature::EN_TETE`, notice de
   diffusion `LISEZMOI.md`).
+
+## Parc et poussée (lot parc)
+L'instance joint un inventaire (`Inventaire.php`) à chaque appel du catalogue ; la réponse peut porter `poussee`
+(`Catalogue::poussee()`, ignorée si la version n'est pas au catalogue). `MiseAJour::auto()` l'honore même en mode « avertir »
+si la vérification date de moins d'une heure ; « nuit » attend la fenêtre, « immédiat » non ; jamais de descente de version.
+Vérification cron toutes les 15 min (`poser_cron_maj`). Reprise, signature et vérification d'archive : inchangées.

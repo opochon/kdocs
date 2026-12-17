@@ -90,12 +90,12 @@ Aucune autre valeur d'en-tête n'est signée ni acceptée par le client (`Signat
    `index.php?action=catalogue` et `index.php?action=archive&fichier=…` reste fonctionnel.
 6. Mettre en ligne `versions.json` et `archives/` dans le dossier `donnees`, puis tester :
    ```bash
-   curl -fsS "https://karbonic.net/versions.json?instance=test&version=0.7.0-rc2"
-   curl -fsS "https://karbonic.net/archives/kged-0.7.0-rc3.tar.gz?instance=test&version=0.7.0-rc2&cible=0.7.0-rc3" -o /tmp/archive.tar.gz
+   curl -fsS -H "Authorization: Bearer $CLE" "https://karbonic.net/versions.json?instance=test&version=0.7.0-rc2"
+   curl -fsS -H "Authorization: Bearer $CLE" "https://karbonic.net/archives/kged-0.7.0-rc3.tar.gz?instance=test&version=0.7.0-rc2&cible=0.7.0-rc3" -o /tmp/archive.tar.gz
    curl -fsS -c /tmp/cookies -d 'mot_de_passe=…' https://karbonic.net/admin.php
    ```
 7. Le journal doit contenir exactement une ligne par appel ci-dessus (vérification puis
-   téléchargement) avec `date`, `instance`, `version_depart`, `version_demandee` et `evenement`.
+   téléchargement) avec `date`, `instance`, `version_depart`, `version_demandee`, `evenement` et `client` (libellé de la clé, jamais la clé).
 
 ## Sécurité
 
@@ -106,3 +106,29 @@ Aucune autre valeur d'en-tête n'est signée ni acceptée par le client (`Signat
   jamais par un chemin arbitraire.
 - La clé privée de signature reste sur la machine de publication ; elle n'est ni dans le dépôt,
   ni dans l'archive, ni sur karbonic.net.
+
+## Clés d'accès par client
+
+Catalogue et archives exigent `Authorization: Bearer <clé>` : sans clé valide, réponse 401 uniforme
+(rien sur les versions publiées). Une clé par client, hachée (`password_hash`) dans `cles` de la
+configuration hors racine web (`'libellé' => 'hachage'`).
+
+- Créer une clé : `php distribution/karbonic/nouvelle-cle.php waelti` imprime la clé (à remettre une
+  seule fois au client) et la ligne à coller dans `cles`. Révoquer = retirer la ligne.
+- Côté client : fichier 0600 `/etc/kged/catalogue.cle`, installé par
+  `installer-ubuntu.sh --catalogue-cle-fichier=<fichier>` (réglage `MAJ_CATALOGUE_CLE_FICHIER` pour un autre chemin).
+- Le journal porte le libellé du client ; `admin.php` compte les téléchargements par client et par version.
+
+## Parc et version poussée
+
+- **Inventaire** : à chaque vérification (toutes les 15 min) l'instance envoie, avec sa clé, son identifiant, le libellé client
+  (`CLIENT_LIBELLE` dans `instance.env`), son nom d'hôte, sa version, la précédente et le dernier résultat de mise à jour
+  (ok / échec / annulée + étape). Aucune donnée documentaire. État dans `parc.json` à côté du journal (hors racine web).
+- **admin.php « Parc »** : une ligne par instance, filtre par client, historique des versions (clic sur l'instance),
+  « en retard » si l'instance n'a pas été vue depuis 48 h.
+- **Pousser** : dans admin.php, fixer une version cible pour une instance ou un client, en « fenêtre de nuit » ou « dès la
+  prochaine vérification » ; version vide = retirer. Refusée si la version est absente du catalogue ou si sa signature
+  Ed25519 ne se vérifie pas (clé `cle_publique` de la config, défaut `cle-publique.pub`). Les décisions sont gardées dans
+  `cibles.json` (historique, rien n'est effacé). Le portail ne se connecte jamais à l'instance : elle lit la cible dans la
+  réponse du catalogue (`poussee`) et l'applique avec le mécanisme habituel ; l'archive reste contrôlée (empreinte + signature).
+- **Tirer** : écran Application > Mise à jour (« Vérifier », « Mettre à jour »), ou `kged-maj verifier` / `kged-maj appliquer`.

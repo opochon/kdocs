@@ -40,6 +40,14 @@ final class Reglages
         return $id;
     }
 
+    /** Libellé du client tel que déclaré dans instance.env (CLIENT_LIBELLE) ; envoyé au portail avec l'inventaire. */
+    public function libelleClient(): string
+    {
+        $libelle = preg_replace('/[\x00-\x1F\x7F]+/', '', trim($this->config->get('CLIENT_LIBELLE')));
+
+        return mb_substr($libelle ?? '', 0, 80);
+    }
+
     public function catalogueUrl(): string
     {
         $url = trim($this->config->get('CATALOGUE_URL'));
@@ -78,6 +86,25 @@ final class Reglages
     public function caTls(): string
     {
         return trim($this->config->get('MAJ_CA_TLS'));
+    }
+
+    /** Fichier (0600, hors racine web) contenant la clé d'accès au catalogue karbonic.net. */
+    public function catalogueCleFichier(): string
+    {
+        $fichier = trim($this->config->get('MAJ_CATALOGUE_CLE_FICHIER'));
+
+        return $fichier !== '' ? $fichier : '/etc/kged/catalogue.cle';
+    }
+
+    /** Clé d'accès au catalogue ; chaîne vide si le fichier est absent ou illisible. Ne jamais la journaliser. */
+    public function catalogueCle(): string
+    {
+        $fichier = $this->catalogueCleFichier();
+        if (!is_file($fichier) || !is_readable($fichier)) {
+            return '';
+        }
+
+        return trim((string) @file_get_contents($fichier));
     }
 
     public function utilisateurCron(): string
@@ -351,6 +378,7 @@ final class Reglages
             'etape' => null,
             'erreur' => null,
             'derniere_maj' => null,
+            'cible_poussee' => null,
         ];
         $fichier = $this->cheminEtat();
         if (!is_file($fichier)) {
