@@ -27,6 +27,11 @@ final class MiseAJour
     public const ACTION_REVENIR = 'revenir';
     public const ACTION_AUTO = 'auto';
 
+    /** Résultats explicites consignés dans `derniere.json`. */
+    public const RESULTAT_REUSSIE = 'reussie';
+    public const RESULTAT_RETOUR_ARRIERE = 'retour_arriere';
+    public const RESULTAT_REFUSEE = 'refusee';
+
     private readonly Reglages $reglages;
     private readonly Installation $installation;
     private readonly ControleHttp $controle;
@@ -208,9 +213,25 @@ final class MiseAJour
      */
     public function appliquer(array $options = []): array
     {
-        $verrou = $this->reglages->verrouiller(false);
+        $versionDemandee = isset($options['version']) && $options['version'] !== '' ? $options['version'] : '';
+        try {
+            $verrou = $this->reglages->verrouiller(false);
+        } catch (\Throwable $e) {
+            $this->enregistrerResultat(self::RESULTAT_REFUSEE, [
+                'version_nouvelle' => $versionDemandee,
+                'date' => $this->horodatage(),
+                'cause' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
         if ($verrou === false) {
-            throw ErreurMiseAJour::refus('verrou', 'une autre mise à jour est déjà en cours');
+            $refus = ErreurMiseAJour::refus('verrou', 'une autre mise à jour est déjà en cours');
+            $this->enregistrerResultat(self::RESULTAT_REFUSEE, [
+                'version_nouvelle' => $versionDemandee,
+                'date' => $this->horodatage(),
+                'cause' => $refus->getMessage(),
+            ]);
+            throw $refus;
         }
         try {
             return $this->appliquerVerrouille($options);
@@ -242,6 +263,22 @@ final class MiseAJour
             }
             if (is_string($derniere['revenue_le'] ?? null) && $derniere['revenue_le'] !== '') {
                 throw ErreurMiseAJour::refus('revenir', 'le retour arrière a déjà été effectué le ' . $derniere['revenue_le']);
+            }
+            // Un refus ou un retour automatique ne pointe pas la version à quitter : on reprend la
+            // dernière mise à jour réussie conservée à côté, sans perdre le droit de revenir.
+            $resultatDerniere = $derniere['resultat'] ?? self::RESULTAT_REUSSIE;
+            if ($resultatDerniere !== self::RESULTAT_REUSSIE) {
+                $snapshot = $derniere['derniere_reussie'] ?? null;
+                if (!is_array($snapshot)) {
+                    throw ErreurMiseAJour::refus(
+                        'revenir',
+                        'la dernière mise à jour n’a pas abouti (résultat : ' . (string) $resultatDerniere . ') : rien à annuler',
+                    );
+                }
+                if (is_string($snapshot['revenue_le'] ?? null) && $snapshot['revenue_le'] !== '') {
+                    throw ErreurMiseAJour::refus('revenir', 'le retour arrière a déjà été effectué le ' . $snapshot['revenue_le']);
+                }
+                $derniere = $snapshot;
             }
             $versionPrecedente = (string) ($derniere['version_precedente'] ?? '');
             $versionNouvelle = (string) ($derniere['version_nouvelle'] ?? '');
@@ -283,6 +320,9 @@ final class MiseAJour
                 $this->installation->reprendreTaches();
                 $derniere['revenue_le'] = $this->horodatage();
                 $derniere['version_courante'] = $versionPrecedente;
+                $derniere['resultat'] = self::RESULTAT_RETOUR_ARRIERE;
+                $derniere['date'] = $this->horodatage();
+                unset($derniere['derniere_reussie']);
                 $this->ecrireDerniere($derniere);
                 $this->majEtat([
                     'en_cours' => false,
@@ -426,58 +466,72 @@ final class MiseAJour
      */
     private function appliquerVerrouille(array $options): array
     {
-        $occupation = $this->occupation();
-        if ($occupation !== null) {
-            throw ErreurMiseAJour::refus('occupation', $occupation . ' — mise à jour refusée');
-        }
-        $reglages = $this->reglages->lire();
-        $this->exigerCanal($reglages);
-        $courante = $this->installation->versionCourante();
-        $cibleDemandee = isset($options['version']) && $options['version'] !== '' ? $options['version'] : null;
-        $catalogue = $this->client->catalogue(
-            $reglages['catalogue_url'],
-            $reglages['instance_id'],
-            $courante,
-            $cibleDemandee,
-        );
-        $entree = $cibleDemandee !== null ? $catalogue->version($cibleDemandee) : $catalogue->plusRecente($courante);
-        if ($entree === null) {
-            throw ErreurMiseAJour::refus(
-                'catalogue',
-                $cibleDemandee !== null
-                    ? 'version inconnue du catalogue : ' . $cibleDemandee
-                    : 'aucune version plus récente n’est publiée',
+        $courante = '';
+        $version = isset($options['version']) && $options['version'] !== '' ? $options['version'] : '';
+        $precedent = '';
+        try {
+            $occupation = $this->occupation();
+            if ($occupation !== null) {
+                throw ErreurMiseAJour::refus('occupation', $occupation . ' — mise à jour refusée');
+            }
+            $reglages = $this->reglages->lire();
+            $this->exigerCanal($reglages);
+            $courante = $this->installation->versionCourante();
+            $cibleDemandee = isset($options['version']) && $options['version'] !== '' ? $options['version'] : null;
+            $catalogue = $this->client->catalogue(
+                $reglages['catalogue_url'],
+                $reglages['instance_id'],
+                $courante,
+                $cibleDemandee,
             );
-        }
-        $version = $entree['version'];
-        if (version_compare($version, $courante, '<=')) {
-            throw ErreurMiseAJour::refus('catalogue', 'la version ' . $version . ' n’est pas postérieure à ' . $courante);
-        }
-        if (version_compare($courante, $entree['version_minimale'], '<')) {
-            throw ErreurMiseAJour::refus(
-                'version minimale',
-                'version minimale de départ non satisfaite : la version ' . $version
-                . ' exige au moins ' . $entree['version_minimale'] . ' (instance en ' . $courante . ')',
+            $entree = $cibleDemandee !== null ? $catalogue->version($cibleDemandee) : $catalogue->plusRecente($courante);
+            if ($entree === null) {
+                throw ErreurMiseAJour::refus(
+                    'catalogue',
+                    $cibleDemandee !== null
+                        ? 'version inconnue du catalogue : ' . $cibleDemandee
+                        : 'aucune version plus récente n’est publiée',
+                );
+            }
+            $version = $entree['version'];
+            if (version_compare($version, $courante, '<=')) {
+                throw ErreurMiseAJour::refus('catalogue', 'la version ' . $version . ' n’est pas postérieure à ' . $courante);
+            }
+            if (version_compare($courante, $entree['version_minimale'], '<')) {
+                throw ErreurMiseAJour::refus(
+                    'version minimale',
+                    'version minimale de départ non satisfaite : la version ' . $version
+                    . ' exige au moins ' . $entree['version_minimale'] . ' (instance en ' . $courante . ')',
+                );
+            }
+            // --- Préparation : téléchargement et vérification de l'archive, contrôle disque ---
+            $archive = $this->telechargerEntree($entree, $courante, $reglages);
+            $archivePath = $archive['archive'];
+            $this->verifierArchive($entree, $archivePath);
+            $tailleArchive = (int) filesize($archivePath);
+            $tailleExtraite = Archive::tailleDecompressee($archivePath);
+            $tailleDump = $this->installation->tailleDumpEstimee();
+            $simule = $options['espace_libre_simule'] ?? null;
+            $this->installation->verifierEspaceDisque(
+                $tailleArchive,
+                $tailleExtraite,
+                $tailleDump,
+                is_int($simule) ? $simule : null,
             );
-        }
-        // --- Préparation : téléchargement et vérification de l'archive, contrôle disque ---
-        $archive = $this->telechargerEntree($entree, $courante, $reglages);
-        $archivePath = $archive['archive'];
-        $this->verifierArchive($entree, $archivePath);
-        $tailleArchive = (int) filesize($archivePath);
-        $tailleExtraite = Archive::tailleDecompressee($archivePath);
-        $tailleDump = $this->installation->tailleDumpEstimee();
-        $simule = $options['espace_libre_simule'] ?? null;
-        $this->installation->verifierEspaceDisque(
-            $tailleArchive,
-            $tailleExtraite,
-            $tailleDump,
-            is_int($simule) ? $simule : null,
-        );
-        $lienCourant = $this->reglages->courant();
-        $precedent = is_link($lienCourant) ? (string) readlink($lienCourant) : $this->installation->dossierVersion($courante);
-        if (!is_dir($precedent)) {
-            throw ErreurMiseAJour::refus('bascule', 'version courante introuvable : ' . $precedent);
+            $lienCourant = $this->reglages->courant();
+            $precedent = is_link($lienCourant) ? (string) readlink($lienCourant) : $this->installation->dossierVersion($courante);
+            if (!is_dir($precedent)) {
+                throw ErreurMiseAJour::refus('bascule', 'version courante introuvable : ' . $precedent);
+            }
+        } catch (\Throwable $e) {
+            $this->enregistrerResultat(self::RESULTAT_REFUSEE, array_filter([
+                'version_precedente' => $courante,
+                'version_nouvelle' => $version,
+                'dossier_precedent' => $precedent,
+                'date' => $this->horodatage(),
+                'cause' => $e->getMessage(),
+            ], static fn (mixed $valeur): bool => $valeur !== ''));
+            throw $e;
         }
 
         // --- À partir d'ici, toute erreur déclenche le retour automatique ---
@@ -486,6 +540,7 @@ final class MiseAJour
         $dump = $this->reglages->dossier() . '/sauvegardes/' . $base . '-' . $courante . '-avant-' . $version . '-' . $timestamp . '.sql';
         $maintenancePrealable = $this->installation->maintenanceActive();
         $etape = 'préparation';
+        $dossierNouveau = '';
         $dumpCree = false;
         $lienBascule = false;
         $migrationLancee = false;
@@ -550,6 +605,7 @@ final class MiseAJour
             }
 
             $derniere = [
+                'resultat' => self::RESULTAT_REUSSIE,
                 'version_precedente' => $courante,
                 'version_nouvelle' => $version,
                 'dossier_precedent' => $precedent,
@@ -557,6 +613,7 @@ final class MiseAJour
                 'dump' => $dump,
                 'date' => $this->horodatage(),
                 'migrations' => $entree['migrations'],
+                'cause' => null,
             ];
             $this->ecrireDerniere($derniere);
             if ($maintenancePrealable === false) {
@@ -616,6 +673,17 @@ final class MiseAJour
                     'retour' => $retour['ok'] ? 'effectue' : 'incomplet',
                 ],
                 'erreur' => $cause,
+            ]);
+            $this->enregistrerResultat(self::RESULTAT_RETOUR_ARRIERE, [
+                'version_precedente' => $courante,
+                'version_nouvelle' => $version,
+                'dossier_precedent' => $precedent,
+                'dossier_nouvelle' => $dossierNouveau,
+                'dump' => $dumpCree ? $dump : '',
+                'date' => $this->horodatage(),
+                'migrations' => $entree['migrations'],
+                'cause' => $cause,
+                'retour_arriere' => $retour['ok'] ? 'effectue' : 'incomplet',
             ]);
             $this->reglages->journaliser([
                 'action' => self::ACTION_APPLIQUER,
@@ -854,6 +922,38 @@ final class MiseAJour
         $decode = json_decode((string) file_get_contents($fichier), true);
 
         return is_array($decode) ? $decode : null;
+    }
+
+    /**
+     * Consigne le résultat d'une tentative dans `derniere.json`. En cas de refus ou de retour
+     * automatique, la dernière mise à jour réussie est conservée sous `derniere_reussie` pour que
+     * `revenir` reste possible ; l'écriture ne masque jamais la cause réelle de l'échec.
+     *
+     * @param array<string, mixed> $donnees
+     */
+    private function enregistrerResultat(string $resultat, array $donnees): void
+    {
+        try {
+            $precedente = $this->lireDerniere();
+            $aConserver = null;
+            if ($precedente !== null) {
+                $snapshot = $precedente['derniere_reussie'] ?? null;
+                if (is_array($snapshot)) {
+                    $aConserver = $snapshot;
+                } elseif (($precedente['resultat'] ?? self::RESULTAT_REUSSIE) === self::RESULTAT_REUSSIE
+                    && is_string($precedente['version_precedente'] ?? null)
+                    && $precedente['version_precedente'] !== '') {
+                    $aConserver = $precedente;
+                }
+            }
+            $enregistrement = ['resultat' => $resultat] + $donnees;
+            if ($resultat !== self::RESULTAT_REUSSIE && $aConserver !== null) {
+                $enregistrement['derniere_reussie'] = $aConserver;
+            }
+            $this->ecrireDerniere($enregistrement);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 mise à jour] enregistrement du résultat impossible : ' . $e->getMessage());
+        }
     }
 
     /** @param array<string, mixed> $donnees */

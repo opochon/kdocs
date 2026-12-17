@@ -165,7 +165,8 @@ final class FournisseurApplication implements Fournisseur
                 'erreur' => $erreur,
                 'version' => $build->libelle(),
                 'version_produit' => $produit->version,
-                'mise_a_jour' => 'Version installée ' . $build->libelle() . ' · ' . $maj['resume'],
+                'mise_a_jour' => 'Version installée ' . $produit->version
+                    . ' (' . $build->libelle() . ') · ' . $maj['resume'],
                 'maj' => $maj,
                 'sections' => self::SECTIONS,
                 'taches_actions' => $actions,
