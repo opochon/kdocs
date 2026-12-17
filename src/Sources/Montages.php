@@ -9,7 +9,7 @@ namespace Ged\Sources;
  *
  * `mount.cifs(8)` traduit l'option `ro` en drapeau `MS_RDONLY` du montage ; le noyau marque alors
  * le superbloc `SB_RDONLY` et le VFS refuse toute écriture (`open` en écriture, `unlink`, `rename`,
- * `mkdir`, `truncate`…) avec `EROFS` (« Read-only file system »). `/proc/mounts` expose ce drapeau
+ * `mkdir`, troncature…) avec `EROFS` (« Read-only file system »). `/proc/mounts` expose ce drapeau
  * effectif : c'est la source de vérité pour vérifier qu'un partage est bien monté `ro`, sans se
  * contenter de l'option passée à la ligne de commande.
  *
