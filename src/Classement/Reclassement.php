@@ -91,6 +91,31 @@ final class Reclassement
         return null;
     }
 
+    /** Préfixe de la raison posée par le classeur quand l'IA ne répondait pas. */
+    public const RAISON_IA_INDISPONIBLE = 'IA indisponible';
+
+    /** La raison stockée est-elle un reste de panne IA ? */
+    public static function raisonIaPerimee(?string $stockee): bool
+    {
+        return str_starts_with(trim((string) $stockee), self::RAISON_IA_INDISPONIBLE);
+    }
+
+    /**
+     * La raison à enregistrer. Une raison « IA indisponible » stockée est remplacée par la nouvelle
+     * (null = aucune, le champ est alors vidé) UNIQUEMENT si l'IA a répondu à ce passage. Sans réponse
+     * de l'IA, ou pour un classement validé par un humain, la raison stockée est conservée.
+     * Sert aussi à décider si la raison compte comme un changement.
+     */
+    public static function raisonRetenue(?string $stockee, ?string $nouvelle, bool $iaARepondu, bool $validationHumaine = false): ?string
+    {
+        if ($validationHumaine || !$iaARepondu || !self::raisonIaPerimee($stockee)) {
+            return $stockee;
+        }
+        $nouvelle = trim((string) $nouvelle);
+
+        return $nouvelle === '' ? null : $nouvelle;
+    }
+
     /**
      * Statut retenu : AUCUN document n'est `valide` sans date crédible, même si la proposition ou
      * l'ancien statut prétend le contraire. Un reclassement ne rétrograde pas une pièce déjà

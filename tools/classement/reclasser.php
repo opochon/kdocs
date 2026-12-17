@@ -23,8 +23,11 @@ declare(strict_types=1);
 
 use Ged\Base;
 use Ged\Classement\ClasseurGed;
+use Ged\Classement\ClientCompatibleOpenAi;
 use Ged\Classement\ClientIaNul;
+use Ged\Classement\ClientIaTemoin;
 use Ged\Classement\Reclassement;
+use Ged\Classement\InfomaniakClient;
 use Ged\Classement\Regles;
 use Ged\Config;
 use Ged\Ingestion\Ocr\TexteNatifPdf;
@@ -65,8 +68,15 @@ $depot = new DepotFichiers($config);
 // d'apprentissage (registre des destinataires), même pendant la phase de proposition.
 // SANS `--ia`, le reclassement rejoue les RÈGLES seules : aucune requête réseau, donc déterministe,
 // rapide et rejouable. `--ia` demande le moteur local pour un rejeu de contrôle.
+// Avec `--ia`, un témoin note si l'IA a répondu : une raison « IA indisponible » stockée n'est
+// remplacée que dans ce cas.
+$temoin = null;
+if ($options['ia']) {
+    $local = ClientCompatibleOpenAi::depuisConfig($config);
+    $temoin = new ClientIaTemoin($local->disponible() ? $local : new InfomaniakClient($config));
+}
 $classeur = new ClasseurGed($config, $pdo,
-    ia: $options['ia'] ? null : new ClientIaNul(),
+    ia: $options['ia'] ? $temoin : new ClientIaNul(),
     enregistrerDestinataires: $options['appliquer'],
     forcerIa: $options['ia']);
 $lecteur = new TexteNatifPdf();
@@ -81,7 +91,7 @@ $compte = ['documents' => 0, 'changes' => 0, 'appliques' => 0, 'inchanges' => 0,
 $lignes = [];
 
 /** @var list<array{id:int, chemin:string, meta:array<string, mixed>, texte:string, lot:string,
- *                 proposition:array<string, mixed>}> $pieces */
+ *                 proposition:array<string, mixed>, ia_a_repondu:bool}> $pieces */
 $pieces = [];
 $lots = [];
 
@@ -129,6 +139,7 @@ foreach (($options['a_controler'] ? $depot->listerParStatut('a_controler', 100_0
     }
 
     try {
+        $temoin?->oublier();
         $proposition = $classeur->proposer($texte, [], basename($chemin));
     } catch (Throwable $e) {
         $compte['erreurs']++;
@@ -139,7 +150,7 @@ foreach (($options['a_controler'] ? $depot->listerParStatut('a_controler', 100_0
 
     $lot = isset($meta['origine']['lot']) ? (string) $meta['origine']['lot'] : '';
     $pieces[] = ['id' => $id, 'chemin' => $chemin, 'meta' => $meta, 'texte' => $texte,
-        'lot' => $lot, 'proposition' => $proposition];
+        'lot' => $lot, 'proposition' => $proposition, 'ia_a_repondu' => $temoin?->aRepondu() ?? false];
     if ($lot !== '') {
         $lots[$lot][] = count($pieces) - 1;
     }
@@ -265,6 +276,16 @@ foreach ($pieces as $piece) {
         $compte['emetteur_a_identifier']++;
     }
 
+    // Avec `--ia` : une raison « IA indisponible » périmée (l'IA vient de répondre) est remplacée.
+    $raisonStockee = isset($meta['raison']) && is_string($meta['raison']) ? $meta['raison'] : null;
+    $raisonRetenue = Reclassement::raisonRetenue($raisonStockee, $raison, $piece['ia_a_repondu']);
+    $raisonRemplacee = $raisonRetenue !== $raisonStockee;
+    if ($raisonRemplacee || Reclassement::raisonIaPerimee($raisonStockee)) {
+        // Remplacée si l'IA a répondu ; sinon la raison stockée reste telle quelle, même si
+        // d'autres champs changent et que la proposition en porte une autre.
+        $nouvelles['raison'] = $raisonRetenue;
+    }
+
     $changements = [];
     foreach (['titre', 'type', 'emetteur', 'date', 'montant', 'devise', 'statut'] as $cle) {
         $avant = $meta[$cle] ?? null;
@@ -273,6 +294,9 @@ foreach ($pieces as $piece) {
             continue;
         }
         $changements[$cle] = ['avant' => $avant, 'apres' => $apres];
+    }
+    if ($raisonRemplacee) {
+        $changements['raison'] = ['avant' => $raisonStockee, 'apres' => $raisonRetenue];
     }
     // Le RANGEMENT lui-même : les noms lisibles (espaces au lieu de soulignés) changent le chemin
     // sans changer une métadonnée. Une pièce mal rangée se replace donc aussi.
