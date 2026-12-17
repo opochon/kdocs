@@ -114,6 +114,25 @@ final class ReglesReelTest extends TestCase
         self::assertSame('Facture', Regles::typeEtPreuve($texte)['type'] ?? null);
     }
 
+    /**
+     * Le titre ne se prend jamais dans une ligne de conditions de paiement ou d'IBAN ; le type plus
+     * le numéro de document priment, même quand la ligne de titre dépasse 80 caractères.
+     */
+    public function testLeTitreIgnoreLesConditionsDePaiementEtPrendTypeEtNumero(): void
+    {
+        $texte = "WAELTI FICTIVE SA\n"
+            . "Rue de la Gare 12, 2400 Modeleville\n"
+            . "Payable à 30 jours. IBAN CH00 0000 0000 0000 0000 0\n"
+            . "Facture N° 2026-118 Date : 15.11.2026 Client : Bricolux Modele SA, Modeleville\n"
+            . "Location mini-pelle 3 jours CHF 1 150.00 TVA 8.1 % TOTAL TTC CHF 1 243.15\n";
+
+        $titre = Regles::titrePiece($texte, 'Facture', 'WAELTI FICTIVE SA', '2026-11-15');
+
+        self::assertSame('Facture 2026-118', $titre);
+        self::assertStringNotContainsString('IBAN', (string) $titre);
+        self::assertStringNotContainsString('Payable', (string) $titre);
+    }
+
     public function testUnMotCoupeEnFinDeLigneEstRecolle(): void
     {
         $texte = "BANQUE DU LAC FICTIF SA\nRue de la Banque 1\n1200 Modeleville\n\nRELE-\nVÉ DE COMPTES\n"

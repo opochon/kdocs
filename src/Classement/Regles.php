@@ -152,7 +152,7 @@ final class Regles
     private const MOTS_TITRE_PIECE = ['ticket', 'quittance', 'attestation', 'certificat', 'decision', 'jugement',
         'ordonnance', 'avis', 'decompte', 'releve', 'contrat', 'convention', 'avenant', 'conditions', 'demande', 'police',
         'confirmation de commande', 'facture', 'invoice', 'bill', 'recu', 'note de credit', 'rechnung', 'abrechnung',
-        'fattura', 'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso', 'payable', 'remittance'];
+        'fattura', 'gutschrift', 'bescheinigung', 'steuerveranlagung', 'avviso'];
 
     /**
      * Formes juridiques complètes : SASU/SAS avant SA, sinon « S.A. » mangerait le début de « S.A.S.U ».
@@ -3640,6 +3640,16 @@ final class Regles
                 return $titreWord;
             }
         }
+        // Le TYPE + le NUMÉRO de document priment : « Facture N° 2026-118 » (ou une ligne longue
+        // « FACTURE No 2026-118 Date : … ») titre la pièce même quand elle porte d'autres mentions.
+        // Un relevé est identifié par sa banque et sa période : un titre générique (« RELEVE DE
+        // COMPTE ») perdrait ces deux informations, on garde donc type + émetteur + date.
+        if (!self::memeType($type, 'Relevé')) {
+            $typeNumero = self::titreTypeNumero($texte, $type);
+            if ($typeNumero !== null) {
+                return $typeNumero;
+            }
+        }
         // Une ligne de titre de la pièce (« CONFIRMATION DE COMMANDE N° NET-… », « FACTURE N° AE-… »)
         // décrit mieux la pièce que la référence seule : le numéro ne dit pas ce qu'est le document.
         // Un relevé est identifié par sa banque et sa période : un titre générique (« RELEVE DE
@@ -3687,6 +3697,7 @@ final class Regles
         foreach (preg_split('/\R/', mb_substr($texte, 0, 2500)) ?: [] as $candidate) {
             $candidate = self::nettoyer($candidate);
             if ($candidate !== '' && self::titreRiche($candidate)
+                && !self::ligneEstConditionsPaiement($candidate)
                 && !self::memeType($candidate, $type) && !self::memeType($candidate, $emetteur)
                 && !self::ligneEstDate($candidate)) {
                 return mb_substr($candidate, 0, 200);
@@ -3746,6 +3757,89 @@ final class Regles
         return null;
     }
 
+    /**
+     * Titre « type + numéro de document » lu dans les premières lignes, même quand la ligne est
+     * longue (au-delà de 80 caractères, `ligneTitre()` l'écarte) ou mêlée à d'autres colonnes
+     * (« FACTURE No 2026-118 Date : 15.11.2026 Client : … »). Le libellé du type garde sa casse
+     * d'origine ; le numéro est celui qui suit « N° / No / Nr. / Numéro ».
+     */
+    private static function titreTypeNumero(string $texte, ?string $type): ?string
+    {
+        $lignes = [];
+        foreach (preg_split('/\R/', $texte) ?: [] as $ligne) {
+            if (trim($ligne) !== '') {
+                $lignes[] = $ligne;
+            }
+            if (count($lignes) >= 40) {
+                break;
+            }
+        }
+        foreach ($lignes as $ligne) {
+            if (self::ligneEstConditionsPaiement($ligne)) {
+                continue;
+            }
+            if (preg_match('/(?<![\p{L}\p{N}])(?:N\s*[°o]\.?\s*|Nr\.?\s*|No\.\s+|No\s+|Num[eé]ro\s+)([A-Z0-9][A-Z0-9\-\/\.]{1,})/iu', $ligne, $trouve, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
+            }
+            $numero = trim((string) $trouve[1][0], " \t\n\r\0\x0B.,-/");
+            if ($numero === '') {
+                continue;
+            }
+            $offset = (int) $trouve[0][1];
+            $prefixe = self::nettoyer(substr($ligne, 0, $offset));
+            $prefixe = trim((string) preg_replace('/[\s\-–—:,.]+$/u', '', $prefixe));
+            if ($prefixe === '' || !self::prefixeEstType($prefixe, $type)) {
+                continue;
+            }
+            $titre = trim($prefixe . ' ' . $numero);
+            if (self::titreUtilisable($titre)) {
+                return mb_substr($titre, 0, 200);
+            }
+        }
+
+        return null;
+    }
+
+    /** Le préfixe d'une ligne de titre commence par le type de la pièce (ou un mot de type connu). */
+    private static function prefixeEstType(string $prefixe, ?string $type): bool
+    {
+        $n = self::normaliser($prefixe);
+        if ($n === '') {
+            return false;
+        }
+        $typeNormalise = self::normaliser((string) $type);
+        if ($typeNormalise !== '' && ($n === $typeNormalise || str_starts_with($n, $typeNormalise . ' '))) {
+            return true;
+        }
+        foreach (self::MOTS_TITRE_PIECE as $motif) {
+            if ($n === $motif || str_starts_with($n, $motif . ' ')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Ligne de conditions de paiement ou d'IBAN : jamais un titre de pièce (elle commence par
+     * « Payable à 30 jours », « Conditions de paiement », « IBAN … », etc.).
+     */
+    private static function ligneEstConditionsPaiement(string $ligne): bool
+    {
+        $n = self::normaliser($ligne);
+        if ($n === '') {
+            return false;
+        }
+        if (preg_match('/\biban\b/u', $n) === 1) {
+            return true;
+        }
+        if (preg_match('/\b(?:conditions? de paiement|modalites? de paiement|delai de paiement|payable a \d+ jours?)\b/u', $n) === 1) {
+            return true;
+        }
+
+        return preg_match('/^(?:payable|paiement|echeance|conditions?|modalites?|mode de paiement|virement|a payer|montant a payer|total a payer|net a payer|due date|payment|zahlbar|zahlungsbedingungen|scadenza|pagabile)\b/u', $n) === 1;
+    }
+
     /** La première ligne d'en-tête qui nomme la pièce (« FACTURE N° … », « CONFIRMATION DE COMMANDE … »). */
     private static function ligneTitre(string $texte): ?string
     {
@@ -3802,6 +3896,9 @@ final class Regles
     private static function ligneEstTitre(string $ligne, ?string $suivante = null): bool
     {
         if ($ligne === '' || mb_strlen($ligne) > 80) {
+            return false;
+        }
+        if (self::ligneEstConditionsPaiement($ligne)) {
             return false;
         }
         // Phrase (ponctuation finale) ou organisation (forme juridique) : pas un titre de pièce.
