@@ -61,6 +61,8 @@ const gestes: Geste[] = [
       await page.getByTestId('recherche-globale-champ').press('Enter');
       await page.getByTestId(`resultat-${preparation.documents.debutant.id}`)
         .locator(`a[href="/documents/${preparation.documents.debutant.id}"]`).first().click();
+      // Un clic sur le résultat le sélectionne (aperçu à droite) ; « Ouvrir » ouvre la fiche.
+      await page.getByTestId('details-recherche-ouvrir').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
     },
   },
