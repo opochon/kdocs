@@ -13,12 +13,12 @@ import { connecter } from './connexion';
  *   - le nombre de clics depuis l'accueil pour Documents, À traiter et Recherche (1 chacun) ;
  *   - le nombre de clics depuis la fiche pour restaurer une version (2 : onglet Versions, Restaurer) ;
  *   - l'accès à un écran d'administration en 2 clics au plus (Administration, puis l'écran).
- * Le détail mesuré est écrit dans `/srv/lots/captures-essentiel/clics.json` avec les captures.
+ * Le détail mesuré est écrit dans `/srv/lots/captures-essentiel2/clics.json` avec les captures.
  */
 
 const RACINE = process.cwd();
 const ENV = { ...process.env, DB_NAME: 'gedv2_test', APP_ENV: 'test', STORAGE_ROOT: 'tests/corpus/apercu/documents' };
-const CAPTURES = '/srv/lots/captures-essentiel';
+const CAPTURES = '/srv/lots/captures-essentiel2';
 const ETAT = path.join(RACINE, 'var', 'e2e-ecrans.json');
 
 test.use({ viewport: { width: 1366, height: 768 }, locale: 'fr-CH' });
