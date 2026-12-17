@@ -638,20 +638,14 @@ final class FournisseurMain implements Fournisseur
             if ($verrouille) {
                 $this->verrouilles[] = $chemin;
             }
-            // Compteur = éléments DIRECTS du dossier (sous-dossiers + documents directement dedans),
-            // comme l'Explorateur Windows : « Facture 3 » pour trois sous-dossiers, jamais le total
-            // récursif des documents qui ne correspondait pas à ce que le dossier montre.
-            $compteRecursif = (int) ($noeud['compte'] ?? 0);
-            $compteEnfants = 0;
-            foreach ($enfants as $enfant) {
-                $compteEnfants += is_array($enfant) ? (int) ($enfant['compte'] ?? 0) : 0;
-            }
-            $elementsDirects = count($enfants) + max(0, $compteRecursif - $compteEnfants);
+            // Compteur = nombre de DOCUMENTS contenus, sous-dossiers compris (même total que l'en-tête
+            // du dossier) : « 2022 » affiche tous les documents de l'année, pas ses seuls éléments directs.
+            $compteDocuments = (int) ($noeud['compte'] ?? 0);
             $lignes[] = [
                 // Libellé LISIBLE du dossier (soulignés remplacés, première lettre en capitale) :
                 // `libelle` est fourni par l'arbre ; `nom` (segment brut du disque) ne sert que de repli.
                 'label' => (string) (($noeud['libelle'] ?? '') !== '' ? $noeud['libelle'] : ($noeud['nom'] ?? '')),
-                'count' => $elementsDirects,
+                'count' => $compteDocuments,
                 'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
                     . ($chemin === $dossier && $sourceId === (int) ($noeud['source_id'] ?? 1) ? ' kg-tree--sel' : ''),
                 'chemin' => $chemin,
