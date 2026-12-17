@@ -22,6 +22,9 @@ return [
     'admin_mot_de_passe_hash' => '$2y$10$remplacez_par_un_vrai_hachage',
     // Clés d'accès : une par client, libellé => hachage password_hash de la clé.
     // Générer avec : php distribution/karbonic/nouvelle-cle.php <libellé>
+    // Clé publique Ed25519 de diffusion (défaut : cle-publique.pub à côté du point d'accès) ; sert à refuser
+    // de pousser une version non signée.
+    // 'cle_publique' => '/chemin/hors/racine-web/cle-publique.pub',
     'cles' => [
         // 'waelti' => '$2y$10$...',
     ],

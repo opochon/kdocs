@@ -63,11 +63,23 @@ if ($catalogue) {
         $derniere = $versions !== [] ? (string) ($versions[count($versions) - 1]['version'] ?? '') : '';
         $demandee = $cible !== '' ? $cible : $derniere;
         karbonic_journaliser($config, 'verification', $instance, $versionDepart, $demandee, $client);
-        $contenu = (string) file_get_contents($config['donnees'] . '/versions.json');
+        // Inventaire de l'instance (identité technique et dernier résultat) : jamais bloquant pour le catalogue.
+        try {
+            karbonic_enregistrer_inventaire($config, $client, $_GET);
+        } catch (RuntimeException $e) {
+            error_log('[karbonic] inventaire non enregistré : ' . $e->getMessage());
+        }
+        // Le catalogue est servi tel quel ; la version cible poussée (si elle existe et reste signée) s'y ajoute.
+        $reponse = $donnees;
+        $poussee = karbonic_cible_pour($config, $instance, $client);
+        if ($poussee !== null) {
+            $reponse['poussee'] = $poussee;
+        }
+        $contenu = json_encode($reponse, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         http_response_code(200);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
-        echo $contenu;
+        echo ($contenu === false ? '{}' : $contenu) . "\n";
     } catch (RuntimeException $e) {
         error_log('[karbonic] ' . $e->getMessage());
         karbonic_refus(503, $e->getMessage());
