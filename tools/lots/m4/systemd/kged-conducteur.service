@@ -1,0 +1,15 @@
+[Unit]
+Description=Conducteur K-GED (preuves, file de porte, trains)
+After=network.target mariadb.service
+
+[Service]
+Type=simple
+Environment=KGED_LOTS=/srv/lots
+ExecStart=/usr/local/lib/kged-conducteur/conducteur.sh
+Restart=always
+RestartSec=5
+# Les lots tournent dans leur propre tranche ; le conducteur lui-même est léger.
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

@@ -84,10 +84,15 @@ idle ») : le lanceur commite le travail en cours sous « wip non vérifié » e
 
 ## 7. Manifeste
 
-- `tools/lots/m4/` contient `dc-but`, `cl-but`, `k-ged2-deployer`, `chaine-ro.sh` et
-  `MANIFESTE.sha256`.
-- `tools/lots/verifier-installation.sh` compare dépôt et M4 avant chaque lot. Un écart suspend les
+- `tools/lots/m4/` contient `dc-but`, `cl-but`, `k-ged2-deployer`, les unités systemd du conducteur
+  et `MANIFESTE.sha256` (SHA-256 de tout ce qui est installé sur M4, scripts du conducteur compris ;
+  liste dans `tools/lots/m4/liste.sh`).
+- `tools/lots/m4/installer.sh --verifier` (ou `tools/lots/verifier-installation.sh`) compare dépôt,
+  manifeste et M4 avant chaque lot ; `--installer` copie ce qui diffère (l'ancien fichier est gardé
+  en `.avant-<horodate>`), `--activer` démarre le service et le timer de garde. Un écart suspend les
   nouveaux lots et ajoute une ligne à ESCALADE ; seul le pilote le corrige, dans le dépôt d'abord.
+- Toute modification d'un script du conducteur ou d'un lanceur se termine par
+  `tools/lots/m4/manifeste.sh` puis commit : le test `ConducteurTest` échoue sinon.
 
 ## 8. Cibles (mesurées par `/srv/lots/etat/journal.tsv`)
 
@@ -99,7 +104,35 @@ idle ») : le lanceur commite le travail en cours sous « wip non vérifié » e
 | Train complet | — | ≤ 20 min |
 | Écart dépôt / M4 | lanceurs hors dépôt | 0 |
 
-## 9. Mise en œuvre
+## 9. Le conducteur (implémenté)
+
+Scripts dans `tools/lots/`, installés sur M4 dans `/usr/local/lib/kged-conducteur/` (voir §7).
+Tout se règle par `KGED_LOTS` (défaut `/srv/lots`), ce qui permet au banc de tourner dans un dossier
+temporaire.
+
+| Besoin | Script | Fait |
+|---|---|---|
+| État JSON atomique, un écrivain | `etat.sh` | verrou flock par lot, `.tmp` + `os.replace`, transitions contrôlées (§4), compteur de relances remis à 0 sur nouveau commit |
+| « FAIT » reconnu en milieu de ligne | `fait.sh` | `FAIT <lot>` n'importe où dans la ligne, avec ou sans `cl-`/`dc-`, jamais le préfixe d'un autre lot |
+| Preuve à la sortie de l'agent | `sortie-agent.sh` → `preuve.sh` | `revue-tests.sh <merge-base main> HEAD`, base `gedv2_test_<lot>`, `tests-cibles.sh`, PHPStan ; dernière ligne `PREUVE_VERTE <sha>` ou `PREUVE_ROUGE <sha> : cause` ; vendor en lien refusé ; commit déjà vert non rejoué ; travail non commité sauvé en « wip non vérifié » (`git add -u`, jamais `-A`) |
+| File de porte | `porte.sh` | un ticket par demande dans `/srv/lots/file/`, priorité 0 (trains, lots `PRIORITAIRE`), 1 (`Bloque : a, b` : plus il bloque, plus tôt), 2 (arrivée) ; 2 places (flock) ; relue toutes les 3 s ; attente écrite dans le journal ; ticket orphelin écarté (renommé `.orphelin`) |
+| Train | `train.sh` | éligibles = `ACCEPTE` (porte client : contre-expertise `OUI` liée au sha) ; `train/<MMJJ>-<n>` depuis `main` ; suite complète + `tests/echecs-connus.txt` (aucun échec nouveau, quarantaine expirée = nouveau) + PHPStan ; rouge : bissection, lot fautif `REFUSE` avec sa cause ; vert : push fast-forward sans force vers le dépôt central ; GitHub si `/srv/lots/secrets/github-push` (première ligne = URL de poussée) existe, sinon `etat/push-en-attente.json` pour le relais M1 ; dossier, base et branche du train retirés |
+| Boucle et garde | `conducteur.sh`, `garde-conducteur.sh` | service `kged-conducteur` (`Restart=always`) ; train quand 4 lots attendent, ou que le plus ancien attend `KGED_TRAIN_DELAI` s (300), ou qu'un lot `PRIORITAIRE` attend ; le garde (timer 5 min) écrit `ARRÊT` dans ESCALADE.md une fois par panne et échoue |
+| Journal, escalade | `etat/journal.tsv`, `etat/ESCALADE.md` | `date lot sha étape durée_s attente_s résultat détail` ; ESCALADE ne fait qu'ajouter |
+
+Relances : le lanceur (`cl-but`, `dc-but`) relance l'agent avec la cause de la preuve rouge, deux fois
+au plus par commit, puis `BLOQUE` et ligne d'ESCALADE. Une porte client attend `contre_expertise=OUI` et
+`contre_expertise_sha=<commit>` dans l'état JSON (écrits par le pilote ou le testeur : `etat.sh <lot>
+ACCEPTE contre_expertise=OUI contre_expertise_sha=<sha>`) ; la ligne `Porte client : oui` de l'objectif la marque.
+
+Preuve du conducteur : `tools/lots/banc-conducteur.sh` (≈ 30 s, test `ConducteurTest` groupe `lent`) joue
+deux faux lots (un vert, un rouge) plus un piège qui ne casse que la suite complète, sur un dépôt git
+temporaire.
+
+Écarts avec la proposition initiale : le train n'attend pas 30 min pour partir (délai 300 s, réglable) ;
+la fumée Playwright du train n'est pas automatisée (suite PHPUnit complète + PHPStan seulement).
+
+## 10. Mise en œuvre
 
 - **Phase 0 (ce soir, RC1)** : le train s'applique dès maintenant aux intégrations en attente (ro3,
   majfix4, garde-base, essentiel2, ui3, multipage), avec une seule suite complète au lieu d'une par
