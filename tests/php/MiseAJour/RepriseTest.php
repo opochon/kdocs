@@ -194,6 +194,42 @@ final class RepriseTest extends TestCase
         self::assertSame($this->bac . '/opt/0.7.0-rc2', $installation->lienCible());
     }
 
+    public function testRevenirRefuseQuandLaDerniereMiseAJourAEteTermineeParUneReprise(): void
+    {
+        $reglages = new Reglages(new Config(dirname(__DIR__, 3)));
+        $installation = $this->installation($reglages);
+        $dump = $this->bac . '/maj/avant-rc3.sql';
+        file_put_contents($dump, "CREATE TABLE `t` (id INT);\n-- Dump completed on 2026-12-17\n");
+        mkdir($this->bac . '/opt/0.7.0-rc3', 0755, true);
+        file_put_contents($this->bac . '/opt/0.7.0-rc3/produit.json', "{\"version\":\"0.7.0-rc3\"}\n");
+        // Le témoin a été pris par la reprise, après des écritures postérieures au dump : il
+        // coïnciderait avec l'état présent et masquerait ces écritures.
+        $reglages->ecrireJsonAtomique($this->bac . '/maj/derniere.json', [
+            'resultat' => MiseAJour::RESULTAT_REUSSIE,
+            'version_precedente' => '0.7.0-rc2',
+            'version_nouvelle' => '0.7.0-rc3',
+            'dossier_precedent' => $this->bac . '/opt/0.7.0-rc2',
+            'dossier_nouvelle' => $this->bac . '/opt/0.7.0-rc3',
+            'dump' => $dump,
+            'date' => '2026-12-17T03:00:00+00:00',
+            'empreinte_base' => ['empreinte' => 'témoin-pris-à-la-reprise', 'tables' => []],
+            'reprise' => true,
+        ]);
+        $service = new MiseAJour(new Config(dirname(__DIR__, 3)), $reglages, $installation);
+
+        try {
+            $service->revenir();
+            self::fail('revenir doit refuser après une mise à jour terminée par reprise');
+        } catch (ErreurMiseAJour $e) {
+            self::assertTrue($e->refus);
+            self::assertStringContainsString('écritures ont eu lieu', $e->getMessage());
+            self::assertStringContainsString('reprise', $e->getMessage());
+            self::assertStringContainsString('--sauvegarder', $e->getMessage());
+        }
+        self::assertFalse($installation->maintenanceActive(), 'un refus ne doit rien modifier');
+        self::assertSame($this->bac . '/opt/0.7.0-rc2', $installation->lienCible());
+    }
+
     private function installation(Reglages $reglages): Installation
     {
         $executeur = function (array $argv, ?string $entreeFichier, int $timeout): array {

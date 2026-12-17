@@ -344,6 +344,13 @@ final class MiseAJour
             if (!is_array($temoin) || !is_string($temoin['empreinte'] ?? null)) {
                 $ecritures = true;
                 $raisonEcritures = 'aucune empreinte de la base n’a été conservée pour cette mise à jour';
+            } elseif (($derniere['reprise'] ?? false) === true) {
+                // Terminée par une reprise après arrêt brutal : le témoin a été pris à la reprise,
+                // pas juste après la migration ; des écritures postérieures au dump peuvent donc
+                // y être déjà comptées. L'absence d'écriture n'est pas prouvée.
+                $ecritures = true;
+                $raisonEcritures = 'la mise à jour a été terminée par une reprise après arrêt brutal ; '
+                    . 'son témoin de base ne prouve pas l’absence d’écritures depuis le dump';
             } else {
                 try {
                     $actuelle = $this->installation->empreinteBase();
@@ -1330,6 +1337,15 @@ final class MiseAJour
         }
         if ($baseModifiee && $dumpCree) {
             try {
+                // Un kill -9 du processus de mise à jour ne tue pas son enfant de migration : il
+                // continuerait d'écrire après la restauration. On l'arrête, puis on laisse finir
+                // côté serveur toute requête encore en vol (le DDL MariaDB n'est pas transactionnel)
+                // avant de retirer les tables créées et de rejouer le dump.
+                $nouveau = rtrim((string) ($operation['dossier_nouvelle'] ?? ''), '/\\');
+                if ($nouveau !== '') {
+                    $this->installation->arreterProcessusOrphelins($nouveau . '/tools/mettre-a-niveau.php');
+                }
+                $this->installation->attendreRequetesEnVol(30);
                 $this->installation->restaurerBase($dump);
             } catch (\Throwable $e) {
                 $erreurs[] = 'base : ' . $e->getMessage();
@@ -1648,6 +1664,7 @@ final class MiseAJour
             'etapes_terminees' => ['preparation'],
             'debut' => $maintenant,
             'pid' => getmypid(),
+            'processus' => Reglages::identiteProcessus(),
             'maintenance_prealable' => false,
             'taches_suspendues' => false,
             'crontab_sauvegarde' => '',

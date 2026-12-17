@@ -843,6 +843,94 @@ final class Installation
         return $tables;
     }
 
+    /**
+     * Arrête les processus survivants d'une opération tuée dont la ligne de commande contient
+     * `$motif` (chemin absolu propre à l'opération, par exemple le script de migration de la
+     * version en cours d'installation) : SIGTERM, puis SIGKILL après 5 s. Renvoie le nombre de
+     * processus trouvés. Sans /proc (hors Linux), rien n'est fait.
+     */
+    public function arreterProcessusOrphelins(string $motif): int
+    {
+        if ($motif === '' || !str_starts_with($motif, '/') || !is_dir('/proc/self')) {
+            return 0;
+        }
+        $trouves = $this->processusContenant($motif);
+        if ($trouves === [] || !function_exists('posix_kill')) {
+            return count($trouves);
+        }
+        foreach ($trouves as $pid) {
+            @posix_kill($pid, 15);
+        }
+        for ($i = 0; $i < 50; ++$i) {
+            $restants = array_values(array_filter($trouves, static fn (int $pid): bool => is_dir('/proc/' . $pid)
+                && !str_contains((string) @file_get_contents('/proc/' . $pid . '/stat'), ') Z ')));
+            if ($restants === []) {
+                break;
+            }
+            if ($i === 49) {
+                foreach ($restants as $pid) {
+                    @posix_kill($pid, 9);
+                }
+            }
+            usleep(100_000);
+        }
+        $this->reglages->journaliser([
+            'action' => MiseAJour::ACTION_REPRENDRE,
+            'etape' => 'orphelins',
+            'resultat' => 'arretes',
+            'cause' => count($trouves) . ' processus survivant(s) de l’opération interrompue arrêté(s)',
+        ]);
+
+        return count($trouves);
+    }
+
+    /** @return list<int> */
+    private function processusContenant(string $motif): array
+    {
+        $moi = (int) getmypid();
+        $pids = [];
+        foreach ((array) @scandir('/proc') as $entree) {
+            if (!is_string($entree) || preg_match('/^[0-9]+$/', $entree) !== 1 || (int) $entree === $moi) {
+                continue;
+            }
+            $ligne = @file_get_contents('/proc/' . $entree . '/cmdline');
+            if (is_string($ligne) && $ligne !== '' && str_contains(str_replace("\0", ' ', $ligne), $motif)) {
+                $pids[] = (int) $entree;
+            }
+        }
+
+        return $pids;
+    }
+
+    /**
+     * Attend (au plus `$delaiS` secondes) que plus aucune requête d'une autre connexion ne
+     * s'exécute sur la base de l'instance : une requête DDL lancée par un processus tué se
+     * termine côté serveur (le DDL MariaDB n'est pas transactionnel) ; on la laisse finir avant
+     * de retirer les tables créées et de rejouer le dump. Sans droit de lecture, on n'attend pas.
+     */
+    public function attendreRequetesEnVol(int $delaiS): void
+    {
+        try {
+            $pdo = Base::pdo($this->config);
+            $requete = $pdo->prepare(
+                'SELECT COUNT(*) FROM information_schema.PROCESSLIST'
+                . ' WHERE DB = ? AND COMMAND = ? AND ID <> CONNECTION_ID()',
+            );
+            $base = (string) $this->config->get('DB_NAME', 'gedv2');
+            $limite = microtime(true) + max(0, $delaiS);
+            do {
+                $requete->execute([$base, 'Query']);
+                if ((int) $requete->fetchColumn() === 0) {
+                    return;
+                }
+                $requete->closeCursor();
+                usleep(250_000);
+            } while (microtime(true) < $limite);
+        } catch (\Throwable $e) {
+            error_log('[GEDv2 mise à jour] attente des requêtes en vol impossible : ' . $e->getMessage());
+        }
+    }
+
     /** Redémarre PHP-FPM puis Apache pour que le lien `courant` soit relu (même règle que l'installateur). */
     public function redemarrerServices(): void
     {
