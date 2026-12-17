@@ -106,7 +106,7 @@ compacter() { LOTS=("${LOTS[@]}"); COMMITS=("${COMMITS[@]}"); DEPOTS=("${DEPOTS[
 assembler() { # assembler <nombre de lots à prendre> : (re)monte le train, retire les conflits
     local k="$1" i
     rm -rf "$W"
-    git clone -q "$CENTRAL" "$W" || return 1
+    git clone -q --branch main "$CENTRAL" "$W" || return 1
     git -C "$W" checkout -q -b "$BRANCHE" origin/main || return 1
     for ((i=0; i<k && i<${#LOTS[@]}; i++)); do
         if ! git -C "$W" fetch -q "${DEPOTS[$i]}" "${COMMITS[$i]}" 2>/dev/null; then

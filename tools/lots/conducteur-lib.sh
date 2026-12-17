@@ -57,7 +57,7 @@ kg_fait_reconnu() {
     [[ -f "$fichier" ]] || return 1
     court="${lot#cl-}"; court="${court#dc-}"
     local motif
-    motif="(^|[^[:alnum:]_])FAIT[[:space:]]+(${lot}|${court})([^[:alnum:]_-]|$)"
+    motif="(^|[^[:alnum:]_])FAIT[[:space:]]+((cl-|dc-)?${court})([^[:alnum:]_-]|$)"
     grep -Eq -- "$motif" "$fichier"
 }
 

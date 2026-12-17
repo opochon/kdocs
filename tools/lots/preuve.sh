@@ -74,7 +74,8 @@ etape() { # etape <nom> <commande...>
     return $code
 }
 
-CMD_REVUE="${KGED_CMD_REVUE:-$KGED_OUTILS/revue-tests.sh \"\$KGED_BASE\" HEAD}"
+# merge-base : si main a avancé depuis la création du lot, ses ajouts ne comptent pas comme retraits du lot.
+CMD_REVUE="${KGED_CMD_REVUE:-$KGED_OUTILS/revue-tests.sh \"\$(git merge-base \"\$KGED_BASE\" HEAD)\" HEAD}"
 CMD_BASE="${KGED_CMD_BASE:-tools/lots/base-test.sh \"\$KGED_LOT\"}"
 CMD_TESTS="${KGED_CMD_TESTS:-$KGED_OUTILS/tests-cibles.sh \"\$KGED_BASE\"}"
 CMD_STAN="${KGED_CMD_STAN:-vendor/bin/phpstan analyse --no-progress --memory-limit=1G}"
