@@ -334,7 +334,18 @@ final class Module
                     $fichiers[] = $fichier;
                 }
             }
-            $fichiers = array_slice($fichiers, 0, 20);   // borne : un envoi reste court et repris par la file
+            $corpsEnvoi = $req->getParsedBody();
+            $multipage = self::veutJson($req) && is_array($corpsEnvoi) && (string) ($corpsEnvoi['multipage'] ?? '') === '1';
+            $fichiers = array_slice($fichiers, 0, $multipage ? \Ged\Ingestion\AssemblagePages::PAGES_MAX : 20);   // borne : un envoi reste court et repris par la file
+            if ($multipage && $fichiers !== []) {
+                // Scan de plusieurs pages : les photos, dans l'ordre reçu, deviennent UN PDF qui suit ensuite
+                // la chaîne habituelle (découpeur CMD v4, ou interne s'il est injoignable).
+                try {
+                    $fichiers = [self::assemblerPages($fichiers)];
+                } catch (\RuntimeException $e) {
+                    return self::json($rep, ['etape' => 'POST /deposer (multipage)', 'cause' => $e->getMessage()], 422);
+                }
+            }
 
             if (self::veutJson($req)) {
                 $etape = 'POST /deposer';
@@ -1265,5 +1276,35 @@ final class Module
     {
         return $req->getHeaderLine('X-Ged-Reponse') === 'json'
             || str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json');
+    }
+
+    /**
+     * @param list<\Psr\Http\Message\UploadedFileInterface> $pages
+     */
+    private static function assemblerPages(array $pages): \Psr\Http\Message\UploadedFileInterface
+    {
+        $temporaires = [];
+        try {
+            foreach ($pages as $page) {
+                if ($page->getError() !== UPLOAD_ERR_OK) {
+                    throw new \RuntimeException('une page n’a pas été reçue en entier : renvoyez le lot');
+                }
+                $chemin = (string) tempnam(sys_get_temp_dir(), 'recu');
+                $temporaires[] = $chemin;
+                $page->moveTo($chemin);
+            }
+            $pdf = (new \Ged\Ingestion\AssemblagePages())->assembler($temporaires);
+        } finally {
+            foreach ($temporaires as $f) {
+                @unlink($f);
+            }
+        }
+        register_shutdown_function(static function () use ($pdf): void {
+            @unlink($pdf);
+        });
+        $flux = (new \Slim\Psr7\Factory\StreamFactory())->createStreamFromFile($pdf);
+
+        return new \Slim\Psr7\UploadedFile($flux, 'Scan ' . date('Y-m-d H-i') . ' (' . count($pages) . ' pages).pdf',
+            'application/pdf', (int) filesize($pdf), UPLOAD_ERR_OK);
     }
 }
