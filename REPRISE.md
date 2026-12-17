@@ -51,8 +51,8 @@ Ce fichier décrit l'état présent ; l'historique est dans `git log` et dans le
 - **Repassage Gemma** des 56 pièces « À traiter » de k-ged.localhost : 37 reclassées, 0 erreur, empreintes identiques.
 
 **En cours sur M4**
-- **Canal de mise à jour** (`lot/dc-majfix`, `ed932e09`) : vérifié par le pilote (150 contrôles, aucun retiré). Contre-expertise à l'aveugle relancée après la panne (`lot/cl-contremaj`). Intégration seulement après son OUI.
-- **Montage des partages en lecture seule** (`obj-ro.txt`) : démarre automatiquement à la fin de la contre-expertise (`/root/chaine-ro.sh`).
+- **Canal de mise à jour** (`lot/dc-majfix`, `ed932e09`) : **contre-expertise NON** (`/srv/lots/contre-maj.md`). Les pannes rattrapées par le programme sont confirmées (migration ratée, archive ou signature fausse, disque plein, version ancienne ou inconnue). En revanche, un arrêt brutal après la bascule laisse l'instance en maintenance, sans migration ni tâches cron ; « auto » répond alors « à jour », et `revenir` restaure un dump trop ancien. Correction : `lot/dc-majfix2` (reprise automatique au démarrage, journal d'étapes, `revenir` sûr, arrêt brutal prouvé à chaque étape).
+- **Montage des partages en lecture seule** (`lot/dc-ro`) : en cours depuis 9 h 20. `majfix2` démarre automatiquement après lui (`/root/chaine-ro.sh`, un banc à la fois, sous le verrou du déployeur pour éviter la course sur `/srv/ged-k2`).
 
 **Restes connus, à traiter en lots**
 - Aperçu d'une pièce de source externe quand le `.meta.json` manque (reste de rc3).
@@ -72,7 +72,7 @@ Olivier a donné son accord le 17.12 pour lire les droits et démarrer WAELTIGED
 
 ## Incident M4 du 17.12
 
-Vers 7 h 58, M4 a cessé de répondre : SSH fermé pour tous, commandes introuvables, journal muet. Aucune erreur de mémoire ni de disque n'a été relevée. Des erreurs `overlayfs` (« failed to get index nlink ») sont apparues 12 min avant, pendant une installation de paquets dans un banc Podman. Olivier a redémarré la machine et mis à jour le noyau (6.19.10 → 7.3.9). Le message `overlayfs` est réapparu sous le nouveau noyau, sans blocage pour l'instant. D'où la règle : **un seul banc de conteneurs à la fois**, avec une image de base construite une fois puis réutilisée.
+Vers 7 h 58, M4 a cessé de répondre : SSH fermé pour tous, commandes introuvables, journal muet. Aucune erreur de mémoire ni de disque n'a été relevée. Des erreurs `overlayfs` (« failed to get index nlink ») sont apparues 12 min avant, pendant une installation de paquets dans un banc Podman. Olivier a redémarré la machine et mis à jour le noyau (6.19.10 → 7.3.9). Le message `overlayfs` est réapparu sous le nouveau noyau, sans blocage pour l'instant. Séquelle : une référence `lot/dc-ro` vide dans `/srv/ged-k2`, retirée. Le dépôt central `/srv/ged.git` est intact (`fsck` propre). D'où la règle : **un seul banc de conteneurs à la fois**, avec une image de base construite une fois puis réutilisée.
 
 ## Après RC1 — ergonomie vers 10/10 (avis externe du 16.12)
 
