@@ -64,6 +64,14 @@ final class RelaisWeb
                 }
                 ignore_user_abort(true);
                 @set_time_limit(120);
+                // GARDE DE MONTAGE aussi au relais HTTP post-réponse : en cas d'écart ou de table
+                // illisible, aucun travail d'ingestion n'est lancé ; le refus est tracé.
+                $refus = (new \Ged\Sources\GardeMontage($config, $pdo))->refus();
+                if ($refus !== null) {
+                    $executant->noter('relais-web', ['erreurs' => 1, 'alertes' => [$refus]]);
+
+                    return;
+                }
                 $depot = class_exists(\Ged\Socle\DepotFichiers::class) ? new \Ged\Socle\DepotFichiers($config) : null;
                 $bilan = Fabrique::pilote($config, $pdo, $depot, Fabrique::classeur($config, $pdo))->tic($budget);
                 // Jamais de DDL sur un chemin HTTP (DdlHorsHttpTest) : le schéma est posé par l'installeur.

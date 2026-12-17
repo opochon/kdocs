@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Ged\Base;
 use Ged\Config;
+use Ged\DepotFileserver\DossiersReception;
 use Ged\DepotFileserver\Planification as PlanificationVeille;
 use Ged\Instantanes\DepotInstantanes;
 use Ged\Sauvegarde\Planification as PlanificationSauvegarde;
@@ -24,6 +25,8 @@ use Throwable;
  * - dernier instantané (registre des instantanés de l'instance) ;
  * - dernière sauvegarde vérifiée et sa destination ;
  * - prochaines exécutions (veille/indexation, instantané, sauvegarde) ;
+ * - mode de montage réel lu dans `/proc/mounts` (`ro`/`rw`), écart nommé si une source déclarée en
+ *   lecture seule est montée en écriture, et cause nommée si la table des montages est illisible ;
  * - alerte nommée dès qu'un élément manque ou échoue.
  *
  * Le service n'écrit rien et ne lance aucun traitement : l'écran lit, l'installateur et les tâches
@@ -31,26 +34,31 @@ use Throwable;
  */
 final class Sante
 {
-    public function __construct(private readonly Config $config, private readonly ?PDO $pdo = null)
-    {
+    public function __construct(
+        private readonly Config $config,
+        private readonly ?PDO $pdo = null,
+        private readonly ?Montages $montages = null,
+    ) {
     }
 
-    public static function depuisConfig(Config $config, ?PDO $pdo = null): self
+    public static function depuisConfig(Config $config, ?PDO $pdo = null, ?Montages $montages = null): self
     {
-        return new self($config, $pdo);
+        return new self($config, $pdo, $montages);
     }
 
     /**
-     * @return array{sources:list<array<string, mixed>>, instantane:?array<string, mixed>,
-     *   sauvegarde:array<string, mixed>, planification:array<string, mixed>, alertes:list<string>,
-     *   le:string}
+     * @return array{sources:list<array<string, mixed>>, receptions:list<array<string, mixed>>,
+     *   instantane:?array<string, mixed>, sauvegarde:array<string, mixed>,
+     *   planification:array<string, mixed>, alertes:list<string>, le:string}
      */
     public function donnees(?DateTimeImmutable $maintenant = null): array
     {
         $maintenant ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Zurich'));
         $pdo = $this->pdo ?? $this->pdoSur();
-        $gestion = new Sources($this->config, $pdo);
-        $indexation = new Indexation($this->config, $pdo);
+        $montages = $this->montages ?? Montages::systeme();
+        $causeTable = $montages->causeIllisible();
+        $gestion = new Sources($this->config, $pdo, $montages);
+        $indexation = new Indexation($this->config, $pdo, $montages);
 
         $instantane = $this->dernierInstantane();
         $sourcesInstantane = [];
@@ -78,6 +86,10 @@ final class Sante
 
         $lignes = [];
         $alertesGlobales = [];
+        if ($causeTable !== null) {
+            $alertesGlobales[] = 'garde de montage : ' . $causeTable
+                . ' — impossible de vérifier les modes de montage, les tâches sont refusées';
+        }
         foreach ($gestion->tous() as $source) {
             $id = (int) $source['id'];
             $etatIndex = $indexation->etat($id);
@@ -95,7 +107,22 @@ final class Sante
                     // Base muette : les compteurs restent nuls.
                 }
             }
+            $montage = $source['disponible'] && $causeTable === null ? $montages->pour($source['racine']) : null;
+            $modeMontage = $montage === null ? null : ($montage['lecture_seule'] ? 'ro' : 'rw');
+            $ecartMontage = $source['lecture_seule'] && $source['chemin'] !== null
+                && $source['disponible'] && $modeMontage === 'rw';
+            $montageInconnu = $source['lecture_seule'] && $source['chemin'] !== null
+                && $source['disponible'] && $causeTable === null && $montage === null;
             $alertes = [];
+            if ($causeTable !== null) {
+                $alertes[] = 'table des montages illisible : mode de montage indéterminé (' . $causeTable . ')';
+            }
+            if ($montageInconnu) {
+                $alertes[] = 'montage introuvable dans la table des montages : impossible de vérifier la lecture seule, les tâches refusent de tourner';
+            }
+            if ($ecartMontage) {
+                $alertes[] = 'montage en écriture (rw) alors que la source est déclarée en lecture seule : les tâches refusent de tourner';
+            }
             if (!$source['disponible']) {
                 $alertes[] = 'source indisponible : le montage est absent';
             }
@@ -158,7 +185,7 @@ final class Sante
             if (empty($sauvegarde['planification']['posee'])) {
                 $alertes[] = 'sauvegarde nocturne non planifiée';
             }
-            if (!$source['disponible'] || $etatIndex['erreur'] !== null) {
+            if (!$source['disponible'] || $etatIndex['erreur'] !== null || $ecartMontage || $montageInconnu) {
                 $alertesGlobales[] = $source['nom'] . ' : ' . $alertes[0];
             }
 
@@ -168,6 +195,13 @@ final class Sante
                 'chemin' => (string) $source['chemin_affiche'],
                 'disponible' => (bool) $source['disponible'],
                 'lecture_seule' => (bool) $source['lecture_seule'],
+                'montage' => $modeMontage,
+                'montage_point' => $montage['point'] ?? null,
+                'montage_type' => $montage['type'] ?? null,
+                'montage_affichage' => $modeMontage === null
+                    ? '—'
+                    : $modeMontage . ($source['chemin'] === null ? ' (local)' : ' (' . $montage['type'] . ')'),
+                'montage_en_ecart' => $ecartMontage,
                 'groupes' => $source['groupes'],
                 'etat_indexation' => $etatIndex['etat'],
                 'indexee' => $etatIndex['complet'],
@@ -197,12 +231,53 @@ final class Sante
                 'prochaine_sauvegarde' => $prochaines['sauvegarde'],
                 'alerte' => $alertes[0] ?? null,
                 'alertes' => $alertes,
-                'ton' => $alertes === [] ? 'ok' : ($source['disponible'] && $etatIndex['erreur'] === null ? 'attention' : 'danger'),
+                'ton' => ($ecartMontage || $montageInconnu || $causeTable !== null || !$source['disponible'] || $etatIndex['erreur'] !== null)
+                    ? 'danger'
+                    : ($alertes === [] ? 'ok' : 'attention'),
+            ];
+        }
+
+        $receptions = [];
+        foreach ((new DossiersReception($this->config))->sourcesAbsolues() as $reception) {
+            $disponible = is_dir($reception['chemin']);
+            $montage = $disponible && $causeTable === null ? $montages->pour($reception['chemin']) : null;
+            $modeMontage = $montage === null ? null : ($montage['lecture_seule'] ? 'ro' : 'rw');
+            $ecart = $reception['lecture_seule'] && $disponible && $modeMontage === 'rw';
+            $inconnu = $reception['lecture_seule'] && $disponible && $causeTable === null && $montage === null;
+            $alerte = null;
+            if (!$disponible) {
+                $alerte = 'dossier de réception indisponible : le montage est absent';
+            } elseif ($causeTable !== null) {
+                $alerte = 'table des montages illisible : mode de montage indéterminé (' . $causeTable . ')';
+            } elseif ($ecart) {
+                $alerte = 'montage en écriture (rw) alors que le dossier est déclaré en lecture seule : les tâches refusent de tourner';
+            } elseif ($inconnu) {
+                $alerte = 'montage introuvable dans la table des montages : impossible de vérifier la lecture seule, les tâches refusent de tourner';
+            }
+            if ($alerte !== null) {
+                $alertesGlobales[] = ($reception['nom'] !== '' ? $reception['nom'] : 'Dossier de réception') . ' : ' . $alerte;
+            }
+            $receptions[] = [
+                'id' => $reception['id'],
+                'nom' => $reception['nom'],
+                'chemin' => $reception['chemin'],
+                'disponible' => $disponible,
+                'lecture_seule' => $reception['lecture_seule'],
+                'montage' => $modeMontage,
+                'montage_point' => $montage['point'] ?? null,
+                'montage_type' => $montage['type'] ?? null,
+                'montage_affichage' => $modeMontage === null
+                    ? '—'
+                    : $modeMontage . ' (' . $montage['type'] . ')',
+                'montage_en_ecart' => $ecart,
+                'alerte' => $alerte,
+                'ton' => $alerte === null ? 'ok' : ($disponible && $causeTable === null ? 'attention' : 'danger'),
             ];
         }
 
         return [
             'sources' => $lignes,
+            'receptions' => $receptions,
             'instantane' => $instantane,
             'sauvegarde' => $sauvegarde,
             'planification' => $planification,

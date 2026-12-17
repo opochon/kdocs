@@ -38,6 +38,7 @@ final class ReconstructionIndex
      */
     public function lancer(string $auteur): array
     {
+        $this->verifierGarde();
         return $this->registre->modifier('reconstruction-index', function (array $etat) use ($auteur): array {
             if (($etat['etat'] ?? null) === 'en_cours') throw new RuntimeException('reconstruction : une tâche est déjà en cours');
             $pdo = Base::pdo($this->config);
@@ -81,6 +82,7 @@ final class ReconstructionIndex
      */
     public function avancer(int $id, int $lot = 25): array
     {
+        $this->verifierGarde();
         try {
             return $this->registre->modifier('reconstruction-index', function (array $etat) use ($id, $lot): array {
                 if (($etat['id'] ?? null) !== $id) throw new RuntimeException('reconstruction : tâche introuvable');
@@ -107,6 +109,15 @@ final class ReconstructionIndex
                 return $etat;
             });
             return $this->etat($id) ?? throw new RuntimeException('reconstruction : tâche perdue');
+        }
+    }
+
+    /** Une reconstruction est une indexation : la garde de montage s'applique avant toute écriture. */
+    private function verifierGarde(): void
+    {
+        $refus = (new \Ged\Sources\GardeMontage($this->config))->refus();
+        if ($refus !== null) {
+            throw new RuntimeException($refus);
         }
     }
 

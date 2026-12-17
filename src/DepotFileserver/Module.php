@@ -79,9 +79,19 @@ final class Module
             }
         });
 
-        $app->post('/depot-fileserver/scanner', function (Requete $req, Reponse $rep) use ($config): Reponse {
+        $app->post('/depot-fileserver/scanner', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
             if (!self::confirme($req)) {
                 return self::rediriger($rep, '/depot-fileserver', ['erreur' => 'Scan : confirmation absente.']);
+            }
+            // La route HTTP de scan consulte la garde de montage AVANT de toucher aux sources.
+            $refus = (new \Ged\Sources\GardeMontage($config))->refus();
+            if ($refus !== null) {
+                return $vue->rendre($rep, 'erreur.twig', [
+                    'code' => 503,
+                    'etape' => 'POST /depot-fileserver/scanner',
+                    'cause' => $refus,
+                    'reference' => substr(hash('sha256', 'scan:' . $refus . microtime()), 0, 10),
+                ], 503);
             }
             try {
                 $stats = Veille::depuisConfig($config)->passer();

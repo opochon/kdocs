@@ -30,6 +30,7 @@ final class Indexation
     public function __construct(
         private readonly Config $config,
         private readonly ?PDO $pdo = null,
+        private readonly ?Montages $montages = null,
     ) {
     }
 
@@ -90,7 +91,14 @@ final class Indexation
      */
     public function passer(int $sourceId, int $budgetS = 15, int $limiteTexte = 500, ?\Closure $progression = null): array
     {
-        $sources = new Sources($this->config, $this->pdo);
+        // GARDE DE MONTAGE au point d'entrée COMMUN de l'indexation (classe) : toute source déclarée
+        // en lecture seule doit être réellement montée ro, et une table de montages illisible ferme
+        // la garde. Les routes HTTP et les tâches appellent cette même porte.
+        $refus = (new GardeMontage($this->config, $this->pdo, $this->montages))->refus();
+        if ($refus !== null) {
+            throw new ErreurSource(503, 'indexation', $refus);
+        }
+        $sources = new Sources($this->config, $this->pdo, $this->montages);
         $source = $sources->parId($sourceId);
         if ($source === null) {
             throw new ErreurSource(404, 'indexation', 'source introuvable : ' . $sourceId);

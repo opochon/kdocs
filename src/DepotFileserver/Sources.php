@@ -6,6 +6,7 @@ namespace Ged\DepotFileserver;
 
 use Ged\Config;
 use Ged\Socle\Registre;
+use Ged\Sources\Montages;
 
 /**
  * SOURCES DU DÉPÔT SURVEILLÉ — déclarations persistées dans le fonds (`.ged/depot-sources.json`).
@@ -54,7 +55,7 @@ final class Sources
      */
     public function enregistrer(array $source): array
     {
-        $propre = self::normaliser($source);
+        $propre = self::normaliser($this->modeParDefaut($source));
         if ($propre === null) {
             throw new \RuntimeException('source invalide : nommez la source et indiquez son dossier');
         }
@@ -81,6 +82,34 @@ final class Sources
         }, ['actif' => true, 'sources' => []]);
 
         return $this->normaliserListe($etat['sources'] ?? []);
+    }
+
+    /**
+     * Toute source distante (CIFS/SMB, UNC ou montage introuvable) est en lecture seule par défaut.
+     * La présence explicite de `lecture_seule` (formulaire ou installateur) est la seule à permettre
+     * l'écriture.
+     *
+     * @param array<string, mixed> $source
+     * @return array<string, mixed>
+     */
+    private function modeParDefaut(array $source): array
+    {
+        if (array_key_exists('lecture_seule', $source)) {
+            return $source;
+        }
+        $chemin = trim(str_replace('\\', '/', (string) ($source['chemin'] ?? '')));
+        if ($chemin === '') {
+            return $source;
+        }
+        $resolu = str_starts_with($chemin, '/')
+            ? $chemin
+            : rtrim(str_replace('\\', '/', $this->config->chemin('STORAGE_ROOT', 'storage/documents')), '/')
+                . '/' . ltrim($chemin, '/');
+        if (Montages::systeme()->estDistant($resolu)) {
+            $source['lecture_seule'] = true;
+        }
+
+        return $source;
     }
 
     /** Adresse e-mail de dépôt réellement configurée, ou null (l'écran ne l'invente jamais). */
@@ -170,6 +199,8 @@ final class Sources
             // Dossier de réception : le copieur y dépose ses scans. Il est masqué dans la
             // bibliothèque et alimente « À traiter » sans être déplacé ni supprimé.
             'reception' => (bool) ($source['reception'] ?? false),
+            // Lecture seule déclarée : la garde d'exécution refuse la tâche si le montage est rw.
+            'lecture_seule' => (bool) ($source['lecture_seule'] ?? false),
         ];
         if (array_key_exists('actif', $source)) {
             $propre['actif'] = (bool) $source['actif'];

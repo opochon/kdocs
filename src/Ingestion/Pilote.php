@@ -13,6 +13,9 @@ use Ged\Ingestion\Ocr\Chaine;
 use Ged\Socle\DepotFichiers;
 use Ged\Socle\Emetteurs;
 use Ged\Socle\Fichiers;
+use Ged\Sources\ErreurSource;
+use Ged\Sources\GardeMontage;
+use Ged\Sources\Montages;
 
 /**
  * Un « tic » d'ingestion : relever les sources, découper les lots reçus, classer et ranger les pièces prêtes.
@@ -33,12 +36,23 @@ final class Pilote
         private readonly ?Chaine $ocr = null,
         private readonly ?Amelioration $amelioration = null,
         private readonly ?Expertise $expertise = null,
+        private readonly ?Montages $montages = null,
     ) {
     }
 
     /** @return array{recus:int, doublons:int, decoupes:int, ranges:int, erreurs:int, alertes:list<string>} */
     public function tic(int $budgetS = 20): array
     {
+        // GARDE DE MONTAGE au point d'entrée COMMUN de l'ingestion (classe) : toute source déclarée
+        // en lecture seule doit être réellement montée ro, et une table de montages illisible ferme
+        // la garde. tache.php, le relais web et les routes passent tous par ici.
+        if ($this->config !== null) {
+            $refus = (new GardeMontage($this->config, null, $this->montages))->refus();
+            if ($refus !== null) {
+                throw new ErreurSource(503, 'ingestion', $refus);
+            }
+        }
+
         return \Ged\Socle\VerrouTache::executer('ingestion', $this->zoneTravail . '/ingestion.lock',
             fn () => $this->traiter($budgetS), $this->travaux->reprendreReservations(...));
     }

@@ -173,7 +173,7 @@ final class DossiersReception
     /**
      * Sources déclarées comme dossiers de réception (pour l'écran Application et le dépôt surveillé).
      *
-     * @return list<array{id:string, nom:string, chemin:string, relatif:?string, actif:bool}>
+     * @return list<array{id:string, nom:string, chemin:string, relatif:?string, actif:bool, lecture_seule:bool}>
      */
     public function sourcesReception(): array
     {
@@ -189,6 +189,7 @@ final class DossiersReception
                 'chemin' => (string) ($source['chemin'] ?? ''),
                 'relatif' => self::relatifAuFonds($racine, (string) ($source['chemin'] ?? '')),
                 'actif' => (bool) ($source['actif'] ?? true),
+                'lecture_seule' => (bool) ($source['lecture_seule'] ?? false),
             ];
         }
 
@@ -199,7 +200,7 @@ final class DossiersReception
      * Chemins absolus des sources de réception actives, pour l'ingestion (les pièces arrivent dans
      * « À traiter » sans être déplacées du dossier de réception).
      *
-     * @return list<array{id:string, chemin:string}>
+     * @return list<array{id:string, nom:string, chemin:string, lecture_seule:bool}>
      */
     public function sourcesAbsolues(): array
     {
@@ -216,7 +217,12 @@ final class DossiersReception
             if (!self::estAbsolu($chemin)) {
                 $chemin = $racine . '/' . ltrim($chemin, '/');
             }
-            $liste[] = ['id' => (string) ($source['id'] ?? ''), 'chemin' => self::normaliserAbsolu($chemin)];
+            $liste[] = [
+                'id' => (string) ($source['id'] ?? ''),
+                'nom' => (string) ($source['nom'] ?? ''),
+                'chemin' => self::normaliserAbsolu($chemin),
+                'lecture_seule' => (bool) ($source['lecture_seule'] ?? false),
+            ];
         }
 
         return $liste;

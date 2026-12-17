@@ -27,9 +27,43 @@ final class Sources
     /** @var array<string, bool> mémoire du processus : « fonds déjà vu » par source et chemin */
     private static array $vus = [];
 
-    public function __construct(private readonly Config $config, ?PDO $pdo = null)
-    {
+    public function __construct(
+        private readonly Config $config,
+        ?PDO $pdo = null,
+        private ?Montages $montages = null,
+    ) {
         $this->pdo = $pdo;
+    }
+
+    private function montages(): Montages
+    {
+        return $this->montages ??= Montages::systeme();
+    }
+
+    /**
+     * Type de système de fichiers du montage qui couvre le chemin, ou null si inconnu.
+     */
+    public function typeMontage(?string $chemin): ?string
+    {
+        if ($chemin === null || trim($chemin) === '') {
+            return null;
+        }
+
+        return $this->montages()->typePour($chemin);
+    }
+
+    /**
+     * Une source distante (CIFS/SMB, UNC ou tout montage réseau) est en lecture seule par défaut.
+     * En cas de doute (table des montages illisible ou montage introuvable), elle est aussi traitée
+     * comme distante : le passage en écriture exige alors un choix explicite.
+     */
+    public function estDistante(?string $chemin): bool
+    {
+        if ($chemin === null || trim($chemin) === '') {
+            return false;
+        }
+
+        return $this->montages()->estDistant($chemin);
     }
 
     private function pdo(): ?PDO
@@ -623,7 +657,9 @@ final class Sources
             }
         }
         $groupes = self::normaliserGroupes($donnees['groupes'] ?? null);
-        $lectureSeule = self::booleen($donnees['lecture_seule'] ?? false);
+        $modeExplicite = array_key_exists('lecture_seule', $donnees);
+        $lectureSeuleDemandee = $modeExplicite ? self::booleen($donnees['lecture_seule']) : null;
+        $distant = $chemin !== null && $this->estDistante($chemin);
         $ordre = isset($donnees['ordre']) && is_numeric($donnees['ordre']) ? (int) $donnees['ordre'] : 100;
         $ordre = max(1, min(9999, $ordre));
 
@@ -636,6 +672,9 @@ final class Sources
             if ($source['est_defaut'] && $chemin === null) {
                 $chemin = null;
             }
+            // Sans choix explicite, une source distante reste (ou devient) en lecture seule : la garde
+            // se ferme en cas de doute. Un local conserve son mode existant.
+            $lectureSeule = $lectureSeuleDemandee ?? ($source['lecture_seule'] || $distant);
             $this->exigerNomLibre($nom, $id);
             $pdo->prepare('UPDATE sources_dossiers SET nom = ?, chemin = ?, lecture_seule = ?, groupes = ?, ordre = ?'
                 . ' WHERE id = ?')->execute([
@@ -650,6 +689,9 @@ final class Sources
         if ($chemin === null) {
             throw new ErreurSource(400, 'source', 'chemin monté requis pour une nouvelle source');
         }
+        // Toute source distante (CIFS/SMB) est déclarée en lecture seule par défaut, y compris depuis
+        // l'écran Stockage ; seule la présence explicite de `lecture_seule` permet l'écriture.
+        $lectureSeule = $lectureSeuleDemandee ?? $distant;
         $this->exigerNomLibre($nom, null);
         $pdo->prepare('INSERT INTO sources_dossiers (nom, chemin, lecture_seule, groupes, est_defaut, ordre)'
             . ' VALUES (?, ?, ?, ?, 0, ?)')->execute([

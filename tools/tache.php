@@ -87,6 +87,32 @@ if ($verrou === false || !flock($verrou, LOCK_EX | LOCK_NB)) {
     exit(0);
 }
 
+// GARDE DE MONTAGE : une source déclarée en lecture seule doit être montée `ro` (lue dans
+// /proc/mounts). Si elle est montée en écriture, ou si la table des montages est illisible, la
+// tâche refuse de démarrer et le dit ; l'écran de santé affiche le même écart. Une base injoignable
+// ne bloque pas la veille (elle n'a pas besoin de la base pour relever le dossier) : la garde est
+// alors sans objet, et les portes des classes (Indexation, Pilote) restent armées.
+$refuserSiMontageEcriture = static function () use ($config, $tache): void {
+    try {
+        $pdoGarde = \Ged\Base::pdo($config);
+    } catch (\Throwable) {
+        return;
+    }
+    $garde = new \Ged\Sources\GardeMontage($config, $pdoGarde);
+    $refus = $garde->refus();
+    if ($refus === null) {
+        return;
+    }
+    fwrite(STDERR, $tache . ' : ' . $refus . "\n");
+    echo json_encode([
+        'tache' => $tache,
+        'etat' => 'refusee',
+        'erreur' => $refus,
+        'sources' => $garde->ecarts(),
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";
+    exit(1);
+};
+
 // La veille du dépôt fichier ne touche pas la base : elle passe AVANT l'ouverture PDO, mais sous le
 // verrou (voir ci-dessus).
 if ($tache === 'veille' || $tache === 'etat-veille') {
@@ -110,6 +136,7 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
             echo json_encode(['tache' => 'veille', 'action' => 'poser'] + $pose, JSON_UNESCAPED_UNICODE), "\n";
             exit($pose['ok'] ? 0 : 1);
         }
+        $refuserSiMontageEcriture();
         $stats = \Ged\DepotFileserver\Veille::depuisConfig($config)->passer(
             static function (int $vus, int $total): void {
                 if ($total > 0 && ($vus === $total || $vus % 100 === 0)) {
@@ -176,6 +203,7 @@ if ($tache === 'veille' || $tache === 'etat-veille') {
 
 $config = new Config(dirname(__DIR__));
 $pdo = Base::pdo($config);
+$refuserSiMontageEcriture();
 Schema::installer($pdo);
 
 // Lot v5-smtp-partage : file d'envoi des partages par courriel. Tranche courte et bornée, sans
