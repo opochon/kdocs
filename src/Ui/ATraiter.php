@@ -272,7 +272,7 @@ final class ATraiter
         if ($dossierSaisi !== null && $emetteur !== null && $emetteurCanonise) {
             $dossierAvant = $this->dossierAvant($fiche);
             $saisiPropre = trim(str_replace('\\', '/', $dossierSaisi), '/');
-            $proposePropre = trim((string) ($avantCorrection['dossier'] ?? ''), '/');
+            $proposePropre = trim((string) $avantCorrection['dossier'], '/');
             $estDerive = $saisiPropre !== '' && ($saisiPropre === $dossierAvant
                 || (trim((string) ($metaAvant['dossier'] ?? '')) === '' && $saisiPropre === $proposePropre));
             if ($estDerive) {

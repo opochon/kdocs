@@ -39,7 +39,7 @@ final class EcranTaches
         $this->utilisateur = trim($utilisateur);
         $this->compte = $compte;
         $this->administrateur = $administrateur;
-        $this->permissions = array_values(array_map('strval', $permissions));
+        $this->permissions = array_map('strval', $permissions);
     }
 
     /** @return array<string, mixed> */
