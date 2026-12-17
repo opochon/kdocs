@@ -629,9 +629,29 @@ final class Installation
             }
             usleep(500_000);
         }
+        // Le maître peut disparaître en laissant des enfants orphelins qui gardent le socket et
+        // l'ancien chemin realpath de /opt/kged/courant : on les termine avant de redémarrer.
+        for ($i = 0; $i < 20; ++$i) {
+            $restants = $this->commande(['pgrep', '-x', 'php-fpm8.4'], 10);
+            if ($restants['code'] !== 0 || trim($restants['sortie']) === '') {
+                break;
+            }
+            if ($i === 0) {
+                $this->commande(['pkill', '-TERM', '-x', 'php-fpm8.4'], 10);
+            } elseif ($i === 10) {
+                $this->commande(['pkill', '-KILL', '-x', 'php-fpm8.4'], 10);
+            }
+            usleep(500_000);
+        }
         $resultat = $this->commande(['service', 'php8.4-fpm', 'start'], 30);
         if ($resultat['code'] !== 0) {
-            $this->commande(['/usr/sbin/php-fpm8.4', '-D'], 30);
+            $resultat = $this->commande(['/usr/sbin/php-fpm8.4', '-D'], 30);
+        }
+        if ($resultat['code'] !== 0) {
+            throw new ErreurMiseAJour(
+                'redémarrage de php8.4-fpm impossible — ' . $resultat['erreur'],
+                'services',
+            );
         }
         for ($i = 0; $i < 30; ++$i) {
             if (file_exists('/run/php/php8.4-fpm-kged.sock') && @filetype('/run/php/php8.4-fpm-kged.sock') === 'socket') {
