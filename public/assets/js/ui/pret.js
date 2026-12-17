@@ -10,6 +10,7 @@
   let enCours = 0;
   let charge = document.readyState === 'complete';
   let minuterie = 0;
+  let reprise = 0;
 
   const verifier = () => {
     clearTimeout(minuterie);
@@ -20,6 +21,13 @@
         if (charge && enCours === 0) racine.setAttribute('data-kg-pret', '1');
       });
     }, 0);
+  };
+  // Navigation annoncée : le drapeau tombe. Si la page est encore là ensuite (protocole externe comme kdocs://,
+  // téléchargement, navigation annulée), elle se revérifie et reprend son drapeau ; une vraie navigation détruit la page.
+  const suspendre = () => {
+    racine.removeAttribute('data-kg-pret');
+    clearTimeout(reprise);
+    reprise = setTimeout(verifier, 1500);
   };
   const debut = () => { enCours++; racine.removeAttribute('data-kg-pret'); };
   const fin = () => { enCours = Math.max(0, enCours - 1); verifier(); };
@@ -48,9 +56,9 @@
     if (!a || a.origin !== location.origin || a.target === '_blank' || a.hasAttribute('download')
         || (a.hash && a.pathname === location.pathname && a.search === location.search)) return;
     // Après les gestionnaires de la page : un lien traité en JS (preventDefault) ne quitte pas la page.
-    setTimeout(() => { if (!e.defaultPrevented) racine.removeAttribute('data-kg-pret'); }, 0);
+    setTimeout(() => { if (!e.defaultPrevented) suspendre(); }, 0);
   }, true);
-  window.addEventListener('beforeunload', () => racine.removeAttribute('data-kg-pret'));
+  window.addEventListener('beforeunload', suspendre);
   window.addEventListener('pageshow', () => { charge = true; verifier(); });
   if (charge) verifier();
   else window.addEventListener('load', () => { charge = true; verifier(); });
