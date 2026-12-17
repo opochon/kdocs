@@ -25,6 +25,16 @@ final class ReclassementTest extends TestCase
         );
     }
 
+    public function testUneLigneDeConditionsDePaiementNEstPasUnTitreLisible(): void
+    {
+        foreach (['Payable à 30 jours. IBAN CH00…', 'Payable à 30 jours', 'Paiement sous 10 jours, IBAN CH93 0076 2011 6238 5295 7'] as $titre) {
+            self::assertFalse(\Ged\Classement\Regles::titreExistantUtilisable($titre, 'facture.pdf'), $titre);
+            self::assertSame('Facture 2026-118', Reclassement::titreRetenu($titre, 'Facture 2026-118', 'facture.pdf'), $titre);
+        }
+        // Un vrai titre de facture reste protégé.
+        self::assertSame('Facture Waelti mars', Reclassement::titreRetenu('Facture Waelti mars', 'Facture 2026-118', 'facture.pdf'));
+    }
+
     public function testUnTitreNumeriqueEstRemplaceParLeTitreLu(): void
     {
         self::assertSame('Contrat de bail Modeleville', Reclassement::titreRetenu('005', 'Contrat de bail Modeleville', '005.pdf'));

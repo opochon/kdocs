@@ -129,6 +129,37 @@ final class MaquetteFournisseurRechercheTest extends TestCase
         self::assertStringNotContainsString('contratmaintenance', mb_strtolower($ligne['terme']));
     }
 
+    /**
+     * Retour du 17.12 : « pelle » dans le texte d'un relevé tabulaire montre l'extrait surligné autour du
+     * mot (jamais « Texte du document » sans extrait) ; un document qui ne contient que « appelle »
+     * ne sort pas.
+     */
+    public function testUnMotDuTexteMontreSonExtraitSurligneEtUnSousMotNeSortPas(): void
+    {
+        $bruit = '01.10 1\'234.50 02.10 560.00 03.10 88.15 04.10 12.00 05.10 9\'000.00 06.10 45.20 ';
+        $texteReleve = $bruit . 'Paiement Garage de la Pelle SA ' . $bruit . $bruit;
+        $this->deposer('releve-pelle.txt', [
+            'titre' => 'Relevé de compte Client Fictif', 'type' => 'Relevé', 'emetteur' => 'Banque Fictive SA',
+            'date' => '2026-10-03', 'texte' => $texteReleve,
+        ], $texteReleve);
+        $this->deposer('courrier-appelle.txt', [
+            'titre' => 'Courrier de la banque', 'type' => 'Courrier', 'emetteur' => 'Banque Fictive SA',
+            'date' => '2026-10-04', 'texte' => 'Le conseiller vous appelle demain pour confirmer le rendez-vous.',
+        ], 'Le conseiller vous appelle demain pour confirmer le rendez-vous.');
+
+        $fournisseur = new FournisseurRecherche(dirname(__DIR__, 3));
+        $valeurs = $fournisseur->valeurs($this->requete('pelle'));
+
+        $titres = array_column($valeurs['res'], 'titre');
+        self::assertSame(['Relevé de compte Client Fictif'], $titres, '« appelle » ne fait pas sortir le courrier');
+        $ligne = $valeurs['res'][0];
+        self::assertSame('pelle', mb_strtolower($ligne['terme']), 'le mot trouvé est surligné');
+        self::assertStringContainsString('Garage de la', $ligne['avant'], 'l’extrait entoure le mot');
+        self::assertStringContainsString('SA', $ligne['apres']);
+        $id = $fournisseur->liens[$ligne['titre']];
+        self::assertStringContainsString('Texte du document', $fournisseur->raisons[$id]['libelle']);
+    }
+
     public function testUneRechercheSansResultatRendUneListeVideSansEchouer(): void
     {
         $valeurs = (new FournisseurRecherche(dirname(__DIR__, 3)))->valeurs($this->requete('zzzz-introuvable-fictif'));

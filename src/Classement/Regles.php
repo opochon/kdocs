@@ -3971,9 +3971,27 @@ final class Regles
         if (self::referenceSeule($titre)) {
             return false;
         }
+        if (self::conditionsDePaiement($titre)) {
+            return false;
+        }
 
         return preg_match('/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/', $titre) !== 1
             && preg_match('/^\d{4}[.\/-]\d{1,2}[.\/-]\d{1,2}$/', $titre) !== 1;
+    }
+
+    /**
+     * « Payable à 30 jours. IBAN CH00… » : une ligne de conditions de paiement ou de coordonnées
+     * bancaires est du pied de facture, pas le titre de la pièce. Jamais protégée par la règle de
+     * conservation : le titre composé (« Facture 2026-118 ») la remplace.
+     */
+    private static function conditionsDePaiement(string $titre): bool
+    {
+        $n = self::normaliser($titre);
+        if (preg_match('/\biban\b/u', $n) === 1) {
+            return true;
+        }
+
+        return preg_match('/^(?:payable|paiement|reglement|a payer|conditions?\s+de\s+(?:paiement|reglement)|delai\s+de\s+(?:paiement|reglement)|echeance|net)\b.*\b(?:jours?|j|date|reception|comptant)\b/u', $n) === 1;
     }
 
     /**

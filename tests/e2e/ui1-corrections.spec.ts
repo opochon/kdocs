@@ -174,7 +174,8 @@ test('Documents : un clic sur le NOM de Facture (qui n’a que des sous-dossiers
     const arbre = page.getByTestId('explorateur-arbre');
     const facture = arbre.locator('[role="treeitem"][data-chemin="2026/Facture"]');
     await expect(facture).toBeVisible();
-    await expect(facture).toHaveAttribute('data-compte', '3');
+    // Règle du 17.12 (ui3) : le compteur de l'arbre = documents contenus, sous-dossiers compris (Divers est vide).
+    await expect(facture).toHaveAttribute('data-compte', '2');
 
     await facture.locator('.arbre-nom').click();
     await expect(page).toHaveURL(/dossier=2026%2FFacture/);

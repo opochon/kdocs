@@ -205,6 +205,39 @@ final class MaquetteFournisseurMainTest extends TestCase
         self::assertStringContainsString('Émetteur Fictif SA', $html);
     }
 
+    /**
+     * Le compteur de l'arbre est le nombre de DOCUMENTS contenus, sous-dossiers compris (retour du 17.12) :
+     * « 2022 » = 7, pas ses seuls éléments directs ; « Émetteur à identifier » garde ses pièces.
+     */
+    public function testLeCompteurDeLArbreCompteLesDocumentsSousDossiersCompris(): void
+    {
+        $i = 0;
+        $poser = function (string $dossier, int $n) use (&$i): void {
+            for ($k = 0; $k < $n; $k++) {
+                $i++;
+                $this->deposer("p$i.pdf", "Pièce $i", '2022-03-1' . ($i % 9), 10.0 + $i, 'Facture', ['dossier' => $dossier]);
+            }
+        };
+        $poser('2022/Facture/Waelti', 3);               // 3 niveaux
+        $poser('2022/Facture/Garage Fictif', 1);
+        $poser('2022/Facture', 1);                      // directement dans le dossier intermédiaire
+        $poser('2022/Emetteur_a_identifier', 2);
+
+        $valeurs = (new FournisseurMain(dirname(__DIR__, 3)))->valeurs($this->requete([
+            'dossier' => '2022', 'ouvert' => '2022,2022/Facture',
+        ]));
+        $comptes = [];
+        foreach ($valeurs['tree'] as $ligne) {
+            $comptes[$ligne['chemin']] = $ligne['count'];
+        }
+
+        self::assertSame(7, $comptes['2022'], 'l’année compte tous ses documents');
+        self::assertSame(5, $comptes['2022/Facture'], 'sous-dossiers compris');
+        self::assertSame(3, $comptes['2022/Facture/Waelti']);
+        self::assertSame(1, $comptes['2022/Facture/Garage Fictif']);
+        self::assertSame(2, $comptes['2022/Emetteur_a_identifier'], 'Émetteur à identifier garde ses pièces');
+    }
+
     /** @param array<string, mixed> $options */
     private function deposer(string $fichier, string $titre, string $date, float $montant, string $type, array $options = []): int
     {

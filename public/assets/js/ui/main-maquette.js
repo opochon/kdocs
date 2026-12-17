@@ -198,7 +198,7 @@
     }
     const parties = [];
     if (sousDossiers.size > 0) parties.push(sousDossiers.size + ' dossier' + (sousDossiers.size > 1 ? 's' : ''));
-    if (nombre > 0 || sousDossiers.size === 0) parties.push(nombre + ' document' + (nombre > 1 ? 's' : ''));
+    parties.push(nombre + ' document' + (nombre > 1 ? 's' : ''));
     sousTitre.textContent = parties.join(' · ');
     const droits = document.createElement('span');
     droits.textContent = ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
@@ -1073,6 +1073,12 @@
     const lu = compteur ? Number.parseInt(compteur.textContent || '', 10) : NaN;
     return Number.isFinite(lu) ? lu : 0;
   };
+  // « n éléments » de la liste = enfants IMMÉDIATS du dossier (`data-elements`), alors que le compteur de
+  // l'arbre (`data-compte`) est le nombre de documents contenus, sous-dossiers compris.
+  const elementsDeDossier = (noeud) => {
+    const brut = noeud.getAttribute('data-elements');
+    return brut !== null && /^\d+$/.test(brut) ? Number(brut) : compteDeDossier(noeud);
+  };
   if (grilleDossiers && arbreDossiers) {
     const prefixeLignes = dossierCourantLignes === '' ? '' : dossierCourantLignes + '/';
     const dossiersVus = new Set();
@@ -1121,7 +1127,7 @@
       const compteDossier = document.createElement('span');
       compteDossier.className = 'dossier-compte';
       compteDossier.setAttribute('data-testid', 'dossier-compte');
-      compteDossier.textContent = pluriel(compteDeDossier(noeud), 'élément');
+      compteDossier.textContent = pluriel(elementsDeDossier(noeud), 'élément');
       nomDossier.append(lienDossier, compteDossier);
       const dateDossier = document.createElement('span');
       dateDossier.setAttribute('data-colonne', 'date');
@@ -1162,7 +1168,7 @@
       if (reste === '' || reste.includes('/') || vus.has(chemin)) continue;
       vus.add(chemin);
       const libelle = noeud.getAttribute('data-libelle') || reste;
-      const compte = compteDeDossier(noeud);
+      const compte = elementsDeDossier(noeud);
       const sourceNoeud = parseInt(noeud.getAttribute('data-source-id') || '1', 10) || 1;
       const tuile = document.createElement('a');
       tuile.className = 'kg-tile tuile-dossier';

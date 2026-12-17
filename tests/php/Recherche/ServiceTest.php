@@ -106,6 +106,38 @@ final class ServiceTest extends TestCase
         self::assertContains('contenu', $resultat->trouvailles[0]->champs, 'le champ qui a matché est nommé');
     }
 
+    /**
+     * « pelle » ne fait sortir que les documents dont le TEXTE contient ce mot : « appelle » ne suffit pas,
+     * en plein texte comme en repli LIKE, et un résultat « Texte du document » porte toujours un extrait.
+     */
+    public function testUnMotAbsentDuTexteNeFaitPasSortirLeDocument(): void
+    {
+        $inserer = $this->pdo->prepare('INSERT INTO ' . Schema::TABLE
+            . ' (cle, chemin, document_id, titre, type, emetteur, date_document, montant, contenu, signature)'
+            . ' VALUES (?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?)');
+        $lignes = [
+            ['releve', 'Relevé de compte Olivier Fictif', 'Relevé', 'Banque Fictive SA',
+                'Le conseiller vous appelle. Il rappelle que le solde est à jour. Chapelle-sur-Fictive.'],
+            ['pelle', 'Facture entretien engin', 'Facture', 'ChaufTech Fictif', 'Intervention sur pelle hydraulique.'],
+        ];
+        foreach ($lignes as [$cle, $titre, $type, $emetteur, $contenu]) {
+            $inserer->execute([hash('sha256', 'ui3/' . $cle), 'ui3/' . $cle . '.txt', $titre, $type, $emetteur,
+                '2026-10-02', $contenu, hash('sha256', 'ui3/c-' . $cle)]);
+        }
+
+        foreach (['fulltext', 'like'] as $mode) {
+            if ($mode === 'like') {
+                $this->pdo->exec('ALTER TABLE ' . Schema::TABLE . ' DROP INDEX ' . Schema::INDEX_PLEIN_TEXTE);
+            }
+            $resultat = $this->moteur()->rechercher(new Requete('pelle'));
+            $titres = array_map(static fn ($t): string => $t->titre, $resultat->trouvailles);
+            self::assertSame(['Facture entretien engin'], $titres, "mode $mode : seul le texte contenant le mot sort");
+            self::assertSame(1, $resultat->total, "mode $mode : le total suit");
+            self::assertContains('contenu', $resultat->trouvailles[0]->champs);
+            self::assertNotSame([], $resultat->trouvailles[0]->extraits, "mode $mode : un extrait est fourni");
+        }
+    }
+
     public function testUnTermeDeMoinsDeQuatreLettresPasseParLike(): void
     {
         $resultat = $this->moteur()->rechercher(new Requete('RH'));

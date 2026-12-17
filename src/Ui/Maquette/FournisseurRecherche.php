@@ -244,7 +244,7 @@ final class FournisseurRecherche implements Fournisseur
                 // marqueur de compatibilité (`_meta.extensions`), hors du contrat de clés `res`.
                 $this->extensions[$id] = strtolower((string) pathinfo($chemin, PATHINFO_EXTENSION));
             }
-            [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin);
+            [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin, $termesTitre);
             $titre = (string) ($resultat['titre'] ?? '');
             $typeAffiche = (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—';
             $emetteurAffiche = (string) ($resultat['emetteur'] ?? '') !== '' ? (string) $resultat['emetteur'] : '—';
@@ -501,9 +501,26 @@ final class FournisseurRecherche implements Fournisseur
      * des segments du moteur ; à défaut, le titre porte la recherche.
      *
      * @param array<string, mixed> $resultat
+     * @param list<string> $termes termes positifs de la demande (repli sur le texte brut)
      * @return array{0:string, 1:string, 2:string}
      */
-    private function extrait(array $resultat, string $terme, string $chemin = ''): array
+    private function extrait(array $resultat, string $terme, string $chemin = '', array $termes = []): array
+    {
+        $extrait = $this->extraitMoteur($resultat, $terme, $chemin);
+        if ($extrait !== ['', '', ''] || $chemin === '' || $termes === []) {
+            return $extrait;
+        }
+        // Le mot est bien dans le TEXTE du document (relevé tabulaire, bruit de colonnes) et la règle de
+        // lisibilité a tout écarté : « Texte du document » sans extrait ne prouve rien. On montre la
+        // fenêtre brute autour du mot, espaces normalisés, mot surligné.
+        return self::fenetreBrute($this->texteDocument($chemin), $termes) ?? $extrait;
+    }
+
+    /**
+     * @param array<string, mixed> $resultat
+     * @return array{0:string, 1:string, 2:string}
+     */
+    private function extraitMoteur(array $resultat, string $terme, string $chemin): array
     {
         $bruts = is_array($resultat['extraits'] ?? null) ? $resultat['extraits'] : [];
         // Le dossier fait foi : si l'index n'a gardé aucune fenêtre autour du terme
@@ -568,7 +585,71 @@ final class FournisseurRecherche implements Fournisseur
         // Aucun extrait fabriqué à partir du TITRE : répéter le titre sous lui-même n'apprend rien et
         // faisait croire à un extrait sur une pièce dont le texte OCR a été écarté (défaut du 09.12).
         // Un résultat dont le terme n'est que dans le titre n'a donc PAS de ligne d'extrait.
+        //
         return ['', '', ''];
+    }
+
+    /**
+     * Fenêtre d'environ 60 caractères de part et d'autre de la première occurrence d'un terme en DÉBUT
+     * de mot (jamais « pelle » dans « appelle »). Le mot trouvé est rendu tel qu'écrit dans le texte.
+     *
+     * @param list<string> $termes
+     * @return array{0:string, 1:string, 2:string}|null
+     */
+    private static function fenetreBrute(string $texte, array $termes): ?array
+    {
+        $texte = trim((string) preg_replace('/\s+/u', ' ', $texte));
+        if ($texte === '') {
+            return null;
+        }
+        $meilleur = null;
+        foreach ($termes as $terme) {
+            $terme = trim($terme);
+            if ($terme === '') {
+                continue;
+            }
+            if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($terme, '/') . '/iu', $texte, $m, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
+            }
+            $octets = (int) $m[0][1];
+            if ($meilleur === null || $octets < $meilleur[0]) {
+                $meilleur = [$octets, $m[0][0]];
+            }
+        }
+        if ($meilleur === null) {
+            return null;
+        }
+        // Règle « OCR bruité » (V2-10d) respectée : le repli ne s'applique qu'à un VRAI mot, entouré de
+        // texte lisible (au moins deux mots ordinaires dans les trois mots voisins). Un jeton hexadécimal
+        // ou un mot noyé dans des fragments (« Ps TC iar ee ») ne produit toujours aucun extrait.
+        if (preg_match('/^\p{L}{3,}$/u', $meilleur[1]) !== 1) {
+            return null;
+        }
+        $voisins = array_merge(
+            array_slice(preg_split('/\s+/u', trim(substr($texte, 0, $meilleur[0]))) ?: [], -3),
+            array_slice(preg_split('/\s+/u', trim(substr($texte, $meilleur[0] + strlen($meilleur[1])))) ?: [], 0, 3),
+        );
+        $ordinaires = 0;
+        foreach ($voisins as $mot) {
+            if (preg_match('/^(?:\p{Ll}{2,}|\p{Lu}\p{Ll}{2,})$/u', $mot) === 1 && preg_match('/[aeiouyàâéèêëîïôöùûü]/iu', $mot) === 1) {
+                ++$ordinaires;
+            }
+        }
+        if ($ordinaires < 2) {
+            return null;
+        }
+        $debut = mb_strlen(substr($texte, 0, $meilleur[0]));
+        $longueur = mb_strlen($meilleur[1]);
+        $avant = mb_substr($texte, max(0, $debut - 60), min(60, $debut));
+        $apres = mb_substr($texte, $debut + $longueur, 60);
+        if ($debut > 60) {
+            $avant = '… ' . ltrim((string) preg_replace('/^\S*\s/u', '', $avant));
+        }
+        if ($debut + $longueur + 60 < mb_strlen($texte)) {
+            $apres = rtrim((string) preg_replace('/\s\S*$/u', '', $apres)) . ' …';
+        }
+
+        return [$avant, $meilleur[1], $apres];
     }
 
     /**
