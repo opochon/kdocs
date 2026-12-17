@@ -123,6 +123,7 @@ test('un administrateur analyse, modifie, valide et refuse des règles apprises,
   await page.goto(`/a-traiter?doc=${prep.document_id}`);
   await attendreChargement(page);
   await expect(page.getByTestId('ecran-a-traiter')).toBeVisible();
+  await page.getByTestId('pourquoi-resume').click(); // bloc « Pourquoi », replié par défaut
   await expect(page.getByTestId('suggestion-dossier-valeur')).toContainText('Neuf');
   await expect(page.getByTestId('suggestion-dossier-valeur')).toContainText('2026');
   await expect(page.getByTestId('regle-proposition')).toBeVisible();

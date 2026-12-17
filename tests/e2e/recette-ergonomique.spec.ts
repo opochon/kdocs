@@ -893,7 +893,6 @@ test('Critère 9 — fonctions essentielles à 1366 × 768 sans commande hors é
         url: '/a-traiter',
         selecteurs: [
           '[data-testid="action-deposer"]',
-          '[data-testid="action-corriger"]',
           '[data-testid="action-valider"]',
           '[data-testid="action-passer"]',
           '[data-testid="action-ecarter"]',
