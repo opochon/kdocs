@@ -64,6 +64,34 @@ final class RailAdministrationTest extends TestCase
         self::assertMatchesRegularExpression('/<summary data-testid="menu-administration"[^>]*aria-current="page"/', $rail);
     }
 
+    /** Garde : chaque entrée du travail quotidien est atteignable en un clic et sa page répond (pas de lien mort). */
+    public function testChaqueEntreeDuMenuMeneEnUnClicAUnePageQuiRepond(): void
+    {
+        $html = (string) $this->get('/documents', 'alice@gedv2.test')->getBody();
+        $rail = $this->rail($html);
+        preg_match_all('#<a href="([^"]+)" data-testid="(menu-[a-z-]+)"#', $rail, $liens, PREG_SET_ORDER);
+        $attendus = ['menu-tableau-de-bord' => '/tableau-de-bord', 'menu-explorateur' => '/documents', 'menu-a-traiter' => '/a-traiter',
+            'menu-recherche' => '/recherche', 'menu-favoris' => '/favoris', 'menu-workflows' => '/workflows',
+            'menu-partages' => '/partages-avec-moi'];
+        $trouves = [];
+        foreach ($liens as $lien) {
+            if (isset($attendus[$lien[2]])) {
+                $trouves[$lien[2]] = $lien[1];
+            }
+        }
+        self::assertSame($attendus, $trouves, 'les sept entrées, dans l’ordre, avec leur adresse');
+        foreach ($trouves as $testid => $url) {
+            self::assertSame(200, $this->get($url, 'alice@gedv2.test')->getStatusCode(), "$testid : la page doit répondre");
+        }
+    }
+
+    public function testLeBlocAdministrationNEstRenduQuUneFoisDansLePage(): void
+    {
+        $html = (string) $this->get('/documents', 'alice@gedv2.test')->getBody();
+
+        self::assertSame(1, substr_count($html, 'data-menu="administration"'));
+    }
+
     public function testLEtatOuvertEstMemoriseParUtilisateur(): void
     {
         $reponse = $this->post('/reglages/rail-administration', ['ouvert' => '1'], 'alice@gedv2.test');
