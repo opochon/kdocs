@@ -152,6 +152,8 @@ final class FournisseurApplication implements Fournisseur
             $annuaire = ['erreur' => 'Réglages d’annuaire indisponibles : ' . $e->getMessage()];
         }
 
+        $maj = self::resumeMiseAJour($config, $produit->version, $requete);
+
         return [
             'secs' => $secs,
             'sEtat' => true,
@@ -163,7 +165,9 @@ final class FournisseurApplication implements Fournisseur
                 'erreur' => $erreur,
                 'version' => $build->libelle(),
                 'version_produit' => $produit->version,
-                'mise_a_jour' => 'Version installée ' . $build->libelle() . ' · aucune mise à jour en attente',
+                'mise_a_jour' => 'Version installée ' . $produit->version
+                    . ' (' . $build->libelle() . ') · ' . $maj['resume'],
+                'maj' => $maj,
                 'sections' => self::SECTIONS,
                 'taches_actions' => $actions,
                 'demandes' => $demandes,
@@ -204,6 +208,79 @@ final class FournisseurApplication implements Fournisseur
                 'sauvegarde_echec_date' => is_array($donnees['sauvegardes']['dernier_echec'] ?? null)
                     ? (string) ($donnees['sauvegardes']['dernier_echec']['date_affichage'] ?? '') : '',
             ],
+        ];
+    }
+
+    /**
+     * État du canal de mise à jour pour l'administration (mode, fenêtre, version disponible,
+     * notes, dernière opération). Lecture seule : aucune requête réseau n'est faite au rendu.
+     *
+     * @return array{mode:string,debut:string,fin:string,disponible:bool,version_disponible:string,
+     *   verifie_le:?string,notes:string,migrations:list<string>,version_minimale:?string,en_cours:bool,
+     *   etape:?string,erreur:?string,derniere_maj:?array<string,mixed>,etat_query:string,message:string,
+     *   resume:string}
+     */
+    private static function resumeMiseAJour(Config $config, string $versionProduit, Requete $requete): array
+    {
+        $mode = 'avertir';
+        $debut = '02:00';
+        $fin = '05:00';
+        $etat = [];
+        try {
+            $reglages = new \Ged\MiseAJour\Reglages($config);
+            $lire = $reglages->lire();
+            $mode = (string) $lire['mode'];
+            $debut = (string) $lire['debut'];
+            $fin = (string) $lire['fin'];
+            $etat = $reglages->lireEtat();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 application] réglages de mise à jour indisponibles : ' . $e->getMessage());
+        }
+        $dispo = is_string($etat['version_disponible'] ?? null) ? $etat['version_disponible'] : '';
+        if ($dispo !== '' && version_compare($dispo, $versionProduit, '<=')) {
+            $dispo = '';
+        }
+        $enCours = ($etat['en_cours'] ?? false) === true;
+        $etape = is_string($etat['etape'] ?? null) ? $etat['etape'] : null;
+        $erreur = is_string($etat['erreur'] ?? null) && $etat['erreur'] !== '' ? $etat['erreur'] : null;
+        $verifieLe = is_string($etat['verifie_le'] ?? null) && $etat['verifie_le'] !== '' ? $etat['verifie_le'] : null;
+        $notes = is_string($etat['notes'] ?? null) ? $etat['notes'] : '';
+        $migrations = [];
+        foreach ((array) ($etat['migrations'] ?? []) as $migration) {
+            if (is_string($migration) && $migration !== '') {
+                $migrations[] = $migration;
+            }
+        }
+        $versionMinimale = is_string($etat['version_minimale'] ?? null) ? $etat['version_minimale'] : null;
+        $derniere = is_array($etat['derniere_maj'] ?? null) ? $etat['derniere_maj'] : null;
+        $query = $requete->getQueryParams();
+        $etatQuery = is_string($query['maj'] ?? null) ? $query['maj'] : '';
+        $message = is_string($query['message'] ?? null) ? $query['message'] : '';
+        $resume = match (true) {
+            $enCours => 'mise à jour en cours' . ($etape !== null && $etape !== '' ? ' (' . $etape . ')' : ''),
+            $dispo !== '' => 'nouvelle version ' . $dispo . ' disponible',
+            $erreur !== null => 'dernière vérification en échec : ' . $erreur,
+            $verifieLe !== null => 'à jour (vérifié le ' . $verifieLe . ')',
+            default => 'aucune vérification effectuée',
+        };
+
+        return [
+            'mode' => $mode,
+            'debut' => $debut,
+            'fin' => $fin,
+            'disponible' => $dispo !== '',
+            'version_disponible' => $dispo,
+            'verifie_le' => $verifieLe,
+            'notes' => $notes,
+            'migrations' => $migrations,
+            'version_minimale' => $versionMinimale,
+            'en_cours' => $enCours,
+            'etape' => $etape,
+            'erreur' => $erreur,
+            'derniere_maj' => $derniere,
+            'etat_query' => $etatQuery,
+            'message' => $message,
+            'resume' => $resume,
         ];
     }
 

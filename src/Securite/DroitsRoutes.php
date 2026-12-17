@@ -216,6 +216,11 @@ final class DroitsRoutes
         'POST /application/sauvegarde/planifier' => 'application:administrer',
         'POST /application/sauvegarde/restaurer' => 'application:administrer',
         'POST /application/sauvegarde/restaurer-document' => 'application:administrer',
+        // Canal de mise à jour (lot dc-maj) : vérifier, appliquer, revenir et régler la fenêtre.
+        'POST /application/mise-a-jour/verifier' => 'application:administrer',
+        'POST /application/mise-a-jour/appliquer' => 'application:administrer',
+        'POST /application/mise-a-jour/revenir' => 'application:administrer',
+        'POST /application/mise-a-jour/reglages' => 'application:administrer',
         // Lot v5-sources-distantes : écran Administration › Sources distantes (lecture pour les
         // porteurs de `sources:consulter`, gestes de connexion/copie pour l'administration).
         'GET /sources-distantes' => 'sources:consulter',

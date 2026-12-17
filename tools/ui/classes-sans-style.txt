@@ -47,3 +47,4 @@ cheminEssai # variable Twig
 essai # variable Twig essai.chemin
 chemin # propriété Twig essai.chemin
 proposee # propriété Twig r.proposee
+actif # variable JS booléenne passée à classList.toggle('active', actif) : ce n'est pas une classe

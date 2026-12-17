@@ -58,8 +58,10 @@ trait SupportJonctions
         $this->pdo->exec('DROP TABLE IF EXISTS jonctions_codes_appairage');
         $this->pdo->exec('DROP TABLE IF EXISTS jonctions_jetons');
         SchemaJonctions::installer($this->pdo);
-        SchemaSecurite::installer($this->pdo);
+        // Le socle d'abord : la sécurité ajoute des colonnes à `comptes` (annuaire), table du socle. Sans cet
+        // ordre, le support ne marche que sur une base de test déjà peuplée par un autre test.
         SchemaSocle::installer($this->pdo);
+        SchemaSecurite::installer($this->pdo);
         SchemaIngestion::installer($this->pdo);
         // Travaux d'ingestion d'autres tests laissés en `recu` : sans ce nettoyage, le Pilote du test
         // d'origine CMM réserverait leur copie de travail (dossier temporaire déjà supprimé).

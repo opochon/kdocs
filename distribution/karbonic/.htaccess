@@ -1,0 +1,8 @@
+# K-GED — diffusion Karbonic (hébergement mutualisé Apache).
+RewriteEngine On
+RewriteRule ^versions\.json$ index.php?action=catalogue [L,QSA]
+RewriteRule ^archives/([A-Za-z0-9._-]+)$ index.php?action=archive&fichier=$1 [L,QSA]
+# Le journal et la configuration vivent HORS de cette racine web (voir LISEZMOI.md).
+<FilesMatch "^(config\.php|lib\.php)$">
+    Require all denied
+</FilesMatch>
