@@ -892,11 +892,9 @@ final class MiseAJour
 
         if ($peutTerminer) {
             try {
-                if (in_array($etape, ['bascule', 'services'], true)) {
-                    $this->entrerEtape($operation, 'services');
-                    $this->installation->redemarrerServices();
-                    $this->terminerEtape($operation, 'services');
-                }
+                $this->entrerEtape($operation, 'services');
+                $this->installation->redemarrerServices();
+                $this->terminerEtape($operation, 'services');
                 $sante = $this->controle->verifierSante($versionNouvelle);
                 if (!$sante['ok']) {
                     throw new ErreurMiseAJour('contrôle /sante en échec : ' . (string) $sante['cause'], 'sante');
@@ -930,7 +928,7 @@ final class MiseAJour
             } catch (\Throwable $e) {
                 $causeFin = $e->getMessage();
                 $this->entrerEtape($operation, 'retour_arriere');
-                $retour = $this->retourAutomatique($operation);
+                $retour = $this->retourAutomatique($operation, true);
                 if (!$retour['ok']) {
                     $operation['etat'] = 'incoherent';
                     $operation['issue'] = 'reprise_incomplete';
@@ -997,7 +995,7 @@ final class MiseAJour
 
         $causeInterruption = 'mise à jour interrompue à l’étape « ' . ($etape !== '' ? $etape : 'inconnue') . ' » (arrêt brutal)';
         $this->entrerEtape($operation, 'retour_arriere');
-        $retour = $this->retourAutomatique($operation);
+        $retour = $this->retourAutomatique($operation, true);
         if (!$retour['ok']) {
             $operation['etat'] = 'incoherent';
             $operation['issue'] = 'reprise_incomplete';
@@ -1085,11 +1083,9 @@ final class MiseAJour
             && in_array($etape, ['bascule', 'services', 'sante', 'finalisation'], true);
         if ($peutTerminer) {
             try {
-                if (in_array($etape, ['bascule', 'services'], true)) {
-                    $this->entrerEtape($operation, 'services');
-                    $this->installation->redemarrerServices();
-                    $this->terminerEtape($operation, 'services');
-                }
+                $this->entrerEtape($operation, 'services');
+                $this->installation->redemarrerServices();
+                $this->terminerEtape($operation, 'services');
                 $sante = $this->controle->verifierSante($versionPrecedente);
                 if (!$sante['ok']) {
                     throw new ErreurMiseAJour('contrôle /sante en échec après retour : ' . (string) $sante['cause'], 'revenir');
@@ -1121,7 +1117,7 @@ final class MiseAJour
             }
         }
         $this->entrerEtape($operation, 'retour_arriere');
-        $rescue = $this->retourRevenir($operation);
+        $rescue = $this->retourRevenir($operation, true);
         if (!$rescue['ok']) {
             $operation['etat'] = 'incoherent';
             $operation['issue'] = 'revenir_reprise_incomplete';
@@ -1301,7 +1297,7 @@ final class MiseAJour
      * @param array<string, mixed> $operation
      * @return array{ok:bool,cause:?string}
      */
-    private function retourAutomatique(array $operation): array
+    private function retourAutomatique(array $operation, bool $forcerServices = false): array
     {
         $precedent = (string) ($operation['dossier_precedent'] ?? '');
         $dump = (string) ($operation['dump'] ?? '');
@@ -1317,13 +1313,17 @@ final class MiseAJour
         $erreurs = [];
         try {
             $actuel = $this->installation->lienCible();
+            $servicesARedemarrer = $forcerServices;
             if ($precedent !== '' && $actuel !== $precedent) {
                 if (is_dir($precedent)) {
                     $this->installation->basculerLien($precedent);
-                    $this->installation->redemarrerServices();
+                    $servicesARedemarrer = true;
                 } else {
                     $erreurs[] = 'bascule : version précédente absente — ' . $precedent;
                 }
+            }
+            if ($servicesARedemarrer) {
+                $this->installation->redemarrerServices();
             }
         } catch (\Throwable $e) {
             $erreurs[] = 'bascule : ' . $e->getMessage();
@@ -1357,7 +1357,7 @@ final class MiseAJour
      * @param array<string, mixed> $operation
      * @return array{ok:bool,cause:?string}
      */
-    private function retourRevenir(array $operation): array
+    private function retourRevenir(array $operation, bool $forcerServices = false): array
     {
         $dossierQuittee = (string) ($operation['dossier_nouvelle'] ?? '');
         $dumpSecurite = (string) ($operation['dump_securite'] ?? '');
@@ -1371,13 +1371,17 @@ final class MiseAJour
         $erreurs = [];
         try {
             $actuel = $this->installation->lienCible();
+            $servicesARedemarrer = $forcerServices;
             if ($dossierQuittee !== '' && $actuel !== $dossierQuittee) {
                 if (is_dir($dossierQuittee)) {
                     $this->installation->basculerLien($dossierQuittee);
-                    $this->installation->redemarrerServices();
+                    $servicesARedemarrer = true;
                 } else {
                     $erreurs[] = 'bascule : version quittée absente — ' . $dossierQuittee;
                 }
+            }
+            if ($servicesARedemarrer) {
+                $this->installation->redemarrerServices();
             }
         } catch (\Throwable $e) {
             $erreurs[] = 'bascule : ' . $e->getMessage();
