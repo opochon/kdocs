@@ -126,7 +126,7 @@
   if (nav && !$('[data-testid="application-menu-plus"]')) {
     const fonctions = [
       ['lien-courrier', '/courrier', 'Administration du courrier'],
-      ['lien-taches', '/taches', 'Suivi des traitements'],
+      // Le suivi des traitements est un lien direct de la section « Intégrations et API ».
       ['lien-vues', '/vues', 'Vues enregistrées'],
       ['lien-journaux', '/journaux', 'Journal d’audit'],
       ['lien-corbeille', '/corbeille', 'Corbeille'],

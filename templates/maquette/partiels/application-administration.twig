@@ -279,6 +279,7 @@
 <div data-testid="etat-ktime"><span class="kg-c-var-kg-text-2">K-Time : </span><span class="chip kg-badge {{ _meta.connecteurs.ktime.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.ktime.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.ktime.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.ktime.appareils }} appareil(s)</span>{% endif %}</div>
 <div data-testid="etat-cmm"><span class="kg-c-var-kg-text-2">ClearMyMails : </span><span class="chip kg-badge {{ _meta.connecteurs.cmm.relie|default(false) ? 'kg-bg-var-kg-success-soft kg-c-var-kg-success' : 'kg-bg-var-kg-surface-3 kg-c-var-kg-text-2' }}">{{ _meta.connecteurs.cmm.relie|default(false) ? 'relié' : 'non relié' }}</span>{% if _meta.connecteurs.cmm.relie|default(false) %} <span class="kg-fs-12px kg-c-var-kg-text-2">{{ _meta.connecteurs.cmm.appareils }} appareil(s)</span>{% endif %}</div>
 <a class="kg-fs-13px kg-c-var-kg-accent" href="/appareils-relies">Gérer les appareils reliés</a>
+<a class="kg-fs-13px kg-c-var-kg-accent" href="/taches" data-testid="lien-taches">Suivi des traitements</a>
 </div>
 </div>
 </details>
