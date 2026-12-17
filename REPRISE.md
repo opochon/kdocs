@@ -129,3 +129,15 @@ Les copies non git (`integ-*`, `fiabilite*`, `regles`, `ui-dc`, etc.) sont d'anc
   Lot `lot/dc-reswl` lancé pour tout corriger, avec un rejeu sur installation neuve contre l'oracle.
 - **Canal de mise à jour (`lot/dc-maj`) : NON intégré.** Il a annoncé 124/124, mais le commit `5fa3a72f` avait retiré deux contrôles : le résultat « réussie » dans `derniere.json`, et la version cible affichée dans le test e2e. Lot `lot/dc-majfix` lancé : les contrôles sont rétablis, et c'est le code qui doit les satisfaire. Une contre-expertise à l'aveugle suivra.
 - **Pose chez Waelti** : toujours suspendue à `majfix` et à sa contre-expertise, à `reswl`, et à l'accord d'Olivier (lecture des droits de `svc-ged`, démarrage de WAELTIGED01).
+## Point du matin, 17.12, 8 h
+
+- **Réserves de « Waelti simulé » corrigées et intégrées** (`lot/dc-reswl`, 11 commits) :
+  - l'instantané couvre la source (registre complet, 600/600) ;
+  - les modifications faites hors GED sont persistées, avec un « qui » certain ou probable ;
+  - un canon unique par émetteur fixe aussi le nom du dossier ;
+  - les règles parasites ont disparu ;
+  - les refus du circuit sont couverts, et `/taches` est lisible par le compte concerné.
+
+  Contrôles du pilote, faits par ses propres requêtes sur l'instance rejouée et l'oracle : 30/30 dossiers synthétiques et 10/10 vraies factures (dossier ET émetteur) conformes à la lettre. Tests rejoués sous Linux après rebase : 1 381 tests et 12 382 assertions verts, PHPStan 0.
+- **Canal de mise à jour (`lot/dc-majfix`)** : le pilote a vérifié que les deux contrôles retirés sont rétablis (`resultat == "reussie"`, version cible affichée) ; 150 contrôles contre 144 avant l'affaiblissement, aucun retiré, et trois résultats explicites ajoutés. Contre-expertise à l'aveugle en cours (`lot/cl-contremaj`, `/srv/lots/contre-maj.md`) ; il n'est intégré qu'après son OUI.
+- Restes nommés par `reswl` : vérifier le propriétaire NTFS dans un vrai environnement Windows (le banc est sous Samba), et le keytab SSO Windows, facultatif.
