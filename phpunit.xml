@@ -29,6 +29,8 @@
         <testsuite name="gedv2">
             <directory>tests/php</directory>
             <directory>tests/contrats</directory>
+            <!-- LOT outil1 : la quarantaine datée (tests/echecs-connus.txt) tourne avec la suite par défaut. -->
+            <file>tools/lots/EchecsConnusTest.php</file>
         </testsuite>
 
         <testsuite name="apercu">
@@ -116,10 +118,21 @@
         <testsuite name="contrats">
             <directory>tests/contrats</directory>
         </testsuite>
+        <testsuite name="gouvernance">
+            <file>tools/lots/EchecsConnusTest.php</file>
+        </testsuite>
     </testsuites>
     <php>
-        <!-- Les tests n'écrivent JAMAIS ailleurs que dans gedv2_test (leçon GEDv1 du 28-09). -->
-        <env name="DB_NAME" value="gedv2_test" force="true"/>
+        <!--
+            LOT outil1 (17.12.2026) — base de test par lot : DB_NAME n'est plus FORCÉ.
+            La valeur `gedv2_test` reste le défaut ; une variable d'environnement explicite
+            (ex. DB_NAME=gedv2_test_ro2) la remplace. Documentation officielle PHPUnit 11.5,
+            « The <php> Element » : sans force="true" (défaut false), PHPUnit n'écrit la
+            variable que si elle n'est pas déjà définie dans l'environnement.
+            https://docs.phpunit.de/en/11.5/appendixes/configuration-file.html#the-php-element
+            Les tests n'écrivent JAMAIS ailleurs qu'une base de test (leçon GEDv1 du 28-09).
+        -->
+        <env name="DB_NAME" value="gedv2_test"/>
         <env name="APP_ENV" value="test" force="true"/>
         <!-- Fonds documentaire de TEST : le .env local (vrai fonds) n'est jamais lu par les tests. -->
         <env name="STORAGE_ROOT" value="tests/corpus/apercu/documents" force="true"/>

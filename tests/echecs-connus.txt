@@ -1,0 +1,17 @@
+# Échecs connus — quarantaine datée (LOT outil1, 17.12.2026).
+#
+# Une entrée par ligne, champs séparés par « | » :
+#   Classe\Tests::methode | proprietaire=<nom> | expire=AAAA-MM-JJ | raison=<texte>
+#
+# Le propriétaire répond de l'entrée ; à la date d'expiration, tools/lots/EchecsConnusTest.php
+# passe au rouge dans la suite gedv2 : corriger le test ou prolonger l'entrée en le justifiant.
+# Liste reprise de la quarantaine exploitée par porte-rapide au 17.12.2026.
+Ged\Tests\EcransTest::testApplicationDiagnostiqueLeMoteurDeRetouche | proprietaire=interface | expire=2027-01-31 | raison=moteur de retouche absent du banc
+Ged\Tests\Ingestion\EditeurPdfTest::testDiagnosticNExporteJamaisUneErreurTechnique | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Ingestion\EditeurPdfTest::testInstallateurRefuseExplicitementUnMoteurPdfAbsent | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Ingestion\EditeurPdfTest::testLeMoteurNImporteQueDesModulesDuPythonConfigure | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Ingestion\EditeurPdfTest::testTournerScinderFusionnerEtRetirerReecriventDesPdfValides | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Ingestion\EditeurPdfTest::testUneTraceDeModuleAbsentNeSortJamaisDuMessageUtilisateur | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Ingestion\EditionPiecesTest::testLeParcoursEditionConserveLesPagesEtAnnuleLaDerniereOperation | proprietaire=ingestion | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Securite\DeplacementDroitsTest::testLaRetoucheDePagesRefuseUneArriveeSansDroitEtLaisseLeContenuIntact | proprietaire=securite | expire=2027-01-31 | raison=moteur PDF absent du banc
+Ged\Tests\Parite\ModeleWorkflowsTest::testRejoueLesVecteursEtEcritLaMesure | proprietaire=parite | expire=2027-01-31 | raison=vecteurs Paperless à revérifier
