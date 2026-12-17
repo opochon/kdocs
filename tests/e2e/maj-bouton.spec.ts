@@ -59,5 +59,6 @@ test('mode avertir : vérifier, bandeau, bouton Mettre à jour, version cible se
   await expect(page.getByTestId('bandeau-mise-a-jour')).toHaveCount(0);
   await expect(page.getByTestId('bouton-mettre-a-jour')).toHaveCount(0);
   await expect(page.getByTestId('mise-a-jour-etat')).toContainText('Version installée');
+  await expect(page.getByTestId('mise-a-jour-etat')).toContainText(CIBLE);
   await expect(page.getByTestId('mise-a-jour-etat')).toContainText('à jour');
 });

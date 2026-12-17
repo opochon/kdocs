@@ -495,6 +495,12 @@ if app grep -q '"action":"appliquer"' /srv/kged/maj/journal.log && app grep -q '
 else
   ko "panne migration : journal local incomplet"
 fi
+derniere_json=$(app cat /srv/kged/maj/derniere.json 2>/dev/null || true)
+if jq -e '.resultat == "retour_arriere" and .version_precedente == "0.7.0-rc2" and .version_nouvelle == "0.7.0-rc4" and .retour_arriere == "effectue"' <<< "$derniere_json" >/dev/null 2>&1; then
+  ok "panne migration : derniere.json porte le résultat explicite retour_arriere"
+else
+  ko "panne migration : derniere.json inattendu : ${derniere_json:0:400}"
+fi
 
 # ---------------------------------------------------------------------------
 # 5. (b2) panne pendant la bascule (contrôle /sante) : retour automatique
@@ -535,6 +541,12 @@ egal "disque insuffisant : aucun dump créé" "$dumps_apres" "$dumps_avant"
 base_snap "$TMP/base-d.tsv"; comparer_base_exacte "disque insuffisant : base inchangée" "$TMP/base-n.tsv" "$TMP/base-d.tsv"
 fonds_snap "$TMP/fonds-d.sha"; comparer_fichier "disque insuffisant : fonds inchangé" "$TMP/fonds-n.sha" "$TMP/fonds-d.sha"
 app test ! -e /srv/kged/maj/maintenance && ok "disque insuffisant : pas de maintenance posée" || ko "disque insuffisant : maintenance posée à tort"
+derniere_json=$(app cat /srv/kged/maj/derniere.json 2>/dev/null || true)
+if jq -e '.resultat == "refusee" and .version_nouvelle == "0.7.0-rc3"' <<< "$derniere_json" >/dev/null 2>&1; then
+  ok "disque insuffisant : derniere.json porte le résultat explicite refusee"
+else
+  ko "disque insuffisant : derniere.json inattendu : ${derniere_json:0:400}"
+fi
 
 # ---------------------------------------------------------------------------
 # 7. (a) mode avertir puis bouton « Mettre à jour » (Playwright, port 8934)
@@ -569,8 +581,8 @@ source_snap "$N1" "$TMP/source-rc3.sha"; ok "version $N1 installée côte à cô
 app test ! -e /srv/kged/maj/maintenance && ok "après mise à jour : maintenance levée" || ko "après mise à jour : maintenance restée"
 verifier_taches "après mise à jour : tâches relancées vers courant" oui
 derniere_json=$(app cat /srv/kged/maj/derniere.json 2>/dev/null || true)
-if jq -e '.version_precedente == "0.7.0-rc2" and .version_nouvelle == "0.7.0-rc3" and (.dump | length > 0)' <<< "$derniere_json" >/dev/null 2>&1; then
-  ok "derniere.json : version précédente conservée, dump de sauvegarde référencé"
+if jq -e '.version_precedente == "0.7.0-rc2" and .version_nouvelle == "0.7.0-rc3" and (.dump | length > 0) and .resultat == "reussie"' <<< "$derniere_json" >/dev/null 2>&1; then
+  ok "derniere.json : version précédente conservée, dump référencé, résultat reussie"
 else
   ko "derniere.json incomplet : ${derniere_json:0:400}"
 fi
@@ -597,6 +609,12 @@ fonds_snap "$TMP/fonds-rev.sha"; comparer_fichier "revenir : fonds identique" "$
 source_snap "$N" "$TMP/source-rev.sha"; comparer_fichier "revenir : source $N intacte" "$TMP/source-n.sha" "$TMP/source-rev.sha"
 app test ! -e /srv/kged/maj/maintenance && ok "revenir : maintenance levée" || ko "revenir : maintenance restée"
 verifier_taches "revenir : tâches relancées vers courant" oui
+derniere_json=$(app cat /srv/kged/maj/derniere.json 2>/dev/null || true)
+if jq -e '.resultat == "retour_arriere" and .version_courante == "0.7.0-rc2" and (.revenue_le | type == "string")' <<< "$derniere_json" >/dev/null 2>&1; then
+  ok "revenir : derniere.json porte le résultat explicite retour_arriere"
+else
+  ko "revenir : derniere.json inattendu : ${derniere_json:0:400}"
+fi
 
 # ---------------------------------------------------------------------------
 # 9. (e) mode automatique la nuit, horloge figée
