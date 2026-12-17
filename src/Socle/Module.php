@@ -566,10 +566,21 @@ final class Module
             }
         });
 
-        // Suivi des traitements (modèle PaperlessTask) : consulter l'avancement et acquitter une tâche.
+        // Suivi des traitements (modèle PaperlessTask) : l'administrateur voit toute la file ;
+        // un compte ordinaire voit uniquement SES étapes de workflow (jamais les files d'exploitation).
         $app->get('/taches', function (Requete $req, Reponse $rep) use ($config, $vue): Reponse {
-            return Page::repondre($rep, $req, $vue, 'Suivi des traitements', 'pages/taches.twig',
-                (new EcranTaches($config))->donnees(self::csrf($req)), 'application', 'ecran-taches');
+            $session = $req->getAttribute('ged.session');
+            $session = is_array($session) ? $session : [];
+            $utilisateur = trim((string) ($session['utilisateur'] ?? ''));
+            $compte = is_int($session['compte'] ?? null) ? $session['compte'] : null;
+            $permissions = array_values(array_map('strval', (array) ($session['permissions'] ?? [])));
+            $administrateur = in_array('*', $permissions, true) || in_array('application:administrer', $permissions, true);
+            $donnees = (new EcranTaches($config, $utilisateur, $compte, $administrateur, $permissions))
+                ->donnees(self::csrf($req));
+            $titre = $administrateur ? 'Suivi des traitements' : 'Mes tâches';
+
+            return Page::repondre($rep, $req, $vue, $titre, 'pages/taches.twig', $donnees,
+                $administrateur ? 'application' : 'workflows', 'ecran-taches');
         });
         $app->post('/taches/{id:[0-9]+}/accuser', function (Requete $req, Reponse $rep, array $args) use ($config, $vue): Reponse {
             try {

@@ -1,8 +1,12 @@
 {# Suivi des traitements — fragment de la page composée (cadre unique, kg.css). #}
 <div class="kg-p-16px-20px-0 kg-border-b-1px-solid-var-kg-border">
   <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
-    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">Suivi des traitements</h1>
+    <h1 class="kg-m-0 kg-fs-24px kg-fw-600 kg-flex-1">{{ administrateur ? 'Suivi des traitements' : 'Mes tâches' }}</h1>
+    {% if administrateur %}
     <a class="kg-btn kg-btn--sm" href="/application" data-testid="taches-retour">Application</a>
+    {% else %}
+    <a class="kg-btn kg-btn--sm" href="/workflows" data-testid="taches-retour">Workflows</a>
+    {% endif %}
   </div>
   <p class="kg-muted kg-mt-6px">
     <span class="kg-badge" data-testid="taches-bilan">{{ bilan.total }} tâche(s) · {{ bilan.en_cours + en_attente }} en cours · {{ bilan.echouees }} en échec</span>
@@ -10,6 +14,38 @@
 </div>
 
 <div class="kg-p-16px-20px kg-d-flex kg-dir-column kg-gap-14px">
+  <section class="kg-card kg-card--pad" aria-label="Mes tâches" data-testid="taches-mes-taches">
+    <h2>Mes tâches</h2>
+    <p class="kg-muted kg-mt-4px">Les étapes de workflow qui attendent votre décision.</p>
+    {% for t in mes_taches %}
+      <div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap kg-p-10px-14px kg-border-t-1px-solid-var-kg-surface-4 kg-fs-13px" data-testid="tache-workflow-{{ t.id }}">
+        <div class="kg-flex-1">
+          <a href="/documents/{{ t.document }}" class="kg-fw-600">{{ t.titre }}</a>
+          <span class="kg-muted">{{ t.circuit }} · {{ t.etat }}{% if t.assigne_a %} · assigné à {{ t.assigne_a }}{% endif %}</span>
+        </div>
+        {% if peut_transitionner and t.approuver %}
+        <form method="post" action="/workflows/transitions" class="kg-m-0">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="document_id" value="{{ t.document }}">
+          <input type="hidden" name="vers" value="{{ t.approuver }}">
+          <button class="k-btn kg-h-28px" type="submit" data-testid="tache-workflow-{{ t.id }}-valider">Valider</button>
+        </form>
+        {% endif %}
+        {% if peut_transitionner and t.refuser %}
+        <form method="post" action="/workflows/transitions" class="kg-m-0">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="document_id" value="{{ t.document }}">
+          <input type="hidden" name="vers" value="{{ t.refuser }}">
+          <button class="k-btn kg-h-28px" type="submit" data-testid="tache-workflow-{{ t.id }}-refuser">Refuser</button>
+        </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="kg-muted kg-m-0" data-testid="taches-mes-taches-vide">Aucune tâche ne vous attend.</p>
+    {% endfor %}
+  </section>
+
+  {% if administrateur %}
   <p class="kg-muted kg-m-0">Les traitements (consommation, OCR, courrier) sont des jobs courts et reprenables. Aucun démon : leur avancement suit le dossier et reste visible ici.</p>
   <p class="{{ executant.niveau == 'alerte' ? 'kg-alerte kg-alerte--erreur' : 'kg-muted' }} kg-m-0" data-testid="taches-executant">{{ executant.message }}</p>
 
@@ -90,4 +126,5 @@
       {% endfor %}
     </ul>
   </section>
+  {% endif %}
 </div>

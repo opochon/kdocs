@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Ged\Tests\Workflows;
 
+use Ged\Kernel;
+use Ged\Securite\DroitsRoutes;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Editeur;
 use Ged\Workflows\ErreurWorkflow;
 use Ged\Ui\Widgets;
 use Ged\Workflows\Journal;
 use PHPUnit\Framework\TestCase;
+use Slim\Psr7\Factory\ServerRequestFactory;
 
 /**
  * Circuit « facture fournisseur » créé par le dessin : chaque transition nomme son acteur,
@@ -166,6 +169,73 @@ final class TransitionsContraintesTest extends TestCase
 
         $this->moteur()->transitionner($documentId, 'rangee', 'catherine@waeltisa.lan', $this->droitsCatherine());
         self::assertSame('rangee', $this->etat($documentId));
+    }
+
+    public function testLaTransitionControleVersApprobationRefuseToutAutreActeur(): void
+    {
+        $documentId = $this->facture('facture-refus-approbation.pdf', 1500.0);
+
+        foreach (['stephane', 'valerie', 'david', 'sandra'] as $acteur) {
+            $avantRefus = count((new Journal($this->pdo))->parGenre('refus', 100));
+            try {
+                $this->moteur()->transitionner($documentId, 'approbation', $acteur . '@waeltisa.lan', ['*']);
+                self::fail($acteur . ' ne doit pas approuver une facture à la place de catherine');
+            } catch (ErreurWorkflow $e) {
+                self::assertStringContainsString('acteur', $e->getMessage(), $acteur);
+                self::assertStringContainsString('catherine', $e->getMessage(), $acteur);
+            }
+            self::assertSame('controle', $this->etat($documentId), $acteur . ' : l’état n’a pas bougé');
+            $refus = (new Journal($this->pdo))->parGenre('refus', 100);
+            self::assertCount($avantRefus + 1, $refus, $acteur . ' : le refus est journalisé');
+            self::assertSame('catherine', $refus[0]['details']['acteur_attendu'] ?? null, $acteur);
+        }
+    }
+
+    public function testLaRouteTachesEstLisibleParLeCompteConcerneSansExposerLesFilesAdministratives(): void
+    {
+        self::assertSame('documents:lire', DroitsRoutes::permissionPour('GET', '/taches'),
+            'la route des tâches n’est plus réservée au seul administrateur');
+        $documentId = $this->facture('facture-taches.pdf', 1500.0);
+        $titre = 'Facture facture-taches.pdf';
+
+        $requete = static function (string $utilisateur, array $permissions) {
+            return Kernel::creer(dirname(__DIR__, 3))->handle(
+                (new ServerRequestFactory())->createServerRequest('GET', '/taches')
+                    ->withAttribute('ged.session', [
+                        'utilisateur' => $utilisateur,
+                        'compte' => null,
+                        'permissions' => $permissions,
+                        'csrf' => 'jeton-test',
+                        'cree_le' => 0,
+                        'expire_le' => PHP_INT_MAX,
+                    ])
+            );
+        };
+
+        $catherine = $requete('catherine@waeltisa.lan', ['documents:lire', 'workflows:lire', 'workflow.transition']);
+        $htmlCatherine = (string) $catherine->getBody();
+        self::assertSame(200, $catherine->getStatusCode(), $htmlCatherine);
+        self::assertStringContainsString('data-testid="taches-mes-taches"', $htmlCatherine);
+        self::assertStringContainsString($titre, $htmlCatherine, 'Catherine voit sa tâche de contrôle');
+        self::assertStringContainsString('action="/workflows/transitions"', $htmlCatherine);
+        self::assertStringNotContainsString('data-testid="taches-liste"', $htmlCatherine,
+            'les tâches globales d’exploitation restent réservées à l’administration');
+        self::assertStringNotContainsString('data-testid="niveaux-traitement"', $htmlCatherine);
+
+        $valerie = $requete('valerie@waeltisa.lan', ['documents:lire', 'workflows:lire']);
+        $htmlValerie = (string) $valerie->getBody();
+        self::assertSame(200, $valerie->getStatusCode(), $htmlValerie);
+        self::assertStringNotContainsString($titre, $htmlValerie, 'une autre personne ne voit pas la tâche');
+        self::assertStringContainsString('data-testid="taches-mes-taches-vide"', $htmlValerie);
+
+        $admin = $requete('admin@waeltisa.lan', ['*']);
+        $htmlAdmin = (string) $admin->getBody();
+        self::assertSame(200, $admin->getStatusCode(), $htmlAdmin);
+        self::assertStringContainsString('data-testid="taches-liste"', $htmlAdmin,
+            'l’administrateur garde le suivi complet');
+        self::assertStringContainsString('data-testid="niveaux-traitement"', $htmlAdmin);
+        // Le document existe bien : la tâche est liée à sa fiche, pas à un identifiant inventé.
+        self::assertStringContainsString('/documents/' . $documentId, $htmlCatherine);
     }
 
     private function facture(string $nom, float $montant): int

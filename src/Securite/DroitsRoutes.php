@@ -317,9 +317,11 @@ final class DroitsRoutes
         'POST /metadonnees/liste/valeur' => 'application:administrer',
         'POST /metadonnees/definition' => 'application:administrer',
         'POST /metadonnees/correspondance' => 'application:administrer',
-        // Lot ged-parite-modele-3 : suivi des tâches (administration) et administration des vues
-        // enregistrées. Lignes hors secteur (Securite), signalées dans docs/secteurs/socle.md.
-        'GET /taches' => 'application:administrer',
+        // Lot ged-parite-modele-3 : suivi des tâches et administration des vues enregistrées.
+        // Lignes hors secteur (Securite), signalées dans docs/secteurs/socle.md.
+        // « /taches » est lisible par tout compte qui peut lire les documents : il n'y voit QUE ses
+        // propres étapes de workflow (l'écran masque les files d'exploitation aux non-administrateurs).
+        'GET /taches' => 'documents:lire',
         'POST /taches/{id:[0-9]+}/accuser' => 'application:administrer',
         'GET /vues' => 'documents:lire',
         'POST /vues' => 'documents:lire',
