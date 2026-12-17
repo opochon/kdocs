@@ -17,6 +17,17 @@ use PHPUnit\Framework\TestCase;
 #[Group('casse')]
 final class DesinstallationCasseTest extends TestCase
 {
+    /**
+     * Fichiers posés par l'INSTALLATEUR (lanceur privilégié, règle sudoers, tâche cron de la mise à jour) :
+     * ce sont des fichiers du produit, que le désinstallateur retire. Chemins exacts, aucun joker ;
+     * aucune donnée ni base n'y figure.
+     */
+    private const FICHIERS_DU_PRODUIT = [
+        '/usr/local/sbin/kged-maj',
+        '/etc/sudoers.d/kged-maj',
+        '/etc/cron.d/kged-maj',
+    ];
+
     private string $bac;
 
     protected function setUp(): void
@@ -71,7 +82,8 @@ final class DesinstallationCasseTest extends TestCase
             if (str_starts_with($appel, 'rm ')) {
                 self::assertStringNotContainsString("$t/srv", $appel, "suppression sous les données : $appel");
                 self::assertStringNotContainsString("$t/etc/kged", $appel, "suppression de la configuration : $appel");
-                self::assertMatchesRegularExpression('#^rm -(f|rf) (-- )?(' . preg_quote($t, '#') . '/opt/kged|/tmp/|' . preg_quote($t, '#') . '/etc/apache2|' . preg_quote($t, '#') . '/etc/php)#', $appel, "suppression hors périmètre du code : $appel");
+                $produit = implode('|', array_map(static fn (string $f): string => preg_quote($t . $f, '#'), self::FICHIERS_DU_PRODUIT));
+                self::assertMatchesRegularExpression('#^rm -(f|rf) (-- )?((' . $produit . ')$|' . preg_quote($t, '#') . '/opt/kged|/tmp/|' . preg_quote($t, '#') . '/etc/apache2|' . preg_quote($t, '#') . '/etc/php)#', $appel, "suppression hors périmètre du code : $appel");
             }
         }
 
@@ -91,7 +103,8 @@ final class DesinstallationCasseTest extends TestCase
             }
             if (preg_match('/\b(rm|rmdir|unlink|shred|find\b.*-delete|truncate)\b/', $ligne) === 1) {
                 self::assertDoesNotMatchRegularExpression('/\$DATA|\$ENVFILE|\$ETC\b|\/srv\/|\/etc\/kged|\/etc\/ssl/', $ligne, "suppression visant des données : $ligne");
-                self::assertMatchesRegularExpression('/\$OPT|\$APACHE_CONF|\$POOL_FPM|\/sites-enabled\/kged\.conf|\$tmp|\$LOG/', $ligne, "suppression hors périmètre connu : $ligne");
+                $produit = implode('|', array_map(static fn (string $f): string => preg_quote($f, '/'), self::FICHIERS_DU_PRODUIT));
+                self::assertMatchesRegularExpression('/\$OPT|(^|\s)(' . $produit . ')\s*$|\$APACHE_CONF|\$POOL_FPM|\/sites-enabled\/kged\.conf|\$tmp|\$LOG/', $ligne, "suppression hors périmètre connu : $ligne");
             }
             self::assertDoesNotMatchRegularExpression('/^\s*(runuser\s.*)?(mysql|mariadb|mysqladmin|mysqldump)\b|DROP\s+(DATABASE|TABLE)|TRUNCATE\s/i', $ligne, "le script touche la base : $ligne");
         }
@@ -118,7 +131,7 @@ final class DesinstallationCasseTest extends TestCase
         $original = (string) file_get_contents(dirname(__DIR__, 3) . '/tools/installer/desinstaller.sh');
         $reecrit = strtr($original, [
             '/var/log/' => "$t/var/log/", '/opt/kged' => "$t/opt/kged", '/etc/' => "$t/etc/",
-            '/srv/kged' => "$t/srv/kged", '/usr/bin/php8.4' => "$t/absent/php8.4",
+            '/srv/kged' => "$t/srv/kged", '/usr/local/sbin/kged-maj' => "$t/usr/local/sbin/kged-maj", '/usr/bin/php8.4' => "$t/absent/php8.4",
         ]);
         if (!is_dir("$t/var/log")) {
             mkdir("$t/var/log", 0775, true);
