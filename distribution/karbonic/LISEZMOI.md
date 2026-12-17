@@ -90,12 +90,12 @@ Aucune autre valeur d'en-tête n'est signée ni acceptée par le client (`Signat
    `index.php?action=catalogue` et `index.php?action=archive&fichier=…` reste fonctionnel.
 6. Mettre en ligne `versions.json` et `archives/` dans le dossier `donnees`, puis tester :
    ```bash
-   curl -fsS "https://karbonic.net/versions.json?instance=test&version=0.7.0-rc2"
-   curl -fsS "https://karbonic.net/archives/kged-0.7.0-rc3.tar.gz?instance=test&version=0.7.0-rc2&cible=0.7.0-rc3" -o /tmp/archive.tar.gz
+   curl -fsS -H "Authorization: Bearer $CLE" "https://karbonic.net/versions.json?instance=test&version=0.7.0-rc2"
+   curl -fsS -H "Authorization: Bearer $CLE" "https://karbonic.net/archives/kged-0.7.0-rc3.tar.gz?instance=test&version=0.7.0-rc2&cible=0.7.0-rc3" -o /tmp/archive.tar.gz
    curl -fsS -c /tmp/cookies -d 'mot_de_passe=…' https://karbonic.net/admin.php
    ```
 7. Le journal doit contenir exactement une ligne par appel ci-dessus (vérification puis
-   téléchargement) avec `date`, `instance`, `version_depart`, `version_demandee` et `evenement`.
+   téléchargement) avec `date`, `instance`, `version_depart`, `version_demandee`, `evenement` et `client` (libellé de la clé, jamais la clé).
 
 ## Sécurité
 
@@ -106,3 +106,15 @@ Aucune autre valeur d'en-tête n'est signée ni acceptée par le client (`Signat
   jamais par un chemin arbitraire.
 - La clé privée de signature reste sur la machine de publication ; elle n'est ni dans le dépôt,
   ni dans l'archive, ni sur karbonic.net.
+
+## Clés d'accès par client
+
+Catalogue et archives exigent `Authorization: Bearer <clé>` : sans clé valide, réponse 401 uniforme
+(rien sur les versions publiées). Une clé par client, hachée (`password_hash`) dans `cles` de la
+configuration hors racine web (`'libellé' => 'hachage'`).
+
+- Créer une clé : `php distribution/karbonic/nouvelle-cle.php waelti` imprime la clé (à remettre une
+  seule fois au client) et la ligne à coller dans `cles`. Révoquer = retirer la ligne.
+- Côté client : fichier 0600 `/etc/kged/catalogue.cle`, installé par
+  `installer-ubuntu.sh --catalogue-cle-fichier=<fichier>` (réglage `MAJ_CATALOGUE_CLE_FICHIER` pour un autre chemin).
+- Le journal porte le libellé du client ; `admin.php` compte les téléchargements par client et par version.

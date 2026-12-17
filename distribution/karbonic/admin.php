@@ -73,6 +73,8 @@ if (!$connecte) {
 }
 
 $instances = [];
+/** @var array<string,array<string,int>> $parClient */
+$parClient = [];
 $journal = $config['journal'];
 if (is_file($journal)) {
     $lignes = file($journal, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
@@ -106,6 +108,9 @@ if (is_file($journal)) {
         }
         if (($entree['evenement'] ?? '') === 'telechargement') {
             ++$instances[$id]['telechargements'];
+            $client = karbonic_texte($entree['client'] ?? '', 'inconnu');
+            $versionTelechargee = $demandee !== '' ? $demandee : 'inconnue';
+            $parClient[$client][$versionTelechargee] = ($parClient[$client][$versionTelechargee] ?? 0) + 1;
         } else {
             ++$instances[$id]['verifications'];
         }
@@ -133,5 +138,19 @@ foreach ($instances as $ligne) {
         . '<td>' . $e((string) $ligne['derniere_date']) . '</td>'
         . '<td>' . (int) $ligne['verifications'] . '</td>'
         . '<td>' . (int) $ligne['telechargements'] . '</td></tr>';
+}
+echo '</tbody></table>'
+    . '<h2>Téléchargements par client et par version</h2>'
+    . '<table><thead><tr><th>Client</th><th>Version</th><th>Téléchargements</th></tr></thead><tbody>';
+if ($parClient === []) {
+    echo '<tr><td colspan="3">Aucun téléchargement enregistré.</td></tr>';
+}
+ksort($parClient);
+foreach ($parClient as $client => $versions) {
+    uksort($versions, 'version_compare');
+    foreach ($versions as $version => $nombre) {
+        echo '<tr><td><code>' . $e((string) $client) . '</code></td><td><code>' . $e((string) $version)
+            . '</code></td><td>' . $nombre . '</td></tr>';
+    }
 }
 echo '</tbody></table></html>';

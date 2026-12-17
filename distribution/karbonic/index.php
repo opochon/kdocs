@@ -5,6 +5,9 @@ declare(strict_types=1);
 /**
  * Point d'accès de diffusion K-GED pour l'hébergement mutualisé de karbonic.net.
  *
+ * Toute requête exige `Authorization: Bearer <clé>` (une clé par client, hachée dans la config) ;
+ * sans clé valide : 401, sans rien révéler du catalogue.
+ *
  *   GET /versions.json?instance=<id>&version=<v>          catalogue (vérification journalisée)
  *   GET /archives/<fichier>?instance=<id>&version=<v>     archive (téléchargement journalisé)
  *
@@ -42,6 +45,15 @@ try {
     return;
 }
 
+$client = karbonic_client_autorise($config);
+$estCatalogueOuArchive = $action === 'catalogue' || $action === 'archive' || $chemin === '/versions.json'
+    || $chemin === '/index.php' || str_starts_with($chemin, '/archives/');
+if ($client === null && $estCatalogueOuArchive) {
+    karbonic_refus_non_autorise();
+    return;
+}
+$client = (string) $client;
+
 $catalogue = $action === 'catalogue' || $chemin === '/versions.json' || $chemin === '/index.php' && $action === '';
 if ($catalogue) {
     try {
@@ -50,7 +62,7 @@ if ($catalogue) {
         usort($versions, static fn (array $a, array $b): int => version_compare((string) ($a['version'] ?? ''), (string) ($b['version'] ?? '')));
         $derniere = $versions !== [] ? (string) ($versions[count($versions) - 1]['version'] ?? '') : '';
         $demandee = $cible !== '' ? $cible : $derniere;
-        karbonic_journaliser($config, 'verification', $instance, $versionDepart, $demandee);
+        karbonic_journaliser($config, 'verification', $instance, $versionDepart, $demandee, $client);
         $contenu = (string) file_get_contents($config['donnees'] . '/versions.json');
         http_response_code(200);
         header('Content-Type: application/json; charset=utf-8');
@@ -79,7 +91,7 @@ if ($estArchive) {
     $versionArchive = preg_match('/^kged-(.+)\.(?:tar\.gz|tgz)$/', $nom, $trouve) === 1 ? $trouve[1] : '';
     $demandee = $cible !== '' ? $cible : $versionArchive;
     try {
-        karbonic_journaliser($config, 'telechargement', $instance, $versionDepart, $demandee);
+        karbonic_journaliser($config, 'telechargement', $instance, $versionDepart, $demandee, $client);
     } catch (RuntimeException $e) {
         error_log('[karbonic] ' . $e->getMessage());
         karbonic_refus(503, $e->getMessage());

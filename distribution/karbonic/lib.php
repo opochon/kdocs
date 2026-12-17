@@ -18,7 +18,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
  *   - ../config-karbonic.php (parent de la racine web), sinon
  *   - ./config.php (repli local de développement).
  *
- * @return array{donnees:string,journal:string,admin_mot_de_passe_hash:string}
+ * @return array{donnees:string,journal:string,admin_mot_de_passe_hash:string,cles:array<string,string>}
  */
 function karbonic_config(): array
 {
@@ -59,10 +59,20 @@ function karbonic_config(): array
     }
     $hash = is_string($config['admin_mot_de_passe_hash'] ?? null) ? $config['admin_mot_de_passe_hash'] : '';
 
+    $cles = [];
+    if (is_array($config['cles'] ?? null)) {
+        foreach ($config['cles'] as $libelle => $hachage) {
+            if (is_string($hachage) && $hachage !== '' && karbonic_texte((string) $libelle, '') !== '') {
+                $cles[karbonic_texte((string) $libelle, '')] = $hachage;
+            }
+        }
+    }
+
     return [
         'donnees' => rtrim($donnees, '/'),
         'journal' => $journal,
         'admin_mot_de_passe_hash' => $hash,
+        'cles' => $cles,
     ];
 }
 
@@ -78,11 +88,11 @@ function karbonic_texte(mixed $valeur, string $defaut = ''): string
 
 /**
  * Journalise UNIQUEMENT : date, identifiant d'instance, version de départ, version demandée et
- * nature de l'événement. Jamais d'adresse IP, d'agent utilisateur, de chemin ou de donnée client.
+ * nature de l'événement et libellé du client autorisé (jamais la clé). Jamais d'adresse IP, d'agent utilisateur, de chemin ou de donnée client.
  *
- * @param array{donnees:string,journal:string,admin_mot_de_passe_hash:string} $config
+ * @param array{donnees:string,journal:string,admin_mot_de_passe_hash:string,cles:array<string,string>} $config
  */
-function karbonic_journaliser(array $config, string $evenement, string $instance, string $versionDepart, string $versionDemandee): void
+function karbonic_journaliser(array $config, string $evenement, string $instance, string $versionDepart, string $versionDemandee, string $client = ''): void
 {
     $dossier = dirname($config['journal']);
     if (!is_dir($dossier) && !@mkdir($dossier, 0750, true) && !is_dir($dossier)) {
@@ -94,6 +104,7 @@ function karbonic_journaliser(array $config, string $evenement, string $instance
         'version_depart' => $versionDepart,
         'version_demandee' => $versionDemandee,
         'evenement' => $evenement,
+        'client' => $client !== '' ? $client : 'inconnu',
     ];
     $json = json_encode($ligne, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if (!is_string($json) || @file_put_contents($config['journal'], $json . "\n", FILE_APPEND | LOCK_EX) === false) {
@@ -129,4 +140,45 @@ function karbonic_reponse_json(int $code, array $donnees): void
 function karbonic_refus(int $code, string $message): void
 {
     karbonic_reponse_json($code, ['ok' => false, 'erreur' => $message]);
+}
+
+/** Jeton Bearer de la requête (en-tête Authorization, y compris redirigé par Apache), sinon chaîne vide. */
+function karbonic_jeton_requete(): string
+{
+    $entete = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if (!is_string($entete) || $entete === '') {
+        return '';
+    }
+    if (preg_match('/^Bearer\s+([A-Za-z0-9._~+\/=-]{16,200})$/i', trim($entete), $m) !== 1) {
+        return '';
+    }
+
+    return $m[1];
+}
+
+/**
+ * Libellé du client dont la clé est présentée, ou null (aucune clé, clé fausse, aucune clé configurée).
+ *
+ * @param array{donnees:string,journal:string,admin_mot_de_passe_hash:string,cles:array<string,string>} $config
+ */
+function karbonic_client_autorise(array $config): ?string
+{
+    $jeton = karbonic_jeton_requete();
+    if ($jeton === '') {
+        return null;
+    }
+    foreach ($config['cles'] as $libelle => $hachage) {
+        if (password_verify($jeton, $hachage)) {
+            return (string) $libelle;
+        }
+    }
+
+    return null;
+}
+
+/** Refus 401 uniforme : ne dit ni si la clé existe, ni quelles versions sont publiées. */
+function karbonic_refus_non_autorise(): void
+{
+    header('WWW-Authenticate: Bearer realm="karbonic"');
+    karbonic_refus(401, 'clé d’accès requise ou invalide');
 }

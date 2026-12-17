@@ -20,4 +20,9 @@ return [
     'journal' => '/chemin/hors/racine-web/journal/diffusion.jsonl',
     // Hachage du mot de passe de la page admin.php (password_hash, PASSWORD_DEFAULT).
     'admin_mot_de_passe_hash' => '$2y$10$remplacez_par_un_vrai_hachage',
+    // Clés d'accès : une par client, libellé => hachage password_hash de la clé.
+    // Générer avec : php distribution/karbonic/nouvelle-cle.php <libellé>
+    'cles' => [
+        // 'waelti' => '$2y$10$...',
+    ],
 ];
