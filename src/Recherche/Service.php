@@ -495,21 +495,32 @@ final class Service implements Moteur
         if ($plies === []) {
             return [];
         }
-        $champs = [];
-        foreach (['titre', 'type', 'emetteur', 'contenu'] as $champ) {
-            $valeur = self::plierChamp((string) ($ligne[$champ] ?? ''));
-            if ($valeur === '') {
-                continue;
-            }
-            foreach ($plies as $terme) {
-                if (str_contains($valeur, $terme)) {
-                    $champs[] = $champ;
-                    break;
+        // Un champ n'est « correspondant » que par un terme en DÉBUT de mot (« pelle » n'est pas dans
+        // « appelle ») ; le sous-mot n'est retenu qu'en l'absence de toute correspondance de mot
+        // (fragment « ntrat », repli LIKE), comme `filtrerToleranceLike`.
+        foreach ([true, false] as $debutMotSeulement) {
+            $champs = [];
+            foreach (['titre', 'type', 'emetteur', 'contenu'] as $champ) {
+                $valeur = self::plierChamp((string) ($ligne[$champ] ?? ''));
+                if ($valeur === '') {
+                    continue;
                 }
+                foreach ($plies as $terme) {
+                    $trouve = $debutMotSeulement
+                        ? preg_match('/(?<![\p{L}\p{N}])' . preg_quote($terme, '/') . '/u', $valeur) === 1
+                        : str_contains($valeur, $terme);
+                    if ($trouve) {
+                        $champs[] = $champ;
+                        break;
+                    }
+                }
+            }
+            if ($champs !== []) {
+                return $champs;
             }
         }
 
-        return $champs;
+        return [];
     }
 
     /**
