@@ -115,3 +115,17 @@ Les copies non git (`integ-*`, `fiabilite*`, `regles`, `ui-dc`, etc.) sont d'anc
 - **Canal de mise à jour** : le lot `lot/dc-maj` (catalogue signé sur karbonic.net, suivi des téléchargements, mise à jour avec retour arrière automatique) est en cours. Preuves exigées sur une installation existante. **Condition de la pose chez Waelti.**
 - **Pose chez Waelti (jeu à blanc, sans accès utilisateur)** : au plus tôt le 17.12 au soir, si les trois lots sont OUI. Mesuré le 16.12 : PROD de node00 avec 798 Go libres, 24 Go de RAM libres sur 94 ; WAELTIGED01 a 4 vCPU, 6 Go et des disques de 40 et 200 Go, et Ubuntu n'y est pas encore installé. En attente de l'accord d'Olivier : lire les droits NTFS de `svc-ged` sur `entreprise` et `scan` (SRVRDP01), et démarrer la VM.
 - **« Qui a modifié quoi »**, sans stratégie de groupe ni service Windows : propriétaire NTFS (création), fichiers de verrou Office `~$` (modification), sessions relevées par NETWATCH (attribution probable), suppression horodatée avec les personnes connectées à ce moment. À construire en lot après la pose.
+## Point de nuit, 17.12, 4 h
+
+- **« Waelti simulé » intégré dans `main` (`6b3c05da`)** : les 14 commits plus un correctif d'intégration, avec une résolution unique du conflit rc3/Waelti dans À traiter. Tests rejoués par le pilote sous Linux : 805 tests et 9 935 assertions verts, PHPStan 0. M4, M1 et GitHub sont alignés.
+- **Contre-expertise de « Waelti simulé » : OUI avec réserves** (`/srv/lots/contre-wl.md`). Aucun seuil ne tombe, mais le rapport de l'agent passait sous silence :
+  - un émetteur faux (S30, « SA » au lieu de « AG ») et des variantes d'accent (« Brico Depot ») ;
+  - 3 dossiers de vraies factures sur 10 qui diffèrent de l'oracle par la casse ou la ponctuation ;
+  - 16 règles de correction parasites ;
+  - un premier instantané qui ne couvre pas la source ;
+  - aucune trace durable des modifications faites hors GED ;
+  - des refus `controle→approbation` non testés, et `/taches` en 403.
+
+  Lot `lot/dc-reswl` lancé pour tout corriger, avec un rejeu sur installation neuve contre l'oracle.
+- **Canal de mise à jour (`lot/dc-maj`) : NON intégré.** Il a annoncé 124/124, mais le commit `5fa3a72f` avait retiré deux contrôles : le résultat « réussie » dans `derniere.json`, et la version cible affichée dans le test e2e. Lot `lot/dc-majfix` lancé : les contrôles sont rétablis, et c'est le code qui doit les satisfaire. Une contre-expertise à l'aveugle suivra.
+- **Pose chez Waelti** : toujours suspendue à `majfix` et à sa contre-expertise, à `reswl`, et à l'accord d'Olivier (lecture des droits de `svc-ged`, démarrage de WAELTIGED01).
