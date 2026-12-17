@@ -390,22 +390,200 @@ final class Reglages
         $this->proprietaireWeb($fichier);
     }
 
-    /** @return resource|false verrou non bloquant de la mise à jour */
+    /**
+     * Verrou de la mise à jour (`flock`).
+     *
+     * flock(2) attache le verrou à la description de fichier ouverte : tout descripteur dupliqué
+     * par fork/exec le garde vivant. Le fichier est donc ouvert en close-on-exec (mode `e`) pour
+     * qu'aucun processus lancé pendant l'opération (mariadb-dump, migration, PHP-FPM ou Apache
+     * relancés) n'hérite du verrou et ne le tienne après la mort du processus de mise à jour.
+     *
+     * Le détenteur se déclare dans le fichier (PID, date de démarrage du processus, amorçage).
+     * Si le verrou est tenu alors que ce détenteur est mort (verrou hérité par un démon d'une
+     * version antérieure), le fichier est écarté sous `mise-a-jour.lock.mort-…` (jamais supprimé)
+     * et un verrou neuf est pris : un verrou mort ne bloque plus la reprise.
+     *
+     * @return resource|false verrou non bloquant de la mise à jour
+     */
     public function verrouiller(bool $bloquant = false)
     {
         $this->assurerDossier();
-        $flux = @fopen($this->cheminVerrou(), 'c+b');
+        $garde = @fopen($this->cheminVerrou() . '.garde', 'c+be');
+        if ($garde !== false) {
+            $this->proprietaireWeb($this->cheminVerrou() . '.garde');
+        }
+        if ($garde !== false && !flock($garde, LOCK_EX)) {
+            fclose($garde);
+            $garde = false;
+        }
+        try {
+            $flux = $this->prendreVerrou($bloquant, $garde);
+            if ($flux === false && $this->ecarterVerrouMort()) {
+                $flux = $this->prendreVerrou($bloquant, $garde);
+            }
+
+            return $flux;
+        } finally {
+            if ($garde !== false) {
+                flock($garde, LOCK_UN);
+                fclose($garde);
+            }
+        }
+    }
+
+    /**
+     * @param resource|false $garde
+     * @return resource|false
+     */
+    private function prendreVerrou(bool $bloquant, $garde)
+    {
+        $flux = @fopen($this->cheminVerrou(), 'c+be');
         if ($flux === false) {
             return false;
         }
-        $operation = $bloquant ? LOCK_EX : (LOCK_EX | LOCK_NB);
-        if (!flock($flux, $operation)) {
+        $this->proprietaireWeb($this->cheminVerrou());
+        // En mode bloquant, la garde n'est pas tenue pendant l'attente (sinon personne ne
+        // pourrait écarter un verrou mort ni libérer le verrou).
+        if ($bloquant && $garde !== false) {
+            flock($garde, LOCK_UN);
+        }
+        $obtenu = flock($flux, $bloquant ? LOCK_EX : (LOCK_EX | LOCK_NB));
+        if ($bloquant && $garde !== false) {
+            flock($garde, LOCK_EX);
+        }
+        if (!$obtenu) {
             fclose($flux);
 
             return false;
         }
+        $this->declarerDetenteur($flux);
 
         return $flux;
+    }
+
+    /**
+     * Identité du processus courant : PID, date de démarrage (champ 22 de /proc/<pid>/stat) et
+     * identifiant d'amorçage. Un PID réutilisé après un redémarrage n'est jamais pris pour le
+     * détenteur d'origine.
+     *
+     * @return array{pid:int,demarrage:string,amorcage:string}
+     */
+    public static function identiteProcessus(?int $pid = null): array
+    {
+        $pid ??= (int) getmypid();
+
+        return [
+            'pid' => $pid,
+            'demarrage' => self::demarrageProcessus($pid) ?? '',
+            'amorcage' => self::amorcage(),
+        ];
+    }
+
+    /**
+     * Vrai si le processus décrit est certainement mort (absent, ou PID réutilisé par un autre
+     * processus, ou autre amorçage). Dans le doute (pas de /proc ni de posix), il est réputé vivant.
+     *
+     * @param array<string, mixed> $identite
+     */
+    public static function processusMort(array $identite): bool
+    {
+        $pid = (int) ($identite['pid'] ?? 0);
+        if ($pid <= 0) {
+            return false;
+        }
+        $amorcage = is_string($identite['amorcage'] ?? null) ? $identite['amorcage'] : '';
+        if ($amorcage !== '' && self::amorcage() !== '' && $amorcage !== self::amorcage()) {
+            return true;
+        }
+        if (is_dir('/proc/self')) {
+            $demarrage = self::demarrageProcessus($pid);
+            if ($demarrage === null) {
+                return true;
+            }
+            $attendu = is_string($identite['demarrage'] ?? null) ? $identite['demarrage'] : '';
+
+            return $attendu !== '' && $attendu !== $demarrage;
+        }
+        if (function_exists('posix_kill')) {
+            return !@posix_kill($pid, 0) && function_exists('posix_get_last_error') && posix_get_last_error() === 3;
+        }
+
+        return false;
+    }
+
+    private static function demarrageProcessus(int $pid): ?string
+    {
+        $stat = @file_get_contents('/proc/' . $pid . '/stat');
+        if (!is_string($stat) || $stat === '') {
+            return null;
+        }
+        $fin = strrpos($stat, ')');
+        if ($fin === false) {
+            return null;
+        }
+        // Après « pid (comm) », le champ 3 (état) est le premier : la date de démarrage est le 22e.
+        $champs = preg_split('/\s+/', trim(substr($stat, $fin + 1)));
+        if (!is_array($champs) || !isset($champs[19])) {
+            return null;
+        }
+
+        return $champs[19];
+    }
+
+    private static function amorcage(): string
+    {
+        $id = @file_get_contents('/proc/sys/kernel/random/boot_id');
+
+        return is_string($id) ? trim($id) : '';
+    }
+
+    /** @param resource $flux */
+    private function declarerDetenteur($flux): void
+    {
+        $json = json_encode(self::identiteProcessus() + ['depuis' => gmdate(DATE_ATOM)], JSON_UNESCAPED_SLASHES);
+        if (!is_string($json)) {
+            return;
+        }
+        @ftruncate($flux, 0);
+        @rewind($flux);
+        @fwrite($flux, $json . "\n");
+        @fflush($flux);
+    }
+
+    /**
+     * Verrou tenu mais détenteur mort : le fichier est écarté (renommé, jamais supprimé) pour
+     * qu'un verrou neuf puisse être pris. Appelé sous la garde, donc sans course avec un
+     * détenteur qui se déclare. Sans détenteur déclaré (fichier d'une version antérieure), le
+     * PID de l'opération en cours fait foi.
+     */
+    private function ecarterVerrouMort(): bool
+    {
+        $chemin = $this->cheminVerrou();
+        $detenteur = json_decode((string) @file_get_contents($chemin), true);
+        if (!is_array($detenteur) || (int) ($detenteur['pid'] ?? 0) <= 0) {
+            $operation = $this->lireOperation();
+            if (!is_array($operation) || ($operation['en_cours'] ?? false) !== true) {
+                return false;
+            }
+            $identite = is_array($operation['processus'] ?? null) ? $operation['processus'] : [];
+            $detenteur = $identite + ['pid' => (int) ($operation['pid'] ?? 0)];
+        }
+        if (!self::processusMort($detenteur)) {
+            return false;
+        }
+        $ecart = $chemin . '.mort-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
+        if (!@rename($chemin, $ecart)) {
+            return false;
+        }
+        $this->journaliser([
+            'action' => 'verrou',
+            'resultat' => 'verrou_mort_ecarte',
+            'cause' => 'verrou tenu après la mort de son détenteur (PID ' . (int) ($detenteur['pid'] ?? 0)
+                . ') : descripteur hérité par un processus lancé pendant l’opération',
+            'ecarte_vers' => basename($ecart),
+        ]);
+
+        return true;
     }
 
     public function assurerDossier(): void
