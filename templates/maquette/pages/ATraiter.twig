@@ -11,7 +11,7 @@
 <h1 class="kg-m-0 kg-fs-24px kg-fw-600">À traiter</h1>
 <span data-testid="bilan-ligne" class="kg-c-var-kg-text-2"><span data-testid="titre-a-traiter-compte">{{bilan_a_controler}} à contrôler{% if bilan_en_cours %} · {{bilan_en_cours}} en lecture{% endif %}</span></span>
 <div data-testid="bilan-ingestion" aria-label="Bilan d’ingestion" class="kg-d-flex kg-gap-12px kg-fs-12px kg-c-var-kg-text-2 kg-mt-4px">
-<span data-testid="bilan-auto"><span class="valeur">{{bilan_auto}}</span>Classés automatiquement</span>
+<span data-testid="bilan-auto" title="Documents déjà validés, toutes périodes (l’accueil compte les sept derniers jours)"><span class="valeur">{{bilan_auto}}</span>Classés automatiquement (total)</span>
 <span data-testid="bilan-a-controler"><span class="valeur">{{bilan_a_controler}}</span>À contrôler</span>
 <span data-testid="bilan-en-cours"><span class="valeur">{{bilan_en_cours}}</span>En cours de lecture</span>
 </div>

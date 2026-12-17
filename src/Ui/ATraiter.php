@@ -44,8 +44,12 @@ final class ATraiter
     /** Borne de la file affichée : la requête est paginée (LIMIT) et ne lit jamais plus que la file. */
     private const FILE_MAX = 1000;
 
-    /** Pastilles de filtre de l'écran, dans leur ordre d'affichage (source unique du serveur). */
-    public const FILTRES = ['Tous', 'Factures', 'Relevés', 'Courriers', 'Confiance faible', 'Erreurs de lecture'];
+    /**
+     * Pastilles de filtre de l'écran, dans leur ordre d'affichage (source unique du serveur).
+     * « Autres » ferme la liste des catégories de TYPE : factures + relevés + courriers + autres
+     * couvrent toute la file (un document sans type connu n'est plus hors de tout filtre).
+     */
+    public const FILTRES = ['Tous', 'Factures', 'Relevés', 'Courriers', 'Confiance faible', 'Erreurs de lecture', 'Autres'];
 
     /**
      * Boutons de tri de la file (?tri=…) : clé d'URL => libellé. `anciens` est l'ordre historique de la
@@ -1289,11 +1293,17 @@ final class ATraiter
         }
         // Le type classé vient de la proposition (`.meta.json` fait foi), jamais du texte ni du nom.
         $type = self::normaliserComparaison((string) ($ligne['type'] ?? ''));
+        $facture = str_contains($type, 'factur');
+        $releve = str_contains($type, 'relev');
+        $courrier = str_contains($type, 'courrier');
 
         return match ($filtre) {
-            'Factures' => str_contains($type, 'factur'),
-            'Relevés' => str_contains($type, 'relev'),
-            'Courriers' => str_contains($type, 'courrier'),
+            'Factures' => $facture,
+            'Relevés' => $releve,
+            'Courriers' => $courrier,
+            // Catégorie explicite des pièces qui ne sont ni facture, ni relevé, ni courrier : les
+            // filtres de type couvrent ainsi TOUTE la file, au lieu de laisser 44 pièces sans porte.
+            'Autres' => !$facture && !$releve && !$courrier,
             default => false,
         };
     }

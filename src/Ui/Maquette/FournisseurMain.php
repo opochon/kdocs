@@ -545,16 +545,23 @@ final class FournisseurMain implements Fournisseur
         $brut = $parametres['ouvert'] ?? null;
         if (is_string($brut) && $brut !== '') {
             $ouverts = array_values(array_filter(array_map('strval', explode(',', $brut)), static fn (string $v): bool => $v !== ''));
-        } elseif ($dossier !== '') {
+        }
+        // Le dossier ouvert est TOUJOURS déplié, ainsi que tous ses ancêtres : un clic sur le NOM
+        // d'un dossier qui ne contient que des sous-dossiers (ex. « Facture ») doit rendre ses
+        // sous-dossiers à l'écran, même si le paramètre `ouvert` d'une visite précédente ne le
+        // listait pas. Sans cela, la liste cherchait des lignes de dossiers dans un arbre qui ne
+        // les contenait pas et affichait « Ce dossier ne contient aucun document ».
+        if ($dossier !== '') {
             $morceaux = explode('/', $dossier);
             $prefixe = '';
             foreach ($morceaux as $morceau) {
                 $prefixe = $prefixe === '' ? $morceau : $prefixe . '/' . $morceau;
                 $ouverts[] = $prefixe;
             }
-        } else {
+        } elseif ($ouverts === []) {
             $ouverts[] = date('Y');
         }
+        $ouverts = array_values(array_unique($ouverts));
 
         $lignes = [];
         $metaLignes = [];
@@ -631,11 +638,20 @@ final class FournisseurMain implements Fournisseur
             if ($verrouille) {
                 $this->verrouilles[] = $chemin;
             }
+            // Compteur = éléments DIRECTS du dossier (sous-dossiers + documents directement dedans),
+            // comme l'Explorateur Windows : « Facture 3 » pour trois sous-dossiers, jamais le total
+            // récursif des documents qui ne correspondait pas à ce que le dossier montre.
+            $compteRecursif = (int) ($noeud['compte'] ?? 0);
+            $compteEnfants = 0;
+            foreach ($enfants as $enfant) {
+                $compteEnfants += is_array($enfant) ? (int) ($enfant['compte'] ?? 0) : 0;
+            }
+            $elementsDirects = count($enfants) + max(0, $compteRecursif - $compteEnfants);
             $lignes[] = [
                 // Libellé LISIBLE du dossier (soulignés remplacés, première lettre en capitale) :
                 // `libelle` est fourni par l'arbre ; `nom` (segment brut du disque) ne sert que de repli.
                 'label' => (string) (($noeud['libelle'] ?? '') !== '' ? $noeud['libelle'] : ($noeud['nom'] ?? '')),
-                'count' => (int) ($noeud['compte'] ?? 0),
+                'count' => $elementsDirects,
                 'style' => 'k-tree kg-pl-' . (4 + $profondeur * 18) . 'px'
                     . ($chemin === $dossier && $sourceId === (int) ($noeud['source_id'] ?? 1) ? ' kg-tree--sel' : ''),
                 'chemin' => $chemin,

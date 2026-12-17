@@ -58,7 +58,15 @@ final class ATraiterFiltresTest extends TestCase
             'Courriers' => 1,
             'Confiance faible' => 2,
             'Erreurs de lecture' => 2,
+            'Autres' => 2,
         ], $comptes, 'chaque pastille porte le nombre réel de la file');
+
+        // Les catégories de TYPE couvrent toute la file : factures + relevés + courriers + autres.
+        self::assertSame(
+            $comptes['Tous'],
+            $comptes['Factures'] + $comptes['Relevés'] + $comptes['Courriers'] + $comptes['Autres'],
+            'les catégories de type couvrent chaque pièce de la file',
+        );
 
         $attendus = [
             'Factures' => [$ids['facture_haute'], $ids['facture_basse']],
@@ -66,6 +74,7 @@ final class ATraiterFiltresTest extends TestCase
             'Courriers' => [$ids['courrier']],
             'Confiance faible' => [$ids['facture_basse'], $ids['courrier']],
             'Erreurs de lecture' => [$ids['scan'], $ids['bureautique']],
+            'Autres' => [$ids['scan'], $ids['bureautique']],
         ];
 
         foreach ($attendus as $label => $idsAttendus) {
