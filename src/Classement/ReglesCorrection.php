@@ -129,6 +129,12 @@ final class ReglesCorrection
         if ($motif === '') {
             return true;
         }
+        // Une règle de portée peut porter le nom de l'émetteur comme motif (contrat de l'écran
+        // « À traiter ») : la condition émetteur ci-dessus suffit, inutile d'exiger que le nom
+        // apparaisse aussi dans le texte de la pièce suivante.
+        if ($conditionEmetteur !== '' && Regles::emetteursCorrespondent($conditionEmetteur, $motif)) {
+            return true;
+        }
 
         return Correspondance::correspond(
             (string) ($regle['algorithme'] ?? Correspondance::LITTERAL),

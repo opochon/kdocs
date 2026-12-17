@@ -482,11 +482,15 @@ final class ATraiter
                 continue;
             }
             // Même règle que la correction : une seule règle par émetteur et par champ, fusionnée
-            // avec la règle existante (apprise ou déjà corrigée), pas un doublon.
+            // avec la règle existante (apprise ou déjà corrigée), pas un doublon. Une règle créée
+            // par la seule portée garde le libellé de l'émetteur dans `motif` (contrat historique
+            // de l'écran) ; quand une règle existe déjà pour cet émetteur, son motif est conservé
+            // vide pour ne pas coller la règle à un texte de pièce.
+            $motif = $this->regleExistePourEmetteur($champ, $emetteur) ? '' : $emetteur;
             $this->correspondances->fusionner([
                 'champ' => $champ,
                 'algorithme' => Correspondance::LITTERAL,
-                'motif' => '',
+                'motif' => $motif,
                 'valeur' => $nouvelle,
                 'insensible' => true,
                 'emetteur' => $emetteur,
@@ -495,6 +499,28 @@ final class ATraiter
                 'cree_le' => gmdate(DATE_ATOM),
             ], $auteur);
         }
+    }
+
+    private function regleExistePourEmetteur(string $champ, string $emetteur): bool
+    {
+        if ($this->correspondances === null) {
+            return false;
+        }
+        foreach ($this->correspondances->regles() as $regle) {
+            if ((string) ($regle['champ'] ?? '') !== $champ) {
+                continue;
+            }
+            $condition = trim((string) ($regle['emetteur'] ?? ''));
+            if ($condition === '') {
+                continue;
+            }
+            if (\Ged\Classement\Regles::normaliser($condition) === \Ged\Classement\Regles::normaliser($emetteur)
+                || \Ged\Classement\Regles::emetteursCorrespondent($condition, $emetteur)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, mixed> $fiche */
