@@ -23,6 +23,9 @@ final class Reglages
     public const MODE_AVERTIR = 'avertir';
     public const MODE_AUTO = 'auto';
 
+    /** Taille fixe de la déclaration du détenteur dans le fichier de verrou. */
+    private const TAILLE_DECLARATION = 512;
+
     public function __construct(private readonly Config $config)
     {
     }
@@ -544,9 +547,10 @@ final class Reglages
         if (!is_string($json)) {
             return;
         }
-        @ftruncate($flux, 0);
+        // Longueur fixe (complétée d'espaces, ignorés par json_decode) : la déclaration recouvre
+        // toujours entièrement la précédente sans avoir à raccourcir le fichier.
         @rewind($flux);
-        @fwrite($flux, $json . "\n");
+        @fwrite($flux, str_pad($json, self::TAILLE_DECLARATION - 1) . "\n");
         @fflush($flux);
     }
 
