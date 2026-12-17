@@ -105,6 +105,10 @@ def compter_orphelines_base(racine: Path, script: Path, base: str) -> int | None
 
 
 def main() -> int:
+    # Sortie ligne par ligne : le plan doit précéder la sortie des commandes lancées,
+    # y compris quand stdout est redirigé vers un journal de preuve.
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
     mode_plan = "--plan" in sys.argv
     arguments = [a for a in sys.argv[1:] if a != "--plan"]
     if not arguments:
