@@ -77,6 +77,7 @@ SAUVEGARDE_SFTP_UTILISATEUR=""
 SAUVEGARDE_SFTP_CHEMIN="/"
 SAUVEGARDE_SFTP_CLE=""
 SAUVEGARDE_SFTP_CLE_FICHIER=""
+CATALOGUE_CLE_FICHIER=""
 HTTP_CLAIR=0
 CATALOGUE_URL="${KGED_CATALOGUE_URL:-https://karbonic.net/versions.json}"
 CATALOGUE_EXPLICITE=0
@@ -155,6 +156,7 @@ Options principales :
 
 Canal de mise à jour (facultatif ; valeurs posées par l'installateur) :
   --catalogue-url=<url>      URL de versions.json sur karbonic.net
+  --catalogue-cle-fichier=<fichier>  clé d'accès au catalogue (copiée en 0600 sous /etc/kged/catalogue.cle)
                              (défaut : https://karbonic.net/versions.json)
   --maj-mode=avertir|auto    mode par défaut de mise à jour (défaut : avertir)
   --maj-debut=HH:MM          début de la fenêtre automatique (défaut : 02:00, Europe/Zurich)
@@ -599,7 +601,7 @@ while [ $# -gt 0 ]; do
         || "$opt" == "--sauvegarde-sftp-hote" || "$opt" == "--sauvegarde-sftp-port" \
         || "$opt" == "--sauvegarde-sftp-compte" || "$opt" == "--sauvegarde-sftp-chemin" \
         || "$opt" == "--sauvegarde-sftp-cle" \
-        || "$opt" == "--catalogue-url" || "$opt" == "--maj-mode" || "$opt" == "--maj-debut" || "$opt" == "--maj-fin" ]]; then
+        || "$opt" == "--catalogue-url" || "$opt" == "--catalogue-cle-fichier" || "$opt" == "--maj-mode" || "$opt" == "--maj-debut" || "$opt" == "--maj-fin" ]]; then
         [ $# -ge 2 ] || { echo "installateur : valeur manquante pour $opt" >&2; exit 1; }
         val="$2"
         shift
@@ -635,6 +637,7 @@ while [ $# -gt 0 ]; do
         --sauvegarde-sftp-cle) SAUVEGARDE_SFTP_CLE_FICHIER="$val"; SAUVEGARDE_TYPE="sftp"; SAUVEGARDE_TYPE_EXPLICITE=1 ;;
         --http-clair) HTTP_CLAIR=1 ;;
         --catalogue-url) CATALOGUE_URL="$val"; CATALOGUE_EXPLICITE=1 ;;
+        --catalogue-cle-fichier) CATALOGUE_CLE_FICHIER="$val" ;;
         --maj-mode) MAJ_MODE="$val"; MAJ_MODE_EXPLICITE=1 ;;
         --maj-debut) MAJ_DEBUT="$val"; MAJ_DEBUT_EXPLICITE=1 ;;
         --maj-fin) MAJ_FIN="$val"; MAJ_FIN_EXPLICITE=1 ;;
@@ -712,6 +715,9 @@ fi
 [[ "$DOMAINE" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] \
     || echec "nom de domaine invalide : « $DOMAINE »"
 DOMAINE=$(printf '%s' "$DOMAINE" | tr '[:upper:]' '[:lower:]')
+if [ -n "$CATALOGUE_CLE_FICHIER" ] && [ ! -r "$CATALOGUE_CLE_FICHIER" ]; then
+    echec "clé d'accès au catalogue illisible : $CATALOGUE_CLE_FICHIER"
+fi
 [[ "$CATALOGUE_URL" =~ ^https?://[^[:space:]]+$ ]] \
     || echec "URL de catalogue invalide : « $CATALOGUE_URL » (http:// ou https:// attendu)"
 case "$MAJ_MODE" in
@@ -1835,6 +1841,19 @@ configurer_sauvegarde_distante() {
     fi
 }
 
+# Clé d'accès au catalogue karbonic.net : copiée en 0600 (lisible du seul compte web), jamais journalisée.
+installer_cle_catalogue() {
+    [ -n "$CATALOGUE_CLE_FICHIER" ] || return 0
+    local tmp
+    tmp=$(mktemp "$ETC/.catalogue.XXXXXX")
+    tr -d '[:space:]' < "$CATALOGUE_CLE_FICHIER" > "$tmp"
+    [ -s "$tmp" ] || { rm -f "$tmp"; echec "clé d'accès au catalogue vide : $CATALOGUE_CLE_FICHIER"; }
+    chown "$WSUSER:$WSGROUP" "$tmp"
+    chmod 600 "$tmp"
+    mv -f "$tmp" "$ETC/catalogue.cle"
+    journal "Clé d'accès au catalogue installée : $ETC/catalogue.cle (0600)."
+}
+
 # ------------------------------------------------------------------ 11. AD
 configurer_ad() {
     local args=(
@@ -2309,6 +2328,7 @@ installer_arborescence
 preparer_valeurs_env
 deployer_version
 configurer_sauvegarde_distante
+installer_cle_catalogue
 ecrire_env
 creer_base
 preparer_certificats

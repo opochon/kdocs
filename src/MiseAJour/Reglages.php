@@ -80,6 +80,25 @@ final class Reglages
         return trim($this->config->get('MAJ_CA_TLS'));
     }
 
+    /** Fichier (0600, hors racine web) contenant la clé d'accès au catalogue karbonic.net. */
+    public function catalogueCleFichier(): string
+    {
+        $fichier = trim($this->config->get('MAJ_CATALOGUE_CLE_FICHIER'));
+
+        return $fichier !== '' ? $fichier : '/etc/kged/catalogue.cle';
+    }
+
+    /** Clé d'accès au catalogue ; chaîne vide si le fichier est absent ou illisible. Ne jamais la journaliser. */
+    public function catalogueCle(): string
+    {
+        $fichier = $this->catalogueCleFichier();
+        if (!is_file($fichier) || !is_readable($fichier)) {
+            return '';
+        }
+
+        return trim((string) @file_get_contents($fichier));
+    }
+
     public function utilisateurCron(): string
     {
         $utilisateur = trim($this->config->get('MAJ_UTILISATEUR_CRON', 'www-data'));

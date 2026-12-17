@@ -9,7 +9,8 @@ namespace Ged\MiseAJour;
  *
  * Chaque requête porte `instance` et `version` (version de départ) et, pour une archive, `cible`
  * (version demandée) : le point d'accès journalise ces seules informations, sans adresse IP ni
- * donnée client. TLS est vérifié avec le magasin système ou l'autorité locale indiquée par
+ * donnée client. La clé d'accès (en-tête `Authorization: Bearer`, lue dans le fichier de Reglages)
+ * n'est jamais journalisée ni placée dans une exception. TLS est vérifié avec le magasin système ou l'autorité locale indiquée par
  * `MAJ_CA_TLS` ; un domaine `.localhost`/`.local` est résolu vers 127.0.0.1 pour les preuves.
  */
 final class ClientCatalogue
@@ -136,6 +137,12 @@ final class ClientCatalogue
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'K-GED-maj/1',
         ]);
+        $cle = $this->reglages->catalogueCle();
+        if ($cle !== '') {
+            // Bearer géré par cURL : n'est pas renvoyé à un autre hôte lors d'une redirection.
+            curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BEARER);
+            curl_setopt($curl, CURLOPT_XOAUTH2_BEARER, $cle);
+        }
         $ca = $this->reglages->caTls();
         if ($ca !== '' && is_readable($ca)) {
             curl_setopt($curl, CURLOPT_CAINFO, $ca);
