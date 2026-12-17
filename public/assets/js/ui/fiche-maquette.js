@@ -558,7 +558,7 @@
       evenement.stopPropagation();
       menu(boutonPlus, (boite) => {
         const scelle = meta.archivage && meta.archivage.scelle === true;
-        if (meta.peut_modifier !== false && !scelle) {
+        if (!scelle) {
           const nouvelleVersion = boutonMenu('Nouvelle version…', 'action-nouvelle-version', ouvrirDialogueNouvelleVersion);
           const enveloppe = document.createElement('span');
           enveloppe.dataset.testid = 'document-nouvelle-version';

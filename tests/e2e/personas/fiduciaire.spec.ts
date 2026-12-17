@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enregistrerParcours, pdfUnique, type Geste } from './parcours';
+import { enregistrerParcours, ouvrirDossierPersona, pdfUnique, type Geste } from './parcours';
 
 /**
  * Persona « fiduciaire » — rôle Manager, droit de dossier Dépôt sur son dossier (modèle 2026-10-03).
@@ -52,8 +52,7 @@ const gestes: Geste[] = [
     fonction: 'F6',
     libelle: 'Ouvrir la fiche d’un document et trouver « Nouvelle version »',
     jouer: async (page, preparation) => {
-      await page.getByTestId('menu-explorateur').click();
-      await expect(page.getByTestId('ecran-documents')).toBeVisible();
+      await ouvrirDossierPersona(page, 'fiduciaire');
       await page.getByTestId(`ligne-${preparation.documents.fiduciaire.id}`).click();
       await expect(page.getByTestId('ouvrir-fiche')).toBeVisible();
       await page.getByTestId('ouvrir-fiche').click();

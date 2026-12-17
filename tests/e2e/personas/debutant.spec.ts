@@ -60,7 +60,7 @@ const gestes: Geste[] = [
       await page.getByTestId('recherche-globale-champ').fill('Debutant');
       await page.getByTestId('recherche-globale-champ').press('Enter');
       await page.getByTestId(`resultat-${preparation.documents.debutant.id}`)
-        .locator(`a[href="/documents/${preparation.documents.debutant.id}"]`).click();
+        .locator(`a[href="/documents/${preparation.documents.debutant.id}"]`).first().click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
     },
   },
