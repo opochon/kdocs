@@ -299,6 +299,15 @@ else
     ko "journal installateur : les deux montages ro ne sont pas journalisés"
 fi
 
+# Le cron d'ingestion posé par l'installateur tourne toutes les 2 minutes et partage le verrou
+# `tache.lock` avec nos commandes de preuve. Dans ce conteneur jetable, on l'arrête le temps des
+# contrôles pour ne pas confondre une collision de verrou avec un comportement de la garde.
+if "$RUNTIME" exec "$UBUNTU" systemctl stop cron >/dev/null 2>&1; then
+    ok "cron du conteneur de preuve arrêté (aucun chevauchement des verrous)"
+else
+    ko "arrêt du cron du conteneur impossible"
+fi
+
 etape "4/12 montages réels, déclarations GED et santé des sources"
 "$RUNTIME" exec "$UBUNTU" bash -lc \
     "grep -E ' /srv/kged/(sources/entreprise|depot-surveille) ' /proc/mounts" \
@@ -332,13 +341,26 @@ exiger_jq '.receptions[] | select(.id == "smb-reception") | .disponible == true 
     "$WORK/sante-installation.json" "santé : réception disponible, ro, aucun écart"
 
 etape "5/12 ingestion des scans depuis le partage de réception ro (originaux conservés)"
-if "$RUNTIME" exec -u www-data -e "GED_ENV=/etc/kged/instance.env" "$UBUNTU" \
-    /usr/bin/php8.4 /opt/kged/courant/tools/tache.php ingestion --budget=30 --tours=10 \
-    > "$WORK/ingestion.json" 2> "$WORK/ingestion.err"; then
+ingestion_ok=0
+for _ in $(seq 1 10); do
+    if "$RUNTIME" exec -u www-data -e "GED_ENV=/etc/kged/instance.env" "$UBUNTU" \
+        /usr/bin/php8.4 /opt/kged/courant/tools/tache.php ingestion --budget=30 --tours=10 \
+        > "$WORK/ingestion.json" 2> "$WORK/ingestion.err"; then
+        if grep -q '"etat":"deja_en_cours"' "$WORK/ingestion.json"; then
+            sleep 3
+            continue
+        fi
+        ingestion_ok=1
+        break
+    fi
+    cat "$WORK/ingestion.err" "$WORK/ingestion.json"
+    ko "tâche d'ingestion en échec"
+done
+if [ "$ingestion_ok" -eq 1 ]; then
     ok "tâche d'ingestion exécutée sur partage de réception ro"
 else
     cat "$WORK/ingestion.err" "$WORK/ingestion.json"
-    ko "tâche d'ingestion en échec"
+    ko "tâche d'ingestion bloquée par un autre exécutant"
 fi
 "$RUNTIME" exec "$UBUNTU" mariadb -uroot -N -B "$BASE" \
     -e "SELECT COUNT(*) FROM documents WHERE meta LIKE '%\"source\":\"reception\"%'" \
