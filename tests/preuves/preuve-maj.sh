@@ -6,11 +6,18 @@
 # Couvre : (a) mise à jour N -> N+1 en mode avertir puis par le bouton ; (b) panne pendant la
 # migration puis pendant la bascule ; (c) archive altérée et signature fausse ; (d) disque
 # insuffisant simulé ; (e) mode automatique la nuit avec horloge figée ; (f) journal du faux
-# karbonic.net. Sortie : [OUI]/[NON] par point, récapitulatif 100 % attendu.
+# karbonic.net ; (g) arrêts brutaux (kill -9) à chaque étape (sauvegarde, extraction, migration,
+# bascule, relance) puis reprise par l'outil et par un redémarrage simulé du conteneur (@reboot) ;
+# (h) revenir refuse les écritures postérieures au dump sauf --sauvegarder.
+# L'image de base (localhost/kged-maj-base) est construite UNE fois puis réutilisée.
+# Sortie : [OUI]/[NON] par point, récapitulatif 100 % attendu.
 set -uo pipefail
 
-RACINE="${KGED_MAJ_RACINE:-/srv/lots/dc-maj}"
+RACINE="${KGED_MAJ_RACINE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 TMP="${KGED_MAJ_TMP:-$(mktemp -d /tmp/kged-maj-preuve.XXXXXX)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IMAGE_BASE="${KGED_MAJ_IMAGE:-localhost/kged-maj-base}"
+IMAGE_BASE_DOCKERFILE="$SCRIPT_DIR/ImageBaseMaj.Containerfile"
 APP="kged-maj-app"
 KARB="kged-maj-karbonic"
 NET="kged-maj-net"
@@ -26,9 +33,16 @@ N="0.7.0-rc2"
 N1="0.7.0-rc3"
 N2="0.7.0-rc4"
 N3="0.7.0-rc5"
+K6="0.7.0-rc6"
+K7="0.7.0-rc7"
+K8="0.7.0-rc8"
+K9="0.7.0-rc9"
+K10="0.7.0-rc10"
+K11="0.7.0-rc11"
+K12="0.7.0-rc12"
 LOG_INSTALL="$TMP/install.log"
 LOG_MAJ="$TMP/preuve.log"
-mkdir -p "$TMP/logs" "$TMP/karb-data" "$TMP/karb-journal" "$TMP/karb-web" "$TMP/pub-rc3" "$TMP/pub-rc3bis" "$TMP/pub-rc4" "$TMP/pub-rc5" "$TMP/pub-vide/archives"
+mkdir -p "$TMP/logs" "$TMP/karb-data" "$TMP/karb-journal" "$TMP/karb-web" "$TMP/pub-rc3" "$TMP/pub-rc3bis" "$TMP/pub-rc4" "$TMP/pub-rc5" "$TMP/pub-vide/archives" "$TMP/pub-kill"
 printf '%s\n' '{"produit":"K-GED","genere_le":"2026-12-16T22:00:00Z","versions":[]}' > "$TMP/pub-vide/versions.json"
 : > "$LOG_MAJ"
 
@@ -173,7 +187,9 @@ verifier_taches() {
     if printf '%s\n' "$lignes" | grep -Eq '# (K-GED|GEDv2 veille)' && ! printf '%s\n' "$lignes" | grep -q '/opt/kged/courant'; then ok_taches=0; fi
   fi
   if podman exec "$APP" test -s /etc/cron.d/kged-maj && podman exec "$APP" grep -q 'kged-maj auto' /etc/cron.d/kged-maj; then :; else ok_taches=0; fi
-  if [[ "$ok_taches" -eq 1 ]]; then ok "$desc (ingestion, veille, instantanés, sauvegarde, vérification uniques ; auto présente)"; else
+  if podman exec "$APP" grep -q '@reboot.*kged-maj reprendre' /etc/cron.d/kged-maj \
+    && podman exec "$APP" test -f /etc/systemd/system/kged-maj-reprise.service; then :; else ok_taches=0; fi
+  if [[ "$ok_taches" -eq 1 ]]; then ok "$desc (ingestion, veille, instantanés, sauvegarde, vérification uniques ; auto et reprise @reboot présentes)"; else
     ko "$desc"; printf '%s\n' "$lignes" | tee -a "$LOG_MAJ"
   fi
 }
@@ -196,6 +212,14 @@ echo "=== Preuve K-GED mise à jour — $TMP ===" | tee -a "$LOG_MAJ"
 # ---------------------------------------------------------------------------
 podman rm -f "$APP" "$KARB" >/dev/null 2>&1 || true
 podman network rm "$NET" >/dev/null 2>&1 || true
+if ! podman image exists "$IMAGE_BASE"; then
+  echo "Construction de l'image de base $IMAGE_BASE (une seule fois)…" | tee -a "$LOG_MAJ"
+  if podman build -t "$IMAGE_BASE" -f "$IMAGE_BASE_DOCKERFILE" "$SCRIPT_DIR" > "$TMP/logs/image-base.log" 2>&1; then
+    ok "image de base $IMAGE_BASE construite puis réutilisée"
+  else
+    ko "construction de l'image de base impossible (voir $TMP/logs/image-base.log)"; exit 1
+  fi
+fi
 podman network create "$NET" >/dev/null
 
 mkdir -p "$TMP/src-n"
@@ -233,7 +257,7 @@ servir_catalogue "$TMP/pub-vide"
 podman run -d --init --name "$APP" --hostname kged-maj --network "$NET" \
   --security-opt label=disable \
   -p "$PORT_HTTPS:443" -p "$PORT_HTTP:80" \
-  docker.io/library/ubuntu:24.04 sleep infinity >/dev/null
+  "$IMAGE_BASE" sleep infinity >/dev/null
 app mkdir -p /source
 tar -C "$TMP/src-n" -cf - . | podman exec -i "$APP" tar -xf - -C /source
 
@@ -271,6 +295,16 @@ if app test -x /usr/local/sbin/kged-maj && app test -s /etc/sudoers.d/kged-maj &
   ok "lanceur privilégié /usr/local/sbin/kged-maj, sudoers limité et /etc/cron.d/kged-maj posés"
 else
   ko "lanceur privilégié ou sudoers ou cron.d manquant"
+fi
+if app grep -q '@reboot.*kged-maj reprendre' /etc/cron.d/kged-maj; then
+  ok "reprise au démarrage posée en tâche @reboot dans /etc/cron.d/kged-maj"
+else
+  ko "tâche @reboot de reprise absente de /etc/cron.d/kged-maj"
+fi
+if app test -s /etc/systemd/system/kged-maj-reprise.service && app grep -q 'ExecStart=/usr/local/sbin/kged-maj reprendre' /etc/systemd/system/kged-maj-reprise.service; then
+  ok "unité systemd kged-maj-reprise.service posée (reprendre au démarrage)"
+else
+  ko "unité systemd kged-maj-reprise.service absente ou incomplète"
 fi
 if podman exec "$APP" runuser -u www-data -- sudo -n /usr/local/sbin/kged-maj verifier >/tmp/maj-verif-initiale.json 2>&1; then
   if jq -e '.ok == true and .action == "verifier"' /tmp/maj-verif-initiale.json >/dev/null; then
@@ -714,6 +748,414 @@ if [[ "$code_login" == "303" || "$code_login" == "302" ]]; then ok "admin karbon
 admin_html=$(curl -sS -b "$TMP/karb.cookies" "http://127.0.0.1:$PORT_KARB/admin.php" || true)
 contient "admin karbonic : liste l'instance installée" "$admin_html" "$INSTANCE_ID"
 contient "admin karbonic : liste les versions demandées" "$admin_html" "$N1"
+
+# ---------------------------------------------------------------------------
+# 11. (g) arrêts brutaux (kill -9) à chaque étape et reprises
+# ---------------------------------------------------------------------------
+echo "=== Arrêts brutaux (kill -9) et reprises ===" | tee -a "$LOG_MAJ"
+cat > "$TMP/tuer-etape.php" <<'PHP'
+<?php
+declare(strict_types=1);
+$cible = (string) ($argv[1] ?? '');
+$version = (string) ($argv[2] ?? '');
+$mode = (string) ($argv[3] ?? 'etape');
+$limite = microtime(true) + 180.0;
+while (microtime(true) < $limite) {
+    $brut = @file_get_contents('/srv/kged/maj/operation.json');
+    $j = is_string($brut) ? json_decode($brut, true) : null;
+    if (is_array($j) && ($j['en_cours'] ?? false) === true) {
+        $etape = is_string($j['etape'] ?? null) ? $j['etape'] : '';
+        $pid = (int) ($j['pid'] ?? 0);
+        if ($pid > 0) {
+            $declencher = false;
+            if ($mode === 'bascule') {
+                $lien = @readlink('/opt/kged/courant');
+                $lien = is_string($lien) ? rtrim($lien, '/') : '';
+                $declencher = $lien === '/opt/kged/' . $version && in_array($etape, ['bascule', 'services'], true);
+            } elseif ($mode === 'services') {
+                $declencher = $etape === 'services';
+            } else {
+                $declencher = $etape === $cible;
+            }
+            if ($declencher) {
+                $ok = function_exists('posix_kill') ? @posix_kill($pid, 9) : false;
+                if (!$ok) {
+                    @exec('kill -9 ' . $pid . ' 2>/dev/null', $sortie, $code);
+                    $ok = ($code ?? 1) === 0;
+                }
+                if ($ok) {
+                    echo "tue -9 pid=$pid etape=$etape\n";
+                    exit(0);
+                }
+            }
+        }
+    }
+    usleep(2000);
+}
+fwrite(STDERR, "étape $cible non atteinte\n");
+exit(1);
+PHP
+cat > "$TMP/deposer-un.php" <<'PHP'
+<?php
+declare(strict_types=1);
+require '/opt/kged/courant/vendor/autoload.php';
+$config = new Ged\Config('/opt/kged/courant');
+$depot = new Ged\Socle\DepotFichiers($config);
+$suffixe = $argv[1] ?? 'x';
+$fichier = tempnam(sys_get_temp_dir(), 'preuve-doc-');
+file_put_contents($fichier, "Document synthétique $suffixe — écrit entre-temps, conservé par la reprise.\n");
+$id = $depot->deposer($fichier, [
+    'titre' => 'Document synthétique ' . $suffixe,
+    'type' => 'Facture',
+    'emetteur' => 'Fournisseur Exemple SA',
+    'date' => '2026-12-17',
+    'statut' => 'a_controler',
+    'source' => 'preuve',
+    'auteur' => 'preuve',
+]);
+@unlink($fichier);
+echo $id . "\n";
+PHP
+cat > "$TMP/lancer-kill.sh" <<'SH'
+#!/usr/bin/env bash
+set -u
+version="${1:?}"
+etape="${2:?}"
+mode="${3:-etape}"
+/usr/bin/php8.4 /tmp/tuer-etape.php "$etape" "$version" "$mode" >/tmp/tuer-etape.out 2>&1 &
+tueur=$!
+sleep 0.1
+env GED_ENV=/etc/kged/instance.env /usr/bin/php8.4 /opt/kged/courant/tools/mise-a-jour.php appliquer --version="$version" --env=/etc/kged/instance.env >/tmp/maj-kill.out 2>&1
+code=$?
+wait "$tueur"
+code_tueur=$?
+echo "code_maj=$code code_tueur=$code_tueur $(tr '\n' ' ' </tmp/tuer-etape.out)"
+exit 0
+SH
+podman cp "$TMP/tuer-etape.php" "$APP:/tmp/tuer-etape.php"
+podman cp "$TMP/deposer-un.php" "$APP:/tmp/deposer-un.php"
+podman cp "$TMP/lancer-kill.sh" "$APP:/tmp/lancer-kill.sh"
+app chmod 644 /tmp/tuer-etape.php /tmp/deposer-un.php
+app chmod 755 /tmp/lancer-kill.sh
+
+documents_actifs() {
+  app mariadb --protocol=socket -uroot -N -B "$BASE" -e 'SELECT COUNT(*) FROM documents WHERE supprime_le IS NULL' | tr -d '\r'
+}
+op_en_cours() {
+  podman exec "$APP" /usr/bin/php8.4 -r '$j=@json_decode((string)@file_get_contents("/srv/kged/maj/operation.json"),true); echo (is_array($j)&&($j["en_cours"]??false)===true)?"1":"0";' 2>/dev/null | tr -d '\r'
+}
+compter_reprises() {
+  podman exec "$APP" grep -c '"action":"reprendre"' /srv/kged/maj/journal.log 2>/dev/null | tr -d '\r' || true
+}
+deposer_doc() {
+  local suffixe="$1" sortie
+  sortie=$(php_www /tmp/deposer-un.php "$suffixe" 2>&1)
+  printf '%s\n' "$sortie" | grep -E '^[0-9]+$' | tail -1
+}
+tuer_pendant() {
+  local version="$1" etape="$2" mode="$3" desc="$4" sortie
+  sortie=$(podman exec "$APP" bash /tmp/lancer-kill.sh "$version" "$etape" "$mode" 2>&1)
+  echo "$sortie" > "$TMP/logs/kill-$desc.log"
+  if [[ "$sortie" == *"tue -9"* && "$sortie" != *"code_maj=0 "* ]]; then
+    ok "arrêt brutal (kill -9) pendant $desc : $sortie"
+  else
+    ko "arrêt brutal (kill -9) pendant $desc non déclenché : $sortie"
+  fi
+}
+etat_coherent() {
+  local desc="$1" version="$2" i ok_version=0 docs etat_json
+  for i in $(seq 1 30); do
+    if sante_valide "$version"; then ok_version=1; break; fi
+    sleep 1
+  done
+  if [[ "$ok_version" -eq 1 ]]; then ok "$desc : /sante OK version $version"; else ko "$desc : /sante attendu $version, obtenu '$(version_servie)'"; fi
+  if [[ "$(lien_courant)" == "/opt/kged/$version" ]]; then ok "$desc : lien courant sur $version"; else ko "$desc : lien courant '$(lien_courant)' au lieu de /opt/kged/$version"; fi
+  app test ! -e /srv/kged/maj/maintenance && ok "$desc : maintenance levée" || ko "$desc : maintenance restée"
+  verifier_taches "$desc : tâches cron restaurées" oui
+  if [[ "$(op_en_cours)" == "0" ]]; then ok "$desc : journal d'opération clos (en_cours=false)"; else ko "$desc : operation.json encore en cours"; fi
+  etat_json=$(app cat /srv/kged/maj/etat.json 2>/dev/null || true)
+  if jq -e '.en_cours == false' <<< "$etat_json" >/dev/null 2>&1; then ok "$desc : etat.json en_cours=false"; else ko "$desc : etat.json en_cours inattendu (${etat_json:0:200})"; fi
+  docs=$(documents_actifs)
+  if [[ "$docs" == "$DOCS_ATTENDUS" ]]; then ok "$desc : 0 perte ($docs documents actifs)"; else ko "$desc : $docs documents actifs au lieu de $DOCS_ATTENDUS"; fi
+}
+deposer_apres_reprise() {
+  local suffixe="$1" desc="$2" avant apres id
+  avant=$(documents_actifs)
+  id=$(deposer_doc "$suffixe")
+  apres=$(documents_actifs)
+  if [[ -n "$id" && "$apres" == "$((avant + 1))" ]]; then
+    ok "$desc : document écrit entre-temps conservé et indexé (id $id)"
+  else
+    ko "$desc : dépôt du document après reprise en échec (id='${id}', avant=$avant, après=$apres)"
+  fi
+  DOCS_ATTENDUS=$apres
+}
+recuperer_par_redemarrage() {
+  local desc="$1" version="$2" i repris=0 avant apres
+  avant=$(compter_reprises)
+  podman stop "$APP" >/dev/null 2>&1 || true
+  podman start "$APP" >/dev/null 2>&1 || true
+  for i in $(seq 1 30); do
+    if podman exec "$APP" true >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  podman exec "$APP" bash -lc 'mkdir -p /run/mysqld; chown mysql:mysql /run/mysqld; service mariadb start >/dev/null 2>&1 || true' >/dev/null 2>&1 || true
+  for i in $(seq 1 60); do
+    if podman exec "$APP" mariadb-admin --protocol=socket -uroot ping >/dev/null 2>&1; then break; fi
+    if [[ "$i" -eq 1 ]]; then
+      podman exec "$APP" bash -lc 'nohup mariadbd-safe --skip-syslog --user=mysql >/var/log/mysql/kged-mariadbd-safe.log 2>&1 &' >/dev/null 2>&1 || true
+    fi
+    sleep 1
+  done
+  : > "$TMP/logs/reboot-$desc.log" 2>/dev/null || true
+  # Démarrage simulé : le démon cron exécute la ligne @reboot posée par l'installateur.
+  podman exec "$APP" bash -lc 'service cron start >/dev/null 2>&1 || /usr/sbin/cron >/dev/null 2>&1 &' >/dev/null 2>&1 || true
+  for i in $(seq 1 90); do
+    if [[ "$(op_en_cours)" == "0" ]]; then repris=1; break; fi
+    sleep 1
+  done
+  podman exec "$APP" bash -lc 'service cron stop >/dev/null 2>&1 || true' >/dev/null 2>&1 || true
+  apres=$(compter_reprises)
+  if [[ "$repris" -eq 1 ]]; then
+    ok "$desc : reprise par redémarrage simulé du conteneur (@reboot)"
+  else
+    ko "$desc : reprise @reboot non déclenchée (operation.json encore en cours)"
+  fi
+  if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then
+    ok "$desc : journal local trace la reprise après redémarrage"
+  else
+    ko "$desc : aucune trace de reprise après redémarrage"
+  fi
+}
+
+# Publications des versions d'arrêt brutal (rc6..rc12) à partir du code courant.
+for v in "$K6" "$K7" "$K9" "$K10" "$K11" "$K12"; do
+  dest="$TMP/src-k-$v"
+  rm -rf "$dest"
+  cp -a "$TMP/src-n1/." "$dest/"
+  php -r '
+$f = $argv[1]; $j = json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR);
+$j["version"] = $argv[2]; $j["release"] = "2026-12-17";
+file_put_contents($f, json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+' "$dest/produit.json" "$v"
+  pub=$(publier "$dest" "$TMP/pub-kill" "$v" "$N" "Version $v de preuve — arrêt brutal")
+  if jq -e '.ok == true' <<< "$pub" >/dev/null 2>&1; then ok "publication $v (arrêt brutal) signée"; else ko "publication $v : $pub"; fi
+done
+dest="$TMP/src-k-$K8"
+rm -rf "$dest"
+cp -a "$TMP/src-n1/." "$dest/"
+php -r '
+$f = $argv[1]; $j = json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR);
+$j["version"] = $argv[2]; $j["release"] = "2026-12-17";
+file_put_contents($f, json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+' "$dest/produit.json" "$K8"
+cat > "$dest/migrations/M261217000100KillMigration.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace Ged\Migrations;
+
+use Yiisoft\Db\Migration\MigrationBuilder;
+
+/**
+ * Migration de la preuve d'arrêt brutal : crée une table partielle puis attend, pour que le
+ * processus de mise à jour soit tué (kill -9) en plein milieu de la migration.
+ */
+final class M261217000100KillMigration extends MigrationGed
+{
+    /** @return list<string> */
+    public function tables(): array
+    {
+        return ['maj_kill_partielle'];
+    }
+
+    public function up(MigrationBuilder $b): void
+    {
+        $pdo = self::pdo($b);
+        $pdo->exec('CREATE TABLE IF NOT EXISTS maj_kill_partielle (id INT PRIMARY KEY) ENGINE=InnoDB');
+        $pdo->exec('SELECT SLEEP(4)');
+    }
+}
+PHP
+pub=$(publier "$dest" "$TMP/pub-kill" "$K8" "$N" "Version $K8 de preuve — arrêt brutal pendant migration")
+if jq -e '.ok == true' <<< "$pub" >/dev/null 2>&1; then ok "publication $K8 (arrêt brutal migration) signée"; else ko "publication $K8 : $pub"; fi
+
+servir_catalogue "$TMP/pub-kill"
+DOCS_ATTENDUS=$(documents_actifs)
+if [[ "$DOCS_ATTENDUS" == "20" ]]; then ok "point de départ des arrêts brutaux : 20 documents actifs, version $N1"; else ko "point de départ des arrêts brutaux inattendu : $DOCS_ATTENDUS documents"; fi
+
+# --- 11.1 sauvegarde : reprise par l'outil (verifier) ---
+base_snap "$TMP/base-k1.tsv"; fonds_snap "$TMP/fonds-k1.sha"
+tuer_pendant "$K6" "sauvegarde" "etape" "sauvegarde-outil"
+if [[ "$(op_en_cours)" == "1" ]] && app test -f /srv/kged/maj/maintenance; then ok "sauvegarde (outil) : état interrompu constaté (en_cours + maintenance)"; else ko "sauvegarde (outil) : état interrompu non constaté"; fi
+avant=$(compter_reprises)
+sortie=$(maj_root verifier 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .action == "verifier"' <<< "$sortie" >/dev/null 2>&1; then ok "sauvegarde (outil) : verifier détecte et répare l'opération abandonnée"; else ko "sauvegarde (outil) : verifier après arrêt : $sortie"; fi
+apres=$(compter_reprises)
+if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then ok "sauvegarde (outil) : reprise tracée dans journal.log"; else ko "sauvegarde (outil) : reprise non tracée"; fi
+etat_coherent "arrêt pendant sauvegarde (reprise par verifier)" "$N1"
+base_snap "$TMP/base-k1-apres.tsv"; comparer_base_exacte "arrêt pendant sauvegarde (outil) : base identique" "$TMP/base-k1.tsv" "$TMP/base-k1-apres.tsv"
+fonds_snap "$TMP/fonds-k1-apres.sha"; comparer_fichier "arrêt pendant sauvegarde (outil) : fonds identique" "$TMP/fonds-k1.sha" "$TMP/fonds-k1-apres.sha"
+deposer_apres_reprise "k1" "arrêt pendant sauvegarde (outil)"
+
+# --- 11.2 sauvegarde : reprise par redémarrage simulé ---
+base_snap "$TMP/base-k2.tsv"; fonds_snap "$TMP/fonds-k2.sha"
+tuer_pendant "$K6" "sauvegarde" "etape" "sauvegarde-reboot"
+recuperer_par_redemarrage "arrêt pendant sauvegarde" "$N1"
+etat_coherent "arrêt pendant sauvegarde (redémarrage simulé)" "$N1"
+base_snap "$TMP/base-k2-apres.tsv"; comparer_base_exacte "arrêt pendant sauvegarde (redémarrage) : base identique" "$TMP/base-k2.tsv" "$TMP/base-k2-apres.tsv"
+fonds_snap "$TMP/fonds-k2-apres.sha"; comparer_fichier "arrêt pendant sauvegarde (redémarrage) : fonds identique" "$TMP/fonds-k2.sha" "$TMP/fonds-k2-apres.sha"
+deposer_apres_reprise "k2" "arrêt pendant sauvegarde (redémarrage)"
+
+# --- 11.3 extraction : reprise par l'outil (reprendre) ---
+base_snap "$TMP/base-k3.tsv"; fonds_snap "$TMP/fonds-k3.sha"
+tuer_pendant "$K7" "extraction" "etape" "extraction-outil"
+if [[ "$(op_en_cours)" == "1" ]] && app test -f /srv/kged/maj/maintenance; then ok "extraction (outil) : état interrompu constaté"; else ko "extraction (outil) : état interrompu non constaté"; fi
+avant=$(compter_reprises)
+sortie=$(maj_root reprendre 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .etat == "annule"' <<< "$sortie" >/dev/null 2>&1; then ok "extraction (outil) : reprendre annule proprement l'opération"; else ko "extraction (outil) : reprendre : $sortie"; fi
+apres=$(compter_reprises)
+if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then ok "extraction (outil) : reprise tracée dans journal.log"; else ko "extraction (outil) : reprise non tracée"; fi
+etat_coherent "arrêt pendant extraction (reprise par reprendre)" "$N1"
+base_snap "$TMP/base-k3-apres.tsv"; comparer_base_exacte "arrêt pendant extraction (outil) : base identique" "$TMP/base-k3.tsv" "$TMP/base-k3-apres.tsv"
+fonds_snap "$TMP/fonds-k3-apres.sha"; comparer_fichier "arrêt pendant extraction (outil) : fonds identique" "$TMP/fonds-k3.sha" "$TMP/fonds-k3-apres.sha"
+deposer_apres_reprise "k3" "arrêt pendant extraction (outil)"
+
+# --- 11.4 extraction : reprise par redémarrage simulé ---
+base_snap "$TMP/base-k4.tsv"; fonds_snap "$TMP/fonds-k4.sha"
+tuer_pendant "$K7" "extraction" "etape" "extraction-reboot"
+recuperer_par_redemarrage "arrêt pendant extraction" "$N1"
+etat_coherent "arrêt pendant extraction (redémarrage simulé)" "$N1"
+base_snap "$TMP/base-k4-apres.tsv"; comparer_base_exacte "arrêt pendant extraction (redémarrage) : base identique" "$TMP/base-k4.tsv" "$TMP/base-k4-apres.tsv"
+fonds_snap "$TMP/fonds-k4-apres.sha"; comparer_fichier "arrêt pendant extraction (redémarrage) : fonds identique" "$TMP/fonds-k4.sha" "$TMP/fonds-k4-apres.sha"
+deposer_apres_reprise "k4" "arrêt pendant extraction (redémarrage)"
+
+# --- 11.5 migration : reprise par l'outil (auto hors fenêtre) ---
+base_snap "$TMP/base-k5.tsv"; fonds_snap "$TMP/fonds-k5.sha"
+tuer_pendant "$K8" "migration" "etape" "migration-outil"
+if [[ "$(op_en_cours)" == "1" ]] && app test -f /srv/kged/maj/maintenance; then ok "migration (outil) : état interrompu constaté"; else ko "migration (outil) : état interrompu non constaté"; fi
+avant=$(compter_reprises)
+sortie=$(maj_root auto --maintenant=2026-12-17T14:00:00+01:00 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .etat == "differe"' <<< "$sortie" >/dev/null 2>&1; then
+  ok "migration (outil) : auto répare l'opération abandonnée puis diffère (jamais « à jour »)"
+else
+  ko "migration (outil) : auto après arrêt : $sortie"
+fi
+non_contient "migration (outil) : auto ne répond pas « à jour »" "$sortie" '"etat":"a_jour"'
+apres=$(compter_reprises)
+if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then ok "migration (outil) : reprise tracée dans journal.log"; else ko "migration (outil) : reprise non tracée"; fi
+etat_coherent "arrêt pendant migration (reprise par auto)" "$N1"
+if [[ "$(app mariadb --protocol=socket -uroot -N -B "$BASE" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE' AND table_name='maj_kill_partielle'" | tr -d '\r')" == "0" ]]; then
+  ok "migration (outil) : table partielle maj_kill_partielle retirée par la restauration du dump"
+else
+  ko "migration (outil) : table partielle maj_kill_partielle restée en base"
+fi
+base_snap "$TMP/base-k5-apres.tsv"; comparer_base_exacte "arrêt pendant migration (outil) : base identique" "$TMP/base-k5.tsv" "$TMP/base-k5-apres.tsv"
+fonds_snap "$TMP/fonds-k5-apres.sha"; comparer_fichier "arrêt pendant migration (outil) : fonds identique" "$TMP/fonds-k5.sha" "$TMP/fonds-k5-apres.sha"
+deposer_apres_reprise "k5" "arrêt pendant migration (outil)"
+
+# --- 11.6 migration : reprise par redémarrage simulé ---
+base_snap "$TMP/base-k6.tsv"; fonds_snap "$TMP/fonds-k6.sha"
+tuer_pendant "$K8" "migration" "etape" "migration-reboot"
+recuperer_par_redemarrage "arrêt pendant migration" "$N1"
+etat_coherent "arrêt pendant migration (redémarrage simulé)" "$N1"
+if [[ "$(app mariadb --protocol=socket -uroot -N -B "$BASE" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$BASE' AND table_name='maj_kill_partielle'" | tr -d '\r')" == "0" ]]; then
+  ok "migration (redémarrage) : table partielle retirée par la restauration du dump"
+else
+  ko "migration (redémarrage) : table partielle restée en base"
+fi
+base_snap "$TMP/base-k6-apres.tsv"; comparer_base_exacte "arrêt pendant migration (redémarrage) : base identique" "$TMP/base-k6.tsv" "$TMP/base-k6-apres.tsv"
+fonds_snap "$TMP/fonds-k6-apres.sha"; comparer_fichier "arrêt pendant migration (redémarrage) : fonds identique" "$TMP/fonds-k6.sha" "$TMP/fonds-k6-apres.sha"
+deposer_apres_reprise "k6" "arrêt pendant migration (redémarrage)"
+
+# --- 11.7 bascule : reprise par l'outil (reprendre) ---
+base_snap "$TMP/base-k7.tsv"; fonds_snap "$TMP/fonds-k7.sha"
+tuer_pendant "$K9" "bascule" "bascule" "bascule-outil"
+egal "bascule (outil) : lien déjà sur $K9 au moment du kill -9" "$(lien_courant)" "/opt/kged/$K9"
+if [[ "$(op_en_cours)" == "1" ]] && app test -f /srv/kged/maj/maintenance; then ok "bascule (outil) : état interrompu constaté"; else ko "bascule (outil) : état interrompu non constaté"; fi
+avant=$(compter_reprises)
+sortie=$(maj_root reprendre 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .etat == "termine"' <<< "$sortie" >/dev/null 2>&1; then ok "bascule (outil) : reprendre termine proprement la mise à jour"; else ko "bascule (outil) : reprendre : $sortie"; fi
+apres=$(compter_reprises)
+if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then ok "bascule (outil) : reprise tracée dans journal.log"; else ko "bascule (outil) : reprise non tracée"; fi
+etat_coherent "arrêt à la bascule (reprise par reprendre)" "$K9"
+base_snap "$TMP/base-k7-apres.tsv"; comparer_base_exacte "arrêt à la bascule (outil) : base identique" "$TMP/base-k7.tsv" "$TMP/base-k7-apres.tsv"
+fonds_snap "$TMP/fonds-k7-apres.sha"; comparer_fichier "arrêt à la bascule (outil) : fonds identique" "$TMP/fonds-k7.sha" "$TMP/fonds-k7-apres.sha"
+deposer_apres_reprise "k7" "arrêt à la bascule (outil)"
+
+# --- 11.8 bascule : reprise par redémarrage simulé ---
+base_snap "$TMP/base-k8.tsv"; fonds_snap "$TMP/fonds-k8.sha"
+tuer_pendant "$K10" "bascule" "bascule" "bascule-reboot"
+egal "bascule (redémarrage) : lien déjà sur $K10 au moment du kill -9" "$(lien_courant)" "/opt/kged/$K10"
+recuperer_par_redemarrage "arrêt à la bascule" "$K10"
+etat_coherent "arrêt à la bascule (redémarrage simulé)" "$K10"
+base_snap "$TMP/base-k8-apres.tsv"; comparer_base_exacte "arrêt à la bascule (redémarrage) : base identique" "$TMP/base-k8.tsv" "$TMP/base-k8-apres.tsv"
+fonds_snap "$TMP/fonds-k8-apres.sha"; comparer_fichier "arrêt à la bascule (redémarrage) : fonds identique" "$TMP/fonds-k8.sha" "$TMP/fonds-k8-apres.sha"
+deposer_apres_reprise "k8" "arrêt à la bascule (redémarrage)"
+
+# --- 11.9 relance (services) : reprise par l'outil (reprendre) ---
+base_snap "$TMP/base-k9.tsv"; fonds_snap "$TMP/fonds-k9.sha"
+tuer_pendant "$K11" "services" "services" "services-outil"
+egal "relance (outil) : lien déjà sur $K11 au moment du kill -9" "$(lien_courant)" "/opt/kged/$K11"
+if [[ "$(op_en_cours)" == "1" ]] && app test -f /srv/kged/maj/maintenance; then ok "relance (outil) : état interrompu constaté"; else ko "relance (outil) : état interrompu non constaté"; fi
+avant=$(compter_reprises)
+sortie=$(maj_root reprendre 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .etat == "termine"' <<< "$sortie" >/dev/null 2>&1; then ok "relance (outil) : reprendre termine proprement la mise à jour"; else ko "relance (outil) : reprendre : $sortie"; fi
+apres=$(compter_reprises)
+if [[ "${apres:-0}" -gt "${avant:-0}" ]]; then ok "relance (outil) : reprise tracée dans journal.log"; else ko "relance (outil) : reprise non tracée"; fi
+etat_coherent "arrêt pendant la relance (reprise par reprendre)" "$K11"
+base_snap "$TMP/base-k9-apres.tsv"; comparer_base_exacte "arrêt pendant la relance (outil) : base identique" "$TMP/base-k9.tsv" "$TMP/base-k9-apres.tsv"
+fonds_snap "$TMP/fonds-k9-apres.sha"; comparer_fichier "arrêt pendant la relance (outil) : fonds identique" "$TMP/fonds-k9.sha" "$TMP/fonds-k9-apres.sha"
+deposer_apres_reprise "k9" "arrêt pendant la relance (outil)"
+
+# --- 11.10 relance (services) : reprise par redémarrage simulé ---
+base_snap "$TMP/base-k10.tsv"; fonds_snap "$TMP/fonds-k10.sha"
+DOCS_AVANT_K12=$DOCS_ATTENDUS
+tuer_pendant "$K12" "services" "services" "services-reboot"
+egal "relance (redémarrage) : lien déjà sur $K12 au moment du kill -9" "$(lien_courant)" "/opt/kged/$K12"
+recuperer_par_redemarrage "arrêt pendant la relance" "$K12"
+etat_coherent "arrêt pendant la relance (redémarrage simulé)" "$K12"
+base_snap "$TMP/base-k10-apres.tsv"; comparer_base_exacte "arrêt pendant la relance (redémarrage) : base identique" "$TMP/base-k10.tsv" "$TMP/base-k10-apres.tsv"
+fonds_snap "$TMP/fonds-k10-apres.sha"; comparer_fichier "arrêt pendant la relance (redémarrage) : fonds identique" "$TMP/fonds-k10.sha" "$TMP/fonds-k10-apres.sha"
+deposer_apres_reprise "k10" "arrêt pendant la relance (redémarrage)"
+
+# ---------------------------------------------------------------------------
+# 12. (h) revenir refuse les écritures postérieures au dump sauf --sauvegarder
+# ---------------------------------------------------------------------------
+echo "=== revenir et écritures postérieures au dump ===" | tee -a "$LOG_MAJ"
+id_rev=$(deposer_doc "rev")
+if [[ -n "$id_rev" ]]; then ok "document écrit après la dernière mise à jour (id $id_rev)"; else ko "dépôt du document postérieur à la mise à jour en échec"; fi
+DOCS_ATTENDUS=$((DOCS_ATTENDUS + 1))
+fonds_snap "$TMP/fonds-rev-avant.sha"
+sortie=$(maj_root revenir 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 2 ]]; then ok "revenir sans option : refus nommé (code 2)"; else ko "revenir sans option : code $code ($sortie)"; fi
+contient "revenir sans option : refus nommé pour écritures depuis le dump" "$sortie" "écritures ont eu lieu"
+contient "revenir sans option : option explicite mentionnée" "$sortie" "--sauvegarder"
+egal "revenir sans option : lien courant inchangé" "$(lien_courant)" "/opt/kged/$K12"
+egal "revenir sans option : 0 perte (document conservé)" "$(documents_actifs)" "$DOCS_ATTENDUS"
+app test ! -e /srv/kged/maj/maintenance && ok "revenir sans option : pas de maintenance posée" || ko "revenir sans option : maintenance posée à tort"
+verifier_taches "revenir sans option : tâches non touchées" oui
+
+sortie=$(maj_root revenir --sauvegarder 2>&1) && code=0 || code=$?
+if [[ "$code" -eq 0 ]] && jq -e '.ok == true and .etat == "retour" and .ecritures_detectees == true' <<< "$sortie" >/dev/null 2>&1; then
+  ok "revenir --sauvegarder : retour effectué avec sauvegarde préalable de l'état présent"
+else
+  ko "revenir --sauvegarder : $sortie"
+fi
+dump_sec=$(jq -r '.dump_securite // empty' <<< "$sortie" 2>/dev/null || true)
+if [[ -n "$dump_sec" ]] && app test -s "$dump_sec"; then ok "revenir --sauvegarder : dump de sécurité de l'état présent créé ($dump_sec)"; else ko "revenir --sauvegarder : dump de sécurité absent ($dump_sec)"; fi
+if [[ -n "$dump_sec" ]] && app grep -q 'Document synthétique rev' "$dump_sec"; then
+  ok "revenir --sauvegarder : le dump de sécurité contient le document écrit depuis la mise à jour"
+else
+  ko "revenir --sauvegarder : document postérieur absent du dump de sécurité"
+fi
+egal "revenir --sauvegarder : version restaurée $K11" "$(lien_courant)" "/opt/kged/$K11"
+verifier_sante "revenir --sauvegarder : version $K11 fonctionnelle" "$K11"
+app test ! -e /srv/kged/maj/maintenance && ok "revenir --sauvegarder : maintenance levée" || ko "revenir --sauvegarder : maintenance restée"
+verifier_taches "revenir --sauvegarder : tâches relancées vers courant" oui
+egal "revenir --sauvegarder : base restaurée à l'état du dump d'avant $K12" "$(documents_actifs)" "$DOCS_AVANT_K12"
+fonds_snap "$TMP/fonds-rev-apres.sha"; comparer_fichier "revenir --sauvegarder : fonds intact (aucune suppression de fichier)" "$TMP/fonds-rev-avant.sha" "$TMP/fonds-rev-apres.sha"
 
 # ---------------------------------------------------------------------------
 # Récapitulatif
