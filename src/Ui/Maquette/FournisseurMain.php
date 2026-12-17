@@ -641,6 +641,13 @@ final class FournisseurMain implements Fournisseur
             // Compteur = nombre de DOCUMENTS contenus, sous-dossiers compris (même total que l'en-tête
             // du dossier) : « 2022 » affiche tous les documents de l'année, pas ses seuls éléments directs.
             $compteDocuments = (int) ($noeud['compte'] ?? 0);
+            // Éléments DIRECTS (sous-dossiers + documents posés dedans) : réservés aux lignes « n éléments »
+            // de la liste, qui montre les enfants immédiats du dossier ouvert. Jamais dans l'arbre.
+            $compteEnfants = 0;
+            foreach ($enfants as $enfant) {
+                $compteEnfants += is_array($enfant) ? (int) ($enfant['compte'] ?? 0) : 0;
+            }
+            $elementsDirects = count($enfants) + max(0, $compteDocuments - $compteEnfants);
             $lignes[] = [
                 // Libellé LISIBLE du dossier (soulignés remplacés, première lettre en capitale) :
                 // `libelle` est fourni par l'arbre ; `nom` (segment brut du disque) ne sert que de repli.
@@ -662,6 +669,7 @@ final class FournisseurMain implements Fournisseur
                 'source_dossier' => false,
                 'source_indisponible' => $indisponible,
                 'source_lecture_seule' => $lectureSeule,
+                'elements' => $elementsDirects,
             ];
             if ($enfants !== [] && $ouvert) {
                 $this->aplatir($enfants, $profondeur + 1, $dossier, $ouverts, $lignes, $metaLignes,
