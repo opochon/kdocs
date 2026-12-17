@@ -41,44 +41,35 @@ Lots en cours d'outillage (`outil1`) : base de test par lot (`gedv2_test_<lot>`)
 | Tests | `vendor/bin/phpunit`, base `gedv2_test` ; **référence sous Linux (M4)** | dossiers concernés verts (1 381 tests après `reswl`) ; sur M1 (Windows), 83 rouges dus à l'environnement (sodium, bash, liens symboliques, disque) |
 | Interface | un seul moteur de rendu ; feuille `kg.css` | 7 feuilles mortes retirées ; `fluent-ged.css` ne sert plus qu'au test e2e `cadre-v5` |
 
-## Points ouverts — état au 17.12, 16 h 10 (tenu à jour ici, pas de mémoire)
+## Points ouverts — état au 17.12, 17 h (tenu à jour ici, pas de mémoire)
 
-`main` = `4396538b`, servi sur k-ged2.local depuis 16 h 00 (build `rc2_261217_1551`).
+**RC1 = `rc1` sur `58536b00`**, servie sur k-ged2.local depuis 16 h 50.
 
-**Train 1217-1 intégré à 16 h** (ro3, majfix4, ui3, essentiel2, multipage2) : une suite complète,
-2 461 tests, 7 échecs, tous déjà rouges sur `main` avant le train (contrôlé étape par étape) ;
-PHPStan 0. Inscrits dans `tests/echecs-connus.txt` jusqu'au 31.12.
-- Lecture seule des partages, canal de mise à jour sans casse, interface simplifiée, compteurs de
-  l'arbre, extrait de recherche, titre de facture, numérisation multipage sur smartphone.
-- Réserve de la mise à jour à afficher à l'écran : `revenir` retire de la base les écritures faites
-  depuis la mise à jour (elles restent dans le dump de sécurité).
+**Contenu de la RC1** (train 1217-1 + raison-ia) : lecture seule des partages, canal de mise à
+jour sans casse, interface simplifiée, compteurs de l'arbre, extrait de recherche, titre de
+facture, numérisation multipage sur smartphone, raison « IA indisponible » recalculée.
+Suite complète : 2 466 tests, 7 échecs, tous antérieurs et datés dans `tests/echecs-connus.txt` ;
+PHPStan 0 ; revue des tests sans affaiblissement.
 
-**En cours** : reclassement IA de k-ged2 (essai lancé à 16 h 03 ; puis application, empreintes de
-966 originaux contrôlées avant / après). Il fait disparaître « IA indisponible ».
+**k-ged2 reclassé avec l'IA** (deux passages, 44 documents corrigés, 0 erreur, 0 fichier déplacé,
+empreintes des originaux identiques) : facture Waelti « FACTURE 2026-118 », plus aucune raison
+« IA indisponible ». 14 documents restent « émetteur à identifier ».
 
-**Retours du test manuel (build 0917) → où ils en sont**
+**À vérifier par Olivier sur k-ged2** : écran simplifié ; « Émetteur à identifier » (ui3 n'a pas
+reproduit le 0) ; bouton multipage sur un vrai téléphone ; Ctrl K, retour arrière, clic dossier.
 
-| Retour | Traité par | État |
-|---|---|---|
-| Interface pas plus simple | essentiel2 | servi, à vérifier par Olivier |
-| Compteurs de l'arbre | ui3 | servi |
-| « Émetteur à identifier » à 0 | ui3 | non reproduit par ui3 : à revérifier sur k-ged2 |
-| « pelle » sans raison, extrait non surligné | ui3 | servi |
-| Titre « Payable à 30 jours… » | ui3 + reclassement | servi / reclassement en cours |
-| « IA indisponible » | reclassement | en cours |
-| Numérisation multipage (critère 10) | multipage2 | servi ; à valider sur un vrai téléphone |
-| Ctrl K, retour arrière, clic dossier vide | ui1 | servi : à revérifier |
-| Restauration au-delà de v1 (6), clavier (3), Office (5) | — | après RC1 |
+**Défauts connus, lot à lancer** : l'arbre complet fait 4 011 requêtes au lieu de 8 (lenteur de
+Documents) ; visionneuse mobile (2 tests) ; `tools/lots/base-test.php` ouvre un PDO.
 
-**Défauts trouvés par le train, à traiter en lot** : l'arbre complet fait 4 011 requêtes au lieu
-de 8 (lenteur de Documents) ; visionneuse mobile (2 tests) ; `tools/lots/base-test.php` ouvre un PDO.
+**Après RC1** : restauration au-delà de v1, clavier dans À traiter, Office en deux actions,
+garde-base (bases de test isolées par lot), K-Engine en service.
 
-**Ensuite, dans l'ordre**
-1. Fin du reclassement IA, puis étiquette RC1.
-2. Simulation Waelti sur M4 : instance séparée `kged_waelti`, fonds généré depuis l'import WinBiz de
-   Waelti (`ktime_wbimport`) et l'arborescence du partage (noms lus via `svc-ged`, rien d'écrit).
-3. Pose WAELTIGED01 après 22 h : Ubuntu, GED, montage en lecture seule, indexation, premier
-   instantané, pont IA vers M4, aucun accès utilisateur.
+**Waelti**
+1. Simulation sur M4 (`kged_waelti`, fonds tiré de l'import WinBiz et de l'arborescence du partage) :
+   **en attente de l'accord d'Olivier** pour lire en lecture seule l'arborescence de
+   `\\SRVRDP01\entreprise` et `scan` depuis WAELTI-AUDITE (bloqué par le mode automatique).
+2. Pose WAELTIGED01 après 22 h : Ubuntu, GED, montage en lecture seule, indexation, premier
+   instantané, pont IA vers M4, aucun accès utilisateur — après la simulation.
 
 **Leçon du jour (outillage)** : un `vendor` lié par lien symbolique fait charger le `src` du dossier
 d'origine (Composer résout le chemin réel). Toujours copier `vendor` et régénérer l'autoload.
