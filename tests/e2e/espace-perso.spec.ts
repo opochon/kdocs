@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ouvrirAutresOnglets, ouvrirPanneauProprietes } from './connexion';
 
 /**
  * Lot ged-mfiles-espace-1 : espace personnel (favoris, récemment consultés) et liens de partage.
@@ -136,7 +137,7 @@ test('Liens de partage, téléphone : créer, lister, télécharger par le lien,
     try {
       await connecter(page, prep);
       await page.goto(`/documents/${prep.document}?vue=classique`);
-      await page.getByTestId('onglet-partager').click();
+      await ouvrirPanneauProprietes(page); await ouvrirAutresOnglets(page); await page.getByTestId('onglet-partager').click();
       await page.getByTestId('partage-expiration').fill('2099-01-01');
       await page.getByTestId('partage-externe-envoyer').click();
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));

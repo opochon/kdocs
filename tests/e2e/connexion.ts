@@ -62,3 +62,16 @@ export async function ouvrirMenuCompte(page: Page): Promise<void> {
   if (!ouvert) await page.getByTestId('utilisateur').click();
   await expect(details).toHaveAttribute('open', '');
 }
+
+/** Ouvre le menu « ⋯ » des onglets de la fiche (Accès, Partages) : ces onglets rares n'encombrent plus la barre. */
+export async function ouvrirAutresOnglets(page: Page): Promise<void> {
+  await page.locator('[popovertarget="autres-onglets"]').click();
+  await expect(page.getByTestId('onglet-acces')).toBeVisible();
+}
+
+
+/** Sur téléphone, la fiche montre Aperçu OU Propriétés : on passe au panneau des onglets (sans effet sur le bureau). */
+export async function ouvrirPanneauProprietes(page: Page): Promise<void> {
+  const bascule = page.locator('[data-action="vue-fiche"][data-vue="proprietes"]');
+  if (await bascule.isVisible()) await bascule.click();
+}
