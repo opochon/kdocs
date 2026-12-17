@@ -70,6 +70,9 @@
           const donnees = await reponse.json().catch(() => null);
           if (donnees && typeof donnees.csrf === 'string' && donnees.csrf !== '') {
             document.querySelector('meta[name="ged-csrf"]')?.setAttribute('content', donnees.csrf);
+            // Le jeton est à usage unique : les formulaires déjà rendus reprennent le jeton renouvelé,
+            // sinon leur envoi suivant (corbeille, reconstruction…) serait refusé.
+            for (const champ of document.querySelectorAll('input[name="csrf"]')) champ.value = donnees.csrf;
           }
           if (rail) rail.setAttribute('data-admin-etat', ouvert ? 'ouvert' : 'ferme');
         } catch {
