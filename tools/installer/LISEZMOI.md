@@ -32,7 +32,8 @@ sudo tools/installer/installer-ubuntu.sh [options]
 |---|---|---|
 | `--version=<version>` | `version` de `produit.json` | Nom du dossier déployé sous `/opt/kged/<version>`. |
 | `--source=<dossier>` | racine du dépôt du script | Code source à déployer (doit contenir `composer.json`, `public/`, `src/`…). |
-| `--source "nom=//serveur/partage"` | — | Dossier source documentaire CIFS, **répétable** : monté sous `/srv/kged/sources/<nom>` avec le compte de service SMB, déclaré dans `sources_dossiers`, indexé sur place (empreintes, métadonnées, texte) et surveillé hors GED par la pose automatique. Le nom ne contient que lettres/chiffres/`. _ -` ; les noms sont mis en minuscules pour le point de montage. |
+| `--source "nom=//serveur/partage"` | — | Dossier source documentaire CIFS, **répétable** : monté en lecture seule (`ro` par défaut) sous `/srv/kged/sources/<nom>` avec le compte de service SMB, déclaré dans `sources_dossiers` avec `lecture_seule=1`, indexé sur place (empreintes, métadonnées, texte) et surveillé hors GED par la pose automatique. Le nom ne contient que lettres/chiffres/`. _ -` ; les noms sont mis en minuscules pour le point de montage. |
+| `--source-ecriture` | désactivé | Choix explicite et journalisé : monte les dossiers sources (`--source`) en écriture (`rw`) au lieu de la lecture seule `ro` par défaut. Exige au moins un `--source`. |
 | `--domaine=<fqdn>` | `kged.localhost` | Nom public du serveur (vhost Apache, `APP_URL`, certificat local). |
 | `--base=<kged_xxxx>` | `kged_prod` | Base MariaDB, forme obligatoire `kged_<nom>` en minuscules/chiffres/`_`. |
 | `--admin=<courriel>` | `admin@<domaine>` | Compte administrateur initial (adresse de courriel obligatoire). |
@@ -44,7 +45,8 @@ sudo tools/installer/installer-ubuntu.sh [options]
 | `--smb-compte=<compte>` | — | Compte de service SMB (partage d'ingestion et dossiers sources ; ou variable `KGED_SMB_COMPTE`). |
 | `--smb-secret=<secret>` | — | Mot de passe SMB (ou variable `KGED_SMB_SECRET`). |
 | `--smb-point=<dossier>` | `/srv/kged/depot-surveille` | Point de montage (dossier surveillé `INGESTION_DOSSIER` ou dossier de réception). |
-| `--smb-reception` | désactivé | Déclare le partage monté comme dossier de réception : les originaux restent dans le partage (copie seule, ni déplacement ni suppression) et le dossier n'est pas `INGESTION_DOSSIER`. |
+| `--smb-reception` | désactivé | Déclare le partage monté comme dossier de réception : les originaux restent dans le partage (copie seule, ni déplacement ni suppression) et le dossier n'est pas `INGESTION_DOSSIER`. Le partage est monté en lecture seule (`ro` lu dans `/proc/mounts`) et déclaré `lecture_seule=1` par défaut. |
+| `--reception-ecriture` | désactivé | Choix explicite et journalisé : monte le partage de réception en écriture (`rw`) au lieu de la lecture seule `ro` par défaut. Exige `--smb-reception` et `--smb-partage`. |
 | `--sauvegarde-destination=<dossier>` | `/srv/kged/sauvegardes` | Dossier local de sauvegarde (ou dossier de transit SFTP). |
 | `--sauvegarde-smb=//serveur/partage` | — | Partage SMB/NAS de sauvegarde, monté sous `/srv/kged/sauvegardes-smb` avec le compte de service SMB (`--smb-compte`, `--smb-secret`). |
 | `--sauvegarde-sftp-hote=<hote>` | — | Hôte SFTP ; active la destination SFTP avec `--sauvegarde-sftp-compte` et `--sauvegarde-sftp-cle`. |
@@ -163,14 +165,21 @@ les valeurs à enregistrer.
       fichiers pris sont déplacés dans la zone de travail). Avec `--smb-reception`, il est déclaré
       dans `.ged/depot-sources.json` comme dossier de réception (`reception=true`) et
       `INGESTION_DOSSIER` n'est pas posé : les originaux restent dans le partage, la GED en copie
-      une pièce stable ;
+      une pièce stable. Le partage de réception est monté `ro` **par défaut** et déclaré
+      `lecture_seule=1` ; seul `--reception-ecriture` (choix explicite, journalisé) le monte `rw` ;
     - chaque `--source "nom=//serveur/partage"` (répétable) est monté sous
       `/srv/kged/sources/<nom minuscule>` avec les mêmes identifiants ; une entrée idempotente
-      `# kged-source-<nom>` est posée dans `/etc/fstab`, le point de montage appartient à
-      `www-data` (`0750`), puis le montage est effectué immédiatement. Les dossiers sources ne
-      remplacent pas `INGESTION_DOSSIER` ; ils se déclarent ensuite dans **Application › Stockage ›
-      Dossiers sources** (nom affiché, chemin monté, lecture seule, groupes AD/GED).
+      `# kged-source-<nom>` posée dans `/etc/fstab` porte `ro` **par défaut** (option
+      `--source-ecriture` pour `rw`, choix explicite journalisé), le point de montage appartient à
+      `www-data` (`0750`), puis le montage est effectué immédiatement. La source est déclarée
+      `lecture_seule=1` dans la GED par défaut. Les dossiers sources ne remplacent pas
+      `INGESTION_DOSSIER` ; ils se déclarent ensuite dans **Application › Stockage › Dossiers
+      sources** (nom affiché, chemin monté, lecture seule, groupes AD/GED).
     Tous les montages utilisent `nofail,_netdev,iocharset=utf8`, `uid=www-data,gid=www-data`.
+    Le mode de montage **réel** est relu dans `/proc/mounts` par l'installateur (journal) et par
+    l'écran **Santé des sources** ; si une source déclarée en lecture seule est montée `rw`, les
+    tâches et les routes d'indexation/ingestion refusent de démarrer et la santé le signale. Si
+    `/proc/1/mounts` et `/proc/mounts` sont illisibles, la garde refuse (cause nommée dans la santé).
 11. **IA locale compatible OpenAI (facultatif, niveau 1)** : `--ia-url`/`--ia-modele`
     écrivent `IA_URL`, `IA_MODELE`, `IA_CLE` (si fournie), `IA_DELAI` (180 s par défaut, adapté à
     un modèle local raisonneur), `IA_RAISONNEMENT` (`auto` par défaut) et `IA_MAX_TOKENS` (3000 par
