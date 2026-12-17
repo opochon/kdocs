@@ -97,7 +97,9 @@ final class ClassementReelfixTest extends TestCase
 
         $texteLimited = "Atelier Boréal Fictif, Limited Bill to\nClient Fictif SA\n"
             . "Invoice date: 09.11.2026\nTotal CHF 17.00\n";
-        self::assertSame('Atelier Boréal Fictif Limited', Regles::lireEmetteur($texteLimited));
+        // La virgule fait partie de la raison sociale lue (« Nom, Limited »), même quand la ligne
+        // se poursuit par « Bill to » : elle ne doit pas être perdue au classement.
+        self::assertSame('Atelier Boréal Fictif, Limited', Regles::lireEmetteur($texteLimited));
 
         $texteMinuscule = "zenith Vivace Fictif AG\nFACTURE\nDate : 31.10.2026\nTotal 368.90\n";
         self::assertSame('zenith Vivace Fictif AG', Regles::lireEmetteur($texteMinuscule));

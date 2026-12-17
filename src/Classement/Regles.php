@@ -2153,7 +2153,15 @@ final class Regles
         if (preg_match('/\b(formulaire|via|disposition|horaires?|mentions? legales?|conditions? generales?|pour toute question|en cas de|nous contacter|rendez vous|du lundi au vendredi|service relation|service client|service clientele|reclamations?)\b/', $n) === 1) {
             return true;
         }
-        if (str_contains($nom, ',') && count($mots) >= 4) {
+        // Une virgule de séparation de phrase est un signe de phrase ; celle de la forme anglaise
+        // « Nom, Limited » fait partie du nom et ne doit pas faire rejeter une raison sociale de
+        // quatre mots (« Atelier Boréal Fictif, Limited »).
+        $sansVirguleForme = preg_replace(
+            '/,\s*(?=(?:Limited|Ltd|LLC|Inc|Corp|Corporation)\b)/iu',
+            ' ',
+            $nom,
+        ) ?? $nom;
+        if (str_contains($sansVirguleForme, ',') && count($mots) >= 4) {
             return true;
         }
         $institution = preg_match('/\b(services|service|offices|office|communes|commune|comune|canton|tribunal|cour|justice|etudes|etude|banques|banque|assurances|assurance|fondations|fondation|associations|association|administration|departement|caisse|mutuelle|hopital|clinique|avocat|notaire|fiduciaire|societe|entreprise|atelier|groupe|steueramt|steuerverwaltung|verwaltung|amministrazione|fiscale|amt|gericht|tribunale)\b/u', $n) === 1;
@@ -4135,19 +4143,17 @@ final class Regles
         $meilleur = '';
         foreach ($formes[0] as [$forme, $offset]) {
             $avant = substr($ligne, 0, (int) $offset);
-            // Une virgule juste avant la forme juridique n'est conservée que sur une ligne d'en-tête
-            // propre (« Anthropic Ireland, Limited » seule sur sa ligne). Une ligne qui continue
-            // après la forme (« Atelier Fictif, Limited Bill to ») reste lue sans la virgule, comme
-            // avant : la ponctuation de séparation n'appartient pas au nom.
+            // La virgule qui précède une forme juridique ANGLAISE (« Anthropic Ireland, Limited »,
+            // même suivie de « Bill to » sur la même ligne) fait partie du nom lisible. Pour les
+            // formes continentales (« MODELE MARTEAU, SAS au capital… »), la virgule reste une
+            // séparation de mention légale et n'est gardée que si la forme termine la ligne.
             $suffixe = trim(substr($ligne, (int) $offset + strlen($forme)), " \t\n\r\0\x0B.;:()[]{}«»\"'’");
-            $garderVirgule = $suffixe === '';
+            $formeAnglaise = preg_match('/^(?:limited|ltd|llc|inc|corp|corporation)$/iu', $forme) === 1;
+            $garderVirgule = $suffixe === '' || $formeAnglaise;
             $mots = preg_split('/\s+/u', trim($avant)) ?: [];
             $gardes = [];
             $significatifs = 0;
             for ($i = count($mots) - 1; $i >= 0 && count($gardes) < 6; $i--) {
-                // La virgule qui précède une forme juridique (« Anthropic Ireland, Limited ») fait
-                // partie du nom lisible : on la conserve sur une ligne propre, contrairement aux
-                // autres ponctuations.
                 $mot = trim((string) $mots[$i], " \t\n\r\0\x0B.;:()[]{}«»\"'’");
                 $motSansVirgule = rtrim($mot, ',');
                 if ($motSansVirgule === '') {
