@@ -1,0 +1,24 @@
+#!/bin/bash
+# cl-but <id> <modele> <port-tests> <minutes> <fichier-objectif> [branche-base] : un objectif Claude (compte Team) dans son propre dossier de travail.
+id=$1; modele=$2; port=$3; tmin=$4; obj=$5; base=${6:-}
+[ -s "$obj" ] || { echo "REFUS : objectif vide ou absent ($obj)" >&2; exit 2; }
+echo "$(date "+%F %T") objectif $(sha256sum "$obj" | cut -c1-12) $(wc -c <"$obj") octets" >> /root/lanceurs.log
+W=/srv/lots/cl-$id; E=/srv/lots/ETAT-CL-$id.md; J=/root/cl-$id.log
+cd /srv/ged-k2 && git fetch -q /srv/ged.git main
+if [ ! -d $W ]; then
+  if [ -n "$base" ]; then git branch -f lot/cl-$id $base; else git branch -f lot/cl-$id FETCH_HEAD; fi
+  git worktree add $W lot/cl-$id >/dev/null 2>&1
+fi
+cd $W || exit 1
+[ -e vendor ] || cp -al /srv/ged-banc/vendor vendor
+[ -e node_modules ] || ln -s /srv/ged-banc/node_modules node_modules
+[ -e .env ] || cp /srv/lots/durcir/.env .env
+mkdir -p tools/ui; cp -n /root/classes-orphelines.py tools/ui/classes-orphelines.py
+touch $E
+CADRE="K-GED, GED PHP 8.4 pour PME, dépôt $W (branche lot/cl-$id). Règles non négociables : aucun test existant retiré ni affaibli, aucun seuil baissé ; rien n'est jamais supprimé (fichiers, versions, journal) ; SQL paramétré ; base de test gedv2_test uniquement (DB_NAME=gedv2_test APP_ENV=test vendor/bin/phpunit <fichiers>) ; tests e2e : GED_PORT_TESTS=$port npx playwright test <specs> (jamais le port 8871) ; une seule feuille de style public/assets/css/kg.css, aucune classe sans définition ; ne touche ni à /srv/ged-k2, ni à Apache de l'hôte, ni aux bases kged_m4/kged_recette, ni aux conteneurs ou lots des autres (dc-*, cl-* autres que le tien), ni aux serveurs IA ; ne pousse rien, ne fusionne rien. Commit en français par étape. Si l objectif contient une ligne JOURNAL-PREUVE: <chemin>, tu lances toi-même la preuve et tu y écris sa sortie complète ; sans ce journal, pas de FAIT. Suite PHPUnit complète interdite dans le lot : tests ciblés seulement. Note ton avancement DURANT le travail dans $E (une ligne datée par étape) et termine par une ligne qui commence exactement par « FAIT $id : » avec le résumé et ce qui reste. Réponds et écris en français. OBJECTIF : "
+echo "$(date '+%F %T') démarrage ($modele)" >> $J
+d=$(mktemp -d)
+timeout ${tmin}m env CLAUDE_CONFIG_DIR=$d claude-compte pro -p "$CADRE $(cat $obj)" --model $modele --permission-mode acceptEdits --allowedTools "Bash Read Edit Write Glob Grep" --output-format stream-json --verbose < /dev/null >> $J 2>&1
+echo "$(date '+%F %T') fin (code $?)" >> $J
+rm -rf $d
+if grep -qE "^([0-9][-0-9T:+. ]* )?(— )?FAIT $id" $E; then P=$(grep -oP "^JOURNAL-PREUVE: \K\S+" "$obj" | head -1); if [ -n "$P" ] && [ ! -s "$P" ]; then echo "ÉCHEC $id à $(date +%H:%M) : FAIT sans journal de preuve $P" >> $E; fi; else echo "INACHEVÉ $id à $(date +%H:%M) (voir $J)" >> $E; fi

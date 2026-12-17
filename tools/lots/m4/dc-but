@@ -1,0 +1,19 @@
+#!/bin/bash
+# dc-but <id> <port-tests> <timeout-min> <fichier-objectif> : un objectif DeepCode dans son propre dossier de travail.
+id=$1; port=$2; tmin=$3; obj=$4
+[ -s "$obj" ] || { echo "REFUS : objectif vide ou absent ($obj)" >&2; exit 2; }
+echo "$(date "+%F %T") objectif $(sha256sum "$obj" | cut -c1-12) $(wc -c <"$obj") octets" >> /root/lanceurs.log
+W=/srv/lots/dc-$id; E=/srv/lots/ETAT-DC-$id.md; J=/root/dc-$id.log
+cd /srv/ged-k2 && git fetch -q /srv/ged.git main
+if [ ! -d $W ]; then git branch -f lot/dc-$id FETCH_HEAD; git worktree add $W lot/dc-$id >/dev/null 2>&1; fi
+cd $W || exit 1
+[ -e vendor ] || cp -al /srv/ged-banc/vendor vendor
+[ -e node_modules ] || ln -s /srv/ged-banc/node_modules node_modules
+[ -e .env ] || cp /srv/lots/durcir/.env .env
+mkdir -p tools/ui; cp -n /root/classes-orphelines.py tools/ui/classes-orphelines.py
+touch $E
+CADRE="K-GED, GED PHP 8.4 pour PME, dépôt $W (branche lot/dc-$id, partie de main du jour). Tu travailles en autonomie avec tes sous-agents si utile. Règles non négociables : aucun test existant retiré ni affaibli ; rien n'est jamais supprimé (fichiers, versions, journal) ; SQL paramétré ; base de test gedv2_test uniquement (DB_NAME=gedv2_test APP_ENV=test vendor/bin/phpunit <fichiers>) ; tests e2e : GED_PORT_TESTS=$port npx playwright test <specs> (jamais le port 8871) ; une seule feuille de style public/assets/css/kg.css (classes kg-*/k-*, variables --kg-*), aucune classe sans définition (python3 tools/ui/classes-orphelines.py . ne doit pas augmenter) ; ne lance ni porte-rapide ni la suite complète ; ne relis ni REPRISE.md ni CADRE.md ; ne touche ni à /srv/ged-k2 ni à Apache ni aux bases kged_m4/kged_recette. Commit en français par étape. Si l objectif contient une ligne JOURNAL-PREUVE: <chemin>, tu lances toi-même la preuve et tu y écris sa sortie complète ; sans ce journal, pas de FAIT. Suite PHPUnit complète interdite dans le lot : tests ciblés seulement. Note ton avancement DURANT le travail dans $E (une ligne datée par étape), et termine par une ligne qui commence exactement par « FAIT $id : » avec le résumé et ce qui reste, puis arrête-toi. OBJECTIF : "
+echo "$(date '+%F %T') démarrage" >> $J
+systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$CADRE $(cat $obj)" < /dev/null >> $J 2>&1
+echo "$(date '+%F %T') fin (code $?)" >> $J
+if grep -qE "^([0-9][-0-9T:+. ]* )?(— )?FAIT $id" $E; then P=$(grep -oP "^JOURNAL-PREUVE: \K\S+" "$obj" | head -1); if [ -n "$P" ] && [ ! -s "$P" ]; then echo "ÉCHEC $id à $(date +%H:%M) : FAIT sans journal de preuve $P" >> $E; fi; else echo "INACHEVÉ $id à $(date +%H:%M) (voir $J)" >> $E; fi

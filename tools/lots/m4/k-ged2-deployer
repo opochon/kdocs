@@ -1,0 +1,20 @@
+#!/bin/bash
+# Deploie sur k-ged2.local la derniere v2 recue dans le depot relais /srv/ged.git (cron, toutes les 5 min).
+APP=/srv/ged-k2; JOURNAL=/var/log/k-ged2-deploiement.log
+exec 9>/run/k-ged2-deploiement.lock; flock -n 9 || exit 0
+cd $APP || exit 1
+git fetch -q origin main || { echo "$(date '+%F %T') fetch relais KO" >> $JOURNAL; exit 1; }
+AVANT=$(git rev-parse HEAD); APRES=$(git rev-parse origin/main)
+[ "$AVANT" = "$APRES" ] && exit 0
+LOCK_AVANT=$(git show HEAD:composer.lock | md5sum)
+git reset -q --hard origin/main
+if [ "$LOCK_AVANT" != "$(md5sum < composer.lock)" ]; then
+  COMPOSER_ALLOW_SUPERUSER=1 composer install -q --no-interaction --no-dev || echo "$(date '+%F %T') composer KO" >> $JOURNAL
+fi
+GED_ENV=/srv/ged-k2.env php tools/mettre-a-niveau.php > /tmp/k-ged2-maj.txt 2>&1 || echo "$(date '+%F %T') mise a niveau KO : $(tail -1 /tmp/k-ged2-maj.txt)" >> $JOURNAL
+php tools/build.php >/dev/null 2>&1 || echo "$(date "+%F %T") build KO" >> $JOURNAL
+chown -R apache:apache var; restorecon -R -q $APP
+systemctl reload php-fpm
+CODE=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'Host: k-ged2.local' http://127.0.0.1/sante)
+echo "$(date '+%F %T') ${AVANT:0:8} -> ${APRES:0:8} sante $CODE" >> $JOURNAL
+
