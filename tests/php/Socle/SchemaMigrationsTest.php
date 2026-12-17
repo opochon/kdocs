@@ -55,7 +55,7 @@ final class SchemaMigrationsTest extends TestCase
     {
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
-        self::assertSame(19, $compteurs['appliquees'], 'deux migrations rbac officielles + dix-sept migrations du dépôt appliquées');
+        self::assertSame(20, $compteurs['appliquees'], 'deux migrations rbac officielles + dix-huit migrations du dépôt appliquées');
         // Les trois migrations dont la structure naît déjà dans l'état initial (devise, annuaire AD,
         // repli hors ligne) sont ADOPTÉES sur une base neuve : leur DDL est donc déjà en vigueur.
         // Sur une base existante, ce sont elles qui l'ajoutent.
@@ -92,15 +92,15 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(20, $compteurs['adoptees'], 'les vingt migrations du dépôt sont adoptées');
+        self::assertSame(21, $compteurs['adoptees'], 'les vingt et une migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
-        self::assertCount(40, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
+        self::assertCount(41, $this->pdo->query('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN));
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(22, $encore['deja']);
+        self::assertSame(23, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -116,7 +116,7 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(20, $classes);
+        self::assertCount(21, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 
@@ -130,15 +130,15 @@ final class SchemaMigrationsTest extends TestCase
         ), true, 512, JSON_THROW_ON_ERROR);
 
         $tablesAjoutees = [
-            'classement_expertise', 'classement_modele', 'ingestion_imports', 'ingestion_ocr_amelioration',
-            'recherches_enregistrees', 'recherches_recentes', 'securite_totp',
+            'classement_expertise', 'classement_modele', 'depot_evenements', 'ingestion_imports',
+            'ingestion_ocr_amelioration', 'recherches_enregistrees', 'recherches_recentes', 'securite_totp',
             'sources_cache', 'sources_distantes', 'sources_dossiers', 'sources_elements', 'sources_journal',
             'sources_taches', 'sources_textes', 'ui_dispositions',
         ];
         self::assertSame(array_keys($fixture), array_values(array_diff(array_keys($obtenu), $tablesAjoutees)),
             'les 25 tables de l’ancien schéma sont là, au même nombre');
         self::assertSame($tablesAjoutees, array_values(array_diff(array_keys($obtenu), array_keys($fixture))),
-            'tables ajoutées : TOTP, les trois files du moteur à niveaux, le bilan d’import, les six tables de sources distantes, les deux recherches personnelles, ui_dispositions et dossiers sources');
+            'tables ajoutées : TOTP, les trois files du moteur à niveaux, le bilan d’import, les six tables de sources distantes, les deux recherches personnelles, ui_dispositions, dossiers sources et le journal persistant des évènements hors GED');
 
         // Colonnes ajoutées aux tables historiques par les migrations postérieures à la fixture :
         // définitions ET positions exactes, pour ne rien laisser passer.

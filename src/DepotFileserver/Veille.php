@@ -27,6 +27,8 @@ use Ged\Config;
  */
 final class Veille
 {
+    private readonly QuiDetective $detective;
+
     public function __construct(
         private readonly string $racine,
         private readonly DepotSepare $depotSepare,
@@ -34,7 +36,9 @@ final class Veille
         private readonly bool $exigerVolumeSepare = false,
         private readonly ?string $etatDir = null,
         private readonly bool $versionsLocales = true,
+        ?QuiDetective $detective = null,
     ) {
+        $this->detective = $detective ?? new QuiDetective();
     }
 
     /** Dossier d'état de la veille : `<dépôt>/.depot-fileserver` ou dossier externe (source montée). */
@@ -88,6 +92,7 @@ final class Veille
             $config->get('EXIGER_VOLUME_SEPARE', '1') === '1',
             $etatDir,
             $versionsLocales,
+            QuiDetective::depuisConfig($config),
         );
     }
 
@@ -319,14 +324,16 @@ final class Veille
                     $evenements[] = $this->evenement('deplace', $relatif, $empreinte, $instant, $source);
                     ++$stats['deplaces'];
                 } else {
-                    $evenements[] = $this->evenement('nouveau', $relatif, $empreinte, $instant, null);
+                    $evenements[] = $this->evenement('nouveau', $relatif, $empreinte, $instant, null, null,
+                        $this->detective->pourCreation($info['absolu']));
                     ++$stats['nouveaux'];
                 }
             } elseif ($etaitAbsent) {
                 $evenements[] = $this->evenement('restaure', $relatif, $empreinte, $instant, null);
                 ++$stats['restaures'];
             } elseif ((string) ($ancien['empreinte'] ?? '') !== $empreinte) {
-                $evenements[] = $this->evenement('modifie', $relatif, $empreinte, $instant, null, (string) ($ancien['empreinte'] ?? ''));
+                $evenements[] = $this->evenement('modifie', $relatif, $empreinte, $instant, null,
+                    (string) ($ancien['empreinte'] ?? ''), $this->detective->pourModification($info['absolu']));
                 ++$stats['modifies'];
             }
 
@@ -352,7 +359,9 @@ final class Veille
                 $fichiers[$relatif] = $ancien;
                 continue;
             }
-            $evenements[] = $this->evenement('supprime', $relatif, (string) ($ancien['empreinte'] ?? ''), $instant, null);
+            $ancienne = (string) ($ancien['empreinte'] ?? '');
+            $evenements[] = $this->evenement('supprime', $relatif, $ancienne, $instant, null, $ancienne,
+                $this->detective->pourSuppression($this->racine() . '/' . $relatif));
             ++$stats['supprimes'];
             $fichiers[$relatif] = array_merge($ancien, ['etat' => 'absent', 'absent_depuis' => $instant]);
         }
@@ -445,16 +454,29 @@ final class Veille
     }
 
     /**
+     * @param array<string, string> $qui qui, qui_certitude, qui_source quand l'auteur est connu
      * @return array<string,mixed>
      */
-    private function evenement(string $type, string $chemin, string $empreinte, string $instant, ?string $ancienChemin, ?string $ancienneEmpreinte = null): array
-    {
+    private function evenement(
+        string $type,
+        string $chemin,
+        string $empreinte,
+        string $instant,
+        ?string $ancienChemin,
+        ?string $ancienneEmpreinte = null,
+        array $qui = [],
+    ): array {
         $evenement = ['instant' => $instant, 'type' => $type, 'chemin' => $chemin, 'empreinte' => $empreinte];
         if ($ancienChemin !== null) {
             $evenement['ancien_chemin'] = $ancienChemin;
         }
         if ($ancienneEmpreinte !== null) {
             $evenement['ancienne_empreinte'] = $ancienneEmpreinte;
+        }
+        foreach (['qui', 'qui_certitude', 'qui_source'] as $cle) {
+            if (isset($qui[$cle]) && trim($qui[$cle]) !== '') {
+                $evenement[$cle] = trim($qui[$cle]);
+            }
         }
 
         return $evenement;

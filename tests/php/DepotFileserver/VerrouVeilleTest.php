@@ -48,6 +48,15 @@ final class VerrouVeilleTest extends TestCase
 
     protected function tearDown(): void
     {
+        // La veille réelle persiste désormais ses évènements en base (table depot_evenements) :
+        // ce test de verrouillage nettoie la trace qu'il a créée dans la base de TEST.
+        try {
+            $pdo = \Ged\Base::pdo(new \Ged\Config(dirname(__DIR__, 3)));
+            $pdo->prepare('DELETE FROM depot_evenements WHERE source_id = 1 AND chemin = ?')
+                ->execute(['2026/facture.txt']);
+        } catch (\Throwable) {
+            // Table absente : rien n'a été persisté.
+        }
         $this->gedEnvAvant === false ? putenv('GED_ENV') : putenv('GED_ENV=' . $this->gedEnvAvant);
         $this->storageAvant === false ? putenv('STORAGE_ROOT') : putenv('STORAGE_ROOT=' . $this->storageAvant);
         $this->travailAvant === false ? putenv('INGESTION_TRAVAIL') : putenv('INGESTION_TRAVAIL=' . $this->travailAvant);

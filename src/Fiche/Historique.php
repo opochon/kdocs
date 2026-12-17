@@ -55,6 +55,9 @@ final class Historique
             foreach ($this->gestes($idDocument) as $geste) {
                 $lignes[] = $geste;
             }
+            foreach ($this->evenementsExternes($pdo, $idDocument) as $externe) {
+                $lignes[] = $externe;
+            }
             usort($lignes, static fn (array $a, array $b): int => strcmp($b['quand'], $a['quand']));
         } catch (Throwable $e) {
             error_log(sprintf('[GEDv2 fiche] historique illisible pour le document %d : %s', $idDocument, $e->getMessage()));
@@ -155,6 +158,63 @@ final class Historique
                 'quoi' => $quoi,
                 'nature' => 'geste',
             ];
+        }
+
+        return $lignes;
+    }
+
+    /**
+     * Changements constatés HORS GED sur une source montée (veille persistée en base) : quoi,
+     * quand, ancienne empreinte, et qui lorsqu'une source fiable le donne — la certitude est
+     * toujours écrite en clair (« certain » ou « probable »).
+     *
+     * @return list<array{quand:string, quoi:string, nature:string}>
+     */
+    private function evenementsExternes(PDO $pdo, int $idDocument): array
+    {
+        $evenements = (new \Ged\DepotFileserver\EvenementsSources($this->config, $pdo))
+            ->pourDocument($idDocument, 100);
+        $lignes = [];
+        foreach ($evenements as $evenement) {
+            $type = (string) ($evenement['type'] ?? '');
+            $quoi = match ($type) {
+                'modifie' => 'Modifié hors GED',
+                'supprime' => 'Supprimé hors GED',
+                'deplace' => 'Déplacé hors GED',
+                'restaure' => 'Restauré hors GED',
+                'nouveau' => 'Ajouté hors GED',
+                default => '',
+            };
+            if ($quoi === '') {
+                continue;
+            }
+            $qui = trim((string) ($evenement['qui'] ?? ''));
+            $certitude = trim((string) ($evenement['qui_certitude'] ?? ''));
+            if ($qui !== '') {
+                $quoi .= ' par ' . $qui
+                    . ($certitude !== '' ? ' (' . ($certitude === 'certain' ? 'certain' : 'probable') . ')' : '');
+            } else {
+                $quoi .= ' — auteur non identifié';
+            }
+            if ($type === 'deplace') {
+                $ancien = trim((string) ($evenement['ancien_chemin'] ?? ''));
+                $nouveau = trim((string) ($evenement['chemin'] ?? ''));
+                if ($ancien !== '' && $nouveau !== '' && $ancien !== $nouveau) {
+                    $quoi .= ' de « ' . $ancien . ' » vers « ' . $nouveau . ' »';
+                }
+            }
+            $ancienne = trim((string) ($evenement['ancienne_empreinte'] ?? ''));
+            if ($ancienne === '' && $type === 'supprime') {
+                $ancienne = trim((string) ($evenement['empreinte'] ?? ''));
+            }
+            if ($ancienne !== '') {
+                $quoi .= ' — ancienne empreinte ' . substr($ancienne, 0, 12);
+            }
+            $quand = trim((string) ($evenement['survenu_le'] ?? ''));
+            if ($quand === '') {
+                continue;
+            }
+            $lignes[] = ['quand' => $quand, 'quoi' => $quoi, 'nature' => 'externe'];
         }
 
         return $lignes;

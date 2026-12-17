@@ -227,7 +227,13 @@ final class Module
                 $executeur = new ExecuteurSysteme();
                 $audit = new AuditQui($config, $executeur);
                 $surveillance = new Surveillance($config, $executeur, new HorlogeSysteme(), $audit);
-                $fusion = new Fusion($config, $surveillance, new DepotInstantanes($config, $executeur, new HorlogeSysteme()), $audit);
+                $fusion = new Fusion(
+                    $config,
+                    $surveillance,
+                    new DepotInstantanes($config, $executeur, new HorlogeSysteme()),
+                    $audit,
+                    new \Ged\DepotFileserver\EvenementsSources($config),
+                );
                 $evenement = null;
                 foreach ($fusion->evenements([], 10_000) as $candidat) {
                     if ((string) ($candidat['id'] ?? '') === $id) {
@@ -290,7 +296,13 @@ final class Module
                 $executeur = new ExecuteurSysteme();
                 $audit = new AuditQui($config, $executeur);
                 $surveillance = new Surveillance($config, $executeur, new HorlogeSysteme(), $audit);
-                $fusion = new Fusion($config, $surveillance, new DepotInstantanes($config, $executeur, new HorlogeSysteme()), $audit);
+                $fusion = new Fusion(
+                    $config,
+                    $surveillance,
+                    new DepotInstantanes($config, $executeur, new HorlogeSysteme()),
+                    $audit,
+                    new \Ged\DepotFileserver\EvenementsSources($config),
+                );
                 $csv = $fusion->exportCsv($fusion->evenements($filtres, 10_000));
                 $rep->getBody()->write($csv);
 

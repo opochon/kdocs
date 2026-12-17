@@ -144,7 +144,7 @@ final class Restauration
                 $cle = $relatif . '|' . $empreinte;
                 $absent = $type === 'supprime';
                 $existante = $entrees[$cle] ?? null;
-                $entrees[$cle] = $this->entree(
+                $entree = $this->entree(
                     $empreinte,
                     $relatif,
                     (int) ($existante['taille'] ?? 0),
@@ -153,6 +153,16 @@ final class Restauration
                     $absent,
                     (bool) ($existante['objet_present'] ?? $this->depotSepare->aCopie($empreinte)),
                 );
+                // Provenance lue au journal de veille : qui (avec sa certitude) et l'ancienne
+                // empreinte du geste hors GED. Une suppression porte l'empreinte d'origine dans
+                // `ancienne_empreinte` (et dans `empreinte` pour compatibilité de restauration).
+                $entree['qui'] = trim((string) ($evenement['qui'] ?? ''));
+                $entree['qui_certitude'] = trim((string) ($evenement['qui_certitude'] ?? ''));
+                $entree['qui_source'] = trim((string) ($evenement['qui_source'] ?? ''));
+                $entree['ancienne_empreinte'] = trim((string) ($evenement['ancienne_empreinte']
+                    ?? ($type === 'supprime' ? $empreinte : '')));
+                $entree['type_evenement'] = $type;
+                $entrees[$cle] = $entree;
             }
 
             $liste = array_values($entrees);
@@ -168,7 +178,9 @@ final class Restauration
     /**
      * @return array{empreinte:string, chemin:string, empreinte_courte:string, taille:int,
      *               taille_affichage:string, date:string, date_affichage:string, motif:string,
-     *               libelle:string, absent:bool, objet_present:bool, restaurable:bool}
+     *               libelle:string, absent:bool, objet_present:bool, restaurable:bool,
+     *               qui:string, qui_certitude:string, qui_source:string, ancienne_empreinte:string,
+     *               type_evenement:string}
      */
     private function entree(
         string $empreinte,
@@ -194,6 +206,11 @@ final class Restauration
             'absent' => $absent,
             'objet_present' => $objetPresent,
             'restaurable' => $objetPresent,
+            'qui' => '',
+            'qui_certitude' => '',
+            'qui_source' => '',
+            'ancienne_empreinte' => '',
+            'type_evenement' => $motif,
         ];
     }
 

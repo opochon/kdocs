@@ -48,7 +48,13 @@ final class EcranInstantanes
         $depot = new DepotInstantanes($this->config, $this->executeur, $this->horloge);
         $audit = new AuditQui($this->config, $this->executeur);
         $surveillance = new Surveillance($this->config, $this->executeur, $this->horloge, $audit);
-        $fusion = new Fusion($this->config, $surveillance, $depot, $audit);
+        $fusion = new Fusion(
+            $this->config,
+            $surveillance,
+            $depot,
+            $audit,
+            new \Ged\DepotFileserver\EvenementsSources($this->config),
+        );
         $ongletDemande = (string) ($query['onglet'] ?? 'activite');
         $onglet = in_array($ongletDemande, ['activite', 'restaurer', 'instantanes'], true) ? $ongletDemande : 'activite';
         $actions = $this->liste($query['action'] ?? []);

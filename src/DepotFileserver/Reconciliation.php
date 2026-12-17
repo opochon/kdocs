@@ -70,6 +70,21 @@ final class Reconciliation
 
         $index = $this->index($pdo);
         $versions = new Versions();
+        // Trace PERSISTANTE des changements hors GED : le journal de veille reste la source de
+        // vérité sur disque, la table `depot_evenements` le rend lisible par l'historique et
+        // l'écran Instantanés. Une table absente ne remet jamais en cause la réconciliation.
+        try {
+            $journal = (new EvenementsSources($this->config, $pdo))->synchroniser(
+                $etatDir ?? ($racine . '/' . Arborescence::INTERNE),
+                $this->sourceId,
+                $index,
+            );
+            foreach ($journal['erreurs'] as $erreur) {
+                error_log('[GEDv2 veille] évènement externe non persisté : ' . $erreur);
+            }
+        } catch (Throwable $e) {
+            error_log('[GEDv2 veille] journal externe non persisté : ' . $e->getMessage());
+        }
 
         foreach ($fichiers as $relatif => $entree) {
             $relatif = trim(str_replace('\\', '/', (string) $relatif), '/');

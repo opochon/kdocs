@@ -23,7 +23,7 @@ final class InstallateurTest extends TestCase
      * M261215000200SourcesDossiers) + la table TOTP (migration, plus de DDL HTTP) + 3 tables rbac
      * officielles + l'historique de migration. */
     private const TABLES_ATTENDUES = [
-    'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
+    'classement_choix', 'classement_expertise', 'classement_modele', 'comptes', 'depot_evenements', 'document_collaboration', 'document_deplacements', 'document_versions', 'documents',
     'ingestion_imports', 'ingestion_messages', 'ingestion_ocr_amelioration', 'ingestion_travaux', 'installation', 'jonctions_jetons', 'migration', 'recherche_textes',
     'recherches_enregistrees', 'recherches_recentes',
     'securite_dossiers', 'securite_dossiers_droits', 'securite_groupes',

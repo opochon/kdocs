@@ -101,6 +101,7 @@
 <span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis" title="{{ e.chemin }}">{{ e.chemin }}</span>
 <span class="kg-c-var-kg-text-2">{{ e.date_affichage }}</span>
 <span class="kg-c-var-kg-text-2 kg-font-variant-numeric-tabular-nums" title="sha256 {{ e.empreinte }}">{{ e.empreinte_courte }}</span>
+<span class="kg-c-var-kg-text-2 kg-fs-12px" data-testid="depot-separe-auteur-{{ loop.index }}">{% if e.qui|default('') != '' %}par {{ e.qui }} ({{ e.qui_certitude == 'certain' ? 'certain' : 'probable' }}){% else %}auteur non identifié{% endif %}</span>
 <form method="post" action="/depot-fileserver/restaurer" class="kg-m-0">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {# Le geste n'agit que sur confirmation explicite (`Module::confirme`) : un POST forgé sans ce

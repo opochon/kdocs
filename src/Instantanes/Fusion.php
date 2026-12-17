@@ -6,6 +6,7 @@ namespace Ged\Instantanes;
 
 use Ged\Base;
 use Ged\Config;
+use Ged\DepotFileserver\EvenementsSources;
 
 /**
  * Fusionne le disque (relevés comparatifs + audit système) et le journal applicatif. Une action faite
@@ -33,6 +34,7 @@ final class Fusion
         private readonly ?Surveillance $surveillance = null,
         private readonly ?DepotInstantanes $depot = null,
         private readonly ?AuditQui $audit = null,
+        private readonly ?EvenementsSources $evenementsSources = null,
     ) {
         $this->securite = $config->chemin('SECURITE_DOSSIER', 'var/securite');
     }
@@ -82,7 +84,12 @@ final class Fusion
         if (isset($this->cacheRetenus[$cleCache])) {
             return $this->cacheRetenus[$cleCache];
         }
-        $disque = $this->surveillance?->evenements() ?? [];
+        // Les changements hors GED des sources montées (journal de veille persisté en base) sont
+        // fusionnés avec la surveillance du fonds : « Qui a fait quoi » montre aussi le qui/certitude.
+        $disque = array_merge(
+            $this->surveillance?->evenements() ?? [],
+            $this->evenementsSources?->pourFusion() ?? [],
+        );
         $application = $this->journalApplications();
         $appIndex = [];
         $connus = [];
@@ -524,6 +531,9 @@ final class Fusion
             'par' => (string) ($e['par'] ?? ''),
             'chemin' => (string) ($e['chemin'] ?? ''),
             'empreinte' => $e['empreinte'] ?? null,
+            'ancienne_empreinte' => $e['ancienne_empreinte'] ?? null,
+            'qui_certitude' => $e['qui_certitude'] ?? null,
+            'qui_source' => $e['qui_source'] ?? null,
         ];
     }
 
