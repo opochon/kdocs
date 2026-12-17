@@ -198,7 +198,7 @@
     }
     const parties = [];
     if (sousDossiers.size > 0) parties.push(sousDossiers.size + ' dossier' + (sousDossiers.size > 1 ? 's' : ''));
-    if (nombre > 0 || sousDossiers.size === 0) parties.push(nombre + ' document' + (nombre > 1 ? 's' : ''));
+    parties.push(nombre + ' document' + (nombre > 1 ? 's' : ''));
     sousTitre.textContent = parties.join(' · ');
     const droits = document.createElement('span');
     droits.textContent = ' · droits hérités de ' + (parent === '' ? 'Documents (racine)' : parent.split('/').pop());
