@@ -163,10 +163,16 @@ les valeurs à enregistrer.
    `MISE_A_JOUR_MODE` (`avertir` par défaut), `MISE_A_JOUR_DEBUT`/`MISE_A_JOUR_FIN` et
    `MAJ_DOSSIER=/srv/kged/maj` dans `/etc/kged/instance.env`. Il pose le lanceur privilégié
    `/usr/local/sbin/kged-maj` (actions fixes, sudoers limité), une vérification quotidienne dans le
-   crontab de `www-data` et la tâche `/etc/cron.d/kged-maj` (toutes les 15 min, active seulement en
-   mode automatique dans la fenêtre). La mise à jour se déclenche depuis Administration › Application
-   (bandeau « nouvelle version disponible », bouton « Mettre à jour ») ou par
-   `tools/mise-a-jour.php verifier|telecharger|appliquer|revenir|auto`.
+   crontab de `www-data`, la tâche `/etc/cron.d/kged-maj` (toutes les 15 min, active seulement en
+   mode automatique dans la fenêtre) et la reprise au démarrage (`@reboot` dans
+   `/etc/cron.d/kged-maj` et unité systemd `kged-maj-reprise.service` appelant
+   `kged-maj reprendre`). Chaque étape d'une mise à jour est journalisée atomiquement avant
+   d'être exécutée ; la migration passe avant la bascule du lien. Un arrêt brutal est détecté et
+   réparé au démarrage ou au début de tout appel de l'outil. La mise à jour se déclenche depuis
+   Administration › Application (bandeau « nouvelle version disponible », bouton « Mettre à jour »)
+   ou par `tools/mise-a-jour.php verifier|telecharger|appliquer|revenir|auto|reprendre`.
+   `revenir` refuse si des écritures ont eu lieu depuis la dernière mise à jour réussie, sauf
+   option explicite `--sauvegarder` (sauvegarde d'abord l'état présent).
 10. **SMB et dossiers sources (facultatif)** : identifiants dans `/etc/kged/smb-credentials`
     (**0600**, `root:root`, jamais journalisé), entrée idempotente dans `/etc/fstab` (sauvegarde
     initiale dans `/etc/fstab.kged-avant`), montage immédiat.
