@@ -135,6 +135,16 @@ final class Ecrans
                 $service = new \Ged\Recherche\Service(\Ged\Base::pdo($config), $compte, $administrateur, $config);
                 $resultat = $service->rechercher(new \Ged\Recherche\Requete(texte: $q, limite: 8));
                 foreach ($resultat->trouvailles as $trouvaille) {
+                    $champs = array_values(array_filter(array_map(
+                        static fn (string $champ): string => match ($champ) {
+                            'titre' => 'Titre',
+                            'type' => 'Type',
+                            'emetteur' => 'Émetteur',
+                            'contenu' => 'Texte du document',
+                            default => '',
+                        },
+                        $trouvaille->champs,
+                    )));
                     $suggestions[] = [
                         'id' => $trouvaille->id,
                         'titre' => $trouvaille->titre,
@@ -142,6 +152,9 @@ final class Ecrans
                         'emetteur' => $trouvaille->emetteur,
                         'date' => $trouvaille->date,
                         'chemin' => $trouvaille->chemin,
+                        // Champ qui a réellement matché : la suggestion dit POURQUOI elle sort.
+                        'champ' => $champs[0] ?? '',
+                        'champs' => $champs,
                     ];
                 }
             } catch (\Throwable $e) {
@@ -327,6 +340,10 @@ final class Ecrans
                 // Ged\Apercu, url, catégorie, pages) et titre/type réels pour son repli.
                 // Hors contrat de clés : la zone de visionneuse le reçoit par la bascule.
                 $meta = $fiche !== null ? $fiche->meta : [];
+                // Retour à l'écran d'origine : le contexte (dossier, sélection, défilement, filtres)
+                // est porté par `?retour=` quand l'appelant le fournit ; toute valeur locale est
+                // acceptée, une origine externe ou un chemin `//` retombe sur la bibliothèque.
+                $meta['retour_url'] = self::retourFiche($req->getQueryParams()['retour'] ?? null, $id);
                 // Le lien à usage unique a été consommé UNE fois par la route (`$donnees`) : le
                 // cadre unique le reçoit ici, jamais par une seconde lecture du flash.
                 $meta['partage_lien'] = (string) ($donnees['partage_lien'] ?? '');
@@ -412,6 +429,28 @@ final class Ecrans
             'cause' => 'l’écran Application est indisponible',
             'reference' => substr(hash('sha256', 'application:' . microtime()), 0, 10),
         ], 503);
+    }
+
+    /**
+     * URL de retour locale de la fiche : seul un chemin de la même origine sans `//` ni caractère
+     * de contrôle est accepté ; sinon la bibliothèque du document. Une valeur venue de l'URL ne
+     * peut donc jamais transformer le bouton Retour en redirection externe.
+     */
+    private static function retourFiche(mixed $brut, int $id): string
+    {
+        $defaut = '/documents?doc=' . $id;
+        $retour = is_string($brut) ? trim($brut) : '';
+        if ($retour === '' || !str_starts_with($retour, '/') || str_starts_with($retour, '//')
+            || preg_match('/[\x00-\x1F\x7F\\\\]/', $retour) === 1) {
+            return $defaut;
+        }
+        $parties = parse_url($retour);
+        if (!is_array($parties) || isset($parties['scheme']) || isset($parties['host'])
+            || !is_string($parties['path'] ?? null) || $parties['path'] === '') {
+            return $defaut;
+        }
+
+        return $retour;
     }
 
     /**

@@ -80,6 +80,32 @@ final class ServiceTest extends TestCase
             'l’intention « dernière » classe par date, la pièce la plus récente en tête');
     }
 
+    /**
+     * Repli LIKE : « pelle » ne doit pas sortir pour un relevé qui ne contient que « appelle » ;
+     * une vraie occurrence (« pelle hydraulique ») sort et porte le champ qui a matché.
+     */
+    public function testUnSousMotAccidentelNeSortPasDuRepliLike(): void
+    {
+        $inserer = $this->pdo->prepare('INSERT INTO ' . Schema::TABLE
+            . ' (cle, chemin, document_id, titre, type, emetteur, date_document, montant, contenu, signature)'
+            . ' VALUES (?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?)');
+        $inserer->execute([hash('sha256', 'ui1/releve'), 'ui1/releve.txt', 'Relevé de compte Client Fictif', 'Relevé',
+            'Banque Fictive SA', '2026-10-02', 'La banque vous appelle pour confirmer le solde.',
+            hash('sha256', 'ui1/releve-contenu')]);
+        $inserer->execute([hash('sha256', 'ui1/pelle'), 'ui1/pelle.txt', 'Facture entretien', 'Facture',
+            'ChaufTech Fictif', '2026-10-03', 'Intervention sur pelle hydraulique.',
+            hash('sha256', 'ui1/pelle-contenu')]);
+        // Index retiré : on force le repli LIKE, celui qui tolérait le sous-mot interne.
+        $this->pdo->exec('ALTER TABLE ' . Schema::TABLE . ' DROP INDEX ' . Schema::INDEX_PLEIN_TEXTE);
+
+        $resultat = $this->moteur()->rechercher(new Requete('pelle'));
+
+        self::assertSame('like', $resultat->mode);
+        self::assertSame(1, $resultat->total, '« appelle » ne contient pas le mot « pelle »');
+        self::assertSame(['Facture entretien'], array_map(static fn ($t): string => $t->titre, $resultat->trouvailles));
+        self::assertContains('contenu', $resultat->trouvailles[0]->champs, 'le champ qui a matché est nommé');
+    }
+
     public function testUnTermeDeMoinsDeQuatreLettresPasseParLike(): void
     {
         $resultat = $this->moteur()->rechercher(new Requete('RH'));

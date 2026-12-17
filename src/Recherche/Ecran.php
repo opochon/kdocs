@@ -162,6 +162,8 @@ final class Ecran
                 'titre_segments' => $trouvaille->titreSegments,
                 'extraits' => $trouvaille->extraits,
                 'pertinence' => round($trouvaille->pertinence, 2),
+                // Champs qui portent réellement le terme : l'écran peut dire POURQUOI le résultat sort.
+                'champs' => $trouvaille->champs,
             ];
         }
 

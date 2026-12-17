@@ -13,6 +13,7 @@ final readonly class Trouvaille
     /**
      * @param list<array{t:string, hit:bool}> $titreSegments
      * @param list<list<array{t:string, hit:bool}>> $extraits
+     * @param list<string> $champs Champs réellement correspondants (`titre`, `type`, `emetteur`, `contenu`).
      */
     public function __construct(
         public int $id,
@@ -25,6 +26,7 @@ final readonly class Trouvaille
         public float $pertinence,
         public array $titreSegments,
         public array $extraits,
+        public array $champs = [],
     ) {
     }
 }

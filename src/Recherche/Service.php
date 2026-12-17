@@ -80,10 +80,21 @@ final class Service implements Moteur
                 $lignes = $this->chercherLike($requete, $termes);
                 $mode = 'like';
             }
+            $total = $this->compter($requete, $termes, $mode);
+            if ($mode === 'like' && $termes->positifs() !== []) {
+                // Le repli LIKE est volontairement tolérant (%terme%), mais un sous-mot isolé
+                // (« pelle » dans « appelle ») n'est pas une correspondance réelle. On garde les
+                // correspondances en DÉBUT de mot quand il y en a ; un fragment impossible en début
+                // de mot (« ntrat » dans « Contrat ») reste cherchable quand il n'y a rien d'autre.
+                [$lignes, $filtre] = $this->filtrerToleranceLike($lignes, $termes->positifs());
+                if ($filtre) {
+                    $total = count($lignes);
+                }
+            }
 
             return new Resultat(
                 $this->classer($lignes, $termes, $mode, $requete->limite, $plusRecent, $anneeDemandee),
-                $this->compter($requete, $termes, $mode),
+                $total,
                 $mode,
                 $this->millisecondes($debut),
             );
@@ -348,6 +359,7 @@ final class Service implements Moteur
                     Pertinence::calculer($titre . ' ' . (string) ($emetteur ?? ''), $contenu, $termesRecherches),
                     Extraits::segments($titre, $termesRecherches),
                     Extraits::extraire($contenu, $termesRecherches),
+                    self::champsCorrespondants($ligne, $termesRecherches),
                 ),
                 // Le TYPE et l'ÉMETTEUR nommés priment sur le plein texte : « dernière facture brico
                 // depot » ne doit pas laisser passer un relevé Visa qui cite Brico Dépôt dans son corps.
@@ -371,6 +383,133 @@ final class Service implements Moteur
         });
 
         return array_slice(array_map(static fn (array $ligne): Trouvaille => $ligne['t'], $classement), 0, $limite);
+    }
+
+    /**
+     * Filtre le repli LIKE : d'abord les correspondances en début de mot ; à défaut, les
+     * fragments internes seulement quand le terme ne peut pas être un mot (« ntrat »).
+     * Retourne la liste retenue et si un filtrage a eu lieu.
+     *
+     * @param list<array<string, mixed>> $lignes
+     * @param list<string> $termes
+     * @return array{0:list<array<string, mixed>>, 1:bool}
+     */
+    private function filtrerToleranceLike(array $lignes, array $termes): array
+    {
+        $plies = [];
+        foreach ($termes as $terme) {
+            $plie = self::plierChamp($terme);
+            if ($plie !== '') {
+                $plies[] = $plie;
+            }
+        }
+        if ($plies === [] || $lignes === []) {
+            return [$lignes, false];
+        }
+        $debutMot = [];
+        $sousChaine = [];
+        foreach ($lignes as $ligne) {
+            $texte = self::plierChamp(implode(' ', [
+                (string) ($ligne['titre'] ?? ''),
+                (string) ($ligne['type'] ?? ''),
+                (string) ($ligne['emetteur'] ?? ''),
+                (string) ($ligne['contenu'] ?? ''),
+            ]));
+            $mot = false;
+            $sub = false;
+            foreach ($plies as $terme) {
+                if (str_contains($texte, $terme)) {
+                    $sub = true;
+                }
+                if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($terme, '/') . '/u', $texte) === 1) {
+                    $mot = true;
+                }
+            }
+            if ($mot) {
+                $debutMot[] = $ligne;
+            } elseif ($sub) {
+                $sousChaine[] = $ligne;
+            }
+        }
+        if ($debutMot !== []) {
+            return [$debutMot, count($debutMot) !== count($lignes)];
+        }
+        if ($sousChaine !== [] && self::termesSontDesFragments($plies)) {
+            return [$sousChaine, count($sousChaine) !== count($lignes)];
+        }
+
+        return [[], true];
+    }
+
+    /**
+     * Un terme qui ressemble à un mot (voyelle initiale ou consonne + voyelle) doit correspondre
+     * à un DÉBUT de mot ; seuls les fragments impossibles en début de mot (« ntrat », « pple »)
+     * ou les références numériques gardent la tolérance du sous-mot.
+     *
+     * @param list<string> $termes
+     */
+    private static function termesSontDesFragments(array $termes): bool
+    {
+        $attaques = ['bl', 'br', 'ch', 'cl', 'cr', 'dr', 'fl', 'fr', 'gl', 'gr', 'pl', 'pr', 'tr', 'vr',
+            'ph', 'th', 'qu', 'sc', 'sk', 'sl', 'sm', 'sn', 'sp', 'st', 'sw', 'gn', 'ps', 'pn', 'mn',
+            'pt', 'ct', 'kn', 'wr', 'tw', 'dw', 'gw', 'pf', 'zw'];
+        foreach ($termes as $terme) {
+            $compact = str_replace(' ', '', $terme);
+            if ($compact === '') {
+                continue;
+            }
+            if (preg_match('/[0-9]/', $compact) === 1) {
+                continue;
+            }
+            if (preg_match('/^[a-z]+$/', $compact) !== 1) {
+                continue;
+            }
+            if (preg_match('/^[aeiouy]/', $compact) === 1
+                || preg_match('/^[bcdfghjklmnpqrstvwxz][aeiouy]/', $compact) === 1) {
+                return false;
+            }
+            if (in_array(substr($compact, 0, 2), $attaques, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Champs de l'index qui portent réellement un terme cherché, du plus structurant au corps.
+     *
+     * @param array<string, mixed> $ligne
+     * @param list<string> $termes
+     * @return list<string>
+     */
+    private static function champsCorrespondants(array $ligne, array $termes): array
+    {
+        $plies = [];
+        foreach ($termes as $terme) {
+            $plie = self::plierChamp($terme);
+            if ($plie !== '') {
+                $plies[] = $plie;
+            }
+        }
+        if ($plies === []) {
+            return [];
+        }
+        $champs = [];
+        foreach (['titre', 'type', 'emetteur', 'contenu'] as $champ) {
+            $valeur = self::plierChamp((string) ($ligne[$champ] ?? ''));
+            if ($valeur === '') {
+                continue;
+            }
+            foreach ($plies as $terme) {
+                if (str_contains($valeur, $terme)) {
+                    $champs[] = $champ;
+                    break;
+                }
+            }
+        }
+
+        return $champs;
     }
 
     /**

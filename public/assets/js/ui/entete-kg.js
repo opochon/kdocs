@@ -5,6 +5,64 @@
 (() => {
   'use strict';
 
+  // ---- Retour de fiche : contexte de l'écran d'origine ---------------------------------------
+  // Tout lien vers une fiche `/documents/<id>` mémorise l'écran quitté (URL + filtres + position
+  // de défilement). Documents enrichit ensuite ce même contexte avec sa sélection vivante ; les
+  // autres écrans (Recherche, À traiter, suggestions Ctrl K) sont couverts par ce filet commun.
+  const cleOrigineFiche = 'ged:fiche:origine';
+  const defilementPage = () => {
+    const zones = document.querySelectorAll('[role="grid"], [data-testid="recherche-resultats"], [data-testid="file-a-traiter"]');
+    for (const zone of zones) {
+      if (!(zone instanceof HTMLElement)) continue;
+      const style = getComputedStyle(zone);
+      if (zone.scrollHeight > zone.clientHeight + 1 && /auto|scroll/.test(style.overflowY)) {
+        return Math.round(zone.scrollTop || 0);
+      }
+    }
+    return Math.round(window.scrollY || document.scrollingElement?.scrollTop || 0);
+  };
+  const memoriserOrigine = (id) => {
+    if (!id) return;
+    const cible = new URL(window.location.href);
+    cible.searchParams.set('defilement', String(defilementPage()));
+    try {
+      sessionStorage.setItem(cleOrigineFiche, JSON.stringify({
+        id: Number(id),
+        url: cible.pathname + cible.search,
+      }));
+    } catch { /* stockage indisponible : la fiche retombe sur la bibliothèque */ }
+  };
+  document.addEventListener('click', (evenement) => {
+    if (evenement.defaultPrevented || evenement.button !== 0 || evenement.metaKey
+      || evenement.ctrlKey || evenement.shiftKey || evenement.altKey) return;
+    const cible = evenement.target instanceof Element ? evenement.target.closest('a[href]') : null;
+    if (!cible || cible.getAttribute('target') === '_blank') return;
+    try {
+      const adresse = new URL(cible.getAttribute('href') || '', window.location.href);
+      if (adresse.origin !== window.location.origin) return;
+      const trouve = adresse.pathname.match(/^\/documents\/(\d+)$/);
+      if (trouve) memoriserOrigine(Number(trouve[1]));
+    } catch { /* lien illisible : rien à mémoriser */ }
+  }, true);
+  const defilementInitial = Number(new URL(window.location.href).searchParams.get('defilement') || 0);
+  if (Number.isFinite(defilementInitial) && defilementInitial > 0) {
+    const appliquerDefilement = () => {
+      let applique = false;
+      for (const zone of document.querySelectorAll('[role="grid"], [data-testid="recherche-resultats"], [data-testid="file-a-traiter"]')) {
+        if (!(zone instanceof HTMLElement)) continue;
+        if (zone.scrollHeight > zone.clientHeight + 1) {
+          zone.scrollTop = Math.min(defilementInitial, zone.scrollHeight);
+          applique = true;
+          break;
+        }
+      }
+      if (!applique && Math.abs(window.scrollY - defilementInitial) > 1) window.scrollTo(0, defilementInitial);
+    };
+    appliquerDefilement();
+    requestAnimationFrame(appliquerDefilement);
+    window.setTimeout(appliquerDefilement, 80);
+  }
+
   const notifications = document.querySelector('[data-action="notifications"]');
   const panneau = document.getElementById('notifications-communes');
   if (notifications && panneau) {
@@ -78,6 +136,7 @@
     const choisir = (index) => {
       const it = suggestions[index];
       if (!it) return;
+      memoriserOrigine(Number(it.id));
       window.location.assign('/documents/' + Number(it.id));
     };
     const surligner = (index) => {
@@ -95,6 +154,7 @@
       suggestions.forEach((it, index) => {
         const option = document.createElement('button');
         option.type = 'button';
+        option.className = 'kg-suggestion';
         option.id = 'suggestion-globale-' + index;
         option.dataset.index = String(index);
         option.dataset.testid = 'suggestion-' + Number(it.id);
@@ -107,6 +167,12 @@
         meta.className = 'kg-suggestion__meta';
         meta.textContent = [it.type, it.emetteur, it.date].filter((v) => typeof v === 'string' && v !== '').join(' · ');
         option.append(titre, meta);
+        if (it.champ) {
+          const champ = document.createElement('span');
+          champ.className = 'kg-suggestion__champ';
+          champ.textContent = 'Correspond dans : ' + it.champ;
+          option.append(champ);
+        }
         option.addEventListener('mousedown', (evenement) => evenement.preventDefault());
         option.addEventListener('click', () => choisir(index));
         option.addEventListener('mousemove', () => surligner(index));

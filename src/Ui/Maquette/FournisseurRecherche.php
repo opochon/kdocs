@@ -70,6 +70,14 @@ final class FournisseurRecherche implements Fournisseur
     /** @var array<int, string> Identifiant de résultat → URL réelle de l'explorateur sur ce dossier. */
     public array $dossiersUrl = [];
 
+    /**
+     * Identifiant de résultat → preuve lisible de la correspondance (champs qui portent le terme et
+     * segments surlignables des champs concernés). Hors contrat `res`, rendu par le gabarit.
+     *
+     * @var array<int, array{champs:list<string>, libelle:string, emetteur_segments:list<array{t:string, hit:bool}>, type_segments:list<array{t:string, hit:bool}>}>
+     */
+    public array $raisons = [];
+
     /** @var list<array{id:int, q:string, filtres:array<string, string>, url:string}> */
     public array $recentes = [];
 
@@ -125,6 +133,7 @@ final class FournisseurRecherche implements Fournisseur
         $this->apercus = [];
         $this->dossiers = [];
         $this->dossiersUrl = [];
+        $this->raisons = [];
         $this->recentes = [];
         $this->enregistrees = [];
         $this->message = (int) ($parametres['recherche_enregistree'] ?? 0) > 0
@@ -237,13 +246,18 @@ final class FournisseurRecherche implements Fournisseur
             }
             [$avant, $cible, $apres] = $this->extrait($resultat, $terme, $chemin);
             $titre = (string) ($resultat['titre'] ?? '');
+            $typeAffiche = (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—';
+            $emetteurAffiche = (string) ($resultat['emetteur'] ?? '') !== '' ? (string) $resultat['emetteur'] : '—';
+            if ($id > 0) {
+                $this->raisons[$id] = $this->raison($resultat, $termesTitre, $titre, $typeAffiche, $emetteurAffiche, $cible);
+            }
             $res[] = [
                 'titre' => $titre,
                 // Le terme est surligné LÀ OÙ IL A ÉTÉ TROUVÉ : dans le titre quand c'est lui qui
                 // correspond. Cela n'invente aucun extrait (la ligne d'extrait reste soumise au texte).
                 'titre_segments' => self::titreSegments($titre, $termesTitre),
-                'type' => (string) ($resultat['type'] ?? '—') !== '' ? (string) $resultat['type'] : '—',
-                'emetteur' => (string) ($resultat['emetteur'] ?? '') !== '' ? (string) $resultat['emetteur'] : '—',
+                'type' => $typeAffiche,
+                'emetteur' => $emetteurAffiche,
                 'date' => self::date((string) ($resultat['date'] ?? '')),
                 'chemin' => self::dossier($chemin),
                 'avant' => $avant,
@@ -339,6 +353,9 @@ final class FournisseurRecherche implements Fournisseur
             // Dossier réel et URL d'explorateur de chaque résultat (menu « Afficher dans le dossier »).
             'dossiers' => $this->dossiers,
             'dossiers_url' => $this->dossiersUrl,
+            // Preuve de correspondance de chaque résultat : champ(s) qui portent le terme + segments
+            // surlignables du type et de l'émetteur quand c'est eux qui ont matché.
+            'raisons' => $this->raisons,
             // Recherches personnelles du compte, déjà bornées à son propriétaire par le service.
             'recentes' => $this->recentes,
             'enregistrees' => $this->enregistrees,
@@ -421,6 +438,62 @@ final class FournisseurRecherche implements Fournisseur
 
             return [];
         }
+    }
+
+    /**
+     * Pourquoi ce résultat sort : liste des champs réellement porteurs du terme et segments
+     * surlignables pour le type et l'émetteur. Le titre est déjà surligné par `titre_segments`,
+     * le corps par l'extrait. Aucun champ n'est inventé si le moteur ne prouve rien.
+     *
+     * @param array<string, mixed> $resultat
+     * @param list<string> $termes
+     * @return array{champs:list<string>, libelle:string, emetteur_segments:list<array{t:string, hit:bool}>, type_segments:list<array{t:string, hit:bool}>}
+     */
+    private function raison(array $resultat, array $termes, string $titre, string $type, string $emetteur, string $cibleExtrait): array
+    {
+        $champs = is_array($resultat['champs'] ?? null) ? array_values(array_map('strval', $resultat['champs'])) : [];
+        if ($champs === [] && $termes !== []) {
+            // Repli quand l'adaptateur ne fournit pas encore les champs : on prouve au moins le titre,
+            // le type, l'émetteur et le corps par la présence réelle du terme.
+            foreach (['titre' => $titre, 'type' => $type, 'emetteur' => $emetteur] as $nom => $valeur) {
+                if (self::contientTermes($valeur, $termes)) {
+                    $champs[] = $nom;
+                }
+            }
+            if ($cibleExtrait !== '') {
+                $champs[] = 'contenu';
+            }
+        }
+        $libelles = ['titre' => 'Titre', 'type' => 'Type', 'emetteur' => 'Émetteur', 'contenu' => 'Texte du document'];
+        $champs = array_values(array_filter(array_unique($champs), static fn (string $c): bool => isset($libelles[$c])));
+        $noms = array_map(static fn (string $c): string => $libelles[$c], $champs);
+        $segmentsEmetteur = in_array('emetteur', $champs, true) && $emetteur !== '—'
+            ? self::titreSegments($emetteur, $termes)
+            : [];
+        $segmentsType = in_array('type', $champs, true) && $type !== '—'
+            ? self::titreSegments($type, $termes)
+            : [];
+
+        return [
+            'champs' => $champs,
+            'libelle' => implode(', ', $noms),
+            'emetteur_segments' => $segmentsEmetteur,
+            'type_segments' => $segmentsType,
+        ];
+    }
+
+    /** @param list<string> $termes */
+    private static function contientTermes(string $valeur, array $termes): bool
+    {
+        $plie = mb_strtolower($valeur, 'UTF-8');
+        foreach ($termes as $terme) {
+            $t = mb_strtolower(trim($terme), 'UTF-8');
+            if ($t !== '' && str_contains($plie, $t)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

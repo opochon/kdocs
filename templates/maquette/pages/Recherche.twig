@@ -67,10 +67,14 @@
 {% set titreSegments = r.titre_segments|default([{'t': r.titre, 'hit': false}]) %}
 <a href="/documents/{{ rid }}" class="kg-fs-15px kg-fw-600 kg-deco-none">{% for seg in titreSegments %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}</a>
 {% set emetteur = r.emetteur == '—' ? '' : r.emetteur %}
+{% set raison = _meta.raisons[rid]|default({}) %}
+{% set segType = raison.type_segments|default([]) %}
+{% set segEmetteur = raison.emetteur_segments|default([]) %}
 <span class="resultat-meta kg-c-var-kg-text-2">
-{% if r.type|default('') != '' %}{{ r.type }} · {% endif %}{% if emetteur %}{{ emetteur }} · {% endif %}<span class="recherche-date">{{ r.date }}</span>
+{% if r.type|default('') != '' %}{% if segType is not empty %}{% for seg in segType %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}{% else %}{{ r.type }}{% endif %} · {% endif %}{% if emetteur %}{% if segEmetteur is not empty %}{% for seg in segEmetteur %}{% if seg.hit %}<mark>{{ seg.t }}</mark>{% else %}{{ seg.t }}{% endif %}{% endfor %}{% else %}{{ emetteur }}{% endif %} · {% endif %}<span class="recherche-date">{{ r.date }}</span>
 <span data-chemin-resultat hidden>{{ r.chemin }}</span>
 </span>
+{% if raison.libelle|default('') != '' %}<span data-testid="resultat-raison-{{ rid }}" data-champs="{{ raison.champs|default([])|join(',') }}" class="kg-fs-12px kg-c-var-kg-accent kg-fw-600">Correspond dans : {{ raison.libelle }}</span>{% endif %}
 {# L'extrait n'existe QUE si le serveur en a trouvé un (terme non vide) : une ligne vide avec un
    `<mark></mark>` faisait croire au script qu'un extrait existait (défaut du 09.12 sur une pièce bruitée). #}
 {% if r.avant != '' or r.terme != '' or r.apres != '' %}<span data-extrait class="kg-fs-13px kg-c-var-kg-text-2 kg-lh-19px">… {{r.avant}} {% if r.terme|trim != "" %}<mark>{{r.terme}}</mark> {% endif %}{{r.apres}} …</span>{% endif %}
