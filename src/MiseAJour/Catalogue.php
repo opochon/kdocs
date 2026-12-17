@@ -13,8 +13,11 @@ namespace Ged\MiseAJour;
  */
 final class Catalogue
 {
-    /** @param list<array{version:string,date:string,empreinte:string,signature:string,archive:string,migrations:list<string>,notes:string,version_minimale:string}> $versions */
-    private function __construct(private readonly array $versions)
+    /**
+     * @param list<array{version:string,date:string,empreinte:string,signature:string,archive:string,migrations:list<string>,notes:string,version_minimale:string}> $versions
+     * @param array{version:string,mode:string}|null $poussee
+     */
+    private function __construct(private readonly array $versions, private readonly ?array $poussee = null)
     {
     }
 
@@ -34,7 +37,35 @@ final class Catalogue
         }
         usort($versions, static fn (array $a, array $b): int => version_compare($a['version'], $b['version']));
 
-        return new self($versions);
+        return new self($versions, self::lirePoussee($decode['poussee'] ?? null, $versions));
+    }
+
+    /**
+     * Cible poussée par le portail pour CETTE instance : acceptée seulement si elle nomme une version
+     * présente au catalogue (l'archive reste de toute façon soumise à la vérification d'empreinte et
+     * de signature Ed25519 avant toute installation). Toute autre forme est ignorée.
+     *
+     * @param list<array{version:string,date:string,empreinte:string,signature:string,archive:string,migrations:list<string>,notes:string,version_minimale:string}> $versions
+     * @return array{version:string,mode:string}|null
+     */
+    private static function lirePoussee(mixed $brute, array $versions): ?array
+    {
+        if (!is_array($brute) || !is_string($brute['version'] ?? null)) {
+            return null;
+        }
+        foreach ($versions as $entree) {
+            if ($entree['version'] === $brute['version']) {
+                return ['version' => $entree['version'], 'mode' => ($brute['mode'] ?? '') === 'immediat' ? 'immediat' : 'nuit'];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{version:string,mode:string}|null */
+    public function poussee(): ?array
+    {
+        return $this->poussee;
     }
 
     public static function vide(): self

@@ -112,11 +112,13 @@ final class MiseAJour
                 $reglages['instance_id'],
                 $courante,
                 null,
+                (new Inventaire($this->reglages))->construire(),
             );
             $disponible = $catalogue->plusRecente($courante);
             $etat = array_merge($etatAvant, [
                 'verifie_le' => $this->horodatage(),
                 'version_courante' => $courante,
+                'cible_poussee' => $catalogue->poussee(),
                 'version_disponible' => null,
                 'notes' => '',
                 'migrations' => [],
@@ -495,7 +497,7 @@ final class MiseAJour
     public function auto(array $options = []): array
     {
         $reglages = $this->reglages->lire();
-        if ($reglages['mode'] !== Reglages::MODE_AUTO) {
+        if ($reglages['mode'] !== Reglages::MODE_AUTO && $this->cibleDuPortail($this->reglages->lireEtat()) === null) {
             $this->reprendreAvantAction();
 
             return ['etat' => 'ignore', 'cause' => 'mode avertir : aucune mise à jour automatique'];
@@ -507,7 +509,9 @@ final class MiseAJour
         try {
             $reprise = $this->reprendreVerrouille();
             $maintenant = $this->reglages->maintenant($options['maintenant'] ?? null);
-            if (!Reglages::dansFenetre($reglages['debut'], $reglages['fin'], $maintenant)) {
+            $poussee = $this->cibleDuPortail($this->reglages->lireEtat());
+            $immediat = $poussee !== null && $poussee['mode'] === 'immediat';
+            if (!$immediat && !Reglages::dansFenetre($reglages['debut'], $reglages['fin'], $maintenant)) {
                 $this->reglages->journaliser([
                     'action' => self::ACTION_AUTO,
                     'resultat' => 'differe',
@@ -538,7 +542,15 @@ final class MiseAJour
             if (($etat['version_courante'] ?? '') !== $courante || !$this->verificationRecente($etat)) {
                 $etat = $this->verifier();
             }
-            $cible = is_string($etat['version_disponible'] ?? null) ? $etat['version_disponible'] : '';
+            $poussee = $this->cibleDuPortail($etat);
+            if ($poussee !== null) {
+                // Version poussée depuis le portail : elle prime sur « la plus récente » ; jamais de descente de version.
+                $cible = $poussee['version'];
+            } elseif ($reglages['mode'] !== Reglages::MODE_AUTO) {
+                return ['etat' => 'a_jour', 'version_courante' => $courante, 'maintenant' => $maintenant->format(DATE_ATOM)];
+            } else {
+                $cible = is_string($etat['version_disponible'] ?? null) ? $etat['version_disponible'] : '';
+            }
             if ($cible === '' || version_compare($cible, $courante, '<=')) {
                 return ['etat' => 'a_jour', 'version_courante' => $courante, 'maintenant' => $maintenant->format(DATE_ATOM)];
             }
@@ -592,7 +604,12 @@ final class MiseAJour
                 $reglages['instance_id'],
                 $courante,
                 $cibleDemandee,
+                (new Inventaire($this->reglages))->construire(),
             );
+            $poussee = $catalogue->poussee();
+            if ($cibleDemandee === null && $poussee !== null && version_compare($poussee['version'], $courante, '>')) {
+                $cibleDemandee = $poussee['version']; // « tirer » : la cible fixée par le portail pour cette instance
+            }
             $entree = $cibleDemandee !== null ? $catalogue->version($cibleDemandee) : $catalogue->plusRecente($courante);
             if ($entree === null) {
                 throw ErreurMiseAJour::refus(
@@ -1566,6 +1583,29 @@ final class MiseAJour
         }
 
         return (time() - $quand->getTimestamp()) >= 0 && (time() - $quand->getTimestamp()) < 6 * 3600;
+    }
+
+    /**
+     * Cible poussée par le portail, lue à la dernière vérification. N'est honorée que si cette
+     * vérification est récente (une heure) : un portail injoignable ou une cible retirée depuis ne
+     * déclenche jamais une mise à jour sur une information périmée.
+     *
+     * @param array<string, mixed> $etat
+     * @return array{version:string,mode:string}|null
+     */
+    private function cibleDuPortail(array $etat): ?array
+    {
+        $poussee = $etat['cible_poussee'] ?? null;
+        if (!is_array($poussee) || !is_string($poussee['version'] ?? null) || $poussee['version'] === '') {
+            return null;
+        }
+        $verifie = $etat['verifie_le'] ?? null;
+        $quand = is_string($verifie) && $verifie !== '' ? strtotime($verifie) : false;
+        if ($quand === false || time() - $quand > 3600 || time() - $quand < -60) {
+            return null;
+        }
+
+        return ['version' => $poussee['version'], 'mode' => ($poussee['mode'] ?? '') === 'immediat' ? 'immediat' : 'nuit'];
     }
 
     /** @param array{mode:string,debut:string,fin:string,instance_id:string,catalogue_url:string,dossier:string,opt:string,courant:string,ca_tls:string,utilisateur_cron:string,espace_libre_simule:?int} $reglages */

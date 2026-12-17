@@ -1961,7 +1961,7 @@ poser_cron_maj() {
     tmp2=$(mktemp)
     runuser -u "$WSUSER" -- crontab -l >"$tmp" 2>/dev/null || true
     grep -v 'mise-a-jour.php' "$tmp" > "$tmp2" || true
-    printf '15 6 * * * GED_ENV=%s %s %s/tools/mise-a-jour.php verifier --env=%s # K-GED mise a jour verification\n' \
+    printf '*/15 * * * * GED_ENV=%s %s %s/tools/mise-a-jour.php verifier --env=%s # K-GED mise a jour verification\n' \
         "$ENVFILE" "$PHP" "$COURANT" "$ENVFILE" >> "$tmp2"
     if ! runuser -u "$WSUSER" -- crontab - < "$tmp2" >/dev/null 2>&1; then
         rm -f "$tmp" "$tmp2"

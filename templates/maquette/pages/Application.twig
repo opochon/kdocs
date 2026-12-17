@@ -28,6 +28,7 @@
 <form method="post" action="/application/mise-a-jour/appliquer" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn k-pri" type="submit" data-testid="bouton-mettre-a-jour">Mettre à jour</button></form>
 </div>
 {% endif %}
+{% if _meta.maj is defined and _meta.maj.cible_poussee != '' and not _meta.maj.en_cours %}<div class="kg-alerte kg-alerte--info" role="status" data-testid="maj-cible-poussee">Version demandée par karbonic.net : {{ _meta.maj.cible_poussee }}. Elle sera appliquée automatiquement ; « Vérifier » la cherche tout de suite.</div>{% endif %}
 {% if _meta.maj is defined and _meta.maj.erreur %}<div class="kg-alerte kg-alerte--erreur" role="alert" data-testid="maj-erreur">{{ _meta.maj.erreur }}</div>{% endif %}
 <div class="k-card kg-d-flex kg-dir-column kg-gap-10px" data-testid="carte-mise-a-jour"><div class="kg-d-flex kg-items-center kg-gap-12px kg-wrap-wrap"><span class="kg-flex-1 kg-minw-240px"><b>Mise à jour</b><br><span class="kg-fs-13px kg-c-var-kg-text-2" data-testid="mise-a-jour-etat">{{ _meta.mise_a_jour|default('Version installée ' ~ _meta.version ~ ' · aucune vérification effectuée') }}</span></span>
 <form method="post" action="/application/mise-a-jour/verifier" class="kg-m-0"><input type="hidden" name="csrf" value="{{ _meta.csrf }}"><button class="k-btn" type="submit" data-testid="{{ gestes['application.verifier'].testid|default('verifier') }}">Vérifier</button></form>

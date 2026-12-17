@@ -218,7 +218,7 @@ final class FournisseurApplication implements Fournisseur
      * @return array{mode:string,debut:string,fin:string,disponible:bool,version_disponible:string,
      *   verifie_le:?string,notes:string,migrations:list<string>,version_minimale:?string,en_cours:bool,
      *   etape:?string,erreur:?string,derniere_maj:?array<string,mixed>,etat_query:string,message:string,
-     *   resume:string}
+     *   resume:string,cible_poussee:string}
      */
     private static function resumeMiseAJour(Config $config, string $versionProduit, Requete $requete): array
     {
@@ -253,6 +253,12 @@ final class FournisseurApplication implements Fournisseur
         }
         $versionMinimale = is_string($etat['version_minimale'] ?? null) ? $etat['version_minimale'] : null;
         $derniere = is_array($etat['derniere_maj'] ?? null) ? $etat['derniere_maj'] : null;
+        $poussee = '';
+        $pousseeBrute = $etat['cible_poussee'] ?? null;
+        if (is_array($pousseeBrute) && is_string($pousseeBrute['version'] ?? null) && $pousseeBrute['version'] !== ''
+            && version_compare($pousseeBrute['version'], $versionProduit, '>')) {
+            $poussee = $pousseeBrute['version'] . (($pousseeBrute['mode'] ?? '') === 'immediat' ? ' (dès la prochaine vérification)' : ' (fenêtre de nuit)');
+        }
         $query = $requete->getQueryParams();
         $etatQuery = is_string($query['maj'] ?? null) ? $query['maj'] : '';
         $message = is_string($query['message'] ?? null) ? $query['message'] : '';
@@ -281,6 +287,7 @@ final class FournisseurApplication implements Fournisseur
             'etat_query' => $etatQuery,
             'message' => $message,
             'resume' => $resume,
+            'cible_poussee' => $poussee,
         ];
     }
 

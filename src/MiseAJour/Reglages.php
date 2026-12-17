@@ -40,6 +40,14 @@ final class Reglages
         return $id;
     }
 
+    /** Libellé du client tel que déclaré dans instance.env (CLIENT_LIBELLE) ; envoyé au portail avec l'inventaire. */
+    public function libelleClient(): string
+    {
+        $libelle = preg_replace('/[\x00-\x1F\x7F]+/', '', trim($this->config->get('CLIENT_LIBELLE')));
+
+        return mb_substr($libelle ?? '', 0, 80);
+    }
+
     public function catalogueUrl(): string
     {
         $url = trim($this->config->get('CATALOGUE_URL'));
@@ -370,6 +378,7 @@ final class Reglages
             'etape' => null,
             'erreur' => null,
             'derniere_maj' => null,
+            'cible_poussee' => null,
         ];
         $fichier = $this->cheminEtat();
         if (!is_file($fichier)) {

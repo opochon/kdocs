@@ -19,13 +19,14 @@ final class ClientCatalogue
     {
     }
 
-    public function catalogue(string $url, string $instance, string $version, ?string $cible = null): Catalogue
+    /** @param array<string, string> $inventaire paramètres d'inventaire (voir Inventaire), jamais de donnée documentaire */
+    public function catalogue(string $url, string $instance, string $version, ?string $cible = null, array $inventaire = []): Catalogue
     {
         $adresse = self::ajouterParametres($url, [
             'instance' => $instance,
             'version' => $version,
             'cible' => $cible ?? '',
-        ]);
+        ] + $inventaire);
         $corps = $this->lire($adresse, 20);
         $donnees = json_decode($corps, true);
         if (!is_array($donnees)) {
