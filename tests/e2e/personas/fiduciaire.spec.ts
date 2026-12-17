@@ -58,6 +58,8 @@ const gestes: Geste[] = [
       await expect(page.getByTestId('ouvrir-fiche')).toBeVisible();
       await page.getByTestId('ouvrir-fiche').click();
       await expect(page.getByTestId('ecran-document')).toBeVisible();
+      // Lot dc-essentiel : les gestes secondaires (nouvelle version) vivent dans le menu « Plus ».
+      await page.getByTestId('document-menu-plus').click();
       await expect(page.getByTestId('document-nouvelle-version')).toBeVisible();
     },
   },

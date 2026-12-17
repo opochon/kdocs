@@ -1,5 +1,8 @@
 {# Gabarit de l'écran Fiche : source de l'interface, à modifier directement (aucun générateur).
-   Toutes les valeurs affichées viennent du fournisseur (`_meta`) — aucune réécriture HTML après rendu. #}
+   Toutes les valeurs affichées viennent du fournisseur (`_meta`) — aucune réécriture HTML après rendu.
+   Lot dc-essentiel : la barre ne montre que les actions courantes (ouvrir/modifier dans Office,
+   télécharger, déplacer, partager) et UN menu « Plus ». Les droits effectifs, l'historique des
+   versions et leur restauration, le journal, les liens et les notes vivent dans leurs onglets. #}
 
 <div data-testid="ecran-document" class="kg-minh-100vh kg-d-flex kg-dir-column kg-font-segoe-ui-variable-segoe-ui-system-ui-sans-serif kg-c-var-kg-text kg-fs-14px">
 {% include 'composants/Entete.twig' with _inc[0] only %}
@@ -20,8 +23,11 @@
 </div>
 </div>
 <div data-commandes-fiche class="kg-d-flex kg-wrap-wrap kg-gap-2px kg-p-8px-14px kg-border-b-1px-solid-var-kg-border kg-mt-6px">
-<button class="k-btn k-pri" data-testid="{{ gestes['fiche.ouvrir-dans-word'].testid|default('ouvrir-dans-word') }}">{{ _meta.ouverture.libelle|default('Ouvrir') }}</button><button class="k-btn" data-testid="{{ gestes['fiche.telecharger'].testid|default('telecharger') }}" data-icone="telecharger">Télécharger</button><button class="k-btn" data-testid="{{ gestes['fiche.partager'].testid|default('partager') }}" data-icone="partager">Partager</button><button type="button" class="k-btn" data-action="menu-fiche" data-menu-fiche aria-expanded="false" aria-controls="secondaires" aria-label="Autres actions" data-icone="plus">{{ '⋯' }}</button>
-<div id="secondaires"><button class="k-btn" data-testid="{{ gestes['fiche.nouvelle-version'].testid|default('nouvelle-version') }}">Nouvelle version</button><button class="k-btn" data-testid="{{ gestes['fiche.reintegrer'].testid|default('reintegrer') }}">Réintégrer</button><button class="k-btn" data-testid="{{ gestes['fiche.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers</button><button class="k-btn" data-testid="{{ gestes['fiche.lancer-un-workflow'].testid|default('lancer-un-workflow') }}">Lancer un workflow</button><button class="k-btn" data-testid="{{ gestes['fiche.favori'].testid|default('favori') }}">☆ Favori</button><button class="k-btn" aria-label="Plus d'actions" data-testid="{{ gestes['fiche.plus-d-actions'].testid|default('plus-d-actions') }}" data-icone="plus">⋯</button></div>
+<button class="k-btn k-pri" data-testid="{{ gestes['fiche.ouvrir-dans-word'].testid|default('ouvrir-dans-word') }}">{{ _meta.ouverture.libelle|default('Ouvrir') }}</button>
+<button class="k-btn" data-testid="{{ gestes['fiche.telecharger'].testid|default('telecharger') }}" data-icone="telecharger">Télécharger</button>
+<button class="k-btn" data-testid="{{ gestes['fiche.deplacer-vers'].testid|default('deplacer-vers') }}">Déplacer vers</button>
+<button class="k-btn" data-testid="{{ gestes['fiche.partager'].testid|default('partager') }}" data-icone="partager" data-partager-document="{{ _meta.id|default(0) }}" data-partager-titre="{{ _meta.titre|default('') }}">Partager</button>
+<button type="button" class="k-btn" data-action="menu-fiche" data-menu-fiche aria-expanded="false" aria-controls="menu-plus-fiche" aria-label="Plus d'actions" data-icone="plus" data-testid="{{ gestes['fiche.plus-d-actions'].testid|default('document-menu-plus') }}">{{ '⋯' }}</button>
 </div>
 <div data-bascule>
   <button type="button" class="k-btn" data-action="vue-fiche" data-vue="apercu" aria-pressed="true">{{ 'Aperçu' }}</button>
@@ -57,7 +63,7 @@
   <button class="k-btn" data-action="autres-onglets" popovertarget="autres-onglets" aria-label="Autres onglets" data-icone="plus">⋯</button>
   <div popover id="autres-onglets">
     <a href="?onglet=Acc%C3%A8s" data-testid="onglet-acces">Accès</a>
-    <a href="#partages-fiche" data-testid="onglet-partager">Partages</a>
+    <a href="?onglet=Acc%C3%A8s#partages-fiche" data-testid="onglet-partager">Partages</a>
   </div>
 </div>
 <div class="kg-flex-1 kg-overflow-auto kg-p-16px kg-d-flex kg-dir-column kg-gap-12px">
@@ -77,26 +83,22 @@
 <label class="k-f kg-col-span-2" >Étiquettes<input readonly value="{{ _meta.etiquettes|default('') }}"></label>
 </div>
 <div data-infos-fiche class="kg-fs-12px kg-c-var-kg-text-2 kg-d-grid kg-cols-auto-1fr kg-gap-4px-12px"><span>Dossier</span><span>{{ _meta.dossier_lisible|default('—') }}</span><span>Fichier</span><span>{{ _meta.fichier|default('—') }}</span><span>N° d’archive</span><span>{{ _meta.asn|default('—') }}</span>{% if _meta.empreinte|default('—') != '—' %}<span>Empreinte</span><details><summary>Afficher</summary>{{ _meta.empreinte }}</details>{% endif %}</div>
-
 {% endif %}
 {% if tVersions %}
-{% for v in versions %}<div class="kg-d-flex kg-gap-10px kg-pb-10px kg-border-b-1px-solid-var-kg-surface-4"><span class="kg-fw-600 kg-w-30px">v{{v.n}}</span><span class="kg-flex-1"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}} · {{v.qui}}</span></span><a href="#" class="kg-fs-13px">{{v.action}}</a></div>{% endfor %}
+{% for v in versions %}<div class="kg-d-flex kg-gap-10px kg-pb-10px kg-border-b-1px-solid-var-kg-surface-4" data-testid="version-ligne-{{ v.n }}"><span class="kg-fw-600 kg-w-30px">v{{v.n}}</span><span class="kg-flex-1"><span class="kg-d-block">{{v.quoi}}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}} · {{v.qui}}</span></span>{% if v.n == 'copie' %}<a href="/documents/{{ _meta.id|default(0) }}?vue=classique" class="kg-fs-13px" data-testid="telecharger-copie-conflit">Télécharger</a>{% elseif v.action == 'Restaurer' %}<form method="post" action="/documents/{{ _meta.id|default(0) }}/versions/{{ v.n }}/restaurer" class="kg-m-0"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="k-btn kg-h-26px" title="Restaurer la version v{{ v.n }}" data-testid="restaurer-version-{{ v.n }}">Restaurer</button></form>{% else %}<a href="/documents/{{ _meta.id|default(0) }}/versions/{{ v.n }}/fichier" class="kg-fs-13px" data-testid="telecharger-version-{{ v.n }}">Télécharger</a>{% endif %}</div>{% endfor %}
 {% endif %}
 {% if tAcces %}
 <h2 class="kg-m-0 kg-fs-14px">Accès au document</h2>
 <div class="kg-p-10px-12px kg-bg-var-kg-accent-soft kg-r-4px kg-fs-13px">Droits hérités du dossier <strong>{{ _meta.dossier_lisible|default('—') }}</strong></div>
 {% for a in acces %}<div class="kg-d-flex kg-items-center kg-gap-10px"><span class="kg-avatar--m {{ a.coul|fond }}">{{a.ini}}</span><span class="kg-flex-1">{{a.nom}}</span><span class="kg-fs-13px kg-c-var-kg-text-2">{{a.niveau}}</span>{% if a.etat %}<span class="kg-badge kg-bg-var-kg-warn-soft kg-c-var-kg-warn" data-testid="partage-etat-{{ loop.index0 }}">{{a.etat}}</span>{% endif %}</div>{% endfor %}
 <button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.gerer-lacces'].testid|default('gerer-lacces') }}">Gérer l’accès</button>
+{% include 'partiels/fiche-partages.twig' %}
 {% endif %}
 {% if tActivite %}
 {% for v in activite %}<div class="kg-fs-13px kg-pb-8px kg-border-b-1px-solid-var-kg-surface-3">{{v.quoi}}<div class="kg-fs-12px kg-c-var-kg-text-2">{{v.quand}}</div></div>{% endfor %}
 {% endif %}
 {% if tLiens %}
-<div class="kg-fs-13px kg-c-var-kg-text-2">Documents liés</div>
-{% for lien in _meta.liens|default([]) %}<a href="{{ lien.url|default('#') }}" data-testid="lien-document-{{ lien.id|default(loop.index) }}">{{ lien.titre }}</a>{% else %}<span class="kg-fs-13px kg-c-var-kg-text-2">Aucun document lié.</span>{% endfor %}
-<button class="k-btn kg-border-c-var-kg-border-strong kg-self-flex-start"  data-testid="{{ gestes['fiche.lier-un-document'].testid|default('lier-un-document') }}">+ Lier un document</button>
-<div class="kg-fs-13px kg-c-var-kg-text-2 kg-mt-8px">Notes</div>
-{% for note in _meta.notes|default([]) %}<div class="kg-fs-13px kg-bg-var-kg-surface-2 kg-border-1px-solid-var-kg-border kg-r-4px kg-p-10px">{{ note.texte }} — {{ note.auteur }}, {{ note.quand }}</div>{% else %}<div class="kg-fs-13px kg-c-var-kg-text-2">Aucune note.</div>{% endfor %}
+{% include 'partiels/fiche-liens-notes.twig' %}
 {% endif %}
 {% include 'partiels/fiche-administration.twig' %}
 </div>

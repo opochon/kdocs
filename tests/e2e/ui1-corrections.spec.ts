@@ -334,6 +334,8 @@ test('Versions : “Restaurer” absent de la version courante ; v2 puis v1 rest
     const v2 = path.join(ORACLE, 'v2.pdf');
     fs.writeFileSync(v2, '%PDF-1.4\n% ui1 v2 synthétique\n%%EOF\n');
     await page.goto(`/documents/${prep.version}`);
+    // Lot dc-essentiel : « Nouvelle version » est un geste secondaire du menu « Plus ».
+    await page.getByTestId('document-menu-plus').click();
     await page.getByTestId('action-nouvelle-version').click();
     await expect(page.getByTestId('dialogue-nouvelle-version')).toBeVisible();
     await page.getByTestId('document-fichier-version').setInputFiles(v2);
@@ -341,25 +343,23 @@ test('Versions : “Restaurer” absent de la version courante ; v2 puis v1 rest
     await page.getByTestId('onglet-versions').click();
     await expect(page).toHaveURL(/onglet=Versions/);
 
-    // La version courante v2 est Téléchargeable, SANS menu « … » ni geste Restaurer.
+    // La version courante v2 est Téléchargeable, SANS geste Restaurer ; v1 l'est directement.
     await expect(page.getByTestId('telecharger-version-2')).toBeVisible();
-    await expect(page.getByTestId('version-menu-2')).toHaveCount(0);
-    await expect(page.getByTestId('version-menu-1')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Restaurer', exact: true })).toHaveCount(1);
-
-    await page.getByTestId('version-menu-1').click();
+    await expect(page.getByTestId('restaurer-version-2')).toHaveCount(0);
     await expect(page.getByTestId('restaurer-version-1')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restaurer', exact: true })).toHaveCount(1);
+
     await page.getByTestId('restaurer-version-1').click();
     await expect(page.getByTestId('version-succes')).toContainText('v3');
 
     await page.getByTestId('onglet-versions').click();
     await expect(page).toHaveURL(/onglet=Versions/);
-    // v3 est courante (Télécharger, pas de menu) ; v2 et v1 restent visibles et restaurables.
+    // v3 est courante (Télécharger, pas de Restaurer) ; v2 et v1 restent visibles et restaurables.
     await expect(page.getByTestId('telecharger-version-3')).toBeVisible();
-    await expect(page.getByTestId('version-menu-3')).toHaveCount(0);
-    await expect(page.getByTestId('version-menu-2')).toHaveCount(1);
-    await expect(page.getByTestId('version-menu-1')).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Restaurer', exact: true })).toHaveCount(2);
+    await expect(page.getByTestId('restaurer-version-3')).toHaveCount(0);
+    await expect(page.getByTestId('restaurer-version-2')).toHaveCount(1);
+    await expect(page.getByTestId('restaurer-version-1')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Restaurer', exact: true })).toHaveCount(2);
     await expect(page.locator('body')).toContainText('Nouvelle version déposée');
     await expect(page.locator('body')).toContainText('contenu archivé');
   } finally {

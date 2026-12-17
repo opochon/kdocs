@@ -235,18 +235,22 @@ test('À traiter : la proposition réelle est affichée et le compteur du rail e
   }
 });
 
-test('Menu du compte : les vues sont les vraies vues enregistrées du fonds', async ({ browser }) => {
+test('Rail : les vues sont les vraies vues enregistrées du fonds', async ({ browser }) => {
   const { page, fermer } = await pageConnectee(browser);
   try {
     await page.goto('/a-traiter');
 
-    // Cadre v5 : la navigation des vues enregistrées est dans le menu du compte.
-    await page.getByTestId('utilisateur').click();
-
-    const factures = page.getByTestId('menu-vue-factures-a-payer');
+    // Lot dc-essentiel : les vues enregistrées vivent dans la section principale du rail.
+    const rail = page.locator('nav.rail[data-testid="menu"]');
+    await expect(rail.getByTestId('rail-vues-titre')).toBeVisible();
+    const factures = rail.getByTestId('menu-vue-factures-a-payer');
+    await expect(factures).toBeVisible();
     await expect(factures).toHaveAttribute('href', `/documents?vue=${prep.vues.factures}`);
-    await expect(page.getByTestId('menu-vue-contrats-a-echeance'))
+    await expect(rail.getByTestId('menu-vue-contrats-a-echeance'))
       .toHaveAttribute('href', `/documents?vue=${prep.vues.contrats}`);
+    // Les vues ne sont plus dupliquées dans le menu du compte.
+    await page.getByTestId('utilisateur').click();
+    await expect(page.locator('header .kg-menu__liste [data-testid^="menu-vue-"]')).toHaveCount(0);
 
     // Aucun lien figé vers une vue inexistante.
     await expect(page.locator('a[href="/documents?vue=factures"]')).toHaveCount(0);

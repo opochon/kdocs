@@ -345,7 +345,7 @@
     etatVide(sectionAClasser, 'accueil-a-classer-vide', 'Aucun document en attente de classement.');
   }
   if ((meta.taches || []).length === 0) {
-    etatVide(carte('Mes tâches de workflow'), 'accueil-taches-vide', 'Aucune étape ne vous attend.');
+    etatVide(carte('Mes validations'), 'accueil-taches-vide', 'Aucune étape ne vous attend.');
   }
   if ((meta.recents || []).length === 0) {
     etatVide(carte('Récents'), 'accueil-recents-vide', 'Aucun document récemment consulté.');
@@ -372,7 +372,7 @@
   });
 
   // ---------------------------------------------------------------- tâches de workflow
-  const sectionTaches = carte('Mes tâches de workflow');
+  const sectionTaches = carte('Mes validations');
   const taches = meta.taches || [];
   if (sectionTaches) {
     const blocs = [...sectionTaches.querySelectorAll(':scope > div')].slice(1);

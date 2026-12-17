@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { connecter } from './connexion';
+import { connecter, ouvrirAdministration } from './connexion';
 
 /**
  * Lot ged-parite-ecrans-1 : la CORBEILLE (modèle Paperless `TrashComponent`).
@@ -57,6 +57,8 @@ test('un administrateur restaure un document de la corbeille', async ({ page }) 
 
   await connecter(page);
 
+  // Lot dc-essentiel : la corbeille est dans Administration › Protection des données (deux clics).
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-corbeille').click({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/corbeille$/);
   await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
@@ -83,6 +85,7 @@ test('un administrateur restaure une sélection par la barre de commandes et lit
   const erreurs = surveillerConsole(page);
 
   await connecter(page);
+  await ouvrirAdministration(page);
   await page.getByTestId('menu-corbeille').click({ timeout: 20_000 });
   await expect(page.getByTestId('ecran-corbeille')).toBeVisible();
 

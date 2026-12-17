@@ -83,7 +83,10 @@ test('Favoris et récents, bureau : épingler une fiche, la retrouver dans Mon e
       await expect(page).toHaveURL(new RegExp(`/documents/${prep.document}($|[?])`));
       await expect(page.getByTestId('favori-retirer')).toBeVisible();
 
-      // « Mon espace » (menu) est le gabarit de la maquette : favoris, vues enregistrées, récents.
+      // « Mon espace » (menu du compte) est le gabarit de la maquette : favoris, vues enregistrées, récents.
+      // Lot dc-essentiel : la section principale du rail ne garde que le travail quotidien ; Mon espace
+      // reste joignable en un clic dans le menu du compte.
+      await page.getByTestId('utilisateur').click();
       await page.getByTestId('menu-favoris').click({ timeout: 15_000 });
       await expect(page.getByTestId('ecran-espace-perso')).toBeVisible();
       await expect(page.getByTestId('ecran-monespace')).toBeVisible();

@@ -31,15 +31,34 @@ export async function attendreChargement(page: Page): Promise<void> {
 }
 
 /**
- * Verdict v5 : le menu de gauche replie « Administration » en UNE entrée (maquette Main). Les écrans
- * restent tous atteignables ; les parcours ouvrent donc le groupe avant de cliquer une entrée
- * d'administration. Le comportement vérifié (arriver sur /application, /journaux…) ne change pas.
+ * Lot dc-essentiel : le rail replie « Administration » en UNE entrée, fermée par défaut. Les écrans
+ * restent tous atteignables en deux clics au plus (ouvrir le groupe, cliquer l'écran). Si le compte
+ * a activé le réglage « Afficher les outils d'administration en permanence », les entrées sont déjà
+ * visibles et le groupe n'existe pas : le parcours continue sans clic supplémentaire.
  */
 export async function ouvrirAdministration(page: Page): Promise<void> {
+  const details = page.locator('nav.rail details.kg-rail__admin');
+  if (await details.count() === 0) {
+    // Réglage personnel « en permanence » : les entrées d'administration sont déjà dépliées.
+    await expect(page.locator('nav.rail [data-testid="menu-application"], nav.rail [data-testid="menu-explorateur"]').first())
+      .toBeVisible({ timeout: 15_000 });
+    return;
+  }
   const resume = page.getByTestId('menu-administration');
   await expect(resume).toBeVisible({ timeout: 15_000 });
-  const details = page.locator('nav.rail details').first();
   const ouvert = await details.evaluate((n) => (n as HTMLDetailsElement).open).catch(() => false);
   if (!ouvert) await resume.click();
+  await expect(details).toHaveAttribute('open', '');
+}
+
+/**
+ * Ouvre le menu du compte dans l'en-tête commun (Mon espace, Mes validations, Mes réglages).
+ * Le menu est un `<details>` natif : un clic sur l'avatar l'ouvre, un second le referme.
+ */
+export async function ouvrirMenuCompte(page: Page): Promise<void> {
+  const details = page.locator('header details:has([data-testid="utilisateur"])');
+  await expect(details).toHaveCount(1, { timeout: 15_000 });
+  const ouvert = await details.evaluate((n) => (n as HTMLDetailsElement).open).catch(() => false);
+  if (!ouvert) await page.getByTestId('utilisateur').click();
   await expect(details).toHaveAttribute('open', '');
 }

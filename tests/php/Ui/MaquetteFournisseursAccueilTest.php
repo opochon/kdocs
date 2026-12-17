@@ -103,6 +103,24 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         }
         // Aucune fonction de l'ancien accueil perdue : « Mes imports » reste accessible de la page.
         self::assertSame('/imports', $valeurs['meta']['mes_imports']);
+
+        // Ligne technique : faits réels, détail réservé à qui peut ouvrir l'écran Application.
+        $technique = $valeurs['meta']['etat_technique'];
+        self::assertContains($technique['ocr'], ['disponible', 'indisponible']);
+        self::assertStringContainsString('document', $technique['index']);
+        self::assertMatchesRegularExpression('/^(\\d+ % utilisé|espace inconnu)$/', $technique['stockage']);
+        self::assertIsArray($technique['problemes']);
+        self::assertSame('', $technique['detail_url'], 'sans droit d’administration, pas de lien vers Application');
+    }
+
+    public function testLEtatTechniqueNeLieApplicationQuAQuiEnADroit(): void
+    {
+        $requete = $this->requete()->withAttribute('ged.session', [
+            'utilisateur' => 'admin-fictif@gedv2.test', 'permissions' => ['*'],
+        ]);
+        $technique = (new FournisseurAccueil(dirname(__DIR__, 3)))->valeurs($requete)['meta']['etat_technique'];
+
+        self::assertSame('/application', $technique['detail_url']);
     }
 
     public function testMonEspaceLitLesFavorisEtRecentsDuLecteurUniquement(): void
@@ -200,6 +218,8 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         $valeurs['_inc'] = [[], []];
         $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
+        self::assertStringContainsString('data-testid="accueil-validations"', $html, 'mes validations en tête');
+        self::assertStringContainsString('data-testid="accueil-etat-technique"', $html, 'ligne technique discrète');
         self::assertStringContainsString('data-testid="tb-tout-a-traiter"', $html);
         // Le repli de la maquette est un lien `ATraiter.dc.html` : ce href prouve la surcharge du geste.
         self::assertStringContainsString('href="/a-traiter"', $html);

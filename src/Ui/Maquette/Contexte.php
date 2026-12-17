@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Ged\Ui\Maquette;
 
+use Ged\Config;
+use Ged\Socle\Preferences;
 use Ged\Ui\Rail;
 use Psr\Http\Message\ServerRequestInterface as Requete;
+use Throwable;
 
 /**
  * Valeurs COMMUNES à tous les écrans maquette : en-tête (initiales du lecteur)
@@ -71,20 +74,24 @@ final class Contexte
     }
 
     /**
-     * Valeurs de l'en-tête commun : les initiales du lecteur et ses vues enregistrées.
-     * Le menu du compte est rendu par `composants/Entete.twig`, sans Bootstrap.
+     * Valeurs de l'en-tête commun : les initiales du lecteur et son compteur de validations.
+     * Les vues enregistrées vivent désormais dans la section principale du rail (une seule source,
+     * aucun doublon dans le menu du compte). Le menu du compte est rendu par
+     * `composants/Entete.twig`, sans Bootstrap.
      *
-     * @return array{initiales:string, vues:list<array<string,mixed>>}
+     * @return array{initiales:string, vues:list<array<string,mixed>>, compte_workflows:?int}
      */
     public function entete(): array
     {
         $session = $this->requete?->getAttribute('ged.session');
         $utilisateur = is_array($session) ? (string) ($session['utilisateur'] ?? '') : '';
         $rail = $this->requete === null ? ['vues' => []] : $this->donneesRail();
+        $workflows = $rail['compte_workflows'] ?? null;
 
         return [
             'initiales' => self::initiales($utilisateur),
             'vues' => is_array($rail['vues'] ?? null) ? array_values($rail['vues']) : [],
+            'compte_workflows' => is_int($workflows) ? $workflows : null,
         ];
     }
 
@@ -112,12 +119,41 @@ final class Contexte
     }
 
     /**
-     * @return array{titre:string, haut:list<array<string,mixed>>, admin:list<array<string,mixed>>, bas:list<array<string,mixed>>}
+     * Valeurs du rail : section principale (travail quotidien), vues enregistrées, puis
+     * l'administration repliée en UNE entrée, groupée par responsabilité. L'état ouvert/fermé
+     * vient des préférences DU COMPTE (jamais d'un cookie partagé), et le réglage personnel
+     * « Afficher les outils d'administration en permanence » déplie les groupes sans repli.
+     *
+     * @return array{
+     *   titre:string,
+     *   haut:list<array<string,mixed>>,
+     *   vues:list<array<string,mixed>>,
+     *   admin:list<array<string,mixed>>,
+     *   admin_groupes:list<array{titre:string, entrees:list<array<string,mixed>>}>,
+     *   admin_ouvert:bool,
+     *   admin_actif:bool,
+     *   admin_permanent:bool,
+     *   admin_etat:string,
+     *   admin_sans_session:bool,
+     *   bas:list<array<string,mixed>>
+     * }
      */
     public function rail(string $actif): array
     {
         if ($this->requete === null) {
-            return ['titre' => 'Administration', 'haut' => [], 'admin' => [], 'bas' => []];
+            return [
+                'titre' => 'Administration',
+                'haut' => [],
+                'vues' => [],
+                'admin' => [],
+                'admin_groupes' => [],
+                'admin_ouvert' => false,
+                'admin_actif' => false,
+                'admin_permanent' => false,
+                'admin_etat' => '',
+                'admin_sans_session' => true,
+                'bas' => [],
+            ];
         }
         $rail = $this->donneesRail();
         $actifRail = self::ACTIF[$actif] ?? $actif;
@@ -133,7 +169,28 @@ final class Contexte
                 $actifRail,
             );
         }
+
+        $vueActive = (string) ($this->requete->getQueryParams()['vue'] ?? '');
+        $vues = [];
+        foreach ((array) ($rail['vues'] ?? []) as $vue) {
+            if (!is_array($vue)) {
+                continue;
+            }
+            $id = isset($vue['id']) ? (int) $vue['id'] : 0;
+            $slug = isset($vue['slug']) ? (string) $vue['slug'] : (string) $id;
+            $vues[] = [
+                'label' => (string) ($vue['nom'] ?? ''),
+                'ico' => self::ICONES['liste'],
+                'badge' => '',
+                'href' => '/documents?vue=' . $id,
+                'testid' => 'menu-vue-' . $slug,
+                'actif' => $id > 0 && $vueActive === (string) $id,
+                'secondaire' => true,
+            ];
+        }
+
         $admin = [];
+        $adminGroupes = [];
         foreach ($rail['sections'] as $section) {
             if ($section['titre'] !== 'Administration') {
                 continue;
@@ -148,13 +205,69 @@ final class Contexte
                     $actifRail,
                 );
             }
+            foreach ((array) ($section['groupes'] ?? []) as $groupe) {
+                $entreesGroupe = [];
+                foreach ((array) ($groupe['entrees'] ?? []) as $entree) {
+                    $entreesGroupe[] = $this->entree(
+                        (string) $entree['id'],
+                        (string) $entree['libelle'],
+                        (string) $entree['icone'],
+                        '',
+                        (string) $entree['url'],
+                        $actifRail,
+                    );
+                }
+                $adminGroupes[] = ['titre' => (string) ($groupe['titre'] ?? ''), 'entrees' => $entreesGroupe];
+            }
         }
+        $adminActif = false;
+        foreach ($admin as $entree) {
+            if (($entree['actif'] ?? false) === true) {
+                $adminActif = true;
+                break;
+            }
+        }
+
+        $preferences = $this->preferences();
+        $etat = (string) ($preferences['rail_administration_etat'] ?? '');
+        $permanent = ($preferences['administration_toujours_visible'] ?? false) === true;
+        // Fermée par défaut, quel que soit l'écran : seul un choix explicite du compte la déplie
+        // durablement. Sur un écran d'administration fermé, le résumé porte le repère courant.
+        $adminOuvert = $etat === 'ouvert';
+
         $bas = [$this->entree('reglages', 'Mes réglages', 'moi', '', '/reglages', $actifRail)];
 
         // `titre` est une valeur RÉELLE du cadre : sans elle, le garde-fou « zéro donnée de
         // maquette » retirait le mot « Administration » sur les écrans dont le contexte ne le
         // portait pas ailleurs. Le gabarit lit son libellé littéral ; cette clé le protège.
-        return ['titre' => 'Administration', 'haut' => $haut, 'admin' => $admin, 'bas' => $bas];
+        return [
+            'titre' => 'Administration',
+            'haut' => $haut,
+            'vues' => $vues,
+            'admin' => $admin,
+            'admin_groupes' => $adminGroupes,
+            'admin_ouvert' => $adminOuvert,
+            'admin_actif' => $adminActif,
+            'admin_permanent' => $permanent,
+            'admin_etat' => in_array($etat, ['ouvert', 'ferme'], true) ? $etat : '',
+            'admin_sans_session' => false,
+            'bas' => $bas,
+        ];
+    }
+
+    /** @return array<string, mixed> préférences du lecteur courant, jamais bloquantes pour le rendu */
+    private function preferences(): array
+    {
+        $session = $this->requete?->getAttribute('ged.session');
+        $utilisateur = is_array($session) ? trim((string) ($session['utilisateur'] ?? '')) : '';
+        if ($utilisateur === '') {
+            return [];
+        }
+        try {
+            return (new Preferences(new Config($this->racine)))->lire($utilisateur);
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /** @return array<string, mixed> */

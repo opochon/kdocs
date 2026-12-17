@@ -931,6 +931,32 @@ final class Module
             }
         });
 
+        // Lot dc-essentiel : état ouvert/fermé du groupe « Administration » du rail, mémorisé PAR
+        // UTILISATEUR dans les préférences du fonds. La garde a consommé le CSRF ; la réponse rend
+        // le jeton renouvelé pour que les gestes suivants de l'écran restent valides sans recharger.
+        $app->post('/reglages/rail-administration', function (Requete $req, Reponse $rep) use ($config): Reponse {
+            $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
+            $ouvert = (string) ($corps['ouvert'] ?? '');
+            try {
+                if (!in_array($ouvert, ['0', '1'], true)) {
+                    throw new \RuntimeException('état du rail administration inconnu : ' . $ouvert);
+                }
+                $utilisateur = self::auteur($req);
+                $preferences = new \Ged\Socle\Preferences($config);
+                $reglages = $preferences->lire($utilisateur);
+                $reglages['rail_administration_etat'] = $ouvert === '1' ? 'ouvert' : 'ferme';
+                $preferences->enregistrer($utilisateur, $reglages);
+
+                return self::json($rep, [
+                    'ok' => true,
+                    'ouvert' => $ouvert === '1',
+                    'csrf' => \Ged\Ui\Ecrans::jetonCsrf($req),
+                ]);
+            } catch (\Throwable $e) {
+                return self::json($rep, ['ok' => false, 'cause' => $e->getMessage()], 422);
+            }
+        });
+
         // Écran Documents : mode du volet d'aperçu choisi par le compte (« droite » ou « par-dessus »).
         // Préférence personnelle dans le fonds (même service `Preferences` que la page d'ouverture).
         // La garde centrale a déjà consommé le jeton CSRF ; la réponse rend le jeton RENOUVELÉ pour

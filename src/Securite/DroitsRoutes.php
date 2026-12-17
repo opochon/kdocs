@@ -350,6 +350,9 @@ final class DroitsRoutes
         // Point 6b : mémoriser SA page d'ouverture. Le choix est personnel, borné par la liste
         // `Reglages::PAGES_ACCUEIL`, et n'ouvre aucune donnée d'autrui.
         'POST /reglages/page-accueil' => 'documents:lire',
+        // Lot dc-essentiel : état replié/déplié du groupe Administration du rail, personnel au
+        // compte connecté (comme les autres préférences d'interface).
+        'POST /reglages/rail-administration' => 'documents:lire',
         // Écran Documents : mémoriser SON mode d'aperçu (« à droite » ou « par-dessus »). Choix
         // personnel, sans effet sur les données ; la route rend le jeton CSRF renouvelé.
         'POST /documents/apercu-mode' => 'documents:lire',

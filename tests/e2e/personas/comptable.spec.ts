@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { enregistrerParcours, type Geste } from './parcours';
-import { ouvrirAdministration } from '../connexion';
+import { ouvrirAdministration, ouvrirMenuCompte } from '../connexion';
 
 /**
  * Persona « comptable » — rôle Manager, droit de dossier Gestion sur son dossier.
@@ -20,6 +20,7 @@ const gestes: Geste[] = [
     fonction: 'F8',
     libelle: 'Trouver les circuits et règles de workflow par le menu',
     jouer: async (page) => {
+      await ouvrirMenuCompte(page);
       await page.getByTestId('menu-workflows').click();
       await expect(page.getByTestId('ecran-workflows')).toBeVisible();
       await expect(page.getByTestId('action-nouveau-circuit')).toBeVisible();

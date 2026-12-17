@@ -12,16 +12,19 @@ use Throwable;
 /**
  * Données du rail de navigation, calculées à UN SEUL endroit pour tous les écrans :
  *
- * - les entrées PRINCIPALES (les six écrans maîtres + « Partagés avec moi ») ;
- * - la section ADMINISTRATION, montrée seulement aux rôles qui ont la permission
- *   `application:administrer` (constat de découvrabilité du lot ged-personas : ces écrans n'avaient
- *   aucun lien visible) ;
- * - le compteur « À traiter » est la FILE RÉELLE du fonds (documents `a_controler` dont le fichier existe,
- *   le dossier fait foi) — jamais un compteur d'écran différent d'un autre ;
- * - les VUES listées sont les vues réellement ENREGISTRÉES du fonds (`.ged/vues.json`), avec leur slug ;
- *   la barre latérale ne connaît donc aucun lien figé.
+ * - la section PRINCIPALE ne garde que ce qui sert au travail quotidien : Documents, À traiter
+ *   (compteur réel), Recherche, Partagés avec moi, puis les vues enregistrées du fonds ;
+ * - tout l'administratif est replié dans une seule section « Administration », regroupée PAR
+ *   RESPONSABILITÉ (Utilisateurs et accès, Organisation documentaire, Ingestion, Connexions,
+ *   Protection des données, Maintenance). Chaque entrée ne s'affiche que si SA route répondra pour
+ *   ce compte : jamais de lien mort, jamais de droit élargi ;
+ * - le compteur « À traiter » est la FILE RÉELLE du fonds (documents `a_controler` dont le fichier
+ *   existe, le dossier fait foi) — jamais un compteur d'écran différent d'un autre ;
+ * - les VUES listées sont les vues réellement ENREGISTRÉES du fonds (`.ged/vues.json`) et marquées
+ *   pour la barre latérale, avec leur slug ; la barre latérale ne connaît aucun lien figé.
  *
- * Toute panne (base muette, registre illisible) rend la forme vide : le rail reste lisible, jamais un 500.
+ * Toute panne (base muette, registre illisible) rend la forme vide : le rail reste lisible, jamais
+ * un 500.
  */
 final class Rail
 {
@@ -43,9 +46,14 @@ final class Rail
     /**
      * @return array{
      *   compte_a_traiter:int,
+     *   compte_workflows:?int,
      *   vues:list<array{id:int, nom:string, slug:string}>,
      *   principales:list<array{id:string, libelle:string, icone:string, url:string, compte:?int}>,
-     *   sections:list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
+     *   sections:list<array{
+     *     titre:string,
+     *     entrees:list<array{id:string, libelle:string, icone:string, url:string}>,
+     *     groupes:list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
+     *   }>
      * }
      */
     public function donnees(): array
@@ -54,6 +62,7 @@ final class Rail
 
         return [
             'compte_a_traiter' => $compte,
+            'compte_workflows' => $this->compteWorkflows(),
             'vues' => $this->vues(),
             'principales' => $this->principales($compte),
             'sections' => $this->sections(),
@@ -74,26 +83,20 @@ final class Rail
     }
 
     /**
-     * Entrées toujours présentes, dans l'ordre du plan. Les identifiants (`data-testid`) sont ceux des
-     * parcours d'écran : la couture de menu ne change rien au contrat visuel.
+     * Entrées de la section principale, dans l'ordre du travail quotidien. Les identifiants
+     * (`data-testid`) sont ceux des parcours d'écran : la couture de menu ne change rien au contrat.
      *
      * @return list<array{id:string, libelle:string, icone:string, url:string, compte:?int}>
      */
     private function principales(int $compte): array
     {
         $entrees = [
-            // Lot ged-parite-ecrans-1 : le tableau de bord ouvre la journée (modèle Paperless Dashboard).
-            ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'maison', 'url' => '/tableau-de-bord', 'compte' => null],
-            ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             // Lot « une seule bibliothèque » : Documents EST la bibliothèque (arborescence, listes,
             // vignettes, aperçus). L'ancienne entrée « Bibliothèque » disparaît ; son adresse redirige.
             ['id' => 'explorateur', 'libelle' => 'Documents', 'icone' => 'biblio', 'url' => '/documents', 'compte' => null],
+            ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
-            // Lot ged-mfiles-espace-1 : espace personnel (favoris et récemment consultés).
-            ['id' => 'favoris', 'libelle' => 'Mon espace', 'icone' => 'favori', 'url' => '/favoris', 'compte' => null],
-            ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => $this->compteWorkflows()],
-            ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille', 'compte' => null],
         ];
 
         // Une entrée dont la route refusera est un lien mort : « À traiter » menait un collaborateur à un
@@ -123,14 +126,10 @@ final class Rail
      * @var array<string, string>
      */
     private const PERMISSIONS_PRINCIPALES = [
-        'tableau-de-bord' => 'documents:lire',
         'a-traiter' => 'documents:traiter',
         'explorateur' => 'documents:lire',
         'recherche' => 'recherche:lire',
         'partages' => 'documents:lire',
-        'favoris' => 'documents:lire',
-        'workflows' => 'workflows:lire',
-        'corbeille' => 'application:administrer',
     ];
 
     /**
@@ -138,42 +137,76 @@ final class Rail
      * déclarée pour la route dans `Ged\Securite\DroitsRoutes` (`GET /archives` demande
      * `archivage:consulter`, pas `application:administrer`).
      *
-     * @var list<array{id:string, libelle:string, icone:string, url:string, permission:string}>
+     * @var array<string, array{id:string, libelle:string, icone:string, url:string, permission:string}>
      */
     private const ECRANS_ADMINISTRATION = [
-        ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees', 'permission' => 'application:administrer'],
-        ['id' => 'comptes', 'libelle' => 'Personnes et groupes', 'icone' => 'partage', 'url' => '/administration/comptes', 'permission' => 'application:administrer'],
-        ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
-        ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
-        ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
-        // HE-059 : le mode monté du coffre local (Dokany), secondaire, avec ses documents de travail.
-        ['id' => 'coffre', 'libelle' => 'Coffre local', 'icone' => 'depot', 'url' => '/coffre', 'permission' => 'application:administrer'],
+        'comptes' => ['id' => 'comptes', 'libelle' => 'Personnes et groupes', 'icone' => 'partage', 'url' => '/administration/comptes', 'permission' => 'application:administrer'],
+        'metadonnees' => ['id' => 'metadonnees', 'libelle' => 'Métadonnées', 'icone' => 'vue', 'url' => '/metadonnees', 'permission' => 'application:administrer'],
+        'depot-fileserver' => ['id' => 'depot-fileserver', 'libelle' => 'Dépôt surveillé', 'icone' => 'depot', 'url' => '/depot-fileserver', 'permission' => 'application:administrer'],
         // Lot v5-sources-distantes : visible dès que la route répondra (sources:consulter),
         // y compris hors administration complète.
-        ['id' => 'sources-distantes', 'libelle' => 'Sources distantes', 'icone' => 'partage', 'url' => '/sources-distantes', 'permission' => 'sources:consulter'],
-        ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'permission' => 'archivage:consulter'],
-        ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application', 'permission' => 'application:administrer'],
+        'sources-distantes' => ['id' => 'sources-distantes', 'libelle' => 'Sources distantes', 'icone' => 'partage', 'url' => '/sources-distantes', 'permission' => 'sources:consulter'],
+        'instantanes' => ['id' => 'instantanes', 'libelle' => 'Instantanés', 'icone' => 'horloge', 'url' => '/instantanes', 'permission' => 'application:administrer'],
+        // HE-059 : le mode monté du coffre local (Dokany), secondaire, avec ses documents de travail.
+        'coffre' => ['id' => 'coffre', 'libelle' => 'Coffre local', 'icone' => 'depot', 'url' => '/coffre', 'permission' => 'application:administrer'],
+        'archives' => ['id' => 'archives', 'libelle' => 'Archives', 'icone' => 'archives', 'url' => '/archives', 'permission' => 'archivage:consulter'],
+        // La corbeille est une restauration : protection des données, plus une entrée permanente.
+        'corbeille' => ['id' => 'corbeille', 'libelle' => 'Corbeille', 'icone' => 'corbeille', 'url' => '/corbeille', 'permission' => 'application:administrer'],
+        'application' => ['id' => 'application', 'libelle' => 'Application', 'icone' => 'application', 'url' => '/application', 'permission' => 'application:administrer'],
+        'journaux' => ['id' => 'journaux', 'libelle' => 'Journaux', 'icone' => 'journal', 'url' => '/journaux', 'permission' => 'application:administrer'],
     ];
 
     /**
-     * Sections réservées à un droit. Aujourd'hui l'administration (types, comptes, groupes, rôles) :
-     * chaque entrée n'apparaît que si la route répondra pour CE compte — jamais un lien qui mène à
-     * « permission insuffisante », et la section disparaît si aucune entrée ne reste.
+     * Responsabilités d'administration, dans l'ordre d'affichage. Chaque écran n'apparaît qu'à qui a
+     * le droit de SA route ; un groupe vide ne crée pas de titre orphelin.
      *
-     * @return list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
+     * @var array<string, list<string>>
+     */
+    private const RESPONSABILITES = [
+        'Utilisateurs et accès' => ['comptes'],
+        'Organisation documentaire' => ['metadonnees'],
+        'Ingestion' => ['depot-fileserver'],
+        'Connexions' => ['sources-distantes'],
+        'Protection des données' => ['instantanes', 'coffre', 'archives', 'corbeille'],
+        'Maintenance' => ['application', 'journaux'],
+    ];
+
+    /**
+     * Section unique « Administration », groupée par responsabilité. `entrees` reste la liste plate
+     * (compatibilité des lecteurs et du panneau mobile), `groupes` porte les rubriques visibles.
+     *
+     * @return list<array{
+     *   titre:string,
+     *   entrees:list<array{id:string, libelle:string, icone:string, url:string}>,
+     *   groupes:list<array{titre:string, entrees:list<array{id:string, libelle:string, icone:string, url:string}>}>
+     * }>
      */
     private function sections(): array
     {
+        $groupes = [];
         $entrees = [];
-        foreach (self::ECRANS_ADMINISTRATION as $ecran) {
-            if (!$this->peut($ecran['permission'])) {
-                continue;
+        foreach (self::RESPONSABILITES as $titre => $ids) {
+            $groupe = [];
+            foreach ($ids as $id) {
+                $ecran = self::ECRANS_ADMINISTRATION[$id];
+                if (!$this->peut($ecran['permission'])) {
+                    continue;
+                }
+                $propre = [
+                    'id' => $ecran['id'],
+                    'libelle' => $ecran['libelle'],
+                    'icone' => $ecran['icone'],
+                    'url' => $ecran['url'],
+                ];
+                $groupe[] = $propre;
+                $entrees[] = $propre;
             }
-            unset($ecran['permission']);
-            $entrees[] = $ecran;
+            if ($groupe !== []) {
+                $groupes[] = ['titre' => $titre, 'entrees' => $groupe];
+            }
         }
 
-        return $entrees === [] ? [] : [['titre' => 'Administration', 'entrees' => $entrees]];
+        return $entrees === [] ? [] : [['titre' => 'Administration', 'entrees' => $entrees, 'groupes' => $groupes]];
     }
 
     /** Étapes assignées au compte courant : jamais le total des documents d'autrui. */
@@ -210,13 +243,17 @@ final class Rail
         return in_array('*', $this->permissions, true) || in_array($permission, $this->permissions, true);
     }
 
-    /** @return list<array{id:int, nom:string, slug:string}> */
+    /**
+     * Vues enregistrées affichées dans la barre latérale (réglage `show_in_sidebar` de la vue).
+     *
+     * @return list<array{id:int, nom:string, slug:string}>
+     */
     private function vues(): array
     {
         try {
             $vues = [];
-            foreach ((new Vues($this->config))->lister() as $vue) {
-                $vues[] = ['id' => $vue['id'], 'nom' => $vue['nom'], 'slug' => Fichiers::slug($vue['nom'])];
+            foreach ((new Vues($this->config))->barreLaterale() as $vue) {
+                $vues[] = ['id' => (int) $vue['id'], 'nom' => (string) $vue['nom'], 'slug' => Fichiers::slug((string) $vue['nom'])];
             }
 
             return $vues;

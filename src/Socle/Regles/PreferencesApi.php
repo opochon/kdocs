@@ -53,6 +53,7 @@ final class PreferencesApi
                 'mode_affichage' => [new In(Vues::MODES)],
                 'tri' => [new In(Vues::TRIS)],
                 'apercu_mode' => [new In(['droite', 'par-dessus'])],
+                'rail_administration_etat' => [new In(['', 'ouvert', 'ferme'])],
                 'taille_page' => [new Number(min: 1, max: 1000)],
                 'colonnes' => [new Callback(
                     static function (mixed $valeur): Result {
@@ -74,7 +75,7 @@ final class PreferencesApi
                     skipOnEmpty: false,
                 )],
                 'tri_inverse', 'notifications_nouveau', 'notifications_succes',
-                'notifications_echec', 'notifications_masquer' => [new Callback(
+                'notifications_echec', 'notifications_masquer', 'administration_toujours_visible' => [new Callback(
                     static function (mixed $valeur): Result {
                         if (is_bool($valeur) || $valeur === 0 || $valeur === 1 || $valeur === '0' || $valeur === '1') {
                             return new Result();

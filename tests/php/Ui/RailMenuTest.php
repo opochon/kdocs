@@ -30,6 +30,8 @@ final class RailMenuTest extends TestCase
         self::assertContains('partages', $ids, '« Partagés avec moi » est atteignable par le menu');
         self::assertNotContains('metadonnees', $ids, 'les écrans d’administration ne sont pas des entrées principales');
         self::assertSame([], $rail['sections'], 'aucune section Administration sans le droit');
+        // Lot dc-essentiel : la section principale ne garde que le travail quotidien.
+        self::assertSame(['explorateur', 'partages'], $ids, 'seuls Documents et Partagés sont autorisés ici');
     }
 
     public function testLaSectionAdministrationApparaitAvecLaPermissionEtListeLesEcransSansLienMort(): void
@@ -39,13 +41,26 @@ final class RailMenuTest extends TestCase
         self::assertCount(1, $rail['sections']);
         self::assertSame('Administration', $rail['sections'][0]['titre']);
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
-        foreach (['/metadonnees', '/administration/comptes', '/depot-fileserver', '/instantanes', '/journaux', '/application'] as $attendu) {
+        foreach (['/metadonnees', '/administration/comptes', '/depot-fileserver', '/instantanes', '/journaux', '/application', '/corbeille'] as $attendu) {
             self::assertContains($attendu, $urls, "l’écran $attendu est atteignable par le menu");
         }
         // `GET /archives` exige `archivage:consulter`, pas `application:administrer` : un rôle qui ne
         // porte que le second reçoit un 403. Le lien ne doit donc pas apparaître — un lien visible qui
         // répond « permission insuffisante » est exactement le lien mort que ce test interdit.
         self::assertNotContains('/archives', $urls, 'aucun lien vers un écran dont la route refusera');
+        // Regroupement par responsabilité : les rubriques vides (Connexions sans sources:consulter)
+        // disparaissent, les autres portent leurs écrans.
+        self::assertSame([
+            'Utilisateurs et accès', 'Organisation documentaire', 'Ingestion',
+            'Protection des données', 'Maintenance',
+        ], array_column($rail['sections'][0]['groupes'], 'titre'));
+        $protection = null;
+        foreach ($rail['sections'][0]['groupes'] as $groupe) {
+            if ($groupe['titre'] === 'Protection des données') {
+                $protection = array_column($groupe['entrees'], 'url');
+            }
+        }
+        self::assertSame(['/instantanes', '/coffre', '/corbeille'], $protection, 'instantanés, coffre et restauration groupés');
         // Les écrans du secteur restent accessibles depuis les onglets de l'écran
         // « Personnes et groupes » (comptes, groupes, rôles, matrice) : leur fournisseur
         // porte les quatre destinations, vérifiées par les oracles de la maquette.
@@ -66,6 +81,20 @@ final class RailMenuTest extends TestCase
         self::assertNotContains('a-traiter', $ids, '« À traiter » exige documents:traiter : pas de lien mort');
         self::assertNotContains('workflows', $ids, 'Workflows exige workflows:lire : pas de lien mort');
         self::assertNotContains('corbeille', $ids, 'Corbeille exige application:administrer : pas de lien mort');
+        self::assertSame(['explorateur', 'recherche', 'partages'], $ids, 'aucune entrée permanente hors travail quotidien');
+    }
+
+    /** La section principale est exactement Documents, À traiter, Recherche et Partagés, même pour un admin. */
+    public function testLaSectionPrincipaleNeGardeQueLeTravailQuotidien(): void
+    {
+        $rail = Rail::depuisRacine($this->racine, null, true, ['*'])->donnees();
+
+        self::assertSame(['explorateur', 'a-traiter', 'recherche', 'partages'], array_column($rail['principales'], 'id'));
+        self::assertSame(['Documents', 'À traiter', 'Recherche', 'Partagés avec moi'], array_column($rail['principales'], 'libelle'));
+        // Corbeille est passée dans Protection des données, plus en entrée permanente.
+        $urls = array_column($rail['sections'][0]['entrees'], 'url');
+        self::assertContains('/corbeille', $urls);
+        self::assertArrayHasKey('vues', $rail, 'les vues enregistrées font partie du rail principal');
     }
 
     /** Chaque entrée d'administration suit le droit de SA route, pas seulement celui de la section. */
@@ -75,9 +104,10 @@ final class RailMenuTest extends TestCase
 
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
         self::assertContains('/archives', $urls, 'avec `archivage:consulter`, Archives est atteignable');
-        // Huit depuis HE-059 : le coffre local (mode monté) s'ajoute aux écrans d'administration.
+        // Neuf écrans avec ces deux droits : le coffre local (HE-059) et la corbeille (restauration)
+        // vivent désormais dans la même section Administration.
         self::assertContains('/coffre', $urls, 'le coffre local est atteignable avec pplication:administrer');
-        self::assertCount(8, $urls, 'les huit écrans sont là quand tous les droits sont portés');
+        self::assertCount(9, $urls, 'les neuf écrans accessibles sont là');
     }
 
     public function testUnAdministrateurVoitLaSectionMemeSansPermissionNommee(): void
@@ -85,5 +115,10 @@ final class RailMenuTest extends TestCase
         $rail = Rail::depuisRacine($this->racine, null, true, ['*'])->donnees();
 
         self::assertCount(1, $rail['sections'], 'la permission * ouvre la section Administration');
+        self::assertSame([
+            'Utilisateurs et accès', 'Organisation documentaire', 'Ingestion',
+            'Connexions', 'Protection des données', 'Maintenance',
+        ], array_column($rail['sections'][0]['groupes'], 'titre'));
+        self::assertCount(10, $rail['sections'][0]['entrees'], 'dix écrans d’administration avec tous les droits');
     }
 }
