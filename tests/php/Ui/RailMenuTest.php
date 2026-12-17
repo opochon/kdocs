@@ -31,7 +31,7 @@ final class RailMenuTest extends TestCase
         self::assertNotContains('metadonnees', $ids, 'les écrans d’administration ne sont pas des entrées principales');
         self::assertSame([], $rail['sections'], 'aucune section Administration sans le droit');
         // Lot dc-essentiel : la section principale ne garde que le travail quotidien.
-        self::assertSame(['explorateur', 'partages'], $ids, 'seuls Documents et Partagés sont autorisés ici');
+        self::assertSame(['tableau-de-bord', 'explorateur', 'favoris', 'partages'], $ids, 'seules les entrées autorisées par documents:lire apparaissent');
     }
 
     public function testLaSectionAdministrationApparaitAvecLaPermissionEtListeLesEcransSansLienMort(): void
@@ -81,7 +81,7 @@ final class RailMenuTest extends TestCase
         self::assertNotContains('a-traiter', $ids, '« À traiter » exige documents:traiter : pas de lien mort');
         self::assertNotContains('workflows', $ids, 'Workflows exige workflows:lire : pas de lien mort');
         self::assertNotContains('corbeille', $ids, 'Corbeille exige application:administrer : pas de lien mort');
-        self::assertSame(['explorateur', 'recherche', 'partages'], $ids, 'aucune entrée permanente hors travail quotidien');
+        self::assertSame(['tableau-de-bord', 'explorateur', 'recherche', 'favoris', 'partages'], $ids, 'aucune entrée permanente hors travail quotidien');
     }
 
     /** La section principale est exactement Documents, À traiter, Recherche et Partagés, même pour un admin. */
@@ -89,8 +89,8 @@ final class RailMenuTest extends TestCase
     {
         $rail = Rail::depuisRacine($this->racine, null, true, ['*'])->donnees();
 
-        self::assertSame(['explorateur', 'a-traiter', 'recherche', 'partages'], array_column($rail['principales'], 'id'));
-        self::assertSame(['Documents', 'À traiter', 'Recherche', 'Partagés avec moi'], array_column($rail['principales'], 'libelle'));
+        self::assertSame(['tableau-de-bord', 'explorateur', 'a-traiter', 'recherche', 'favoris', 'workflows', 'partages'], array_column($rail['principales'], 'id'));
+        self::assertSame(['Accueil', 'Documents', 'À traiter', 'Recherche', 'Mon espace', 'Workflows', 'Partagés avec moi'], array_column($rail['principales'], 'libelle'));
         // Corbeille est passée dans Protection des données, plus en entrée permanente.
         $urls = array_column($rail['sections'][0]['entrees'], 'url');
         self::assertContains('/corbeille', $urls);

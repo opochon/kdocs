@@ -59,12 +59,13 @@ final class Rail
     public function donnees(): array
     {
         $compte = $this->compteATraiter();
+        $workflows = $this->compteWorkflows();
 
         return [
             'compte_a_traiter' => $compte,
-            'compte_workflows' => $this->compteWorkflows(),
+            'compte_workflows' => $workflows,
             'vues' => $this->vues(),
-            'principales' => $this->principales($compte),
+            'principales' => $this->principales($compte, $workflows),
             'sections' => $this->sections(),
         ];
     }
@@ -88,14 +89,18 @@ final class Rail
      *
      * @return list<array{id:string, libelle:string, icone:string, url:string, compte:?int}>
      */
-    private function principales(int $compte): array
+    private function principales(int $compte, ?int $workflows): array
     {
         $entrees = [
+            ['id' => 'tableau-de-bord', 'libelle' => 'Accueil', 'icone' => 'maison', 'url' => '/tableau-de-bord', 'compte' => null],
             // Lot « une seule bibliothèque » : Documents EST la bibliothèque (arborescence, listes,
             // vignettes, aperçus). L'ancienne entrée « Bibliothèque » disparaît ; son adresse redirige.
             ['id' => 'explorateur', 'libelle' => 'Documents', 'icone' => 'biblio', 'url' => '/documents', 'compte' => null],
             ['id' => 'a-traiter', 'libelle' => 'À traiter', 'icone' => 'inbox', 'url' => '/a-traiter', 'compte' => $compte],
             ['id' => 'recherche', 'libelle' => 'Recherche', 'icone' => 'loupe', 'url' => '/recherche', 'compte' => null],
+            ['id' => 'favoris', 'libelle' => 'Mon espace', 'icone' => 'favori', 'url' => '/favoris', 'compte' => null],
+            // Badge = SOURCE UNIQUE des tâches (la même liste que l'écran /workflows et l'accueil).
+            ['id' => 'workflows', 'libelle' => 'Workflows', 'icone' => 'flux', 'url' => '/workflows', 'compte' => $workflows],
             ['id' => 'partages', 'libelle' => 'Partagés avec moi', 'icone' => 'partage', 'url' => '/partages-avec-moi', 'compte' => null],
         ];
 
@@ -117,7 +122,7 @@ final class Rail
     {
         $permission = self::PERMISSIONS_PRINCIPALES[$id] ?? null;
 
-        return $permission === null || $this->peut($permission);
+        return $permission === null || $permission === '' || $this->peut($permission);
     }
 
     /**
@@ -126,6 +131,9 @@ final class Rail
      * @var array<string, string>
      */
     private const PERMISSIONS_PRINCIPALES = [
+        'tableau-de-bord' => '',
+        'favoris' => 'documents:lire',
+        'workflows' => 'workflows:lire',
         'a-traiter' => 'documents:traiter',
         'explorateur' => 'documents:lire',
         'recherche' => 'recherche:lire',
@@ -223,7 +231,12 @@ final class Rail
             if (!is_string($utilisateur)) {
                 return null;
             }
-            $nombre = (new Widgets($this->config, $pdo, $utilisateur, $this->compte, $this->administrateur))->compterWorkflows();
+            // Source unique : la même liste que l'écran /workflows et que l'accueil.
+            $nombre = (new \Ged\Ui\Maquette\FournisseurWorkflows($this->config->racine()))->compterTaches([
+                'utilisateur' => $utilisateur,
+                'compte' => $this->compte,
+                'permissions' => $this->permissions,
+            ]);
             if ($nombre === null) {
                 error_log('K-GED rail : compteur Workflows indisponible (lecture du widget)');
             }

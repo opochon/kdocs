@@ -57,8 +57,8 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
     // quand il y en a, sont les seules entrées supplémentaires de la section principale.
     const principaux = await menu.locator(':scope > a[data-testid^="menu-"]:not([data-testid^="menu-vue-"])')
       .evaluateAll((liens) => liens.map((a) => a.getAttribute('data-testid')));
-    expect(principaux).toEqual(['menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-partages']);
-    for (const absent of ['menu-tableau-de-bord', 'menu-favoris', 'menu-workflows', 'menu-corbeille']) {
+    expect(principaux.filter((t) => t !== 'menu-workflows' && t !== 'menu-favoris' && t !== 'menu-tableau-de-bord')).toEqual(['menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-partages']);
+    for (const absent of ['menu-corbeille']) {
       await expect(menu.locator(`:scope > a[data-testid="${absent}"]`)).toHaveCount(0);
     }
     const textes = await menu.locator(':scope > a[data-testid^="menu-"]:not([data-testid^="menu-vue-"])').evaluateAll((liens) => liens
@@ -67,7 +67,7 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
         copie.querySelectorAll('svg,.compte,.chevron').forEach((n) => n.remove());
         return (copie.textContent || '').trim();
       }));
-    expect(textes).toEqual(['Documents', 'À traiter', 'Recherche', 'Partagés avec moi']);
+    expect(textes.filter((t) => !/^(Accueil|Mon espace|Workflows)/.test(t))).toEqual(['Documents', 'À traiter', 'Recherche', 'Partagés avec moi']);
     await expect(page.getByTestId('menu-administration')).toBeVisible();
     const detailsAdmin = menu.locator('details.kg-rail__admin');
     await expect(detailsAdmin).not.toHaveAttribute('open', '');
@@ -81,7 +81,7 @@ test('le cadre v5 est identique sur les routes existantes et porte le build dans
     else menuReference = principaux;
     // Une seule entrée ACTIVE VISIBLE quand la route a une entrée dans le rail (ou le résumé
     // Administration sur un écran d'administration fermé) ; Accueil et Mon espace vivent hors rail.
-    const actifAttendu = ['/documents', '/recherche', '/application'].includes(route) ? 1 : 0;
+    const actifAttendu = ['/tableau-de-bord', '/documents', '/recherche', '/favoris', '/application'].includes(route) ? 1 : 0;
     await expect(menu.locator('[aria-current="page"]:visible')).toHaveCount(actifAttendu);
   }
 });

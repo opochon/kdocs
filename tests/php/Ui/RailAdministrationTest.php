@@ -40,13 +40,13 @@ final class RailAdministrationTest extends TestCase
 
         self::assertStringContainsString('class="kg-rail__admin"', $rail);
         self::assertStringNotContainsString('class="kg-rail__admin" open', $rail, 'Administration est fermée par défaut');
-        foreach (['menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-partages'] as $entree) {
+        foreach (['menu-tableau-de-bord', 'menu-explorateur', 'menu-a-traiter', 'menu-recherche', 'menu-favoris', 'menu-workflows', 'menu-partages'] as $entree) {
             self::assertStringContainsString('data-testid="' . $entree . '"', $rail);
         }
         $debutAdmin = strpos($rail, '<details class="kg-rail__admin"');
         self::assertNotFalse($debutAdmin);
         $haut = substr($rail, 0, (int) $debutAdmin);
-        foreach (['menu-tableau-de-bord', 'menu-favoris', 'menu-workflows', 'menu-corbeille', 'menu-application'] as $absent) {
+        foreach (['menu-corbeille', 'menu-application'] as $absent) {
             self::assertStringNotContainsString('data-testid="' . $absent . '"', $haut, "$absent n’est plus une entrée permanente");
         }
         foreach (['Utilisateurs et accès', 'Organisation documentaire', 'Ingestion', 'Connexions', 'Protection des données', 'Maintenance'] as $responsabilite) {
@@ -62,6 +62,34 @@ final class RailAdministrationTest extends TestCase
 
         self::assertStringNotContainsString('class="kg-rail__admin" open', $rail, 'toujours fermée sans choix du compte');
         self::assertMatchesRegularExpression('/<summary data-testid="menu-administration"[^>]*aria-current="page"/', $rail);
+    }
+
+    /** Garde : chaque entrée du travail quotidien est atteignable en un clic et sa page répond (pas de lien mort). */
+    public function testChaqueEntreeDuMenuMeneEnUnClicAUnePageQuiRepond(): void
+    {
+        $html = (string) $this->get('/documents', 'alice@gedv2.test')->getBody();
+        $rail = $this->rail($html);
+        preg_match_all('#<a href="([^"]+)" data-testid="(menu-[a-z-]+)"#', $rail, $liens, PREG_SET_ORDER);
+        $attendus = ['menu-tableau-de-bord' => '/tableau-de-bord', 'menu-explorateur' => '/documents', 'menu-a-traiter' => '/a-traiter',
+            'menu-recherche' => '/recherche', 'menu-favoris' => '/favoris', 'menu-workflows' => '/workflows',
+            'menu-partages' => '/partages-avec-moi'];
+        $trouves = [];
+        foreach ($liens as $lien) {
+            if (isset($attendus[$lien[2]])) {
+                $trouves[$lien[2]] = $lien[1];
+            }
+        }
+        self::assertSame($attendus, $trouves, 'les sept entrées, dans l’ordre, avec leur adresse');
+        foreach ($trouves as $testid => $url) {
+            self::assertSame(200, $this->get($url, 'alice@gedv2.test')->getStatusCode(), "$testid : la page doit répondre");
+        }
+    }
+
+    public function testLeBlocAdministrationNEstRenduQuUneFoisDansLePage(): void
+    {
+        $html = (string) $this->get('/documents', 'alice@gedv2.test')->getBody();
+
+        self::assertSame(1, substr_count($html, 'data-menu="administration"'));
     }
 
     public function testLEtatOuvertEstMemoriseParUtilisateur(): void
