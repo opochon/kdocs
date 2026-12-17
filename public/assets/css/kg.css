@@ -3444,3 +3444,16 @@ main h1.kg-fs-24px { white-space: nowrap; }
 .journaux-avant-apres .tete { background: var(--kg-surface-2); font-size: var(--kg-fs-sm); font-weight: 600; }
 .journaux-avant-apres .avant { color: var(--kg-danger); text-decoration: line-through; }
 .journaux-avant-apres .apres { color: var(--kg-success); }
+
+/* Numériser plusieurs pages (smartphone) */
+.kg-mp { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; }
+.kg-mp-barre { display: flex; flex-wrap: wrap; gap: var(--kg-esp-2); margin: var(--kg-esp-2) 0; }
+.kg-mp-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--kg-esp-2); }
+.kg-mp-page {
+  display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: var(--kg-esp-2);
+  padding: var(--kg-esp-2); border: var(--kg-trait) solid var(--kg-border); border-radius: var(--kg-r-md);
+}
+.kg-mp-vignette { width: 72px; height: 96px; object-fit: cover; border-radius: var(--kg-r-md); background: var(--kg-surface); }
+.kg-mp-numero { font-weight: 600; }
+.kg-mp-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--kg-esp-1); }
+.kg-mp [data-etat="erreur"] { color: var(--kg-danger); }

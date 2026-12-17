@@ -41,6 +41,7 @@
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 12V2m-4 4 4-4 4 4M2 11v5h14v-5"/></svg><span>Dépôt rapide</span>
       </summary>
       <div class="kg-menu__liste" role="menu">
+        <button type="button" class="kg-menu__entree" data-multipage-ouvrir data-testid="depot-global-multipage" {% if not permission('documents:deposer') %}disabled{% endif %} data-icone="deposer">Numériser plusieurs pages</button>
         <button type="button" class="kg-menu__entree" data-depot-choisir="fichiers" data-testid="depot-global-fichiers" {% if not permission('documents:deposer') %}disabled{% endif %} data-icone="deposer">Importer des fichiers</button>
         <button type="button" class="kg-menu__entree" data-depot-choisir="dossier" data-testid="depot-global-dossier" title="Importer un dossier en conservant son arborescence" {% if not permission('documents:deposer') %}disabled{% endif %} data-icone="dossier">Importer un dossier</button>
         <hr class="kg-menu__separateur" role="separator">

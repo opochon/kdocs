@@ -106,3 +106,21 @@
   {% if peut('workflows:lire') %}<a class="kg-btn" href="/workflows" data-testid="notifications-workflows">Workflows</a>{% endif %}
   <button class="kg-btn kg-btn--quiet" type="button" data-action="notifications-fermer" data-testid="notifications-fermer">Fermer</button>
 </aside>
+
+{# Scan de plusieurs pages (smartphone) : capture page par page, miniatures, ordre, envoi en UN document. #}
+<dialog class="kg-dialogue kg-mp" data-multipage aria-labelledby="multipage-titre" data-testid="multipage">
+  <h2 class="kg-dialogue__titre" id="multipage-titre">Numériser plusieurs pages</h2>
+  <p class="kg-muted" data-multipage-compteur data-testid="multipage-compteur">Aucune page pour l’instant.</p>
+  <input type="file" accept="image/*" capture="environment" hidden data-multipage-photo data-testid="multipage-champ-photo">
+  <input type="file" accept="image/*" multiple hidden data-multipage-galerie data-testid="multipage-champ-galerie">
+  <div class="kg-mp-barre">
+    <button class="kg-btn kg-btn--pri" type="button" data-multipage-prendre data-testid="multipage-prendre">Photographier une page</button>
+    <button class="kg-btn" type="button" data-multipage-choisir data-testid="multipage-choisir">Choisir des images</button>
+  </div>
+  <ol class="kg-mp-liste" data-multipage-liste data-testid="multipage-liste"></ol>
+  <p class="kg-muted" data-multipage-message role="status" data-testid="multipage-message"></p>
+  <div class="kg-dialogue__actions kg-mp-barre">
+    <button class="kg-btn" type="button" data-multipage-fermer data-testid="multipage-fermer">Fermer</button>
+    <button class="kg-btn kg-btn--pri" type="button" data-multipage-envoyer disabled data-testid="multipage-envoyer">Envoyer en un document</button>
+  </div>
+</dialog>
