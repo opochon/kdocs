@@ -230,6 +230,25 @@ final class ATraiter
         // L'humain peut l'assumer EXPLICITEMENT ; le choix est inscrit au dossier et tracé au journal.
         $date = $this->dateIso($champs['date'] ?? null);
         $emetteur = $this->champ($champs['emetteur'] ?? null);
+        $emetteurSaisi = $emetteur ?? '';
+        $emetteurAvant = trim((string) $avantCorrection['emetteur']);
+        $emetteurCorrige = $emetteur !== null && $emetteur !== $emetteurAvant;
+        // Sans correction humaine, l'émetteur proposé passe par le canon du registre puis par la
+        // forme d'affichage stable (casse lisible, forme sociale conservée, ponctuation normalisée).
+        // Une correction humaine, elle, est respectée telle quelle puis inscrite comme canon.
+        $emetteurCanonise = false;
+        if ($emetteur !== null && !$emetteurCorrige) {
+            try {
+                $emetteur = (new \Ged\Socle\Emetteurs($this->config))->resoudre($emetteur);
+            } catch (Throwable) {
+                // Registre illisible : la canonisation d'affichage reste appliquée ci-dessous.
+            }
+            $canonique = Regles::nomEmetteurCanonique($emetteur);
+            if ($canonique !== '' && $canonique !== $emetteur) {
+                $emetteur = $canonique;
+                $emetteurCanonise = true;
+            }
+        }
         $sansDate = $this->drapeau($champs['sans_date'] ?? null);
         $emetteurInconnu = $this->drapeau($champs['emetteur_inconnu'] ?? null);
         $dossier = $this->champ($champs['dossier'] ?? null);
@@ -246,7 +265,32 @@ final class ATraiter
         // Dossier de rangement : seule une correction SAISIE l'emporte ; sinon le dépôt recalcule le
         // rangement (année/type/émetteur corrigés), jamais figé sur l'emplacement d'arrivée.
         $dossierSaisi = $this->champ($champs['dossier'] ?? null);
+        $dossierSuitCanon = false;
+        // Un dossier qui n'était que le dossier DÉRIVÉ de l'ancienne lecture (même casse/ponctuation)
+        // suit le canon de l'émetteur : la pièce est rangée sous le nom stable, sans être une
+        // correction humaine du dossier.
+        if ($dossierSaisi !== null && $emetteur !== null && $emetteurCanonise) {
+            $dossierAvant = $this->dossierAvant($fiche);
+            $saisiPropre = trim(str_replace('\\', '/', $dossierSaisi), '/');
+            $proposePropre = trim((string) ($avantCorrection['dossier'] ?? ''), '/');
+            $estDerive = $saisiPropre !== '' && ($saisiPropre === $dossierAvant
+                || (trim((string) ($metaAvant['dossier'] ?? '')) === '' && $saisiPropre === $proposePropre));
+            if ($estDerive) {
+                $dossierSaisi = $this->dossierDerive([
+                    'type' => $type, 'emetteur' => $emetteur, 'date' => $date,
+                ], (string) ($fiche['chemin_relatif'] ?? 'document.pdf'));
+                $dossier = $dossierSaisi;
+                $dossierSuitCanon = true;
+            }
+        }
         $dossierLisible = $dossierSaisi ?? dirname((string) ($fiche['chemin_relatif'] ?? ''));
+
+        // Une validation qui ne fournit pas d'étiquettes ne les EFFACE pas : l'écran de validation
+        // ne gère pas les étiquettes. Sans cette règle, chaque validation produisait des règles
+        // « retirer » pour des étiquettes que personne n'avait retirées.
+        $etiquettes = array_key_exists('etiquettes', $champs)
+            ? $this->etiquettes($champs['etiquettes'])
+            : $this->etiquettes($metaAvant['etiquettes'] ?? null);
 
         $meta = [
             'titre' => $this->champ($champs['titre'] ?? null) ?? (string) ($fiche['titre'] ?? $fiche['nom'] ?? ''),
@@ -254,7 +298,7 @@ final class ATraiter
             'emetteur' => $emetteur,
             'date' => $date,
             'montant' => is_numeric($champs['montant'] ?? null) ? (float) $champs['montant'] : null,
-            'etiquettes' => $this->etiquettes($champs['etiquettes'] ?? null),
+            'etiquettes' => $etiquettes,
             'statut' => 'valide',
             'classement' => [
                 'source' => 'humain', 'confiance' => 1.0, 'preuve' => 'validation humaine',
@@ -270,7 +314,7 @@ final class ATraiter
         // dans l'ancien dossier.
         $dossierNormalise = $dossier !== null ? trim(str_replace('\\', '/', $dossier), '/') : '';
         $dossierSuggere = trim((string) $avantCorrection['dossier'], '/');
-        $dossierCorrige = $dossierNormalise !== '' && $dossierNormalise !== $dossierSuggere;
+        $dossierCorrige = !$dossierSuitCanon && $dossierNormalise !== '' && $dossierNormalise !== $dossierSuggere;
         if ($dossierCorrige) {
             $meta['dossier'] = $dossierNormalise;
         }
@@ -391,14 +435,27 @@ final class ATraiter
                 ? $emetteurLu : $emetteur;
             $this->habitudes->retenirChoix($cle, Habitudes::CHAMP_EMETTEUR, $emetteur, (string) $id);
         }
-        // Validation humaine : le référentiel d'émetteurs apprend le nom corrigé et sa variante.
+        // Validation humaine : le référentiel d'émetteurs apprend le nom retenu et sa variante. Une
+        // correction ou une canonisation d'affichage fait foi sur le libellé ; une validation sans
+        // changement ne réécrit pas un canon déjà établi par une règle apprise.
         if ($emetteur !== '') {
             try {
-                (new \Ged\Socle\Emetteurs($this->config))->assurer($emetteur, $emetteur);
+                $priorite = ($emetteurCorrige || $emetteurCanonise) ? 'humain' : 'lecture';
+                $variante = $emetteurSaisi !== '' ? $emetteurSaisi : $emetteur;
+                (new \Ged\Socle\Emetteurs($this->config))->assurer($emetteur, $variante, $priorite);
             } catch (Throwable $e) {
                 error_log('référentiel émetteurs : inscription non faite — ' . $e->getMessage());
             }
         }
+    }
+
+    /** @param array<string, mixed> $meta */
+    private function dossierDerive(array $meta, string $cheminActuel): string
+    {
+        $prevu = \Ged\Classement\Reclassement::cheminPrevu($meta, $cheminActuel);
+        $dossier = dirname($prevu);
+
+        return $dossier === '.' ? '' : $dossier;
     }
 
     /**

@@ -909,9 +909,17 @@ final class DepotFichiers implements Depot
         $segments = [$annee, isset($meta['type']) && $meta['type'] !== ''
             ? Fichiers::assainirSegment((string) $meta['type']) : Fichiers::assainirSegment('A classer')];
         // Le dossier fait foi : un émetteur vide ou douteux ne crée jamais un nom de dossier. La pièce
-        // attend sous un dossier neutre, jamais sous une phrase du corps.
-        $segments[] = isset($meta['emetteur']) && $meta['emetteur'] !== '' && self::emetteurPeutCreerDossier($meta)
-            ? Fichiers::assainirSegment((string) $meta['emetteur'])
+        // attend sous un dossier neutre, jamais sous une phrase du corps. Une lecture AUTOMATIQUE
+        // (OCR/IA/règle) passe par le canon d'affichage : la casse ou la ponctuation lue ne crée pas
+        // deux dossiers. Un dépôt direct ou un choix humain garde le libellé tel quel.
+        $sourceClassement = (string) ($meta['classement']['source'] ?? '');
+        $automatique = $sourceClassement !== '' && $sourceClassement !== 'humain';
+        $emetteurDossier = isset($meta['emetteur']) ? (string) $meta['emetteur'] : '';
+        if ($automatique && $emetteurDossier !== '') {
+            $emetteurDossier = Regles::nomEmetteurCanonique($emetteurDossier);
+        }
+        $segments[] = $emetteurDossier !== '' && self::emetteurPeutCreerDossier($meta)
+            ? Fichiers::assainirSegment($emetteurDossier)
             : 'Emetteur_a_identifier';
 
         return implode('/', $segments);

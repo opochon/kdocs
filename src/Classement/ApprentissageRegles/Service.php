@@ -7,6 +7,7 @@ namespace Ged\Classement\ApprentissageRegles;
 use Ged\Classement\Correspondances;
 use Ged\Classement\Reproposition;
 use Ged\Config;
+use Ged\Socle\Emetteurs;
 use Ged\Ui\Horodatage;
 use PDO;
 use RuntimeException;
@@ -132,10 +133,36 @@ final class Service
         $regle['validee_le'] = gmdate(DATE_ATOM);
         $regle['refusee_le'] = '';
         $regle['correspondances_ids'] = $this->synchroniserCorrespondances($regle, $auteur);
+        $this->memoriserEmetteurs($regle);
         $enregistree = $this->depot->enregistrer($regle);
         $reproposees = $this->reproposer($auteur);
 
         return ['regle' => $enregistree, 'reproposees' => $reproposees];
+    }
+
+    /**
+     * Une règle apprise nomme un émetteur : son canon est mémorisé tel quel (forme sociale comprise)
+     * pour que les pièces suivantes convergent vers le même dossier quel que soit l'OCR/IA.
+     *
+     * @param array<string, mixed> $regle
+     */
+    private function memoriserEmetteurs(array $regle): void
+    {
+        $emetteurs = new Emetteurs($this->config);
+        foreach ((array) ($regle['conditions'] ?? []) as $condition) {
+            if (!is_array($condition) || (string) ($condition['champ'] ?? '') !== 'emetteur') {
+                continue;
+            }
+            $nom = trim((string) ($condition['valeur'] ?? ''));
+            if ($nom === '') {
+                continue;
+            }
+            try {
+                $emetteurs->memoriser($nom);
+            } catch (\Throwable $e) {
+                error_log('apprentissage : émetteur non mémorisé — ' . $e->getMessage());
+            }
+        }
     }
 
     /**
@@ -182,6 +209,7 @@ final class Service
         $reproposees = 0;
         if ($propre['etat'] === 'validee') {
             $propre['correspondances_ids'] = $this->synchroniserCorrespondances($propre, $auteur);
+            $this->memoriserEmetteurs($propre);
         }
         $enregistree = $this->depot->enregistrer($propre);
         if ($propre['etat'] === 'validee') {

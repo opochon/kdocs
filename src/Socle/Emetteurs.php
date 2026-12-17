@@ -62,31 +62,39 @@ final class Emetteurs
     }
 
     /**
-     * Inscription idempotente du classement VALIDÉ (tri automatique ou humain) : le nom est normalisé
-     * (forme juridique canonique), la variante lue est conservée sous le même émetteur. Aucun doublon
-     * AG/SA ne naît d'un apprentissage.
+     * Inscription idempotente du classement VALIDÉ (tri automatique ou humain) : la forme lue et la
+     * variante sont rattachées au MÊME émetteur canonique, y compris quand elles ne diffèrent que par
+     * une forme juridique (SA/AG/GmbH/Ltd), des accents, la casse ou la ponctuation. Aucun doublon
+     * n'en naît.
+     *
+     * `$priorite = 'humain'` (validation dans À traiter) fait foi sur le libellé : une correction
+     * humaine remplace la forme canonique existante (« Brico Depot SA » -> « Brico Dépôt SA ») tout
+     * en conservant l'ancienne comme variante. En mode lecture (ingestion), un canon déjà établi —
+     * notamment par une règle apprise — n'est jamais écrasé par une lecture OCR/IA différente.
      *
      * @return array{id:int, nom:string, algo:string, motif:string, insensible:bool, actif:bool, variantes:list<string>}
      */
-    public function assurer(string $nom, ?string $variante = null): array
+    public function assurer(string $nom, ?string $variante = null, string $priorite = 'lecture'): array
     {
         $canonique = Regles::canonicaliserEmetteur(trim($nom));
         if ($canonique === '') {
             throw new RuntimeException('émetteur : nom vide, rien à apprendre');
         }
+        $humain = $priorite === 'humain';
         $cle = Regles::normaliser($canonique);
         $variante = trim((string) $variante);
         $trouve = null;
 
-        $this->registre->modifier(self::FICHIER, static function (array $etat) use ($canonique, $cle, $variante, &$trouve): array {
+        $this->registre->modifier(self::FICHIER, static function (array $etat) use ($nom, $canonique, $cle, $variante, $humain, &$trouve): array {
             $entrees = (array) ($etat['emetteurs'] ?? []);
             foreach ($entrees as &$e) {
                 $e = (array) $e;
                 $variantes = array_values(array_map('strval', (array) ($e['variantes'] ?? [])));
-                $memes = Regles::normaliser((string) ($e['nom'] ?? '')) === $cle;
+                $nomExistant = trim((string) ($e['nom'] ?? ''));
+                $memes = self::memeEmetteur($nomExistant, $canonique);
                 if (!$memes) {
                     foreach ($variantes as $v) {
-                        if (Regles::normaliser($v) === $cle) {
+                        if (self::memeEmetteur($v, $canonique)) {
                             $memes = true;
                             break;
                         }
@@ -95,7 +103,68 @@ final class Emetteurs
                 if (!$memes) {
                     continue;
                 }
-                $e['variantes'] = self::ajouterVariante($variantes, $variante, $cle);
+                if ($humain && $nomExistant !== '' && $nomExistant !== $canonique) {
+                    $e['variantes'] = self::ajouterVariante($variantes, $nomExistant, $cle);
+                    $e['nom'] = $canonique;
+                } else {
+                    $e['variantes'] = $variantes;
+                }
+                $e['variantes'] = self::ajouterVariante($e['variantes'], trim($nom), $cle);
+                $e['variantes'] = self::ajouterVariante($e['variantes'], $variante, $cle);
+                $trouve = $e;
+
+                return ['emetteurs' => $entrees];
+            }
+            unset($e);
+
+            $id = self::prochainId($entrees);
+            $variantes = self::ajouterVariante([], $variante, $cle);
+            $variantes = self::ajouterVariante($variantes, trim($nom), $cle);
+            $ligne = ['id' => $id, 'nom' => $canonique, 'algo' => Correspondance::AUCUN, 'motif' => '',
+                'insensible' => true, 'actif' => true, 'variantes' => $variantes];
+            $entrees[] = $ligne;
+            $trouve = $ligne;
+
+            return ['emetteurs' => $entrees];
+        });
+
+        return $trouve ?? throw new RuntimeException('émetteur : inscription non relue');
+    }
+
+    /**
+     * Mémorise le CANON d'un émetteur déjà nommé par une règle apprise ou une source (dossier source,
+     * règle validée) SANS traduire sa forme sociale : « Reichle & De-Massari AG » reste AG, « Hornbach
+     * AG » reste AG, « Brico Depot SA » reste SA. Les formes suivantes (SA/AG/GmbH/Ltd, accents,
+     * ponctuation) sont rattachées à ce canon par `resoudre()`.
+     *
+     * @return array{id:int, nom:string, algo:string, motif:string, insensible:bool, actif:bool, variantes:list<string>}
+     */
+    public function memoriser(string $nom): array
+    {
+        $canonique = Regles::nomEmetteurCanonique(trim($nom));
+        if ($canonique === '') {
+            throw new RuntimeException('émetteur : nom vide, rien à mémoriser');
+        }
+        $cle = Regles::normaliser($canonique);
+        $trouve = null;
+        $this->registre->modifier(self::FICHIER, static function (array $etat) use ($canonique, $cle, &$trouve): array {
+            $entrees = (array) ($etat['emetteurs'] ?? []);
+            foreach ($entrees as &$e) {
+                $e = (array) $e;
+                $variantes = array_values(array_map('strval', (array) ($e['variantes'] ?? [])));
+                $memes = self::memeEmetteur((string) ($e['nom'] ?? ''), $canonique);
+                if (!$memes) {
+                    foreach ($variantes as $v) {
+                        if (self::memeEmetteur($v, $canonique)) {
+                            $memes = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$memes) {
+                    continue;
+                }
+                $e['variantes'] = self::ajouterVariante($variantes, $canonique, $cle);
                 $trouve = $e;
 
                 return ['emetteurs' => $entrees];
@@ -104,14 +173,31 @@ final class Emetteurs
 
             $id = self::prochainId($entrees);
             $ligne = ['id' => $id, 'nom' => $canonique, 'algo' => Correspondance::AUCUN, 'motif' => '',
-                'insensible' => true, 'actif' => true, 'variantes' => self::ajouterVariante([], $variante, $cle)];
+                'insensible' => true, 'actif' => true, 'variantes' => []];
             $entrees[] = $ligne;
             $trouve = $ligne;
 
             return ['emetteurs' => $entrees];
         });
 
-        return $trouve ?? throw new RuntimeException('émetteur : inscription non relue');
+        return $trouve ?? throw new RuntimeException('émetteur : mémorisation non relue');
+    }
+
+    /** Deux libellés désignent-ils le même émetteur (casse, accents, ponctuation, forme sociale) ? */
+    private static function memeEmetteur(string $a, string $b): bool
+    {
+        $a = trim($a);
+        $b = trim($b);
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        if (Regles::normaliser($a) === Regles::normaliser($b)) {
+            return true;
+        }
+        $cleA = EmetteursEnDouble::cle($a);
+        $cleB = EmetteursEnDouble::cle($b);
+
+        return $cleA !== '' && $cleA === $cleB;
     }
 
     /**

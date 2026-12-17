@@ -2667,10 +2667,10 @@ final class Regles
     {
         $nom = self::nettoyer($nom);
         $remplacements = [
-            '/\bS\s*\.?\s*A\s*\.?\s*R\s*\.?\s*L\s*\.?\b/iu' => 'Sàrl',
-            '/\bS\s*\.?\s*A\s*\.?\s*S\s*\.?\s*U\s*\.?\b/iu' => 'SASU',
-            '/\bS\s*\.?\s*A\s*\.?\s*S\s*\.?\b/iu' => 'SAS',
-            '/\bS\s*\.?\s*A\s*\.?\b/iu' => 'SA',
+            '/\bS\s*\.?\s*A\s*\.?\s*R\s*\.?\s*L\s*\.?(?!\p{L})/iu' => 'Sàrl',
+            '/\bS\s*\.?\s*A\s*\.?\s*S\s*\.?\s*U\s*\.?(?!\p{L})/iu' => 'SASU',
+            '/\bS\s*\.?\s*A\s*\.?\s*S\s*\.?(?!\p{L})/iu' => 'SAS',
+            '/\bS\s*\.?\s*A\s*\.?(?!\p{L})/iu' => 'SA',
             '/\bSarl\b/iu' => 'Sàrl',
             '/\bSagl\b/iu' => 'SAGL',
         ];
@@ -2679,6 +2679,64 @@ final class Regles
         }
 
         return trim((string) preg_replace('/\s+/', ' ', $nom));
+    }
+
+    /**
+     * Forme CANONIQUE D'AFFICHAGE d'un émetteur (classement, fiche, nom de dossier) : la ponctuation
+     * des formes juridiques est normalisée sans traduire la forme lue, les espaces autour d'une
+     * virgule sont stables, et une raison sociale lue TOUT EN CAPITALES par l'OCR/IA retrouve une
+     * casse lisible (« FIDUCIAL WINBIZ SA » -> « Fiducial Winbiz SA », « STARLINK INTERNET SERVICES
+     * LIMITED » -> « Starlink Internet Services Limited »). Une casse déjà mixte est conservée telle
+     * quelle (« synaforce Schweiz AG », « AlpineDC SA »), et la virgule d'« Anthropic Ireland,
+     * Limited » n'est jamais perdue : deux lectures de casse ou de ponctuation différentes convergent
+     * ainsi vers le même nom de dossier.
+     */
+    public static function nomEmetteurCanonique(string $nom): string
+    {
+        $nom = self::normaliserFormeLue($nom);
+        $nom = trim((string) preg_replace('/\s*,\s*/u', ', ', $nom));
+        if ($nom === '') {
+            return '';
+        }
+        $sansFormes = preg_replace(
+            '/\b(?:S\.?A\.?|AG|SAS|SASU|Sàrl|Sarl|SAGL|GmbH|Ltd|Limited|LLC|Inc|Corp|SNC|EURL|SRL)\b/ui',
+            '',
+            $nom,
+        ) ?? $nom;
+        if (preg_match('/\p{L}/u', $sansFormes) !== 1
+            || preg_match('/\p{Lu}/u', $sansFormes) !== 1
+            || preg_match('/\p{Ll}/u', $sansFormes) === 1) {
+            return $nom;
+        }
+        $formes = [
+            'SA' => 'SA', 'AG' => 'AG', 'SAS' => 'SAS', 'SASU' => 'SASU', 'SARL' => 'Sàrl',
+            'SÀRL' => 'Sàrl', 'SAGL' => 'SAGL', 'GMBH' => 'GmbH', 'LTD' => 'Ltd',
+            'LIMITED' => 'Limited', 'LLC' => 'LLC', 'INC' => 'Inc', 'CORP' => 'Corp',
+            'SNC' => 'SNC', 'EURL' => 'EURL', 'SRL' => 'SRL',
+        ];
+        $morceaux = preg_split('/(\s+|, )/u', $nom, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$nom];
+        foreach ($morceaux as $index => $morceau) {
+            $propre = trim($morceau);
+            if ($propre === '' || $propre === ',') {
+                continue;
+            }
+            $majuscule = mb_strtoupper($propre, 'UTF-8');
+            if (isset($formes[$majuscule])) {
+                $morceaux[$index] = $formes[$majuscule];
+                continue;
+            }
+            // Sigles courts (BCV, RDM, etc.) : la casse haute est leur forme lisible.
+            if (preg_match('/^[\p{Lu}\p{N}&]{1,3}$/u', $propre) === 1) {
+                continue;
+            }
+            $morceaux[$index] = preg_replace_callback(
+                '/[\p{L}]+/u',
+                static fn (array $m): string => mb_convert_case(mb_strtolower($m[0], 'UTF-8'), MB_CASE_TITLE, 'UTF-8'),
+                $morceau,
+            ) ?? $morceau;
+        }
+
+        return trim(implode('', $morceaux));
     }
 
     /** L'émetteur d'un jugement est une juridiction, pas une partie ou une société citée. */
@@ -4077,28 +4135,40 @@ final class Regles
         $meilleur = '';
         foreach ($formes[0] as [$forme, $offset]) {
             $avant = substr($ligne, 0, (int) $offset);
+            // Une virgule juste avant la forme juridique n'est conservée que sur une ligne d'en-tête
+            // propre (« Anthropic Ireland, Limited » seule sur sa ligne). Une ligne qui continue
+            // après la forme (« Atelier Fictif, Limited Bill to ») reste lue sans la virgule, comme
+            // avant : la ponctuation de séparation n'appartient pas au nom.
+            $suffixe = trim(substr($ligne, (int) $offset + strlen($forme)), " \t\n\r\0\x0B.;:()[]{}«»\"'’");
+            $garderVirgule = $suffixe === '';
             $mots = preg_split('/\s+/u', trim($avant)) ?: [];
             $gardes = [];
             $significatifs = 0;
             for ($i = count($mots) - 1; $i >= 0 && count($gardes) < 6; $i--) {
-                $mot = trim((string) $mots[$i], " \t\n\r\0\x0B.,;:()[]{}«»\"'’");
-                if ($mot === '') {
+                // La virgule qui précède une forme juridique (« Anthropic Ireland, Limited ») fait
+                // partie du nom lisible : on la conserve sur une ligne propre, contrairement aux
+                // autres ponctuations.
+                $mot = trim((string) $mots[$i], " \t\n\r\0\x0B.;:()[]{}«»\"'’");
+                $motSansVirgule = rtrim($mot, ',');
+                if ($motSansVirgule === '') {
                     break;
                 }
-                if (preg_match('/[^\p{L}\p{N}\'’\-&\/]/u', $mot) === 1) {
+                if (preg_match('/[^\p{L}\p{N}\'’\-&\/]/u', $motSansVirgule) === 1) {
                     break;
                 }
-                $n = self::normaliser($mot);
-                if ($mot === '/' || $mot === '&' || in_array($n, ['de', 'du', 'des', 'la', 'le', 'd', 'van', 'von', 'del', 'di', 'et'], true)) {
-                    array_unshift($gardes, $mot);
+                $n = self::normaliser($motSansVirgule);
+                $motPourNom = $garderVirgule ? $mot : $motSansVirgule;
+                if ($motSansVirgule === '/' || $motSansVirgule === '&'
+                    || in_array($n, ['de', 'du', 'des', 'la', 'le', 'd', 'van', 'von', 'del', 'di', 'et'], true)) {
+                    array_unshift($gardes, $motPourNom);
                     continue;
                 }
-                $capitale = preg_match('/^[\p{Lu}\p{Lt}]/u', $mot) === 1;
-                $majuscules = preg_match('/^[\p{Lu}\p{N}&.\-]+$/u', $mot) === 1;
+                $capitale = preg_match('/^[\p{Lu}\p{Lt}]/u', $motSansVirgule) === 1;
+                $majuscules = preg_match('/^[\p{Lu}\p{N}&.\-]+$/u', $motSansVirgule) === 1;
                 if (!$capitale && !$majuscules) {
                     break;
                 }
-                array_unshift($gardes, $mot);
+                array_unshift($gardes, $motPourNom);
                 $significatifs++;
             }
             if ($significatifs === 0) {
@@ -4138,12 +4208,17 @@ final class Regles
                 }
             }
             if (mb_strlen($candidat) > mb_strlen($meilleur)
-                && preg_match('/[^\p{L}\p{N}\s\'’\.\-&\/]/u', $candidat) !== 1) {
+                && preg_match('/[^\p{L}\p{N}\s\'’\.\-&\/,]/u', $candidat) !== 1) {
                 $meilleur = $candidat;
             }
         }
 
-        return $meilleur !== '' ? self::normaliserFormeLue($meilleur) : '';
+        if ($meilleur === '') {
+            return '';
+        }
+        $meilleur = (string) preg_replace('/\s*,\s*/u', ', ', $meilleur);
+
+        return self::normaliserFormeLue($meilleur);
     }
 
     private static function mois(string $nom): ?int

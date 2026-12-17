@@ -635,8 +635,9 @@ final class ClasseurGed implements Classeur
 
         $dossierPropose = $dossierExplicite;
         if ($dossierPropose === null) {
+            $emetteurDossier = $emetteur !== null ? Regles::nomEmetteurCanonique($emetteur) : null;
             $prevu = Reclassement::cheminPrevu(
-                ['type' => $type, 'emetteur' => $emetteur, 'date' => $dateDocument],
+                ['type' => $type, 'emetteur' => $emetteurDossier, 'date' => $dateDocument],
                 'document.pdf',
             );
             $dossierPropose = dirname($prevu) === '.' ? '' : dirname($prevu);

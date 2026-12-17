@@ -194,7 +194,8 @@ final class PropositionDocument
             return trim(str_replace('\\', '/', $dossier), '/');
         }
         $prevu = Reclassement::cheminPrevu(
-            ['type' => $type, 'emetteur' => $emetteur, 'date' => $date],
+            ['type' => $type, 'emetteur' => $emetteur !== '' ? Regles::nomEmetteurCanonique($emetteur) : '',
+                'date' => $date],
             $chemin !== '' ? $chemin : 'document.pdf',
         );
 
