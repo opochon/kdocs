@@ -97,6 +97,8 @@ kg_vendor_copier() {
     rm -rf "$dst/vendor"
     cp -a "$src" "$dst/vendor"
     if [[ -f "$dst/composer.json" ]] && command -v composer >/dev/null 2>&1; then
-        (cd "$dst" && COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload -o -q --no-interaction)
+        # Sous systemd (garde, train) HOME n'est pas posé : Composer refuse alors de tourner.
+        (cd "$dst" && HOME="${HOME:-/root}" COMPOSER_HOME="${COMPOSER_HOME:-${HOME:-/root}/.config/composer}" \
+            COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload -o -q --no-interaction) || return 1
     fi
 }

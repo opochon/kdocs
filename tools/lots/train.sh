@@ -134,7 +134,13 @@ jouer() {
     local t0=$SECONDS junit="$W/../$NOM.junit.xml" nouveaux code
     rm -f "$junit"
     export KGED_JUNIT="$junit" DB_NAME="gedv2_test_train_${NOM//-/_}" APP_ENV=test
-    ( cd "$W" && bash -c "${KGED_CMD_BASE_TRAIN:-tools/lots/base-test.sh train-$NOM}" ) >/dev/null 2>&1 || { CAUSE="base de test du train non créée"; return 3; }
+    local cmd_base="${KGED_CMD_BASE_TRAIN:-tools/lots/base-test.sh train-$NOM}"
+    # Même règle que la preuve : tant que les tests exigent gedv2_test en dur, le train l'utilise sous verrou.
+    if grep -rqF "assertSame('gedv2_test'" "$W/tests/php" 2>/dev/null; then
+        export DB_NAME="gedv2_test"; cmd_base="${KGED_CMD_BASE_TRAIN:-true}"
+        exec 8>"$KGED_LOTS/etat/gedv2_test.lock"; flock 8
+    fi
+    ( cd "$W" && bash -c "$cmd_base" ) >/dev/null 2>&1 || { CAUSE="base de test du train non créée"; return 3; }
     ( cd "$W" && bash -c "${KGED_CMD_SUITE:-vendor/bin/phpunit --log-junit \"\$KGED_JUNIT\"}" ) > "$TRAINS/$NOM.suite.log" 2>&1
     kg_journal "train" "$(git -C "$W" rev-parse HEAD)" "train:suite" "$((SECONDS - t0))" "-" "fin" ""
     nouveaux="$(python3 "$KGED_OUTILS/train-outils.py" comparer "$junit" "$W/tests/echecs-connus.txt")"; code=$?
