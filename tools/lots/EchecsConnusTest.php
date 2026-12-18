@@ -50,10 +50,12 @@ final class EchecsConnusTest extends TestCase
             $numero = $index + 1;
             $champs = array_map('trim', explode('|', $ligne));
             $test = $champs[0] ?? '';
+            // Deux formes, celles que rend train-outils.py : PHPUnit « Classe\\Tests::methode »,
+            // Playwright « fichier\\spec\\ts::titre du test » (titre libre, sans « | »).
             self::assertMatchesRegularExpression(
-                '/^[A-Za-z0-9_\\\\]+::[A-Za-z0-9_]+$/D',
+                '/^(?:[A-Za-z0-9_\\\\]+::[A-Za-z0-9_]+|[A-Za-z0-9_-]+(?:\\\\[A-Za-z0-9_-]+)*\\\\spec\\\\ts::[^|]+)$/uD',
                 $test,
-                sprintf('ligne %d : test attendu sous la forme Classe\\Tests::methode (obtenu « %s »)', $numero, $test),
+                sprintf('ligne %d : test attendu sous la forme Classe\\Tests::methode ou fichier\\spec\\ts::titre (obtenu « %s »)', $numero, $test),
             );
 
             $meta = [];
