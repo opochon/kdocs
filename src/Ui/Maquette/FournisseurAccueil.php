@@ -140,7 +140,7 @@ final class FournisseurAccueil implements Fournisseur
             $this->racine,
             $session,
             null,
-            $resume !== null ? array_values((array) ($resume['lignes'] ?? [])) : null,
+            $resume['lignes'] ?? null,
             $tachesAffichees,
         )->donnees();
         $disposition = $widgets->disposition('tableau-de-bord');

@@ -441,6 +441,7 @@ final class Moteur
     }
 
     /** Le classement de la pièce est-il validé ? (`statut` de la fiche, ou du `.meta.json`.) */
+    /** @param array<string, mixed> $fiche */
     private function documentValide(array $fiche): bool
     {
         $statut = $fiche['statut'] ?? null;
@@ -452,6 +453,10 @@ final class Moteur
     }
 
     /** Le type de la pièce correspond-il au déclencheur de la définition (règles associées / gabarit) ? */
+    /**
+     * @param array<string, mixed> $circuit
+     * @param array<string, mixed> $fiche
+     */
     private function typeCorrespondAuDeclencheur(array $circuit, array $fiche): bool
     {
         $type = $fiche['type'] ?? null;

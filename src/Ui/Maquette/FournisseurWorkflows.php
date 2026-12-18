@@ -7,6 +7,7 @@ namespace Ged\Ui\Maquette;
 use Ged\Base;
 use Ged\Config;
 use Ged\Ui\Horodatage;
+use Ged\Workflows\DeclencheurDefinition;
 use Ged\Workflows\Ecran as EcranWorkflows;
 use Ged\Workflows\Journal;
 use PDO;

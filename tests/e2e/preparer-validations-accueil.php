@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Prépare tests/e2e/validations-accueil.spec.ts (à lancer APRÈS tests/oracles/interface/preparer-a-traiter.php,
  * avec le même STORAGE_ROOT) : un compte administrateur, huit pièces « à traiter » supplémentaires de types
- * variés (fichiers réels dans STORAGE_ROOT/oracle-validations), SOIXANTE validations ouvertes qui lui sont
- * assignées, dont une sur une pièce aussi « à traiter » (le doublon). Base gedv2_test seulement, verrou partagé.
+ * variés (fichiers réels dans STORAGE_ROOT/oracle-validations), SOIXANTE étapes de validation ouvertes qui lui sont
+ * assignées (montant 1 500 CHF), dont une sur une pièce aussi « à traiter » (la liste unique n'en fait qu'une ligne). Base gedv2_test seulement, verrou partagé.
  *
  *   STORAGE_ROOT=<dossier> php tests/e2e/preparer-validations-accueil.php  →  JSON { compte, mot_de_passe, validations, doublon, a_traiter_extra }
  */
@@ -60,10 +60,10 @@ try {
         if ($fichier) {
             file_put_contents($fonds . '/' . $relatif, '%PDF-1.4 oracle ' . $jeton);
         }
-        $pdo->prepare('INSERT INTO documents (chemin_relatif, nom, titre, type, emetteur, statut, empreinte, taille, mime, meta)'
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?, 12, ?, ?)')
+        $pdo->prepare('INSERT INTO documents (chemin_relatif, nom, titre, type, emetteur, statut, empreinte, taille, mime, meta, montant)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, 12, ?, ?, ?)')
             ->execute([$relatif, $jeton . '-' . $nom, $titre, 'Facture', 'Émetteur Fictif SA', $statut,
-                hash('sha256', $jeton), 'application/octet-stream', '{}']);
+                hash('sha256', $jeton), 'application/octet-stream', '{}', $statut === 'valide' ? 1500.0 : null]);
 
         return (int) $pdo->lastInsertId();
     };
