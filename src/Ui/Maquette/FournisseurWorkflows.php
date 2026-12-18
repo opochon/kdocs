@@ -209,7 +209,7 @@ final class FournisseurWorkflows implements Fournisseur
                 . " SELECT instance_id, MAX(id) AS dernier FROM workflow_journal WHERE genre IN ('demarrage', 'transition')"
                 . " AND instance_id IN ($marques) GROUP BY instance_id) m ON m.dernier = j.id"
             );
-            $requete->execute(array_values($instances));
+            $requete->execute($instances);
             $auteurs = [];
             foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
                 $auteurs[(int) $ligne['instance_id']] = (string) $ligne['auteur'];
