@@ -1,0 +1,18 @@
+# Arbitrages du pilote pour la revue des tests (lus dans main uniquement).
+# Format : chemin | motif=<extrait du détail de l'anomalie> | lot=<lot ou vide = tous> | raison=<décision écrite du pilote>
+# Un arbitrage ne vaut que pour une assertion devenue fausse par décision du pilote. Jamais pour masquer un échec.
+
+# Consigne du pilote 18.12.2026 12:10 : un seul bloc « À traiter » en tête de l'accueil, complet ; le bloc « Mes validations » et la limite à 5 lignes disparaissent.
+tests/e2e/tableau-de-bord.spec.ts | motif=Mes validations | lot=cl-atraiter-unique | raison=bloc Mes validations supprimé par consigne du 18.12 12:10
+tests/e2e/tableau-de-bord.spec.ts | motif=toBeLessThanOrEqual(5) | lot=cl-atraiter-unique | raison=liste complète, plus de limite à 5 (consigne du 18.12 12:10)
+tests/php/Ui/AccueilWidgetsTest.php | motif=Mes validations | lot=cl-atraiter-unique | raison=bloc Mes validations supprimé par consigne du 18.12 12:10
+tests/php/Ui/MaquetteFournisseursAccueilTest.php | motif=accueil-validations | lot=cl-atraiter-unique | raison=bloc Mes validations supprimé par consigne du 18.12 12:10
+tests/php/Ui/MaquetteFournisseursAccueilTest.php | motif=assertLessThanOrEqual(5 | lot=cl-atraiter-unique | raison=liste complète, plus de limite à 5 (consigne du 18.12 12:10)
+
+# Lot Android (consigne du pilote du 18.12 : saisie smartphone) : ses migrations additives (jetons d'appareil) font monter les compteurs de schéma.
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['appliquees'] | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['adoptees'] | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
+tests/php/Socle/SchemaMigrationsTest.php | motif=SHOW TABLES | lot=cl-android | raison=compteur de tables : +1 table additive du lot
+tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
+tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
+tests/php/Socle/InstallateurTest.php | motif=SHOW TABLES | lot=cl-android | raison=compteur de tables : +1 table additive du lot
