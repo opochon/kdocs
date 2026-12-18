@@ -43,9 +43,11 @@ final class MoteurTest extends TestCase
         ]);
 
         $idEssai = $this->deposer('facture-essai.pdf',
-            ['titre' => 'Facture Essai', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01', 'montant' => 12000.0]);
+            ['titre' => 'Facture Essai', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01',
+                'montant' => 12000.0, 'statut' => 'valide']);
         $idReel = $this->deposer('facture-reelle.pdf',
-            ['titre' => 'Facture Réelle', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01', 'montant' => 12000.0]);
+            ['titre' => 'Facture Réelle', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01',
+                'montant' => 12000.0, 'statut' => 'valide']);
 
         $fonds = $this->fonds();
         $fondsAvant = $this->empreinteFonds();

@@ -353,6 +353,26 @@ final class ATraiter
 
         $this->depot->mettreAJour($id, $meta, $auteur, $this->compte, $this->administrateur);
 
+        // RÈGLE MOTEUR (18.12.2026) : le déclencheur de workflow n'est évalué qu'une fois le classement
+        // VALIDÉ. Une pièce encore `a_controler` ne démarre rien ; ici elle devient `valide`, le moteur
+        // reçoit l'évènement de dépôt et démarre les circuits dont le type correspond (ou reprend une
+        // instance historique laissée en `attente_classement`). Ne lève jamais : la validation est acquise.
+        if ($this->pdo !== null) {
+            try {
+                \Ged\Workflows\Ecouteur::prevenir(
+                    $this->config,
+                    'document_depose',
+                    $id,
+                    $meta + ['id' => $id],
+                    $auteur,
+                    $this->compte,
+                    $this->administrateur,
+                );
+            } catch (Throwable $e) {
+                error_log(sprintf('[GEDv2 validation] déclencheur de workflow non évalué pour %d : %s', $id, $e->getMessage()));
+            }
+        }
+
         // Correction => règle explicite (lot v5-suggestion-regles). La règle n'est créée QUE si
         // l'utilisateur a coché « Retenir comme règle » ET qu'une valeur de la suggestion a changé.
         // Les habitudes et l'apprentissage continuent d'être alimentés plus bas, comme avant.
@@ -593,6 +613,18 @@ final class ATraiter
     public function compterAControler(): int
     {
         return count($this->docsAControler());
+    }
+
+    /**
+     * Identifiants de la file réelle (pièces `a_controler` vivantes, ACL du compte appliquée) :
+     * le badge « À traiter » en a besoin pour compter UNE fois une pièce qui attend aussi une étape
+     * de workflow.
+     *
+     * @return list<int>
+     */
+    public function idsAControler(): array
+    {
+        return array_map(static fn (array $doc): int => (int) $doc['id'], $this->docsAControler());
     }
 
     /** @return list<array<string, mixed>> */

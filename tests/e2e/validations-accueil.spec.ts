@@ -1,13 +1,14 @@
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import { test, expect, devices, type Browser, type Page } from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Accueil à 1366×768 avec 60 validations : « Mes validations » défile dans sa carte (l'accueil ne s'allonge
- * pas), Valider et Refuser (motif obligatoire) marchent depuis la ligne ; « À traiter » porte l'icône de type
- * et un compte égal à celui de /a-traiter. Serveur PHP propre, base gedv2_test, fonds d'essai hors tests/corpus.
+ * LISTE UNIQUE « À traiter » à l'accueil (1366×768 et Pixel 7) : UN seul bloc, en haut, qui réunit les pièces
+ * à classer ET les étapes à approuver (une ligne par pièce, jamais deux). Compteur = nombre de lignes, filtres
+ * en puces exacts, défilement interne (la page ne s'allonge pas), Approuver montre montant + émetteur + raison,
+ * Refuser exige un motif. Serveur PHP propre, base gedv2_test, fonds d'essai hors tests/corpus.
  */
 const RACINE = process.cwd();
 const FONDS = path.join(RACINE, 'var', 'oracles', 'validations-accueil', 'documents');
@@ -47,8 +48,14 @@ function preparer(): Prep {
   return JSON.parse(sortie.trim().split('\n').pop() as string) as Prep;
 }
 
-async function ouvrir(browser: Browser): Promise<{ page: Page; fermer: () => Promise<void> }> {
-  const contexte = await browser.newContext({ baseURL: base, viewport: { width: 1366, height: 768 }, locale: 'fr-CH' });
+type Profil = { nom: string; options: Record<string, unknown> };
+const PROFILS: Profil[] = [
+  { nom: '1366x768', options: { viewport: { width: 1366, height: 768 } } },
+  { nom: 'pixel7', options: { ...devices['Pixel 7'] } },
+];
+
+async function ouvrir(browser: Browser, profil: Profil): Promise<{ page: Page; fermer: () => Promise<void> }> {
+  const contexte = await browser.newContext({ baseURL: base, locale: 'fr-CH', ...profil.options });
   const page = await contexte.newPage();
   await page.goto('/connexion');
   await page.getByTestId('identifiant-connexion').fill(prep.compte);
@@ -59,6 +66,8 @@ async function ouvrir(browser: Browser): Promise<{ page: Page; fermer: () => Pro
   await page.waitForLoadState('load');
   return { page, fermer: () => contexte.close() };
 }
+
+const nombreDe = async (page: Page, testid: string): Promise<number> => Number((await page.getByTestId(testid).innerText()).replace(/\D+/g, ''));
 
 test.describe.configure({ mode: 'serial' });
 
@@ -73,84 +82,122 @@ test.beforeAll(async () => {
 
 test.afterAll(() => { serveur?.kill(); });
 
-test('60 validations : la liste défile dans la carte, l’accueil ne s’allonge pas', async ({ browser }) => {
-  const { page, fermer } = await ouvrir(browser);
-  try {
-    const carte = page.getByTestId('accueil-validations');
-    const liste = page.getByTestId('accueil-validations-liste');
-    await expect(page.getByTestId('accueil-validations-compte')).toHaveText(String(prep.validations));
-    await expect(liste.locator('.kg-validation')).toHaveCount(prep.validations);
-    await expect(page.getByTestId('accueil-validations-aide')).toBeVisible();
-    const mesure = await liste.evaluate((el) => ({ h: el.clientHeight, total: el.scrollHeight }));
-    expect(mesure.h).toBeLessThanOrEqual(300);
-    expect(mesure.total).toBeGreaterThan(mesure.h * 3);
-    const boite = await carte.boundingBox();
-    expect((boite?.y ?? 0) + (boite?.height ?? 0), 'la carte tient dans l’écran 1366×768').toBeLessThanOrEqual(768);
-    // La page n'est pas plus haute que la carte bornée ne le permet : 60 lignes n'ajoutent pas 60 × 70 px.
-    const pageH = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(pageH).toBeLessThan(768 + 600);
-    await liste.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    expect(await liste.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    await liste.evaluate((el) => { el.scrollTop = 0; });
-    // Une ligne complète : icône de type, titre, étape et demandeur, boutons.
-    const ligne = liste.locator('.kg-validation').first();
-    await expect(ligne.locator('svg.kg-ico-type')).toBeVisible();
-    await expect(ligne).toContainText('En validation');
-    await expect(ligne).toContainText('demandé par');
-    await expect(ligne.getByRole('button', { name: 'Valider' })).toBeVisible();
-    await expect(ligne.getByRole('button', { name: 'Refuser' })).toBeVisible();
-    await page.screenshot({ path: path.join(CAPTURES, 'accueil-60-validations-1366x768.png') });
-  } finally { await fermer(); }
-});
+for (const profil of PROFILS) {
+  test(`${profil.nom} : un seul bloc À traiter, compteur = lignes, filtres exacts, défilement interne`, async ({ browser }) => {
+    const { page, fermer } = await ouvrir(browser, profil);
+    try {
+      await expect(page.getByTestId('accueil-a-traiter')).toHaveCount(1);
+      await expect(page.getByTestId('accueil-validations')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Mes validations' })).toHaveCount(0);
+      const lignes = page.locator('[data-testid="accueil-travail-liste"] .kg-travail-ligne');
+      const total = await lignes.count();
+      // 60 étapes ouvertes (dont une sur une pièce aussi à classer) + les pièces à classer : une ligne par pièce.
+      expect(total).toBeGreaterThanOrEqual(prep.validations + prep.a_traiter_extra - 1);
+      expect(await nombreDe(page, 'accueil-a-traiter-compte')).toBe(total);
+      await expect(page.getByTestId('accueil-travail-titre')).toHaveText(`${total} documents à traiter`);
+      await expect(page.locator(`[data-testid="accueil-document-${prep.doublon}"]`)).toHaveCount(1);
 
-test('Valider et Refuser depuis la ligne changent l’étape ; le refus exige un motif', async ({ browser }) => {
-  const { page, fermer } = await ouvrir(browser);
+      const aClasser = await lignes.evaluateAll((l) => l.filter((e) => e.getAttribute('data-famille') === 'classer').length);
+      const aApprouver = total - aClasser;
+      await expect(page.getByTestId('filtre-travail-tout')).toContainText(`Tout ${total}`);
+      await expect(page.getByTestId('filtre-travail-a-classer')).toContainText(`À classer ${aClasser}`);
+      await expect(page.getByTestId('filtre-travail-a-approuver')).toContainText(`À approuver ${aApprouver}`);
+      await page.getByTestId('filtre-travail-a-approuver').click();
+      expect(await lignes.evaluateAll((l) => l.filter((e) => !(e as HTMLElement).hidden && getComputedStyle(e).display !== 'none').length)).toBe(aApprouver);
+      await page.getByTestId('filtre-travail-a-classer').click();
+      expect(await lignes.evaluateAll((l) => l.filter((e) => !(e as HTMLElement).hidden && getComputedStyle(e).display !== 'none').length)).toBe(aClasser);
+      await page.getByTestId('filtre-travail-tout').click();
+
+      // Défilement interne : liste bornée, la page ne s'allonge pas avec les lignes.
+      const liste = page.getByTestId('accueil-travail-liste');
+      const mesure = await liste.evaluate((el) => ({ h: el.clientHeight, total: el.scrollHeight }));
+      expect(mesure.total).toBeGreaterThan(mesure.h * 3);
+      const pageH = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(pageH, 'la page ne grandit pas avec la liste').toBeLessThan(mesure.h + 1600);
+      await liste.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      expect(await liste.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await liste.evaluate((el) => { el.scrollTop = 0; });
+      // Le bloc est EN HAUT : il commence dans le premier écran.
+      const haut = (await page.getByTestId('accueil-a-traiter').boundingBox())?.y ?? 9999;
+      expect(haut).toBeLessThan(400);
+      await page.screenshot({ path: path.join(CAPTURES, `accueil-a-traiter-${profil.nom}.png`) });
+    } finally { await fermer(); }
+  });
+
+  test(`${profil.nom} : Approuver montre montant, émetteur, raison ; Refuser sans motif est refusé`, async ({ browser }) => {
+    const { page, fermer } = await ouvrir(browser, profil);
+    try {
+      await page.getByTestId('filtre-travail-a-approuver').click();
+      const ligne = page.locator('[data-testid="accueil-travail-liste"] .kg-travail-ligne[data-famille="approuver"]:visible').first();
+      const id = await ligne.getAttribute('data-document');
+      await expect(ligne.locator('svg.kg-ico-type')).toBeVisible();
+      await expect(ligne.getByTestId(`travail-attente-${id}`)).toContainText('À approuver');
+      await expect(ligne.getByTestId(`travail-approuver-montant-${id}`)).toContainText('1');
+      await expect(ligne.getByTestId(`travail-emetteur-${id}`)).toContainText('Émetteur Fictif SA');
+      await expect(ligne.getByTestId(`travail-raison-${id}`)).not.toBeEmpty();
+      await expect(ligne.getByTestId(`travail-etape-${id}`)).not.toBeEmpty();
+
+      // Refuser sans motif : refus nommé, la ligne reste.
+      await ligne.getByTestId(`travail-refuser-${id}`).click();
+      await expect(page.getByTestId(`travail-refus-form-${id}`)).toBeVisible();
+      await page.getByTestId(`travail-refus-confirmer-${id}`).click();
+      await expect(page.getByTestId(`travail-erreur-${id}`)).toBeVisible();
+      await expect(page.getByTestId(`travail-erreur-${id}`)).toContainText(/motif/i);
+      await expect(page.locator(`[data-testid="accueil-document-${id}"]`)).toHaveCount(1);
+      await page.screenshot({ path: path.join(CAPTURES, `refus-sans-motif-${profil.nom}.png`) });
+    } finally { await fermer(); }
+  });
+}
+
+test('1366×768 : Approuver puis Refuser (avec motif) retirent la ligne et le compteur suit', async ({ browser }) => {
+  const { page, fermer } = await ouvrir(browser, PROFILS[0]);
   try {
-    const liste = page.getByTestId('accueil-validations-liste');
-    const lignes = liste.locator('.kg-validation');
+    await page.getByTestId('filtre-travail-a-approuver').click();
+    const lignes = page.locator('[data-testid="accueil-travail-liste"] .kg-travail-ligne[data-famille="approuver"]:visible');
+    const avant = await nombreDe(page, 'accueil-a-traiter-compte');
     const premiere = await lignes.nth(0).getAttribute('data-document');
     const seconde = await lignes.nth(1).getAttribute('data-document');
 
-    await page.getByTestId(`workflow-approuver-${premiere}`).click();
-    await expect(page.getByTestId('accueil-validations-compte')).toHaveText(String(prep.validations - 1));
-    await expect(page.getByTestId(`widget-workflow-${premiere}`)).toHaveCount(0);
+    await page.getByTestId(`travail-approuver-${premiere}`).click();
+    await expect(page.getByTestId('accueil-a-traiter-compte')).toHaveText(String(avant - 1));
+    await expect(page.locator(`[data-testid="accueil-document-${premiere}"]`)).toHaveCount(0);
 
-    await page.getByTestId(`workflow-refuser-${seconde}`).click();
-    await expect(page.getByTestId(`workflow-refus-form-${seconde}`)).toBeVisible();
-    await page.getByTestId(`workflow-refus-confirmer-${seconde}`).click(); // motif vide : refusé côté navigateur
-    await expect(page.getByTestId(`widget-workflow-${seconde}`)).toHaveCount(1);
-    await page.getByTestId(`workflow-refus-motif-${seconde}`).fill('Montant incohérent');
-    await page.screenshot({ path: path.join(CAPTURES, 'refus-motif.png') });
-    await page.getByTestId(`workflow-refus-confirmer-${seconde}`).click();
-    await expect(page.getByTestId('accueil-validations-compte')).toHaveText(String(prep.validations - 2));
-    await expect(page.getByTestId(`widget-workflow-${seconde}`)).toHaveCount(0);
-
-    // Clic sur la ligne : la pièce s'ouvre avec son aperçu.
-    const suivante = await lignes.nth(0).getAttribute('data-document');
-    await lignes.nth(0).locator('a.kg-validation-corps').click();
-    await expect(page).toHaveURL(new RegExp(`/documents/${suivante}`));
+    await page.getByTestId(`travail-refuser-${seconde}`).click();
+    await page.getByTestId(`travail-refus-motif-${seconde}`).fill('Montant incohérent');
+    await page.getByTestId(`travail-refus-confirmer-${seconde}`).click();
+    await expect(page.getByTestId('accueil-a-traiter-compte')).toHaveText(String(avant - 2));
+    await expect(page.locator(`[data-testid="accueil-document-${seconde}"]`)).toHaveCount(0);
+    await expect(page.getByTestId('accueil-travail-titre')).toHaveText(`${avant - 2} documents à traiter`);
   } finally { await fermer(); }
 });
 
-test('À traiter : icônes de type, compte annoncé = lignes, pièce en double montrée une fois', async ({ browser }) => {
-  const { page, fermer } = await ouvrir(browser);
+test('1366×768 : clic sur une ligne = aperçu dans le panneau, sans changer de page', async ({ browser }) => {
+  const { page, fermer } = await ouvrir(browser, PROFILS[0]);
   try {
-    const bloc = page.getByTestId('accueil-a-traiter');
-    const portion = (await page.getByTestId('accueil-a-traiter-portion').innerText()).trim();
-    const nombre = Number((await bloc.locator('span').first().innerText()).trim());
-    expect(portion).toMatch(new RegExp(`^5 sur ${nombre} · dont 1 dans Mes validations$`));
-    await expect(bloc.locator('[data-testid^="accueil-document-"]')).toHaveCount(5);
-    await expect(bloc.locator('[data-testid^="accueil-document-"] svg.kg-ico-type')).toHaveCount(5);
-    await expect(bloc.getByTestId(`accueil-document-${prep.doublon}`)).toHaveCount(0);
-    await expect(page.getByTestId(`widget-workflow-${prep.doublon}`)).toHaveCount(1);
-    await expect(page.getByTestId(`validation-statut-${prep.doublon}`)).toBeVisible();
-    await page.screenshot({ path: path.join(CAPTURES, 'accueil-a-traiter-compte.png') });
+    const url = page.url();
+    const corps = page.locator('[data-testid^="accueil-document-"]').first();
+    const id = (await corps.getAttribute('data-testid'))!.replace('accueil-document-', '');
+    await corps.click();
+    await expect(page.getByTestId('accueil-apercu-panel')).toBeVisible();
+    await expect(page.getByTestId('accueil-apercu-titre')).not.toBeEmpty();
+    expect(page.url()).toBe(url);
+    await page.screenshot({ path: path.join(CAPTURES, `accueil-apercu-1366x768-${id}.png`) });
+  } finally { await fermer(); }
+});
+
+test('1366×768 : la page À traiter garde ses icônes de type, et son badge de menu = le titre de l’accueil', async ({ browser }) => {
+  const { page, fermer } = await ouvrir(browser, PROFILS[0]);
+  try {
+    const total = await nombreDe(page, 'accueil-a-traiter-compte');
+    const aClasser = Number((await page.getByTestId('filtre-travail-a-classer').innerText()).replace(/\D+/g, ''));
+    // Le badge du menu « À traiter » donne le même nombre que le titre de la liste unique.
+    await expect(page.locator('a[href="/a-traiter"] .kg-badge, a[href="/a-traiter"] [class*="badge"]').first()).toHaveText(String(total));
 
     await page.goto('/a-traiter');
     const items = page.locator('[data-testid^="file-item-"]');
-    await expect(items).toHaveCount(nombre);
-    await expect(page.getByTestId('bilan-a-controler').locator('.valeur')).toHaveText(String(nombre));
-    await expect(page.locator('[data-testid^="file-ligne-"] svg.kg-ico-type')).toHaveCount(nombre);
+    await expect(items).toHaveCount(aClasser);
+    await expect(page.getByTestId('bilan-a-controler').locator('.valeur')).toHaveText(String(aClasser));
+    await expect(page.locator('[data-testid^="file-ligne-"] svg.kg-ico-type')).toHaveCount(aClasser);
     const genres = await page.locator('[data-testid^="file-ligne-"] svg.kg-ico-type').evaluateAll((l) => [...new Set(l.map((s) => s.getAttribute('data-genre')))].sort());
     expect(genres).toEqual(expect.arrayContaining(['autre', 'excel', 'image', 'pdf', 'word']));
     await page.screenshot({ path: path.join(CAPTURES, 'a-traiter-icones.png') });

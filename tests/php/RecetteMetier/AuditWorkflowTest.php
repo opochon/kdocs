@@ -53,6 +53,7 @@ final class AuditWorkflowTest extends TestCase
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $id = $this->deposer('facture-transition-audit.pdf', [
             'titre' => 'Facture transition audit', 'type' => 'Facture', 'date' => '2026-03-01', 'montant' => 500.0,
+            'statut' => 'valide',
         ]);
         $moteur = new Moteur($this->pdo, new DepotFichiers($this->config), $this->horloge,
             new JournalAudit($this->auditFichier));

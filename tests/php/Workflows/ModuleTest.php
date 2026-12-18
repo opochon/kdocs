@@ -274,7 +274,8 @@ final class ModuleTest extends TestCase
     {
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $id = $this->deposer('facture-transition.pdf',
-            ['titre' => 'Facture transition', 'type' => 'Facture', 'date' => '2026-03-01', 'montant' => 500.0]);
+            ['titre' => 'Facture transition', 'type' => 'Facture', 'date' => '2026-03-01', 'montant' => 500.0,
+                'statut' => 'valide']);
         $this->requete('POST', '/workflows/evenements', ['document_id' => $id, 'declencheur' => 'document_depose']);
 
         // En SAPI cli, l'appel de test n'a pas de session : les droits sont donc vides.

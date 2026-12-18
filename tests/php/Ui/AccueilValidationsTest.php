@@ -48,17 +48,26 @@ final class AccueilValidationsTest extends TestCase
         }
         $valeurs = $this->accueil();
         $a = $valeurs['meta']['a_traiter'];
-        $ecran = (new FournisseurATraiter(dirname(__DIR__, 3)))->valeurs($this->requeteAdmin('/a-traiter'));
+        $travail = $valeurs['meta']['travail'];
 
-        self::assertSame(count($ecran['docs']), $a['nombre'], 'l’en-tête de l’accueil = le nombre de lignes de /a-traiter');
+        // LISTE UNIQUE : le bloc de l'accueil montre TOUTES les lignes (plus de « 5 sur N »), le compte
+        // annoncé est le vrai nombre de lignes, et les filtres en puces s'additionnent exactement.
+        self::assertCount($a['nombre'], $a['premiers'], 'toutes les lignes sont dans le bloc, pas cinq');
+        self::assertSame($a['nombre'], $travail['total']);
         self::assertGreaterThanOrEqual(7, $a['nombre']);
-        self::assertCount(5, $a['premiers'], 'le bloc compact montre cinq lignes');
-        self::assertSame('5 sur ' . $a['nombre'] . ($a['doublons'] > 0 ? ' · dont ' . $a['doublons'] . ' dans Mes validations' : ''), $a['portion']);
+        self::assertSame((string) $a['nombre'], $a['portion'], 'liste complète : le nombre seul');
+        self::assertSame($travail['comptes']['Tout'], $travail['comptes']['À classer'] + $travail['comptes']['À approuver']);
+        self::assertSame($a['nombre'], $travail['comptes']['Tout']);
+        $ids = array_column($a['premiers'], 'id');
+        self::assertSame($ids, array_values(array_unique($ids)), 'une ligne par pièce, jamais deux');
         self::assertSame('3', FournisseurAccueil::portion(3, 3, 0), 'liste complète : le nombre seul');
         self::assertSame('5 sur 57', FournisseurAccueil::portion(5, 57, 0));
         self::assertSame('5 sur 57 · dont 3 dans Mes validations', FournisseurAccueil::portion(5, 57, 3));
         foreach ($a['premiers'] as $ligne) {
-            self::assertSame('pdf', $ligne['icone']['genre']);
+            if ($ligne['famille'] === 'classer' && str_starts_with((string) $ligne['titre'], 'Pièce à traiter ')) {
+                self::assertSame('pdf', $ligne['icone']['genre']);
+            }
+            self::assertArrayHasKey('genre', $ligne['icone'], 'chaque ligne porte son icône de type');
         }
     }
 
@@ -78,29 +87,44 @@ final class AccueilValidationsTest extends TestCase
         self::assertMatchesRegularExpression('#data-testid="file-ligne-' . $id . '"[^>]*><svg class="ico-fichier kg-ico-type" data-genre="pdf"#', $html);
     }
 
-    public function testUnePieceEnValidationNEstMontreeQuUneFoisAvecSonStatut(): void
+    public function testUnePieceAClasserEtAApprouverNApparaitQuUneFoisDansLaListeUnique(): void
     {
         $id = $this->deposer('double.pdf', ['titre' => 'Pièce en double', 'type' => 'Facture', 'date' => '2026-08-01', 'statut' => 'a_controler']);
         $this->ouvrirEtape($id);
 
         $valeurs = $this->accueil();
-        $idsPremiers = array_column($valeurs['meta']['a_traiter']['premiers'], 'id');
-        self::assertNotContains($id, $idsPremiers, 'la pièce n’est pas répétée dans À traiter');
-        $taches = array_values(array_filter($valeurs['meta']['taches'], static fn (array $t): bool => $t['document'] === $id));
-        self::assertCount(1, $taches);
-        self::assertTrue($taches[0]['a_traiter'], 'son statut « aussi à traiter » est porté par la ligne de validation');
-        self::assertGreaterThanOrEqual(1, $valeurs['meta']['a_traiter']['doublons']);
+        $lignes = array_values(array_filter($valeurs['meta']['travail']['lignes'], static fn (array $l): bool => $l['id'] === $id));
+        self::assertCount(1, $lignes, 'la pièce est UNE seule ligne de la liste unique');
+        self::assertSame('classer', $lignes[0]['famille'], 'le classement prime');
+        self::assertStringContainsString('Aussi à approuver', $lignes[0]['aussi_approuver'], 'l’étape est rappelée sur la même ligne');
         $valeurs['_inc'] = [[], []];
         $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
-        self::assertSame(1, substr_count($html, 'data-testid="widget-workflow-' . $id . '"'));
-        self::assertStringNotContainsString('data-testid="accueil-document-' . $id . '"', $html);
-        self::assertStringContainsString('data-testid="validation-statut-' . $id . '"', $html);
-        // Ligne complète : icône, titre, émetteur, date, étape, demandeur ; boutons Valider / Refuser ; aide.
-        self::assertStringContainsString('data-testid="workflow-approuver-' . $id . '"', $html);
-        self::assertStringContainsString('data-testid="workflow-refuser-' . $id . '"', $html);
-        self::assertStringContainsString('data-testid="accueil-validations-aide"', $html);
-        self::assertStringContainsString('href="/documents/' . $id . '"', $html);
-        self::assertStringContainsString('demandé par', $html);
+        self::assertSame(1, substr_count($html, 'data-testid="accueil-document-' . $id . '"'));
+        self::assertStringNotContainsString('data-testid="accueil-validations"', $html, 'plus de bloc « Mes validations » séparé');
+        self::assertStringNotContainsString('data-testid="widget-workflow-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-valider-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-corriger-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-aussi-approuver-' . $id . '"', $html);
+    }
+
+    public function testUnePieceClasseeAApprouverMontreMontantEmetteurEtRaison(): void
+    {
+        $id = $this->deposer('approuver.pdf', ['titre' => 'Facture à approuver', 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA', 'date' => '2026-08-04', 'statut' => 'valide']);
+        $this->ouvrirEtape($id);
+
+        $valeurs = $this->accueil();
+        $lignes = array_values(array_filter($valeurs['meta']['travail']['lignes'], static fn (array $l): bool => $l['id'] === $id));
+        self::assertCount(1, $lignes);
+        self::assertSame('approuver', $lignes[0]['famille']);
+        self::assertSame('À approuver', $lignes[0]['libelle_attente']);
+        self::assertStringStartsWith('Fournisseur Fictif SA', $lignes[0]['emetteur']);
+        $valeurs['_inc'] = [[], []];
+        $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
+        self::assertStringContainsString('data-testid="travail-approuver-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-refuser-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-refus-motif-' . $id . '"', $html, 'le motif du refus est demandé');
+        self::assertStringContainsString('data-testid="travail-approuver-montant-' . $id . '"', $html);
+        self::assertStringContainsString('data-testid="travail-raison-' . $id . '"', $html);
     }
 
     public function testValiderEtRefuserDepuisLeWidgetChangentLEtape(): void

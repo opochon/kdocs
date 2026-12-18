@@ -100,22 +100,22 @@ test('l’accueil met en tête ce que j’ai à faire puis les listes personnell
     await expect(page.getByTestId(testid)).toBeVisible();
   }
 
-  // Lot dc-essentiel : « À traiter » et « Mes validations » d'abord, puis les listes personnelles.
+  // Liste unique : « À traiter » d'abord (plus de « Mes validations » séparé), puis les listes personnelles.
   const titres = await page.locator('main section h2').allTextContents();
   expect(titres.indexOf('À traiter')).toBeGreaterThanOrEqual(0);
-  expect(titres.indexOf('Mes validations')).toBeGreaterThan(titres.indexOf('À traiter'));
-  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThan(titres.indexOf('Mes validations'));
+  expect(titres.indexOf('Mes validations')).toBe(-1);
+  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThan(titres.indexOf('À traiter'));
   expect(titres.indexOf('Dossiers favoris')).toBeGreaterThan(titres.indexOf('Vos derniers fichiers'));
   expect(titres.indexOf('Fichiers favoris')).toBeGreaterThan(titres.indexOf('Dossiers favoris'));
-  await expect(page.getByTestId('accueil-validations').locator('h2')).toHaveText('Mes validations');
+  await expect(page.getByTestId('accueil-validations')).toHaveCount(0);
 
-  // « À traiter » : le nombre réel et AU PLUS cinq lignes, plus un lien — jamais la page entière.
+  // « À traiter » : le nombre réel et toutes les lignes avec défilement interne.
   const bloc = page.getByTestId('accueil-a-traiter');
   await expect(bloc.locator('h2')).toHaveText('À traiter');
   await expect(bloc.locator('h2 + span')).toHaveText(String(kpiAClasser));
   const premieres = bloc.locator('[data-testid^="accueil-document-"]');
   expect(await premieres.count()).toBeGreaterThan(0);
-  expect(await premieres.count()).toBeLessThanOrEqual(5);
+  expect(await premieres.count()).toBeGreaterThanOrEqual(kpiAClasser);
   await expect(bloc.getByTestId('tb-tout-a-traiter')).toHaveAttribute('href', '/a-traiter');
   await expect(bloc.locator('form')).toHaveCount(0);
   await expect(bloc.locator(`[data-testid="accueil-document-${corpus.a_classer.id}"]`)).toBeVisible();

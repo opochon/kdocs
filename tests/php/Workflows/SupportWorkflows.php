@@ -94,6 +94,7 @@ trait SupportWorkflows
             'etiquettes' => [],
             'texte' => 'Facture AN-7001 — prestation fictive',
             'echeance' => null,
+            'statut' => 'valide',
             'meta' => [],
         ], $surcharge);
     }
