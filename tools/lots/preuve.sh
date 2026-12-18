@@ -46,6 +46,16 @@ echo "=== preuve $lot $sha $(kg_iso) (base $base) ==="
 
 export KGED_BASE="$base" KGED_LOT="$lot" APP_ENV=test
 DB="gedv2_test_$(printf '%s' "$lot" | tr '[:upper:]-' '[:lower:]_')"
+# Base isolée seulement si le code du lot l'accepte (src/Socle/BasesAutorisees.php, lot base-lot) ;
+# sinon les tests de main exigent gedv2_test : on l'utilise, en exclusion mutuelle entre preuves.
+if [[ ! -f "$racine/src/Socle/BasesAutorisees.php" ]]; then
+    DB="gedv2_test"
+    exec 9>"$KGED_LOTS/etat/gedv2_test.lock"
+    echo "base partagée gedv2_test : attente du verrou ($(kg_iso))"
+    flock 9
+    echo "verrou gedv2_test pris ($(kg_iso))"
+    export KGED_CMD_BASE="${KGED_CMD_BASE:-true}"
+fi
 export DB_NAME="$DB"
 
 rouge() {
