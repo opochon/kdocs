@@ -17,10 +17,29 @@ mkdir -p tools/ui; cp -n /root/classes-orphelines.py tools/ui/classes-orphelines
 touch $E
 CADRE="K-GED, GED PHP 8.4 pour PME, dépôt $W (branche lot/cl-$id). Règles non négociables : aucun test existant retiré ni affaibli, aucun seuil baissé ; rien n'est jamais supprimé (fichiers, versions, journal) ; SQL paramétré ; base de test gedv2_test uniquement (DB_NAME=gedv2_test APP_ENV=test vendor/bin/phpunit <fichiers>) ; tests e2e : GED_PORT_TESTS=$port npx playwright test <specs> (jamais le port 8871) ; une seule feuille de style public/assets/css/kg.css, aucune classe sans définition ; ne touche ni à /srv/ged-k2, ni à Apache de l'hôte, ni aux bases kged_m4/kged_recette, ni aux conteneurs ou lots des autres (dc-*, cl-* autres que le tien), ni aux serveurs IA ; ne pousse rien, ne fusionne rien. Commit en français par étape. Si l objectif contient une ligne JOURNAL-PREUVE: <chemin>, tu lances toi-même la preuve et tu y écris sa sortie complète ; sans ce journal, pas de FAIT. Suite PHPUnit complète interdite dans le lot : tests ciblés seulement. Note ton avancement DURANT le travail dans $E (une ligne datée par étape) et termine par une ligne qui commence exactement par « FAIT $id : » avec le résumé et ce qui reste. Réponds et écris en français. OBJECTIF : "
 echo "$(date '+%F %T') démarrage ($modele)" >> $J
+lancer_deepcode() { # lancer_deepcode <prompt> : relance DeepCode si son flux décroche (3 essais)
+  local essai avant c
+  for essai in 1 2 3; do
+    avant=$(wc -c < $J)
+    systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$1" < /dev/null >> $J 2>&1; c=$?
+    tail -c +$((avant+1)) $J | grep -qE 'Model stream was idle|Execution failed' || return $c
+    echo "$(date '+%F %T') DeepCode a décroché (essai $essai/3), reprise" >> $J
+    echo "$(date '+%F %T') DeepCode a décroché (essai $essai/3), reprise" >> $E
+  done
+  return $c
+}
 lancer_agent() { # lancer_agent <prompt complet>
-d=$(mktemp -d)
+d=$(mktemp -d); avant=$(wc -c < $J)
 timeout ${tmin}m env CLAUDE_CONFIG_DIR=$d claude-compte pro -p "$1" --model $modele --permission-mode acceptEdits --allowedTools "Bash Read Edit Write Glob Grep" --output-format stream-json --verbose < /dev/null >> $J 2>&1
-c=$?; rm -rf $d; return $c
+c=$?; rm -rf $d
+# Cascade : une limite d'usage du compte Claude n'est jamais bloquante. On bascule sur DeepCode,
+# dans le même dossier de travail, avec le même prompt ; la relance n'est pas consommée pour rien.
+if tail -c +$((avant+1)) $J | grep -qE '"(usage_limit_reached|rate_limit_error|overloaded_error)"'; then
+  echo "$(date '+%F %T') BASCULE DeepCode : limite d'usage du compte Claude" >> $J
+  echo "$(date '+%F %T') bascule DeepCode (limite d'usage du compte Claude)" >> $E
+  lancer_deepcode "$1"; c=$?
+fi
+return $c
 }
 LOT=cl-$id
 LIB=${KGED_OUTILS:-/usr/local/lib/kged-conducteur}
