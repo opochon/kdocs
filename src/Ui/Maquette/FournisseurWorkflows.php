@@ -385,14 +385,15 @@ final class FournisseurWorkflows implements Fournisseur
         if ($instances === []) {
             return [];
         }
-        $marques = implode(',', array_fill(0, count($instances), '?'));
+        // Requête fixe, une seule valeur liée : la liste d'identifiants entiers (FIND_IN_SET).
+        $liste = implode(',', array_map('intval', $instances));
         try {
             $requete = $pdo->prepare(
                 'SELECT j.instance_id, j.auteur FROM workflow_journal j JOIN ('
                 . " SELECT instance_id, MAX(id) AS dernier FROM workflow_journal WHERE genre IN ('demarrage', 'transition')"
-                . " AND instance_id IN ($marques) GROUP BY instance_id) m ON m.dernier = j.id"
+                . ' AND FIND_IN_SET(instance_id, ?) > 0 GROUP BY instance_id) m ON m.dernier = j.id'
             );
-            $requete->execute($instances);
+            $requete->execute([$liste]);
             $auteurs = [];
             foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
                 $auteurs[(int) $ligne['instance_id']] = (string) $ligne['auteur'];
