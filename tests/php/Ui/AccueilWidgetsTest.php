@@ -86,7 +86,11 @@ final class AccueilWidgetsTest extends TestCase
 
         // L'en-tête commun de la maquette porte le même contrat que l'ancien : libellé de build
         // visible, version complète dans title=. Aucun numéro de build dans le haut de page.
-        self::assertMatchesRegularExpression('/data-testid="produit-version-maquette"[^>]*title="[^"]*0\.7\.0-rc2[^"]*"[^>]*>rc2_\d{6}_\d{4}</', $html,
+        // La version attendue vient de produit.json (source unique), jamais d'un littéral qui vieillit.
+        $version = \Ged\Ui\Produit::depuisRacine(dirname(__DIR__, 3))->enTableau()['version'];
+        self::assertMatchesRegularExpression('/^\d+\.\d+\.\d+-(rc\d+)$/', $version, 'produit.json porte une version de release');
+        $rc = (string) preg_replace('/^.*-(rc\d+)$/', '$1', $version);
+        self::assertMatchesRegularExpression('/data-testid="produit-version-maquette"[^>]*title="[^"]*' . preg_quote($version, '/') . '[^"]*"[^>]*>' . $rc . '_\d{6}_\d{4}</', $html,
             'le libellé est le build, la version complète reste dans title=');
     }
 
