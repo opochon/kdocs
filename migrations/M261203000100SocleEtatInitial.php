@@ -60,7 +60,7 @@ final class M261203000100SocleEtatInitial extends MigrationGed
         $pdo->exec(<<<'SQL'
             CREATE TABLE IF NOT EXISTS documents (
               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-              chemin_relatif VARCHAR(1024) NOT NULL COMMENT 'chemin sous la racine documentaire, séparateurs /',
+              chemin_relatif VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'chemin sous la racine documentaire, séparateurs /',
               nom VARCHAR(255) NOT NULL,
               titre VARCHAR(512) NOT NULL,
               type VARCHAR(64) NULL,
