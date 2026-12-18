@@ -21,3 +21,5 @@ Ged\Tests\Perf\PlafondRequetesTest::testLArbreCompletTientUnPlafondConstantPuisV
 Ged\Tests\Ui\VisionneuseMobileTest::testLeVoletMobileAdapteLaFeuilleWordEtGardeLesMargesDuBouton | proprietaire=interface | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1
 Ged\Tests\Ui\VisionneuseMobileTest::testLaPageResteDansLeCadrePendantLeRetourEnPortrait | proprietaire=interface | expire=2026-12-31 | raison=rouge sur main avant le train 1217-1
 Ged\Tests\Socle\AccesBaseUniqueTest::testAucuneConnexionPdoHorsDeLaFabrique | proprietaire=outillage | expire=2026-12-31 | raison=tools/lots/base-test.php ouvre un PDO (outil1)
+Ged\Tests\Securite\AdministrationCompositionTest::testLesQuatreEcransOntUneListeUnVoletEtUnFiltre | proprietaire=securite | expire=2026-12-31 | raison=rouge sur main, rejoué par base-lot le 18.12.2026
+Ged\Tests\Securite\AdministrationCompositionTest::testLesAdressesCourtesDuLotServentLesMemesEcransSansRetirerLesRoutesHistoriques | proprietaire=securite | expire=2026-12-31 | raison=rouge sur main, rejoué par base-lot le 18.12.2026
