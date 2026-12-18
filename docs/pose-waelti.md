@@ -6,7 +6,7 @@ droits NTFS des serveurs Waelti ; la lecture seule vient du montage côté VM.
 ## Ce qui est en place côté Karbonic
 
 - Portail de diffusion : `https://www.karbonic.net/kged/` (catalogue `versions.json`, archives,
-  page `admin.php` « Parc »). Version publiée : **0.7.0-rc3** (signée Ed25519, empreinte
+  page `admin.php` « Parc »). Version publiée : **0.7.0-rc4** (signée Ed25519, empreinte
   `fa1678e497e6498b2a0da15d65dd4221dcd1723e8013d37833e1dc2ee9272958`).
 - Clé d'accès du client `waelti` et mot de passe de `admin.php` : sur M1, dans
   `C:\ged-local\secrets\portail-kged.txt` (hors dépôt). La clé se pose sur la VM en
@@ -23,14 +23,14 @@ droits NTFS des serveurs Waelti ; la lecture seule vient du montage côté VM.
 3. **K-GED** depuis le portail :
    ```bash
    sudo install -d -m 700 /etc/kged && sudo install -m 600 /dev/stdin /etc/kged/catalogue.cle   # coller la clé waelti
-   # télécharger l'archive 0.7.0-rc3 avec la clé, vérifier l'empreinte ci-dessus, la déployer, puis :
+   # télécharger l'archive 0.7.0-rc4 avec la clé, vérifier l'empreinte ci-dessus, la déployer, puis :
    sudo bash tools/installer/installer-ubuntu.sh \
-     --domaine=waeltiged01.waeltisa.local --base=kged_waelti \
+     --domaine=waeltiged01.waeltisa.lan --base=kged_waelti \
      --catalogue-url=https://www.karbonic.net/kged/versions.json \
      --catalogue-cle-fichier=/etc/kged/catalogue.cle --maj-mode=avertir \
      --source "entreprise=//SRVRDP01/entreprise" --smb-compte=svc-ged --smb-secret=… \
      --smb-partage=//SRVRDP01/scan --smb-reception \
-     --ad --ad-domaine=waeltisa.local --ad-compte=svc-ged@waeltisa.local --ad-secret-fichier=/root/svc-ged.secret \
+     --ad --ad-domaine=waeltisa.lan --ad-compte=svc-ged@waeltisa.lan --ad-secret-fichier=/root/svc-ged.secret \
      --ia-url=http://<M4 par le tunnel>:9091/v1 --ia-cle=…
    ```
    Lecture seule par défaut pour `--source` et `--smb-reception` (ne pas passer `--source-ecriture`
@@ -39,7 +39,7 @@ droits NTFS des serveurs Waelti ; la lecture seule vient du montage côté VM.
    PHP limité, aucun modèle d'IA local sur la VM (l'IA est celle de M4 par le tunnel).
 5. **Premier instantané et première sauvegarde**, espace contrôlé avant (si trop juste : stockage
    externe, NAS SYNCHX de Waelti ou KARBONICNAS01 en SFTP, puis instantanés glissants).
-6. **Contrôles** : l'instance apparaît dans le Parc (client waelti, hôte, version 0.7.0-rc3) ;
+6. **Contrôles** : l'instance apparaît dans le Parc (client waelti, hôte, version 0.7.0-rc4) ;
    `/proc/mounts` montre les partages en `ro` ; tentative d'écriture refusée (EROFS) ; connexion AD
    testée ; indexation qui avance sans saturer la mémoire ni le disque de node00.
 
