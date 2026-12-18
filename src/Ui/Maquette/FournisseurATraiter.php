@@ -7,6 +7,7 @@ namespace Ged\Ui\Maquette;
 use DateTimeImmutable;
 use Ged\Ui\ATraiter;
 use Ged\Ui\Ecrans;
+use Ged\Ui\IconeType;
 use Psr\Http\Message\ServerRequestInterface as Requete;
 use Throwable;
 
@@ -188,6 +189,7 @@ final class FournisseurATraiter implements Fournisseur
         return [
             'id' => $id,
             'titre' => (string) ($ligne['titre'] ?? ''),
+            'icone' => is_array($ligne['icone'] ?? null) ? $ligne['icone'] : IconeType::depuisNom((string) ($ligne['nom'] ?? '')),
             'type' => (string) ($ligne['type'] ?? '') !== '' ? (string) $ligne['type'] : 'sans type',
             'emetteur' => (string) ($ligne['emetteur'] ?? '') !== '' ? (string) $ligne['emetteur'] : 'émetteur inconnu',
             'recu' => $date !== '' ? $date : '—',

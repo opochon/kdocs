@@ -396,8 +396,12 @@ final class Module
             $permissions = is_array($session) ? array_values((array) ($session['permissions'] ?? [])) : [];
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
 
+            $motif = trim((string) ($corps['motif'] ?? ''));
+            if ((string) ($corps['refus'] ?? '') === '1' && $motif === '') {
+                return self::erreur($vue, $rep, 422, 'POST /workflows/transitions', 'le motif du refus est obligatoire');
+            }
             try {
-                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions);
+                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions, $motif);
             } catch (ErreurWorkflow $e) {
                 return self::erreur($vue, $rep, 403, 'POST /workflows/transitions', $e->getMessage());
             }

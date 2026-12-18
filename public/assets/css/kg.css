@@ -3465,3 +3465,18 @@ main h1.kg-fs-24px { white-space: nowrap; }
 .kg-mp-numero { font-weight: 600; }
 .kg-mp-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--kg-esp-1); }
 .kg-mp [data-etat="erreur"] { color: var(--kg-danger); }
+
+/* Accueil — « Mes validations » : en-tête fixe, liste bornée qui défile dans la carte. */
+.kg-validations { display: flex; flex-direction: column; }
+.kg-validations-aide { margin: 0; padding: 6px 16px; font-size: 12px; color: var(--kg-text-2); border-bottom: 1px solid var(--kg-surface-3); }
+.kg-validations-liste { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.kg-validation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 16px; border-bottom: 1px solid var(--kg-surface-3); }
+.kg-validation-corps { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 200px; min-width: 0; text-decoration: none; color: var(--kg-text); }
+.kg-validation-texte { display: flex; flex-direction: column; min-width: 0; }
+.kg-validation-titre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-validation-actions { display: flex; gap: 6px; flex: none; }
+.kg-validation-refus { display: flex; gap: 6px; flex: 1 1 100%; }
+.kg-validation-refus[hidden], .kg-validation-erreur[hidden] { display: none; }
+.kg-validation-refus input { flex: 1; min-width: 0; }
+.kg-validation-erreur { margin: 0; flex: 1 1 100%; font-size: 12px; color: var(--kg-danger-2); }
+.kg-ico-type { flex: none; }

@@ -138,6 +138,10 @@ final class FournisseurWorkflows implements Fournisseur
                     'coul' => count($taches) === 0 ? '#c4314b' : '#616161',
                     'style' => self::styleTache(count($taches), $instance, $famille['approuver'], $famille['refuser']),
                     'document_id' => (int) $instance['document_id'],
+                    'nom' => (string) ($instance['document_nom'] ?? ''),
+                    'emetteur' => (string) ($instance['document_emetteur'] ?? ''),
+                    'type' => (string) ($instance['document_type'] ?? ''),
+                    'demandeur' => (string) ($instance['demandeur'] ?? ''),
                     'vers' => (string) $vers,
                     'vers_refus' => (string) $versRefus,
                 ];
@@ -158,7 +162,8 @@ final class FournisseurWorkflows implements Fournisseur
             $lignes = $pdo->query(
                 'SELECT i.id AS instance_id, i.document_id, i.etat, i.assigne_a, i.maj_le,'
                 . ' d.id AS definition_id, d.nom AS circuit_nom, d.corps AS circuit_corps,'
-                . ' doc.titre AS document_titre'
+                . ' doc.titre AS document_titre, doc.nom AS document_nom, doc.emetteur AS document_emetteur,'
+                . ' doc.type AS document_type'
                 . ' FROM workflow_instances i'
                 . " JOIN workflow_definitions d ON d.id = i.definition_id AND d.genre = 'circuit'"
                 . ' LEFT JOIN documents doc ON doc.id = i.document_id'
@@ -170,7 +175,10 @@ final class FournisseurWorkflows implements Fournisseur
             return [];
         }
 
-        return array_map(static function (array $ligne): array {
+        $demandeurs = $this->demandeurs($pdo, array_map(static fn (array $l): int => (int) $l['instance_id'], $lignes));
+
+        return array_map(static function (array $ligne) use ($demandeurs): array {
+            $ligne['demandeur'] = $demandeurs[(int) $ligne['instance_id']] ?? '';
             $ligne['instance_id'] = (int) $ligne['instance_id'];
             $ligne['definition_id'] = (int) $ligne['definition_id'];
             $ligne['document_id'] = (int) $ligne['document_id'];
@@ -180,6 +188,39 @@ final class FournisseurWorkflows implements Fournisseur
 
             return $ligne;
         }, $lignes);
+    }
+
+    /**
+     * Qui a mis chaque instance dans son étape actuelle : l'auteur de la dernière entrée « demarrage » ou
+     * « transition » du journal (lecture seule, une requête pour toutes les instances).
+     *
+     * @param list<int> $instances
+     * @return array<int, string> instance => auteur
+     */
+    private function demandeurs(PDO $pdo, array $instances): array
+    {
+        if ($instances === []) {
+            return [];
+        }
+        $marques = implode(',', array_fill(0, count($instances), '?'));
+        try {
+            $requete = $pdo->prepare(
+                'SELECT j.instance_id, j.auteur FROM workflow_journal j JOIN ('
+                . " SELECT instance_id, MAX(id) AS dernier FROM workflow_journal WHERE genre IN ('demarrage', 'transition')"
+                . " AND instance_id IN ($marques) GROUP BY instance_id) m ON m.dernier = j.id"
+            );
+            $requete->execute(array_values($instances));
+            $auteurs = [];
+            foreach ($requete->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+                $auteurs[(int) $ligne['instance_id']] = (string) $ligne['auteur'];
+            }
+
+            return $auteurs;
+        } catch (Throwable $e) {
+            error_log('[GEDv2 maquette Workflows] demandeurs illisibles : ' . $e->getMessage());
+
+            return [];
+        }
     }
 
     /**

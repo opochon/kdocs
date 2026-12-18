@@ -75,7 +75,8 @@ final class FournisseurAccueil implements Fournisseur
         // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre).
         $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session);
         $nombreWorkflows = $tachesWorkflow === null ? null : count($tachesWorkflow);
-        $tachesAffichees = array_slice($tachesWorkflow ?? [], 0, 10);
+        // Toutes les tâches (la source en borne déjà le nombre) : la liste défile dans sa carte.
+        $tachesAffichees = $tachesWorkflow ?? [];
         $liens = (array) ($etat['liens'] ?? []);
         $chiffres = [(int) ($etat['a_classer'] ?? 0), (int) ($etat['classes_semaine'] ?? 0),
             $nombreWorkflows === null ? null : $nombreWorkflows, (int) ($etat['documents'] ?? 0)];
@@ -124,17 +125,46 @@ final class FournisseurAccueil implements Fournisseur
             'titre' => (string) $f['titre'],
             'href' => '/documents/' . (int) $f['document'],
         ], $favorisPerso);
-        // Bloc compact « À traiter » : le nombre réel et les CINQ premiers, jamais la file entière.
-        $premiersATraiter = [];
-        foreach (array_slice($documents, 0, 5) as $d) {
-            $premiersATraiter[] = [
-                'id' => (int) $d['id'],
-                'titre' => (string) $d['titre'],
-                'type' => (string) ($d['champs']['type'] ?? ''),
-                'emetteur' => (string) ($d['champs']['emetteur'] ?? ''),
-                'href' => '/documents/' . (int) $d['id'],
-            ];
+        // Bloc compact « À traiter » : le nombre et les lignes sortent de la MÊME lecture que l'écran
+        // /a-traiter (pièces vivantes, ACL du compte). Règle des doublons : une pièce qui attend aussi une
+        // étape de workflow n'est montrée qu'UNE fois, dans « Mes validations » (où l'on peut agir), avec
+        // le statut « À traiter » ; le bloc le dit (« dont N dans Mes validations »).
+        $admin = in_array('*', (array) ($session['permissions'] ?? []), true);
+        try {
+            $resume = \Ged\Ui\ATraiter::depuisRacine($this->racine, $compte, $admin)->resumeFile();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 accueil] file À traiter indisponible : ' . $e->getMessage());
+            $resume = ['total' => count($documents), 'ids' => array_map(static fn (array $d): int => (int) $d['id'], $documents),
+                'lignes' => array_map(static fn (array $d): array => [
+                    'id' => (int) $d['id'], 'titre' => (string) $d['titre'], 'type' => (string) ($d['champs']['type'] ?? ''),
+                    'emetteur' => (string) ($d['champs']['emetteur'] ?? ''), 'nom' => '',
+                ], $documents)];
         }
+        $enValidation = [];
+        foreach ($tachesWorkflow ?? [] as $t) {
+            $enValidation[(int) $t['document_id']] = (string) $t['circuit'] . ' · ' . (string) $t['etape'];
+        }
+        $idsATraiter = array_flip($resume['ids']);
+        $nombreDoublons = count(array_intersect_key($idsATraiter, $enValidation));
+        $premiersATraiter = [];
+        foreach ($resume['lignes'] as $ligne) {
+            $id = (int) $ligne['id'];
+            if (isset($enValidation[$id])) {
+                continue;
+            }
+            $premiersATraiter[] = [
+                'id' => $id,
+                'titre' => (string) $ligne['titre'],
+                'type' => (string) ($ligne['type'] ?? ''),
+                'emetteur' => (string) ($ligne['emetteur'] ?? ''),
+                'icone' => \Ged\Ui\IconeType::depuisNom((string) ($ligne['nom'] ?? '')),
+                'href' => '/documents/' . $id,
+            ];
+            if (count($premiersATraiter) === 5) {
+                break;
+            }
+        }
+        $totalATraiter = max(0, (int) $resume['total']);
 
         return [
             'kpi' => $kpi,
@@ -204,8 +234,10 @@ final class FournisseurAccueil implements Fournisseur
                 'favoris_fichiers' => $favorisFichiers,
                 'favoris_dossiers' => [],
                 'a_traiter' => [
-                    'nombre' => max(0, (int) ($file['total'] ?? count($documents))),
+                    'nombre' => $totalATraiter,
                     'premiers' => $premiersATraiter,
+                    'doublons' => $nombreDoublons,
+                    'portion' => self::portion(count($premiersATraiter), $totalATraiter, $nombreDoublons),
                     'lien' => '/a-traiter',
                 ],
                 'types' => array_map('strval', (array) ($file['types'] ?? [])),
@@ -217,7 +249,14 @@ final class FournisseurAccueil implements Fournisseur
                     'approuver' => (string) $t['vers'],
                     'refuser' => (string) $t['vers_refus'],
                     'ouvrir' => '/documents/' . (int) $t['document_id'],
+                    'icone' => \Ged\Ui\IconeType::depuisNom((string) ($t['nom'] ?? '')),
+                    'emetteur' => (string) ($t['emetteur'] ?? ''),
+                    'type' => (string) ($t['type'] ?? ''),
+                    'date' => (string) ($t['echeance'] ?? '—'),
+                    'demandeur' => (string) ($t['demandeur'] ?? '') !== '' ? (string) $t['demandeur'] : 'Système',
+                    'a_traiter' => isset($idsATraiter[(int) $t['document_id']]),
                 ], $tachesAffichees),
+                'taches_nombre' => count($tachesAffichees),
                 'recents' => array_map(static fn (array $r): array => [
                     'id' => (int) $r['id'],
                     'href' => '/documents/' . (int) $r['id'],
@@ -243,6 +282,17 @@ final class FournisseurAccueil implements Fournisseur
                 'etat_technique' => $this->etatTechnique($requete, (int) ($etat['documents'] ?? 0)),
             ],
         ];
+    }
+
+    /** Phrase de compte du bloc « À traiter » : dit toujours quand la liste est partielle. */
+    public static function portion(int $affichees, int $total, int $doublons): string
+    {
+        $texte = $affichees < $total ? $affichees . ' sur ' . $total : (string) $total;
+        if ($doublons > 0) {
+            $texte .= ' · dont ' . $doublons . ' dans Mes validations';
+        }
+
+        return $texte;
     }
 
     /** « olivier.p@… » → « Olivier » ; « lecteur-fictif@… » → « Lecteur ». Jamais un nom de la maquette. */

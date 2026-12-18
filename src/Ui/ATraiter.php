@@ -602,6 +602,24 @@ final class ATraiter
     }
 
     /**
+     * La file telle que l'écran « À traiter » la compte (mêmes pièces vivantes, même ACL, même ordre
+     * « plus anciennes d'abord ») pour le bloc compact de l'accueil : le nombre annoncé est celui de
+     * la file entière, les lignes en sont les premières. Une seule lecture, un seul compte.
+     *
+     * @return array{total:int, ids:list<int>, lignes:list<array<string, mixed>>}
+     */
+    public function resumeFile(): array
+    {
+        $file = $this->file();
+
+        return [
+            'total' => count($file),
+            'ids' => array_map(static fn (array $piece): int => (int) $piece['id'], $file),
+            'lignes' => $file,
+        ];
+    }
+
+    /**
      * État LÉGER de la file, pour le sondage de l'écran : des compteurs et les identifiants présents,
      * jamais le HTML ni le contenu des pièces. Le rendu coûte le même travail borné que la file.
      *
@@ -1040,9 +1058,13 @@ final class ATraiter
         $classement = is_array($meta['classement'] ?? null) ? $meta['classement'] : [];
         $justifications = is_array($classement['justifications'] ?? null) ? $classement['justifications'] : [];
 
+        $nomFichier = (string) ($ligne['nom'] ?? '') !== '' ? (string) $ligne['nom'] : basename((string) ($ligne['chemin_relatif'] ?? ''));
+
         return [
             'id' => $doc['id'],
             'titre' => $proposition['titre'],
+            'nom' => $nomFichier,
+            'icone' => IconeType::depuisNom($nomFichier),
             'emetteur' => $proposition['emetteur'],
             'type' => $proposition['type'],
             'source' => $source,

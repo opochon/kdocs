@@ -24,25 +24,41 @@
 
 <div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start" data-testid="accueil-a-faire">
 <section class="k-card kg-col-span-7" data-widget="a-classer" data-testid="accueil-a-traiter">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>À traiter</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px">{{ meta.a_traiter.nombre|default(0) }}</span><a href="{{ meta.a_traiter.lien|default('/a-traiter') }}" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-a-traiter">Tout voir</a></div>
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>À traiter</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px">{{ meta.a_traiter.nombre|default(0) }}</span><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="accueil-a-traiter-portion">{{ meta.a_traiter.portion|default('') }}</span><a href="{{ meta.a_traiter.lien|default('/a-traiter') }}" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-a-traiter">Tout voir</a></div>
 {% for d in meta.a_traiter.premiers|default([]) %}
-<a href="{{ d.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-document-{{ d.id }}"><span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ d.type }}{% if d.emetteur != '' %} · {{ d.emetteur }}{% endif %}</span></a>
+<a href="{{ d.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-document-{{ d.id }}">{% include 'partiels/icone-type.twig' with {'icone': d.icone} only %}<span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ d.type }}{% if d.emetteur != '' %} · {{ d.emetteur }}{% endif %}</span></a>
 {% else %}
 <p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-a-classer-vide">Aucun document en attente de classement.</p>
 {% endfor %}
 </section>
 
-<section class="k-card kg-col-span-5" data-widget="workflows" data-testid="accueil-validations">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes validations</h2><a href="{{ gestes['accueil.tout-voir-2'].href|default('/workflows') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tb-tout-voir-workflows') }}">Tout voir</a></div>
-{% for t in taches %}
-<div class="kg-p-12px-16px kg-border-b-1px-solid-var-kg-surface-4 kg-d-flex kg-dir-column kg-gap-6px">
-<div class="kg-d-flex kg-gap-8px"><span class="kg-fw-600 kg-flex-1 kg-minw-0">{{t.titre}}</span><span class="kg-fs-12px {{ t.coul|encre }}">{{t.echeance}}</span></div>
-<div class="kg-fs-12px kg-c-var-kg-text-2">{{t.etape}}</div>
-<div class="kg-d-flex kg-gap-6px"><button class="k-btn k-pri kg-h-28px"  data-testid="{{ gestes['accueil.approuver'].testid|default('accueil-approuver') }}">Approuver</button><button class="k-btn kg-h-28px"  data-testid="{{ gestes['accueil.refuser'].testid|default('accueil-refuser') }}">Refuser</button><button class="k-btn kg-h-28px kg-border-c-transparent"  data-testid="{{ gestes['accueil.ouvrir'].testid|default('accueil-ouvrir') }}">Ouvrir</button></div>
+<section class="k-card kg-col-span-5 kg-validations" data-widget="workflows" data-testid="accueil-validations">
+<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes validations</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px" data-testid="accueil-validations-compte">{{ meta.taches_nombre|default(0) }}</span><a href="{{ gestes['accueil.tout-voir-2'].href|default('/workflows') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tb-tout-voir-workflows') }}">Tout voir</a></div>
+<p class="kg-validations-aide" data-testid="accueil-validations-aide">Valider ou refuser (motif obligatoire) sur la ligne ; cliquer la ligne ouvre la pièce avec son aperçu.</p>
+<div class="kg-validations-liste" data-testid="accueil-validations-liste" tabindex="0" role="list" aria-label="Mes validations">
+{% for t in meta.taches|default([]) %}
+<div class="kg-validation" role="listitem" data-testid="widget-workflow-{{ t.document }}" data-document="{{ t.document }}" data-vers="{{ t.approuver }}" data-vers-refus="{{ t.refuser }}">
+<a class="kg-validation-corps" href="{{ t.ouvrir }}" data-testid="accueil-tache-ouvrir-{{ t.document }}">
+{% include 'partiels/icone-type.twig' with {'icone': t.icone} only %}
+<span class="kg-validation-texte"><span class="kg-fw-600 kg-validation-titre">{{ t.titre }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2">{% if t.emetteur != '' %}{{ t.emetteur }} · {% endif %}{{ t.date }}</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="validation-etape-{{ t.document }}">{{ t.etape }} · demandé par {{ t.demandeur }}</span>
+{% if t.a_traiter %}<span class="kg-fs-12px kg-c-var-kg-warn-text" data-testid="validation-statut-{{ t.document }}">Aussi à traiter (classement)</span>{% endif %}</span></a>
+<div class="kg-validation-actions">
+<button type="button" class="k-btn k-pri kg-h-28px" data-action="valider" data-testid="workflow-approuver-{{ t.document }}"{% if t.approuver == '' %} disabled title="Aucune étape de validation ne vous revient ici"{% endif %}>Valider</button>
+<button type="button" class="k-btn kg-h-28px" data-action="refuser" data-testid="workflow-refuser-{{ t.document }}"{% if t.refuser == '' %} disabled title="Ce circuit ne prévoit pas de refus pour vous"{% endif %}>Refuser</button>
+</div>
+<form class="kg-validation-refus" data-testid="workflow-refus-form-{{ t.document }}" hidden>
+<input name="motif" maxlength="200" placeholder="Motif du refus (obligatoire)" aria-label="Motif du refus" data-testid="workflow-refus-motif-{{ t.document }}" required>
+<button type="submit" class="k-btn k-pri kg-h-28px" data-testid="workflow-refus-confirmer-{{ t.document }}">Confirmer le refus</button>
+<button type="button" class="k-btn kg-h-28px" data-action="annuler-refus">Annuler</button>
+</form>
+<p class="kg-validation-erreur" role="alert" data-testid="accueil-workflow-erreur" hidden></p>
 </div>
 {% else %}
 <p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-taches-vide">Aucune étape ne vous attend.</p>
 {% endfor %}
+</div>
 </section>
 </div>
 
