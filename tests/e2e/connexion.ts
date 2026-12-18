@@ -31,6 +31,16 @@ export async function attendreChargement(page: Page): Promise<void> {
 }
 
 /**
+ * Attend que l'écran se déclare prêt : le cadre pose `data-kg-pret="1"` sur <html> une fois la page chargée
+ * et ses requêtes asynchrones (listes, aperçu) terminées ; il le retire pendant une navigation interne ou
+ * une requête, puis le repose. Remplace toute attente à durée fixe. Après un geste qui lance une requête,
+ * attendre d'abord la réponse (waitForResponse) : le drapeau peut encore valoir 1 l'instant du clic.
+ */
+export async function attendrePret(page: Page): Promise<void> {
+  await page.waitForSelector('html[data-kg-pret="1"]', { state: 'attached', timeout: 15_000 });
+}
+
+/**
  * Lot dc-essentiel : le rail replie « Administration » en UNE entrée, fermée par défaut. Les écrans
  * restent tous atteignables en deux clics au plus (ouvrir le groupe, cliquer l'écran). Si le compte
  * a activé le réglage « Afficher les outils d'administration en permanence », les entrées sont déjà

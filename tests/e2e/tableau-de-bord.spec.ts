@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { connecter } from './connexion';
+import { connecter, attendrePret } from './connexion';
 
 /**
  * Accueil — point 6b (vague 2).
@@ -193,9 +193,11 @@ test('la personnalisation des widgets est enregistrée par utilisateur et rétab
   await expect(page.getByTestId('catalogue-widgets')).toBeVisible();
 
   // Retirer un widget : la carte disparaît et le choix survit au rechargement.
+  const enregistrement = page.waitForResponse((r) => r.request().method() !== 'GET');
   await page.getByTestId('widget-recents-retirer').click();
   await expect(page.locator('[data-widget="recents"]')).toBeHidden();
-  await page.waitForTimeout(500);
+  expect((await enregistrement).ok()).toBe(true);
+  await attendrePret(page);
   await page.reload();
   await expect(page.getByTestId('ecran-tableau-de-bord')).toBeVisible();
   await expect(page.locator('[data-widget="recents"]')).toBeHidden();
