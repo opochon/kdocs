@@ -72,8 +72,9 @@ final class FournisseurAccueil implements Fournisseur
             }
         }
         $courant = (array) ($file['courant'] ?? []);
-        // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre).
-        $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session);
+        // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre),
+        // enrichie du contexte d'étape pour la liste unifiée « À traiter ».
+        $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session, null, true);
         $nombreWorkflows = $tachesWorkflow === null ? null : count($tachesWorkflow);
         // Toutes les tâches (la source en borne déjà le nombre) : la liste défile dans sa carte.
         $tachesAffichees = $tachesWorkflow ?? [];
@@ -125,46 +126,25 @@ final class FournisseurAccueil implements Fournisseur
             'titre' => (string) $f['titre'],
             'href' => '/documents/' . (int) $f['document'],
         ], $favorisPerso);
-        // Bloc compact « À traiter » : le nombre et les lignes sortent de la MÊME lecture que l'écran
-        // /a-traiter (pièces vivantes, ACL du compte). Règle des doublons : une pièce qui attend aussi une
-        // étape de workflow n'est montrée qu'UNE fois, dans « Mes validations » (où l'on peut agir), avec
-        // le statut « À traiter » ; le bloc le dit (« dont N dans Mes validations »).
+        // LISTE UNIQUE « À traiter » (18.12.2026) : tout ce qui attend une action — classer une pièce
+        // OU approuver une étape de workflow — dans UNE seule liste, une ligne par pièce. Les compteurs
+        // des filtres et le badge du menu sortent de la même vérité que cette liste.
         $admin = in_array('*', (array) ($session['permissions'] ?? []), true);
         try {
             $resume = \Ged\Ui\ATraiter::depuisRacine($this->racine, $compte, $admin)->resumeFile();
         } catch (Throwable $e) {
             error_log('[GEDv2 accueil] file À traiter indisponible : ' . $e->getMessage());
-            $resume = ['total' => count($documents), 'ids' => array_map(static fn (array $d): int => (int) $d['id'], $documents),
-                'lignes' => array_map(static fn (array $d): array => [
-                    'id' => (int) $d['id'], 'titre' => (string) $d['titre'], 'type' => (string) ($d['champs']['type'] ?? ''),
-                    'emetteur' => (string) ($d['champs']['emetteur'] ?? ''), 'nom' => '',
-                ], $documents)];
+            $resume = null;
         }
-        $enValidation = [];
-        foreach ($tachesWorkflow ?? [] as $t) {
-            $enValidation[(int) $t['document_id']] = (string) $t['circuit'] . ' · ' . (string) $t['etape'];
-        }
-        $idsATraiter = array_flip($resume['ids']);
-        $nombreDoublons = count(array_intersect_key($idsATraiter, $enValidation));
-        $premiersATraiter = [];
-        foreach ($resume['lignes'] as $ligne) {
-            $id = (int) $ligne['id'];
-            if (isset($enValidation[$id])) {
-                continue;
-            }
-            $premiersATraiter[] = [
-                'id' => $id,
-                'titre' => (string) $ligne['titre'],
-                'type' => (string) ($ligne['type'] ?? ''),
-                'emetteur' => (string) ($ligne['emetteur'] ?? ''),
-                'icone' => \Ged\Ui\IconeType::depuisNom((string) ($ligne['nom'] ?? '')),
-                'href' => '/documents/' . $id,
-            ];
-            if (count($premiersATraiter) === 5) {
-                break;
-            }
-        }
-        $totalATraiter = max(0, (int) $resume['total']);
+        $travail = \Ged\Ui\TravailATraiter::depuisRacine(
+            $this->racine,
+            $session,
+            null,
+            $resume !== null ? array_values((array) ($resume['lignes'] ?? [])) : null,
+            $tachesAffichees,
+        )->donnees();
+        $disposition = $widgets->disposition('tableau-de-bord');
+        $mesValidationsActif = in_array('workflows', array_column($disposition, 'id'), true);
 
         return [
             'kpi' => $kpi,
@@ -234,12 +214,15 @@ final class FournisseurAccueil implements Fournisseur
                 'favoris_fichiers' => $favorisFichiers,
                 'favoris_dossiers' => [],
                 'a_traiter' => [
-                    'nombre' => $totalATraiter,
-                    'premiers' => $premiersATraiter,
-                    'doublons' => $nombreDoublons,
-                    'portion' => self::portion(count($premiersATraiter), $totalATraiter, $nombreDoublons),
+                    'nombre' => (int) $travail['total'],
+                    'premiers' => $travail['lignes'],
+                    'doublons' => 0,
+                    'portion' => (string) (int) $travail['total'],
                     'lien' => '/a-traiter',
+                    'comptes' => $travail['comptes'],
                 ],
+                // La liste unifiée complète (classement + approbations), une ligne par pièce.
+                'travail' => $travail,
                 'types' => array_map('strval', (array) ($file['types'] ?? [])),
                 'taches' => array_map(static fn (array $t): array => [
                     'id' => (int) $t['document_id'],
@@ -253,10 +236,15 @@ final class FournisseurAccueil implements Fournisseur
                     'emetteur' => (string) ($t['emetteur'] ?? ''),
                     'type' => (string) ($t['type'] ?? ''),
                     'date' => (string) ($t['echeance'] ?? '—'),
+                    'raison' => (string) ($t['raison'] ?? ''),
+                    'montant' => (string) ($t['montant_affiche'] ?? ''),
                     'demandeur' => (string) ($t['demandeur'] ?? '') !== '' ? (string) $t['demandeur'] : 'Système',
-                    'a_traiter' => isset($idsATraiter[(int) $t['document_id']]),
+                    'a_traiter' => isset($travail['classer'][(int) $t['document_id']]),
                 ], $tachesAffichees),
                 'taches_nombre' => count($tachesAffichees),
+                // Le bloc « Mes validations » a disparu de l'accueil par défaut : son widget reste
+                // sélectionnable au catalogue, et n'est rendu que si la disposition du compte le porte.
+                'mes_validations_actif' => $mesValidationsActif,
                 'recents' => array_map(static fn (array $r): array => [
                     'id' => (int) $r['id'],
                     'href' => '/documents/' . (int) $r['id'],
@@ -266,7 +254,7 @@ final class FournisseurAccueil implements Fournisseur
                 'cartes' => self::CARTES,
                 'widgets' => array_map(static fn (array $w): array => [
                     'id' => (string) $w['id'], 'titre' => (string) $w['titre'], 'taille' => (string) $w['taille'],
-                ], $widgets->disposition('tableau-de-bord')),
+                ], $disposition),
                 'catalogue' => array_map(static fn (array $c): array => [
                     'id' => (string) $c['id'], 'titre' => (string) $c['titre'], 'description' => (string) $c['description'],
                     'tailles' => array_map('strval', (array) $c['tailles']),

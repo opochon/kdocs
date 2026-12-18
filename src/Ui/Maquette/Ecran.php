@@ -470,7 +470,9 @@ final class Ecran
             // Lot v5-brancher-accueil2 : chaque écran d'accueil branche ses gestes dans SON script
             // (données réelles posées à l'écran, validation dans le widget, favoris, vues,
             // personnalisation des widgets).
-            'Accueil' => $s('/assets/js/ui/accueil-maquette.js'),
+            'Accueil' => $s('/assets/js/ui/accueil-maquette.js')
+                . $s('/assets/js/ui/travail-maquette.js')
+                . $m('/assets/js/visionneuse.js'),
             'MonEspace' => $s('/assets/js/ui/monespace-maquette.js'),
             // Lot v5-brancher-reste : chaque dernier écran branche ses gestes dans SON script.
             'Instantanes' => $s('/assets/js/ui/instantanes-maquette.js'),

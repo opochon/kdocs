@@ -22,16 +22,90 @@
 {% if technique.problemes|default([]) is not empty %}<span class="kg-c-var-kg-warn kg-fw-600" role="status" data-testid="accueil-etat-technique-detail">{{ technique.problemes|join(' ') }}</span>{% if technique.detail_url|default('') != '' %}<a href="{{ technique.detail_url }}" class="kg-fs-12px" data-testid="accueil-etat-technique-lien">Voir l’état détaillé</a>{% endif %}{% endif %}
 </p>
 
-<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start" data-testid="accueil-a-faire">
-<section class="k-card kg-col-span-7" data-widget="a-classer" data-testid="accueil-a-traiter">
-<div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>À traiter</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px">{{ meta.a_traiter.nombre|default(0) }}</span><span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="accueil-a-traiter-portion">{{ meta.a_traiter.portion|default('') }}</span><a href="{{ meta.a_traiter.lien|default('/a-traiter') }}" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-a-traiter">Tout voir</a></div>
-{% for d in meta.a_traiter.premiers|default([]) %}
-<a href="{{ d.href }}" class="k-row kg-d-flex kg-items-center kg-gap-10px kg-p-10px-16px kg-border-b-1px-solid-var-kg-surface-3 kg-deco-none kg-c-var-kg-text" data-testid="accueil-document-{{ d.id }}">{% include 'partiels/icone-type.twig' with {'icone': d.icone} only %}<span class="kg-flex-1 kg-minw-0 kg-ws-nowrap kg-overflow-hidden kg-ellipsis-ellipsis kg-fw-600">{{ d.titre }}</span><span class="kg-fs-12px kg-c-var-kg-text-2">{{ d.type }}{% if d.emetteur != '' %} · {{ d.emetteur }}{% endif %}</span></a>
+{% set travail = meta.travail|default({}) %}
+{% set lignesTravail = travail.lignes|default([]) %}
+{% set comptesTravail = travail.comptes|default({}) %}
+{% set totalTravail = travail.total|default(lignesTravail|length) %}
+<div data-testid="accueil-a-faire">
+<section class="k-card kg-travail" data-widget="a-classer" data-testid="widget-a-classer">
+<div data-testid="accueil-a-traiter">
+<div class="kg-travail-entete" data-testid="accueil-travail-entete">
+<div class="kg-d-flex kg-items-center kg-gap-10px kg-wrap-wrap">
+<h2>À traiter</h2>
+<span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px" data-testid="accueil-a-traiter-compte">{{ totalTravail }}</span>
+<span class="kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-travail-titre">{{ totalTravail }} document{{ totalTravail > 1 ? 's' : '' }} à traiter</span>
+<div class="kg-travail-filtres" role="group" aria-label="Filtrer ce qui est à traiter" data-testid="accueil-travail-filtres">
+<button type="button" class="k-chip kg-chip--actif" data-filtre-travail="tout" aria-pressed="true" data-testid="filtre-travail-tout">Tout {{ comptesTravail['Tout']|default(0) }}</button>
+<button type="button" class="k-chip" data-filtre-travail="classer" aria-pressed="false" data-testid="filtre-travail-a-classer">À classer {{ comptesTravail['À classer']|default(0) }}</button>
+<button type="button" class="k-chip" data-filtre-travail="approuver" aria-pressed="false" data-testid="filtre-travail-a-approuver">À approuver {{ comptesTravail['À approuver']|default(0) }}</button>
+</div>
+<a href="{{ meta.a_traiter.lien|default('/a-traiter') }}" class="kg-ml-auto kg-fs-13px" data-testid="tb-tout-a-traiter">Tout voir</a>
+</div>
+</div>
+<div class="kg-travail-corps">
+<div class="kg-travail-liste" data-testid="accueil-travail-liste" tabindex="0" role="list" aria-label="À traiter">
+{% for l in lignesTravail %}
+<div class="kg-travail-ligne" role="listitem" data-famille="{{ l.famille|default('classer') }}" data-attente="{{ l.attente|default('a_valider') }}" data-document="{{ l.id }}">
+<a class="kg-travail-ligne-corps" href="{{ l.ouvrir_url|default('/documents/' ~ l.id) }}" data-testid="accueil-document-{{ l.id }}" data-apercu-url="{{ l.apercu.url|default('') }}" data-apercu-categorie="{{ l.apercu.categorie|default('') }}" data-apercu-pages="{{ l.apercu.pages|default(1) }}" data-apercu-message="{{ l.apercu.message|default('') }}" data-titre="{{ l.titre }}" data-type="{{ l.type_affiche|default('') }}" data-emetteur="{{ l.emetteur_affiche|default('') }}" data-date="{{ l.date|default('—') }}" data-montant="{{ l.montant|default('') }}" data-dossier="{{ l.dossier|default('') }}" data-valider-url="{{ l.valider_url|default('') }}" data-champs-type="{{ l.champs.type|default('') }}" data-champs-emetteur="{{ l.champs.emetteur|default('') }}" data-champs-date="{{ l.champs.date|default('') }}" data-champs-montant="{{ l.champs.montant|default('') }}" data-champs-dossier="{{ l.champs.dossier|default('') }}" data-champs-titre="{{ l.champs.titre|default('') }}" data-aussi-approuver="{{ l.aussi_approuver|default('') }}">
+{% include 'partiels/icone-type.twig' with {'icone': l.icone|default({})} only %}
+<span class="kg-travail-ligne-texte">
+<span class="kg-d-flex kg-items-center kg-gap-8px kg-wrap-wrap">
+<span class="kg-fw-600 kg-minw-0 kg-overflow-hidden kg-ellipsis-ellipsis kg-travail-titre">{{ l.titre }}</span>
+{% if l.montant|default('') != '' %}<span class="kg-fs-12px kg-fw-600" data-testid="travail-montant-{{ l.id }}">{{ l.montant }}</span>{% endif %}
+</span>
+<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="travail-meta-{{ l.id }}"><span data-testid="travail-emetteur-{{ l.id }}">{{ l.emetteur_affiche|default('émetteur inconnu') }}</span>{% if l.date|default('—') != '—' %} · <span>{{ l.date }}</span>{% endif %}{% if l.type_affiche|default('') != '' %} · <span>{{ l.type_affiche }}</span>{% endif %}</span>
+<span class="kg-fs-12px kg-travail-attente" data-testid="travail-attente-{{ l.id }}"><strong class="{% if l.attente == 'a_corriger' %}kg-c-var-kg-danger-2{% elseif l.attente == 'a_approuver' %}kg-c-var-kg-accent{% else %}kg-c-var-kg-success{% endif %}">{{ l.libelle_attente|default('À valider') }}</strong>{% if l.attente == 'a_approuver' %} · <span data-testid="travail-etape-{{ l.id }}">{{ l.workflow.etape|default('') }}</span> · <span data-testid="travail-raison-{{ l.id }}">{{ l.detail_attente|default('') }}</span> · Montant : <span data-testid="travail-approuver-montant-{{ l.id }}">{{ l.montant|default('—') }}</span>{% elseif l.detail_attente|default('') != '' %} · <span data-testid="travail-detail-{{ l.id }}">{{ l.detail_attente }}</span>{% endif %}{% if l.aussi_approuver|default('') != '' %} · <span class="kg-c-var-kg-warn-text" data-testid="travail-aussi-approuver-{{ l.id }}">{{ l.aussi_approuver }}</span>{% endif %}</span>
+</span>
+</a>
+<div class="kg-travail-actions">
+{% if l.famille|default('classer') == 'approuver' %}
+<button type="button" class="k-btn k-pri kg-h-28px" data-travail-action="approuver" data-document="{{ l.id }}" data-vers="{{ l.workflow.vers|default('') }}" data-testid="travail-approuver-{{ l.id }}"{% if l.workflow.vers|default('') == '' %} disabled title="Aucune étape de validation ne vous revient ici"{% endif %}>Approuver</button>
+<button type="button" class="k-btn kg-h-28px" data-travail-action="refuser" data-document="{{ l.id }}" data-testid="travail-refuser-{{ l.id }}"{% if l.workflow.vers_refus|default('') == '' %} disabled title="Ce circuit ne prévoit pas de refus pour vous"{% endif %}>Refuser</button>
 {% else %}
-<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-a-classer-vide">Aucun document en attente de classement.</p>
+<button type="button" class="k-btn k-pri kg-h-28px" data-travail-action="valider" data-document="{{ l.id }}" data-url="{{ l.valider_url|default('') }}" data-testid="travail-valider-{{ l.id }}">Valider</button>
+<button type="button" class="k-btn kg-h-28px" data-travail-action="corriger" data-document="{{ l.id }}" data-testid="travail-corriger-{{ l.id }}">Corriger</button>
+{% endif %}
+</div>
+<div class="kg-travail-refus" data-testid="travail-refus-form-{{ l.id }}" hidden>
+<input type="text" name="motif" maxlength="200" placeholder="Motif du refus (obligatoire)" aria-label="Motif du refus" data-testid="travail-refus-motif-{{ l.id }}">
+<button type="button" class="k-btn k-pri kg-h-28px" data-travail-action="refus-confirmer" data-document="{{ l.id }}" data-vers-refus="{{ l.workflow.vers_refus|default('') }}" data-testid="travail-refus-confirmer-{{ l.id }}">Confirmer le refus</button>
+<button type="button" class="k-btn kg-h-28px" data-travail-action="refus-annuler" data-document="{{ l.id }}" data-testid="travail-refus-annuler-{{ l.id }}">Annuler</button>
+</div>
+<p class="kg-travail-erreur" role="alert" data-testid="travail-erreur-{{ l.id }}" hidden></p>
+</div>
+{% else %}
+<p class="kg-m-0 kg-p-14px-16px kg-fs-13px kg-c-var-kg-text-2" data-testid="accueil-a-classer-vide">Aucun document en attente de traitement.</p>
 {% endfor %}
+</div>
+<aside class="kg-travail-apercu" data-testid="accueil-apercu-panel" hidden aria-label="Aperçu du document">
+<div class="kg-travail-apercu-entete">
+<strong data-testid="accueil-apercu-titre"></strong>
+<button type="button" class="k-btn kg-h-28px kg-ml-auto" data-testid="accueil-apercu-fermer">Fermer</button>
+</div>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-text-2" data-testid="accueil-apercu-meta"></p>
+<div class="kg-travail-apercu-zone" data-testid="accueil-apercu-zone"></div>
+<a class="k-btn kg-deco-none kg-fs-12px kg-self-flex-start" href="/a-traiter" data-testid="accueil-apercu-fiche">Ouvrir la fiche</a>
+<div class="kg-travail-correction" data-testid="accueil-correction" hidden>
+<label class="k-f">Type<select data-champ-correction="type" data-testid="accueil-correction-type"><option value="">— choisir un type —</option>{% for t in meta.types|default([]) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+<label class="k-f">Émetteur<input type="text" data-champ-correction="emetteur" data-testid="accueil-correction-emetteur"></label>
+<label class="k-f">Date<input type="date" data-champ-correction="date" data-testid="accueil-correction-date"></label>
+<label class="k-f">Montant<input type="text" data-champ-correction="montant" data-testid="accueil-correction-montant"></label>
+<label class="k-f">Dossier<input type="text" data-champ-correction="dossier" data-testid="accueil-correction-dossier"></label>
+<label class="k-f">Titre<input type="text" data-champ-correction="titre" data-testid="accueil-correction-titre"></label>
+<div class="kg-d-flex kg-gap-8px kg-items-center">
+<button type="button" class="k-btn k-pri kg-h-28px" data-travail-action="correction-valider" data-testid="accueil-correction-valider">Valider la correction</button>
+<button type="button" class="k-btn kg-h-28px" data-testid="accueil-correction-annuler">Annuler</button>
+</div>
+<p class="kg-m-0 kg-fs-12px kg-c-var-kg-danger-2" role="alert" data-testid="accueil-correction-erreur" hidden></p>
+</div>
+</aside>
+</div>
+</div>
 </section>
+</div>
 
+{% if meta.mes_validations_actif|default(false) %}
+<div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start">
 <section class="k-card kg-col-span-5 kg-validations" data-widget="workflows" data-testid="accueil-validations">
 <div class="kg-d-flex kg-items-center kg-gap-8px kg-p-14px-16px kg-border-b-1px-solid-var-kg-surface-4"><h2>Mes validations</h2><span class="kg-fs-12px kg-bg-var-kg-warn-soft kg-c-var-kg-warn-text kg-r-10px kg-p-0-8px" data-testid="accueil-validations-compte">{{ meta.taches_nombre|default(0) }}</span><a href="{{ gestes['accueil.tout-voir-2'].href|default('/workflows') }}" class="kg-ml-auto kg-fs-13px" data-testid="{{ gestes['accueil.tout-voir-2'].testid|default('tb-tout-voir-workflows') }}">Tout voir</a></div>
 <p class="kg-validations-aide" data-testid="accueil-validations-aide">Valider ou refuser (motif obligatoire) sur la ligne ; cliquer la ligne ouvre la pièce avec son aperçu.</p>
@@ -61,6 +135,7 @@
 </div>
 </section>
 </div>
+{% endif %}
 
 <div class="kg-d-grid kg-cols-repeat-12-minmax-0-1fr kg-gap-16px kg-items-start">
 <section class="k-card kg-col-span-6" data-widget="recents" data-testid="accueil-derniers">

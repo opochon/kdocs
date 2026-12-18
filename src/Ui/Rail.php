@@ -58,8 +58,7 @@ final class Rail
      */
     public function donnees(): array
     {
-        $compte = $this->compteATraiter();
-        $workflows = $this->compteWorkflows();
+        ['a_traiter' => $compte, 'workflows' => $workflows] = $this->compteurs();
 
         return [
             'compte_a_traiter' => $compte,
@@ -70,17 +69,62 @@ final class Rail
         ];
     }
 
-    /** Nombre de pièces réellement en attente de contrôle dans CE fonds, visibles par ce compte. */
-    private function compteATraiter(): int
+    /**
+     * Compteurs du rail calculés ensemble, sur la même vérité que la liste unifiée « À traiter » :
+     *  - `a_traiter` = nombre de pièces distinctes qui attendent une action (classement OU étape de
+     *    workflow) : le badge du menu et le titre « N documents à traiter » affichent le même nombre ;
+     *  - `workflows` = nombre de tâches de workflow du compte (badge de l'écran /workflows).
+     *
+     * @return array{a_traiter:int, workflows:?int}
+     */
+    private function compteurs(): array
     {
         if ($this->compte === null) {
-            return 0;
+            return ['a_traiter' => 0, 'workflows' => null];
         }
+        $distinct = [];
         try {
-            return ATraiter::depuisRacine($this->config->racine(), $this->compte, $this->administrateur)->compterAControler();
-        } catch (Throwable) {
-            return 0;
+            $ids = ATraiter::depuisRacine($this->config->racine(), $this->compte, $this->administrateur)->idsAControler();
+            foreach ($ids as $id) {
+                if ($id > 0) {
+                    $distinct[$id] = true;
+                }
+            }
+        } catch (Throwable $erreur) {
+            error_log('K-GED rail : compteur À traiter indisponible : ' . $erreur->getMessage());
         }
+        $taches = null;
+        try {
+            $pdo = \Ged\Base::pdo($this->config);
+            $requete = $pdo->prepare('SELECT identifiant FROM comptes WHERE id = ?');
+            $requete->execute([$this->compte]);
+            $utilisateur = $requete->fetchColumn();
+            if (is_string($utilisateur)) {
+                // Source unique : la même liste que l'écran /workflows et que l'accueil.
+                $taches = (new \Ged\Ui\Maquette\FournisseurWorkflows($this->config->racine()))->tachesDuCompte([
+                    'utilisateur' => $utilisateur,
+                    'compte' => $this->compte,
+                    'permissions' => $this->permissions,
+                ], $pdo);
+            }
+        } catch (Throwable $erreur) {
+            error_log('K-GED rail : compteur Workflows indisponible : ' . $erreur->getMessage());
+        }
+        if (is_array($taches)) {
+            foreach ($taches as $tache) {
+                $document = (int) ($tache['document_id'] ?? 0);
+                if ($document > 0) {
+                    $distinct[$document] = true;
+                }
+            }
+        } elseif ($taches === null) {
+            error_log('K-GED rail : compteur Workflows indisponible (lecture du widget)');
+        }
+
+        return [
+            'a_traiter' => count($distinct),
+            'workflows' => is_array($taches) ? count($taches) : null,
+        ];
     }
 
     /**
@@ -215,36 +259,6 @@ final class Rail
         }
 
         return $entrees === [] ? [] : [['titre' => 'Administration', 'entrees' => $entrees, 'groupes' => $groupes]];
-    }
-
-    /** Étapes assignées au compte courant : jamais le total des documents d'autrui. */
-    private function compteWorkflows(): ?int
-    {
-        if ($this->compte === null) {
-            return null;
-        }
-        try {
-            $pdo = \Ged\Base::pdo($this->config);
-            $requete = $pdo->prepare('SELECT identifiant FROM comptes WHERE id = ?');
-            $requete->execute([$this->compte]);
-            $utilisateur = $requete->fetchColumn();
-            if (!is_string($utilisateur)) {
-                return null;
-            }
-            // Source unique : la même liste que l'écran /workflows et que l'accueil.
-            $nombre = (new \Ged\Ui\Maquette\FournisseurWorkflows($this->config->racine()))->compterTaches([
-                'utilisateur' => $utilisateur,
-                'compte' => $this->compte,
-                'permissions' => $this->permissions,
-            ]);
-            if ($nombre === null) {
-                error_log('K-GED rail : compteur Workflows indisponible (lecture du widget)');
-            }
-            return $nombre;
-        } catch (Throwable $erreur) {
-            error_log('K-GED rail : compteur Workflows indisponible : ' . $erreur->getMessage());
-            return null;
-        }
     }
 
     /**

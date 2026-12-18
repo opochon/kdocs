@@ -615,6 +615,18 @@ final class ATraiter
         return count($this->docsAControler());
     }
 
+    /**
+     * Identifiants de la file réelle (pièces `a_controler` vivantes, ACL du compte appliquée) :
+     * le badge « À traiter » en a besoin pour compter UNE fois une pièce qui attend aussi une étape
+     * de workflow.
+     *
+     * @return list<int>
+     */
+    public function idsAControler(): array
+    {
+        return array_map(static fn (array $doc): int => (int) $doc['id'], $this->docsAControler());
+    }
+
     /** @return list<array<string, mixed>> */
     private function file(): array
     {
