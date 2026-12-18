@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ged\Tests\Workflows;
 
 use Ged\Classement\Schema as SchemaClassement;
-use Ged\Migrations\M261218000100WorkflowsRepriseDeclenchements;
 use Ged\Ui\ATraiter;
 use Ged\Workflows\Circuits;
 use Ged\Workflows\Gabarits;
@@ -91,8 +90,8 @@ final class RepriseDeclenchementsTest extends TestCase
         self::assertSame(RepriseDeclenchements::ANNULEE_DECLENCHEMENT, $this->etat($mauvaisType));
         self::assertSame('a_valider', $this->etat($conforme));
 
-        // La migration versionnée appelle la MÊME reprise (idempotente).
-        M261218000100WorkflowsRepriseDeclenchements::reprendre($this->pdo);
+        // Un troisième passage reste sans effet.
+        RepriseDeclenchements::appliquer($this->pdo);
         self::assertSame($lignesJournal, (int) $this->pdo->query('SELECT COUNT(*) FROM workflow_journal')->fetchColumn());
     }
 

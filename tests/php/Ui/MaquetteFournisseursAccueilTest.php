@@ -227,7 +227,7 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         // défilement interne ; le nombre affiché est celui du fournisseur.
         self::assertStringContainsString('data-testid="accueil-a-traiter"', $html);
         self::assertStringContainsString('>' . (int) $valeurs['meta']['a_traiter']['nombre'] . '</span>', $html);
-        self::assertStringNotContainsString('<form method="post" action="/a-traiter/' . $id . '/valider"', $html, 'le geste part en ligne, sans formulaire ni changement de page');
+        self::assertStringNotContainsString('/valider"', $html, 'aucun formulaire de validation dans le bloc compact');
         self::assertStringContainsString('data-testid="travail-valider-' . $id . '"', $html);
         foreach ((array) $valeurs['meta']['a_traiter']['premiers'] as $rangee) {
             self::assertStringContainsString('data-testid="accueil-document-' . $rangee['id'] . '"', $html);

@@ -56,10 +56,10 @@ final class SchemaMigrationsTest extends TestCase
         $compteurs = ApplicateurMigrations::mettreAJour(BaseYii::connexion($this->config));
 
         self::assertSame(20, $compteurs['appliquees'], 'deux migrations rbac officielles + dix-huit migrations du dépôt appliquées');
-        // Les quatre migrations dont la structure naît déjà dans l'état initial (devise, annuaire AD,
-        // repli hors ligne, reprise des déclenchements sans donnée à reprendre) sont ADOPTÉES sur une
-        // base neuve : leur DDL est donc déjà en vigueur. Sur une base existante, ce sont elles qui l'ajoutent.
-        self::assertSame(4, $compteurs['adoptees']);
+        // Les trois migrations dont la structure naît déjà dans l'état initial (devise, annuaire AD,
+        // repli hors ligne) sont ADOPTÉES sur une base neuve : leur DDL est donc déjà en vigueur.
+        // Sur une base existante, ce sont elles qui l'ajoutent.
+        self::assertSame(3, $compteurs['adoptees']);
 
         $this->verifierSchemaNeuf();
     }
@@ -92,7 +92,7 @@ final class SchemaMigrationsTest extends TestCase
         $apres = $this->compteursDdl($db);
 
         self::assertSame(0, $compteurs['appliquees'], 'aucune migration rejouée');
-        self::assertSame(22, $compteurs['adoptees'], 'les vingt-deux migrations du dépôt sont adoptées');
+        self::assertSame(21, $compteurs['adoptees'], 'les vingt et une migrations du dépôt sont adoptées');
         self::assertSame(2, $compteurs['deja'], 'les deux migrations rbac restaient dans l’historique');
         self::assertSame($avant, $apres, 'l’adoption n’exécute aucun CREATE, ALTER ni DROP');
         self::assertSame('intacte', $this->pdo->query("SELECT valeur FROM installation WHERE cle = 'essai_adoption'")->fetchColumn());
@@ -100,7 +100,7 @@ final class SchemaMigrationsTest extends TestCase
 
         $encore = ApplicateurMigrations::mettreAJour($db);
         self::assertSame(0, $encore['appliquees'] + $encore['adoptees'], 'second passage : rien à faire');
-        self::assertSame(24, $encore['deja']);
+        self::assertSame(23, $encore['deja']);
     }
 
     public function testChaqueFichierDeMigrationEstUneClasseNommeeEtUnique(): void
@@ -116,7 +116,7 @@ final class SchemaMigrationsTest extends TestCase
             $classes[$classe] = true;
         }
 
-        self::assertCount(22, $classes);
+        self::assertCount(21, $classes);
         self::assertSame(array_merge(array_keys(ApplicateurMigrations::RBAC), array_keys($classes)), ApplicateurMigrations::classes());
     }
 

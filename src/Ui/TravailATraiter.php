@@ -10,6 +10,7 @@ use Ged\Classement\Seuil;
 use Ged\Config;
 use Ged\Socle\DepotFichiers;
 use Ged\Ui\Maquette\FournisseurWorkflows;
+use Ged\Workflows\RepriseDeclenchements;
 use PDO;
 use Throwable;
 
@@ -196,6 +197,10 @@ final class TravailATraiter
     private function lireTaches(): array
     {
         try {
+            // Reprise additive et idempotente des instances héritées (sans migration numérotée).
+            if ($this->pdo !== null) {
+                RepriseDeclenchements::appliquer($this->pdo);
+            }
             $taches = (new FournisseurWorkflows($this->config->racine()))
                 ->tachesDuCompte($this->session, $this->pdo, true);
 
