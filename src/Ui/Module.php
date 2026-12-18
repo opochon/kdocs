@@ -134,12 +134,12 @@ final class Module
                 } catch (\Throwable $e) {
                     error_log(sprintf('[GEDv2 versions] auteur de la version %d non écrit : %s', $nouvelle, $e->getMessage()));
                 }
-                return $rep->withHeader('Location', '/documents/' . $id . '?version_succes=' . $nouvelle)->withStatus(303);
+                return $rep->withHeader('Location', '/documents/' . $id . '?onglet=Versions&version_succes=' . $nouvelle)->withStatus(303);
             } catch (\Ged\Archivage\ErreurScellement $e) {
                 return $vue->rendre($rep, 'erreur.twig', ['code' => 403, 'etape' => 'POST /documents/{id}/versions/{n}/restaurer',
                     'cause' => $e->getMessage(), 'reference' => substr(hash('sha256', 'restauration:' . microtime()), 0, 10)], 403);
             } catch (Throwable $e) {
-                return $rep->withHeader('Location', '/documents/' . $id . '?version_erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
+                return $rep->withHeader('Location', '/documents/' . $id . '?onglet=Versions&version_erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
             }
         });
 

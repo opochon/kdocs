@@ -121,6 +121,8 @@ final class Api
             $doc = $this->exigerDocument($editeur, $id, $etape);
             $this->exigerDroit($jeton, $id, 'modifier', $etape);
             $this->exigerFormatEditable((string) $doc['nom'], $etape);
+            // Réservation tenue par un AUTRE compte : l'envoi est refusé (423), rien n'est écrit.
+            $this->exigerReservationLibre($jeton, $id, $etape);
 
             $corps = is_array($requete->getParsedBody()) ? $requete->getParsedBody() : [];
             $brut = $corps['version_base'] ?? '';
@@ -169,7 +171,15 @@ final class Api
             $doc = $this->exigerDocument(new Editeur($this->config), $id, $etape);
             $this->exigerDroit($jeton, $id, 'modifier', $etape);
             $this->exigerFormatEditable((string) $doc['nom'], $etape);
-            $ouverture = (new Ouvertures($this->pdo()))->ouvrir($id, (string) $jeton['compte_identifiant'], (string) $jeton['appareil']);
+            $this->exigerReservationLibre($jeton, $id, $etape);
+            $compte = (string) $jeton['compte_identifiant'];
+            // Modifier = réserver (check-out) : posée à l'ouverture, prolongée par le signal, levée à la fermeture.
+            try {
+                (new Verrou($this->config))->poser($id, $compte);
+            } catch (\RuntimeException $e) {
+                throw new ErreurApi(423, $e->getMessage(), $etape, $e);
+            }
+            $ouverture = (new Ouvertures($this->pdo()))->ouvrir($id, $compte, (string) $jeton['appareil']);
 
             return $this->json($reponse, 200, ['ouverture' => $ouverture]);
         } catch (ErreurApi $e) {
@@ -190,6 +200,14 @@ final class Api
             $jeton = $this->authentifier($requete, $etape);
             $this->exigerDroit($jeton, $id, 'modifier', $etape);
             $prolonge = (new Ouvertures($this->pdo()))->signal($id, (string) $jeton['compte_identifiant'], (string) $jeton['appareil']);
+            if ($prolonge) {
+                $this->exigerReservationLibre($jeton, $id, $etape);
+                try {
+                    (new Verrou($this->config))->poser($id, (string) $jeton['compte_identifiant']);
+                } catch (\RuntimeException $e) {
+                    $this->journaliser($etape, $e);
+                }
+            }
 
             return $this->json($reponse, 200, ['prolonge' => $prolonge]);
         } catch (ErreurApi $e) {
@@ -210,6 +228,12 @@ final class Api
             $jeton = $this->authentifier($requete, $etape);
             $this->exigerDroit($jeton, $id, 'modifier', $etape);
             $ferme = (new Ouvertures($this->pdo()))->fermer($id, (string) $jeton['compte_identifiant'], (string) $jeton['appareil']);
+            // La réservation du compte est levée ; celle d'un autre compte n'est jamais touchée (sans force).
+            try {
+                (new Verrou($this->config))->retirer($id, (string) $jeton['compte_identifiant']);
+            } catch (\RuntimeException $e) {
+                $this->journaliser($etape, $e);
+            }
 
             return $this->json($reponse, 200, ['ferme' => $ferme]);
         } catch (ErreurApi $e) {
@@ -338,6 +362,22 @@ final class Api
         $dossier = $this->droits->dossierPourDocument($document);
         if ($dossier === null || !$this->droits->autorise($compte, $dossier, $niveau)) {
             throw new ErreurApi(403, sprintf('droit %s insuffisant sur le document %d', $niveau, $document), $etape);
+        }
+    }
+
+    /**
+     * Une réservation active tenue par un AUTRE compte refuse l'envoi (423, nommé) : le second
+     * éditeur ne peut ni ouvrir ni déposer tant que le premier n'a pas fermé ou que le délai n'est pas échu.
+     *
+     * @param array<string, mixed> $jeton
+     * @throws ErreurApi
+     */
+    private function exigerReservationLibre(array $jeton, int $document, string $etape): void
+    {
+        $etat = (new Verrou($this->config))->etat($document);
+        if ($etat['verrouille'] && $etat['par'] !== (string) $jeton['compte_identifiant']) {
+            throw new ErreurApi(423, sprintf('document réservé par %s depuis %s : envoi refusé, aucune version écrite',
+                $etat['par'], $etat['depuis']), $etape);
         }
     }
 
