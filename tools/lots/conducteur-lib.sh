@@ -58,7 +58,10 @@ kg_fait_reconnu() {
     court="${lot#cl-}"; court="${court#dc-}"
     local motif
     motif="(^|[^[:alnum:]_])FAIT[[:space:]]+((cl-|dc-)?${court})([^[:alnum:]_-]|$)"
-    grep -Eq -- "$motif" "$fichier"
+    # Les lignes du lanceur (relance, verdicts, bascule) citent « FAIT <lot> » dans leur message :
+    # elles ne sont jamais le FAIT de l'agent (sinon la relance suivante se croit terminée).
+    grep -Ev -- '(relance [0-9]+/[0-9]+|INACHEV|BLOQU|PREUVE [^[:space:]]+ à|sans ligne « FAIT|bascule DeepCode)' "$fichier" \
+        | grep -Eq -- "$motif"
 }
 
 # kg_vendor_refuser <racine> : code 0 (= refus) si vendor est un lien symbolique ou si son autoload

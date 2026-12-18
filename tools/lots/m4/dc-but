@@ -14,8 +14,19 @@ mkdir -p tools/ui; cp -n /root/classes-orphelines.py tools/ui/classes-orphelines
 touch $E
 CADRE="K-GED, GED PHP 8.4 pour PME, dépôt $W (branche lot/dc-$id, partie de main du jour). Tu travailles en autonomie avec tes sous-agents si utile. Règles non négociables : aucun test existant retiré ni affaibli ; rien n'est jamais supprimé (fichiers, versions, journal) ; SQL paramétré ; base de test gedv2_test uniquement (DB_NAME=gedv2_test APP_ENV=test vendor/bin/phpunit <fichiers>) ; tests e2e : GED_PORT_TESTS=$port npx playwright test <specs> (jamais le port 8871) ; une seule feuille de style public/assets/css/kg.css (classes kg-*/k-*, variables --kg-*), aucune classe sans définition (python3 tools/ui/classes-orphelines.py . ne doit pas augmenter) ; ne lance ni porte-rapide ni la suite complète ; ne relis ni REPRISE.md ni CADRE.md ; ne touche ni à /srv/ged-k2 ni à Apache ni aux bases kged_m4/kged_recette. Commit en français par étape. Si l objectif contient une ligne JOURNAL-PREUVE: <chemin>, tu lances toi-même la preuve et tu y écris sa sortie complète ; sans ce journal, pas de FAIT. Suite PHPUnit complète interdite dans le lot : tests ciblés seulement. Note ton avancement DURANT le travail dans $E (une ligne datée par étape), et termine par une ligne qui commence exactement par « FAIT $id : » avec le résumé et ce qui reste, puis arrête-toi. OBJECTIF : "
 echo "$(date '+%F %T') démarrage" >> $J
+lancer_deepcode() { # lancer_deepcode <prompt> : relance DeepCode si son flux décroche (3 essais)
+  local essai avant c
+  for essai in 1 2 3; do
+    avant=$(wc -c < $J)
+    systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$1" < /dev/null >> $J 2>&1; c=$?
+    tail -c +$((avant+1)) $J | grep -qE 'Model stream was idle|Execution failed' || return $c
+    echo "$(date '+%F %T') DeepCode a décroché (essai $essai/3), reprise" >> $J
+    echo "$(date '+%F %T') DeepCode a décroché (essai $essai/3), reprise" >> $E
+  done
+  return $c
+}
 lancer_agent() { # lancer_agent <prompt complet>
-systemd-run --scope --quiet -p MemoryMax=24G -p TasksMax=1500 -p CPUQuota=1200% timeout ${tmin}m deepcode -x -p "$1" < /dev/null >> $J 2>&1
+lancer_deepcode "$1"
 }
 LOT=dc-$id
 LIB=${KGED_OUTILS:-/usr/local/lib/kged-conducteur}
