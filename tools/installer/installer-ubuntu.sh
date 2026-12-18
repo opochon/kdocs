@@ -968,6 +968,11 @@ installer_arborescence() {
     for d in "$FONDS" "$SAUVEGARDES" "$DATA/securite" "$DATA/instantanes" "$DATA/depot-separe" \
         "$DATA/export-depot-fileserver" "$DATA/secours" "$DATA/travail" "$DATA/cache" \
         "$DATA/cache/twig" "$DATA/mails" "$DATA/depot-surveille" "$MAJ_DOSSIER"; do
+        # Relance : un partage déjà monté (souvent en lecture seule) garde les droits de son
+        # montage ; on ne touche ni à son propriétaire ni à son mode.
+        if mountpoint -q "$d"; then
+            continue
+        fi
         chown "$WSUSER:$WSGROUP" "$d"
         chmod 0750 "$d"
     done
