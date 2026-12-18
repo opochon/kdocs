@@ -104,6 +104,17 @@ def compter_orphelines_base(racine: Path, script: Path, base: str) -> int | None
         return compter_orphelines(Path(tmp), script)
 
 
+def quarantaine_de_main(racine: Path) -> Path:
+    """La quarantaine fait foi telle qu'elle est dans main (KGED_BASE), jamais dans la copie du lot :
+    un lot ne peut pas mettre ses propres échecs en quarantaine."""
+    base = os.environ.get("KGED_BASE") or "main"
+    contenu = subprocess.run(["git", "show", f"{base}:tests/echecs-connus.txt"], cwd=racine,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    cible = Path(tempfile.mktemp(prefix="kged-quarantaine-", suffix=".txt"))
+    cible.write_bytes(contenu.stdout if contenu.returncode == 0 else b"")
+    return cible
+
+
 def port_libre() -> int:
     import socket
     with socket.socket() as so:
@@ -458,7 +469,7 @@ def main() -> int:
             )
         resultat = subprocess.run(args, cwd=racine, env=env)
         if resultat.returncode != 0:
-            nouveaux = echecs_nouveaux(junit, racine / "tests/echecs-connus.txt")
+            nouveaux = echecs_nouveaux(junit, quarantaine_de_main(racine))
             if nouveaux is not None and not nouveaux:
                 print(f"ÉCHECS EN QUARANTAINE SEULEMENT (non bloquant, même règle que le train) : {commande['affichage']}")
             else:
