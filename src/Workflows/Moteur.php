@@ -149,9 +149,10 @@ final class Moteur
      * la transition est tracée (qui, quand, depuis quel état), et un refus est journalisé.
      *
      * @param list<string> $permissions permissions de la session
+     * @param string $motif motif court donné par l'utilisateur (refus), gardé au journal
      * @return array<string, mixed>
      */
-    public function transitionner(int $documentId, string $vers, string $auteur, array $permissions): array
+    public function transitionner(int $documentId, string $vers, string $auteur, array $permissions, string $motif = ''): array
     {
         foreach ($this->circuits->instancesDocument($documentId) as $instance) {
             $circuit = $instance['circuit'];
@@ -212,7 +213,8 @@ final class Moteur
                 'document_id' => $documentId, 'definition_id' => $circuit['id'], 'instance_id' => $instance['id'],
                 'genre' => 'transition', 'de_etat' => $depart, 'vers_etat' => $vers, 'auteur' => $auteur,
                 'horodatage' => $this->horloge->maintenant(),
-                'details' => $detailsTransition + ['permission' => $permission, 'assigne_apres' => $assigneApres],
+                'details' => $detailsTransition + ['permission' => $permission, 'assigne_apres' => $assigneApres]
+                    + (trim($motif) !== '' ? ['motif' => mb_substr(trim($motif), 0, 200)] : []),
             ]);
             $destinataire = trim((string) ($transition['notifier'] ?? ''));
             if ($destinataire === '') {

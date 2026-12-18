@@ -39,7 +39,7 @@
 <div class="kg-pos-relative">
 <input type="checkbox" name="{{ gestes['atraiter.formulaire-validation-lot'].champs['documents[]']|default('documents[]') }}" value="{{d.id}}" data-testid="selection-lot-{{d.id}}" aria-label="Sélectionner {{d.titre}}" class="kg-pos-absolute kg-left-3px kg-top-16px kg-z-2 kg-w-12px kg-h-12px kg-m-0">
 <a href="{{d.url}}" data-testid="file-item-{{d.id}}" data-id="{{d.id}}" data-url="{{d.url}}" title="{{d.titre}}" data-detail="{{d.detailJson}}" aria-current="{{d.aria}}" class="kg-ligne-bouton kg-deco-none kg-c-var-kg-text {{ d.style|classes }}">
-<span class="kg-d-flex kg-gap-8px kg-items-center"><span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-atraiter-titre kg-overflow-hidden">{{d.titre}}</span><span class="{{ d.scoreStyle|classes }}">{{d.score}}</span></span>
+<span class="kg-d-flex kg-gap-8px kg-items-center" data-testid="file-ligne-{{d.id}}">{% include 'partiels/icone-type.twig' with {'icone': d.icone} only %}<span class="kg-fw-600 kg-flex-1 kg-minw-0 kg-atraiter-titre kg-overflow-hidden">{{d.titre}}</span><span class="{{ d.scoreStyle|classes }}">{{d.score}}</span></span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">{% if d.type %}{{d.type}}{% endif %}{% if d.type and d.emetteur %} · {% endif %}{{d.emetteur}}</span>
 <span class="kg-fs-12px kg-c-var-kg-text-2">Reçu {{d.recu}}{% if d.source %} · {{d.source}}{% endif %}</span>
 {% if d.regle_resume %}<span class="kg-fs-12px kg-c-var-kg-text-2" data-testid="regle-piece-{{d.id}}">Règle : {{d.regle_resume}}</span>{% endif %}
