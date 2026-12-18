@@ -128,7 +128,10 @@ final class Moteur
                     continue;
                 }
                 try {
-                    $etapes[] = $this->planifierAction($regle, $action, $fiche, $contexte);
+                    $etape = $this->planifierAction($regle, $action, $fiche, $contexte);
+                    if ($etape !== null) {
+                        $etapes[] = $etape;
+                    }
                 } catch (ErreurWorkflow $e) {
                     $erreurs[] = $this->erreur($regle, $e->getMessage());
                 }
@@ -324,9 +327,9 @@ final class Moteur
      * @param array<string, mixed> $action
      * @param array<string, mixed> $fiche
      * @param array<string, mixed> $contexte
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
-    private function planifierAction(array $regle, array $action, array $fiche, array $contexte): array
+    private function planifierAction(array $regle, array $action, array $fiche, array $contexte): ?array
     {
         $type = (string) ($action['type'] ?? '');
         $base = ['regle_id' => $regle['id'], 'regle' => $regle['nom']];
@@ -383,12 +386,18 @@ final class Moteur
      * `demander_validation` et `assigner` partagent la même mécanique : trouver le circuit, démarrer
      * l'instance si elle n'existe pas (à l'état demandé ou initial), sinon réassigner.
      *
+     * RÈGLE DE DÉMARRAGE (18.12.2026) : une instance ne démarre QUE sur une pièce dont le classement
+     * est validé (`statut = valide`) ET dont le type correspond au déclencheur de la définition.
+     * Une pièce encore `a_controler` ne démarre rien ; le déclencheur sera évalué à la validation du
+     * classement (`ATraiter::valider()`). Un circuit déjà ouvert en `attente_classement` reprend à
+     * cette même validation ; un circuit `annulee_declenchement` ne redémarre jamais tout seul.
+     *
      * @param array<string, mixed> $base
      * @param array<string, mixed> $action
      * @param array<string, mixed> $fiche
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null null = aucune étape (démarrage légitimement différé/refusé)
      */
-    private function planifierAssignation(array $base, array $action, array $fiche): array
+    private function planifierAssignation(array $base, array $action, array $fiche): ?array
     {
         $reference = trim((string) ($action['circuit'] ?? ''));
         $circuit = $this->circuits->parGabarit($reference) ?? $this->circuits->parNom($reference);
@@ -398,19 +407,59 @@ final class Moteur
         $role = trim((string) ($action['assigne'] ?? ($action['role'] ?? '')));
         $documentId = (int) ($fiche['id'] ?? 0);
         $instance = $documentId > 0 ? $this->circuits->instance((int) $circuit['id'], $documentId) : null;
+        $etat = trim((string) ($action['vers'] ?? ''));
+        if ($etat === '' || !$this->circuits->aEtat($circuit, $etat)) {
+            $etat = (string) Circuits::etatInitial($circuit);
+        }
 
         if ($instance === null) {
-            $etat = trim((string) ($action['vers'] ?? ''));
-            if ($etat === '' || !$this->circuits->aEtat($circuit, $etat)) {
-                $etat = (string) Circuits::etatInitial($circuit);
+            // Aucun démarrage sur une pièce non classée ou dont le type ne correspond pas au déclencheur.
+            if (!$this->documentValide($fiche) || !$this->typeCorrespondAuDeclencheur($circuit, $fiche)) {
+                return null;
             }
 
             return $base + ['type' => 'demarrer', 'circuit_id' => $circuit['id'], 'circuit' => $circuit['nom'],
                 'etat' => $etat, 'assigne' => $role];
         }
 
+        $etatInstance = (string) ($instance['etat'] ?? '');
+        if ($etatInstance === 'annulee_declenchement') {
+            return null;   // décision historique conservée : aucun redémarrage silencieux
+        }
+        if ($etatInstance === 'attente_classement') {
+            if (!$this->documentValide($fiche) || !$this->typeCorrespondAuDeclencheur($circuit, $fiche)) {
+                return null;
+            }
+
+            return $base + ['type' => 'reprendre', 'circuit_id' => $circuit['id'], 'circuit' => $circuit['nom'],
+                'instance_id' => $instance['id'], 'etat' => $etat, 'assigne' => $role,
+                'motif' => 'classement validé : reprise du déclencheur'];
+        }
+
         return $base + ['type' => 'assigner', 'circuit_id' => $circuit['id'], 'circuit' => $circuit['nom'],
             'instance_id' => $instance['id'], 'assigne' => $role];
+    }
+
+    /** Le classement de la pièce est-il validé ? (`statut` de la fiche, ou du `.meta.json`.) */
+    private function documentValide(array $fiche): bool
+    {
+        $statut = $fiche['statut'] ?? null;
+        if (($statut === null || $statut === '') && is_array($fiche['meta'] ?? null)) {
+            $statut = $fiche['meta']['statut'] ?? null;
+        }
+
+        return strtolower(trim((string) $statut)) === 'valide';
+    }
+
+    /** Le type de la pièce correspond-il au déclencheur de la définition (règles associées / gabarit) ? */
+    private function typeCorrespondAuDeclencheur(array $circuit, array $fiche): bool
+    {
+        $type = $fiche['type'] ?? null;
+        if (($type === null || $type === '') && is_array($fiche['meta'] ?? null)) {
+            $type = $fiche['meta']['type'] ?? null;
+        }
+
+        return DeclencheurDefinition::typeCorrespond($circuit, $this->regles->toutes(), (string) ($type ?? ''));
     }
 
     /**
@@ -543,6 +592,26 @@ final class Moteur
                     'de_etat' => $initial !== null && $initial !== $etape['etat'] ? $initial : null,
                     'vers_etat' => (string) $etape['etat'],
                     'auteur' => $auteur, 'details' => $details + ['circuit' => $etape['circuit'], 'assigne' => $etape['assigne']]]);
+                if ((string) $etape['assigne'] !== '') {
+                    $this->journaliser(['document_id' => $documentId, 'definition_id' => (int) $etape['circuit_id'],
+                        'instance_id' => $instanceId, 'genre' => 'notification', 'vers_etat' => (string) $etape['etat'],
+                        'auteur' => $auteur, 'details' => $details + ['circuit' => $etape['circuit'],
+                            'destinataire' => (string) $etape['assigne'], 'message' => 'Nouvelle tâche assignée',
+                            'assigne_apres' => (string) $etape['assigne']]]);
+                }
+                break;
+
+            case 'reprendre':
+                // Instance historique mise en `attente_classement` par la reprise : le classement vient
+                // d'être validé, le déclencheur reprend sa route (même état cible, même assignation).
+                $instanceId = (int) $etape['instance_id'];
+                $this->circuits->changerEtat($instanceId, (string) $etape['etat']);
+                $this->circuits->assigner($instanceId, (string) $etape['assigne']);
+                $this->journaliser(['document_id' => $documentId, 'definition_id' => (int) $etape['circuit_id'],
+                    'instance_id' => $instanceId, 'genre' => 'demarrage',
+                    'de_etat' => 'attente_classement', 'vers_etat' => (string) $etape['etat'],
+                    'auteur' => $auteur, 'details' => $details + ['circuit' => $etape['circuit'],
+                        'assigne' => $etape['assigne'], 'motif' => (string) ($etape['motif'] ?? 'reprise')]]);
                 if ((string) $etape['assigne'] !== '') {
                     $this->journaliser(['document_id' => $documentId, 'definition_id' => (int) $etape['circuit_id'],
                         'instance_id' => $instanceId, 'genre' => 'notification', 'vers_etat' => (string) $etape['etat'],

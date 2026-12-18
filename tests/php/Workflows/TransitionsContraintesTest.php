@@ -242,7 +242,7 @@ final class TransitionsContraintesTest extends TestCase
     {
         $id = $this->deposer($nom, [
             'titre' => 'Facture ' . $nom, 'type' => 'Facture', 'emetteur' => 'Fournisseur Fictif SA',
-            'date' => '2026-03-01', 'montant' => $montant,
+            'date' => '2026-03-01', 'montant' => $montant, 'statut' => 'valide',
         ]);
         $this->moteur()->executer('document_depose', $this->fonds()->parId($id), 'systeme');
 
