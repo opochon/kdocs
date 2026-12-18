@@ -30,6 +30,8 @@ final class Indexeur
     private readonly string $racine;
     private readonly int $sourceId;
     private readonly string $etatRoot;
+    /** @var array<string, string> signature « taille:mtime » de chaque fichier au dernier relevé, par chemin absolu */
+    private array $signatures = [];
     /** Une source montée existante n'est jamais modifiée par l'indexation (aucun `.versions` ni `.index`). */
     private readonly bool $ecrireDansSource;
     /** Dossiers refusés par les ACL du partage, mémorisés pour le passage courant. */
@@ -113,6 +115,11 @@ final class Indexeur
         }
         $parChemin = array_column($lignes, null, 'chemin_relatif');
         $consumes = [];
+        // Fichiers déjà traités à leur signature actuelle : on ne recalcule pas leur empreinte à chaque
+        // passage. Sans ce registre, un passage borné rehachait tout depuis le début et n'atteignait jamais
+        // la suite d'un grand fonds (cas Waelti : 254 / 5 049, un zip de 1,8 Go en tête).
+        $fichierIndexe = $this->etatRoot . '/indexe.json';
+        $indexe = is_file($fichierIndexe) ? (json_decode((string) file_get_contents($fichierIndexe), true) ?: []) : [];
 
         ksort($stables);
         $total = count($stables);
@@ -125,6 +132,19 @@ final class Indexeur
             ++$traites;
             if ($progression !== null) {
                 $progression($traites, $total);
+            }
+            $signature = isset($this->signatures[$absolu])
+                ? $this->signatures[$absolu] . '|' . (string) (@filemtime("$absolu.meta.json") ?: 0)
+                : null;
+            $dejaIndexe = $parChemin[$relatif] ?? null;
+            if ($signature !== null && $dejaIndexe !== null && ($indexe[$relatif] ?? null) === $signature
+                && $dejaIndexe['supprime_le'] === null && $dejaIndexe['absent_depuis'] === null
+                && !MultiFichiers::estDossier($absolu)) {
+                $stats['intouches']++;
+                continue;
+            }
+            if ($signature !== null) {
+                $indexe[$relatif] = $signature;
             }
             if ($empreinte === '') {
                 if (MultiFichiers::estDossier($absolu)) {
@@ -238,6 +258,10 @@ final class Indexeur
             $stats['nouveaux']++;
         }
 
+        if (is_dir($this->etatRoot)) {
+            @file_put_contents($fichierIndexe, Fichiers::json($indexe));
+        }
+
         // Fin de passe complète : ce qui manque du fonds est DATÉ, jamais effacé. Un passage interrompu
         // (budget épuisé) ne marque rien : il n'a pas vu tout le dossier.
         if ($stats['complet']) {
@@ -296,6 +320,7 @@ final class Indexeur
         if ($this->etatRoot === $this->racine . '/.index') {
             Fichiers::cacher($this->etatRoot);
         }
+        $this->signatures = $actuel;
         if (file_put_contents($fichierEtat, Fichiers::json($actuel)) === false) {
             throw new \RuntimeException('indexeur : état non écrit dans ' . $this->etatRoot);
         }
