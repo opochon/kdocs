@@ -104,6 +104,40 @@ def compter_orphelines_base(racine: Path, script: Path, base: str) -> int | None
         return compter_orphelines(Path(tmp), script)
 
 
+def quarantaine_de_main(racine: Path) -> Path:
+    """La quarantaine fait foi telle qu'elle est dans main (KGED_BASE), jamais dans la copie du lot :
+    un lot ne peut pas mettre ses propres échecs en quarantaine."""
+    base = os.environ.get("KGED_BASE") or "main"
+    contenu = subprocess.run(["git", "show", f"{base}:tests/echecs-connus.txt"], cwd=racine,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    cible = Path(tempfile.mktemp(prefix="kged-quarantaine-", suffix=".txt"))
+    cible.write_bytes(contenu.stdout if contenu.returncode == 0 else b"")
+    return cible
+
+
+def port_libre() -> int:
+    import socket
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        return so.getsockname()[1]
+
+
+def echecs_nouveaux(junit: str, fichier: Path):
+    """Échecs du junit absents de la quarantaine non expirée ; None si le junit est absent ou vide."""
+    import importlib.util
+    from datetime import date
+    spec = importlib.util.spec_from_file_location("train_outils", Path(__file__).with_name("train-outils.py"))
+    outils = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(outils)
+    try:
+        echecs = outils.echecs_du_junit(junit)
+    except Exception:  # noqa: BLE001
+        return None
+    if echecs is None:
+        return None
+    return sorted(echecs - outils.connus(str(fichier), date.today().isoformat()))
+
+
 def main() -> int:
     # Sortie ligne par ligne : le plan doit précéder la sortie des commandes lancées,
     # y compris quand stdout est redirigé vers un journal de preuve.
@@ -417,20 +451,32 @@ def main() -> int:
                 db_courante = "gedv2_test"
             env["DB_NAME"] = db_courante
             env["APP_ENV"] = "test"
+            junit = tempfile.mktemp(prefix="kged-phpunit-", suffix=".xml")
+            args = args + ["--log-junit", junit]
             print(f"\n$ DB_NAME={db_courante} APP_ENV=test {commande['affichage']}")
         else:
-            if env.get("GED_PORT_TESTS") in (None, "", "8871"):
-                env["GED_PORT_TESTS"] = "8948"
-            if env.get("GED_PORT_BUDGETS") in (None, "", "8872"):
-                env["GED_PORT_BUDGETS"] = "8949"
+            if env.get("GED_PORT_TESTS") in (None, "", "8871", "8948"):
+                env["GED_PORT_TESTS"] = str(port_libre())
+            if env.get("GED_PORT_BUDGETS") in (None, "", "8872", "8949"):
+                env["GED_PORT_BUDGETS"] = str(port_libre())
+            junit_e2e = tempfile.mktemp(prefix="kged-e2e-", suffix=".xml")
+            env["PLAYWRIGHT_JUNIT_OUTPUT_NAME"] = junit_e2e
+            args = args + ["--reporter=line,junit"]
+            junit = junit_e2e
             print(
                 f"\n$ GED_PORT_TESTS={env['GED_PORT_TESTS']} "
                 f"GED_PORT_BUDGETS={env['GED_PORT_BUDGETS']} {commande['affichage']}"
             )
         resultat = subprocess.run(args, cwd=racine, env=env)
         if resultat.returncode != 0:
-            echecs += 1
-            print(f"ÉCHEC (code {resultat.returncode}) : {commande['affichage']}")
+            nouveaux = echecs_nouveaux(junit, quarantaine_de_main(racine))
+            if nouveaux is not None and not nouveaux:
+                print(f"ÉCHECS EN QUARANTAINE SEULEMENT (non bloquant, même règle que le train) : {commande['affichage']}")
+            else:
+                echecs += 1
+                print(f"ÉCHEC (code {resultat.returncode}) : {commande['affichage']}")
+                for nom in (nouveaux or []):
+                    print(f"  échec nouveau : {nom}")
 
     if controle_orphelines:
         actuel = compter_orphelines(racine, controle_orphelines)

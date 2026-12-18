@@ -46,6 +46,16 @@ echo "=== preuve $lot $sha $(kg_iso) (base $base) ==="
 
 export KGED_BASE="$base" KGED_LOT="$lot" APP_ENV=test
 DB="gedv2_test_$(printf '%s' "$lot" | tr '[:upper:]-' '[:lower:]_')"
+# Base isolée seulement si les tests du lot l'acceptent ; tant qu'ils exigent gedv2_test en dur
+# (garde assertSame('gedv2_test', DB_NAME)), on l'utilise, en exclusion mutuelle entre preuves.
+if grep -rqF "assertSame('gedv2_test'" "$racine/tests/php" 2>/dev/null; then
+    DB="gedv2_test"
+    exec 9>"$KGED_LOTS/etat/gedv2_test.lock"
+    echo "base partagée gedv2_test : attente du verrou ($(kg_iso))"
+    flock 9
+    echo "verrou gedv2_test pris ($(kg_iso))"
+    export KGED_CMD_BASE="${KGED_CMD_BASE:-true}"
+fi
 export DB_NAME="$DB"
 
 rouge() {

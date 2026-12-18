@@ -96,6 +96,8 @@ printf '%s\n' "FAIT vert : id court sans le préfixe de lot" > "$E"
 verifie "id court (cl-/dc- omis) reconnu" "$OUTILS/fait.sh" cl-vert "$E"
 printf '%s\n' "FAIT banc-verte : autre lot" "pas encore fait banc-vert" > "$E"
 verifie "autre lot au nom proche refusé" bash -c '! "$0" banc-vert "$1"' "$OUTILS/fait.sh" "$E"
+printf '%s\n' "2026-12-18 10:11:55 relance 1/2 : INACHEVE abc : l'agent est sorti sans ligne « FAIT banc-vert »" "BLOQUÉ banc-vert à 10:12 : BLOQUE cl-banc-vert abc : FAIT sans journal" > "$E"
+verifie "ligne du lanceur citant FAIT : pas un FAIT d'agent" bash -c '! "$0" banc-vert "$1"' "$OUTILS/fait.sh" "$E"
 verifie "fichier absent : pas de FAIT" bash -c '! "$0" banc-vert /nonexistent' "$OUTILS/fait.sh"
 
 # ---------------------------------------------------------------- 2. vendor en lien

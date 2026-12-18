@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import collections
 import re
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -384,6 +385,30 @@ def analyser_fichier(
         analyser_shell(avant, apres, chemin, anomalies)
 
 
+def arbitrages_de_main(racine: Path) -> list[dict[str, str]]:
+    """Arbitrages du pilote : une assertion devenue fausse PAR DÉCISION du pilote (consigne écrite) peut
+    être modifiée. Ils sont lus dans main (tests/revue-arbitrages.txt), jamais dans la copie du lot :
+    un lot ne peut pas s'arbitrer lui-même. Ligne : chemin | motif=<texte du détail> | lot=<lot> | raison=..."""
+    r = subprocess.run(["git", "show", "main:tests/revue-arbitrages.txt"], cwd=racine,
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    regles: list[dict[str, str]] = []
+    if r.returncode != 0:
+        return regles
+    for brute in r.stdout.decode("utf-8", "replace").splitlines():
+        brute = brute.strip()
+        if not brute or brute.startswith("#"):
+            continue
+        morceaux = [m.strip() for m in brute.split("|")]
+        regle = {"chemin": morceaux[0]}
+        for m in morceaux[1:]:
+            if "=" in m:
+                k, v = m.split("=", 1)
+                regle[k.strip()] = v.strip()
+        if regle.get("motif") and regle.get("raison"):
+            regles.append(regle)
+    return regles
+
+
 def main() -> int:
     racine = Path(lancer_git(["rev-parse", "--show-toplevel"], Path.cwd()).strip())
     if len(sys.argv) < 2:
@@ -504,8 +529,25 @@ def main() -> int:
     print(f"Fichiers tests/ modifiés ou ajoutés analysés : {len(fichiers_analyses)}")
     for chemin in fichiers_analyses:
         print(f"  - {chemin}")
+    lot = os.environ.get("KGED_LOT", "")
+    arbitrees: list[tuple[dict[str, object], dict[str, str]]] = []
+    restantes: list[dict[str, object]] = []
+    regles = arbitrages_de_main(racine)
+    for anomalie in anomalies:
+        regle = next((r for r in regles
+                      if r["chemin"] == anomalie["chemin"]
+                      and r["motif"] in str(anomalie["detail"])
+                      and (not r.get("lot") or not lot or r["lot"] == lot)), None)
+        if regle is None:
+            restantes.append(anomalie)
+        else:
+            arbitrees.append((anomalie, regle))
+    for anomalie, regle in arbitrees:
+        print(f"  ARBITRÉ {anomalie['chemin']} — {anomalie['sorte']} : {str(anomalie['detail'])[:120]} ({regle['raison']})")
+    anomalies = restantes
     if not anomalies:
-        print("OK : aucune assertion, aucun test et aucun contrôle [OUI] retiré ou affaibli dans tests/.")
+        print("OK : aucune assertion, aucun test et aucun contrôle [OUI] retiré ou affaibli dans tests/"
+              + (f" hors {len(arbitrees)} arbitrage(s) du pilote." if arbitrees else "."))
         return 0
 
     print(f"REFUS : {len(anomalies)} anomalie(s) dans tests/")
