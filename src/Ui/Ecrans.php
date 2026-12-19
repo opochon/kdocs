@@ -43,8 +43,9 @@ final class Ecrans
     {
         $parametres = $req->getQueryParams();
         $session = $req->getAttribute('ged.session');
-        $compte = is_array($session) && is_int($session['compte'] ?? null) ? $session['compte'] : null;
-        $administrateur = is_array($session) && in_array('*', (array) ($session['permissions'] ?? []), true);
+        $session = is_array($session) ? $session : [];
+        $compte = is_int($session['compte'] ?? null) ? $session['compte'] : null;
+        $administrateur = in_array('*', (array) ($session['permissions'] ?? []), true);
         $ecran = ATraiter::depuisRacine(dirname(__DIR__, 2), $compte, $administrateur);
 
         // Sondage léger de l'écran (`?etat=1`) : des compteurs JSON, la page n'est jamais rechargée.
@@ -56,7 +57,69 @@ final class Ecrans
                 ->withHeader('Cache-Control', 'no-store');
         }
 
-        if (($bascule = Maquette\Bascule::repondre($rep, $req, 'ATraiter', dirname(__DIR__, 2))) !== null) {
+        // Liste unifiée « À traiter » : la même vérité que l'accueil (classement + approbations),
+        // hors contrat de clés de la maquette (`_meta`, canal technique). Une pièce à classer ET à
+        // approuver n'y figure qu'une fois.
+        $donneesTravail = TravailATraiter::depuisRacine(dirname(__DIR__, 2), $session)->donnees();
+        $selection = null;
+        $choisi = (int) ($parametres['tache'] ?? ($parametres['doc'] ?? 0));
+        if ($choisi > 0) {
+            foreach ($donneesTravail['approbations'] as $approbation) {
+                if ((int) ($approbation['id'] ?? 0) === $choisi) {
+                    $selection = $approbation;
+                    break;
+                }
+            }
+        }
+        $travail = $donneesTravail + ['selection' => $selection];
+
+        if (($bascule = Maquette\Bascule::repondre(
+            $rep,
+            $req,
+            'ATraiter',
+            dirname(__DIR__, 2),
+            static function (Maquette\Fournisseur $fournisseur) use ($req, $travail): array|false {
+                if (!$fournisseur instanceof Maquette\FournisseurATraiter) {
+                    return false;
+                }
+                $valeurs = $fournisseur->valeurs($req);
+                $valeurs['_meta'] = is_array($valeurs['_meta'] ?? null) ? $valeurs['_meta'] : [];
+                $valeurs['_meta']['travail'] = $travail;
+                $apercu = [];
+                $selection = $travail['selection'];
+                if (is_array($selection)) {
+                    $cur = (array) ($valeurs['cur'] ?? []);
+                    $cur['id'] = (int) $selection['id'];
+                    $cur['titre'] = (string) $selection['titre'];
+                    $cur['type'] = (string) $selection['type'];
+                    $cur['emetteur'] = (string) $selection['emetteur'];
+                    $cur['emetteurDoc'] = (string) $selection['emetteur_affiche'];
+                    $cur['date'] = (string) $selection['date'];
+                    $cur['date_iso'] = (string) $selection['date_iso'];
+                    $cur['montant'] = (string) $selection['montant'];
+                    $cur['montantNu'] = str_replace(' CHF', '', (string) $selection['montant']);
+                    $cur['dossier'] = (string) $selection['dossier'];
+                    $cur['apercu_url'] = (string) ($selection['apercu']['url'] ?? '');
+                    $cur['apercu_categorie'] = (string) ($selection['apercu']['categorie'] ?? '');
+                    $cur['pages'] = max(1, (int) ($selection['apercu']['pages'] ?? 1));
+                    $cur['raison'] = (string) $selection['detail_attente'];
+                    $cur['score'] = '—';
+                    $cur['source'] = '';
+                    $cur['preuve'] = '';
+                    $valeurs['cur'] = $cur;
+                    $apercu = [
+                        'url' => (string) ($selection['apercu']['url'] ?? ''),
+                        'categorie' => (string) ($selection['apercu']['categorie'] ?? ''),
+                        'pages' => max(1, (int) ($selection['apercu']['pages'] ?? 1)),
+                        'titre' => (string) $selection['titre'],
+                        'type' => (string) $selection['type'],
+                        'barre' => false,
+                    ];
+                }
+
+                return ['valeurs' => $valeurs, 'apercu' => $apercu];
+            },
+        )) !== null) {
             return $bascule;
         }
 

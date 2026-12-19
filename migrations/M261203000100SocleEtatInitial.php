@@ -60,7 +60,7 @@ final class M261203000100SocleEtatInitial extends MigrationGed
         $pdo->exec(<<<'SQL'
             CREATE TABLE IF NOT EXISTS documents (
               id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-              chemin_relatif VARCHAR(1024) NOT NULL COMMENT 'chemin sous la racine documentaire, séparateurs /',
+              chemin_relatif VARCHAR(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'chemin sous la racine documentaire, séparateurs /',
               nom VARCHAR(255) NOT NULL,
               titre VARCHAR(512) NOT NULL,
               type VARCHAR(64) NULL,
@@ -73,7 +73,7 @@ final class M261203000100SocleEtatInitial extends MigrationGed
               source VARCHAR(20) NULL COMMENT 'dossier | adresse | ecran | mobile',
               statut VARCHAR(20) NOT NULL DEFAULT 'a_controler',
               empreinte CHAR(64) NOT NULL COMMENT 'sha256 du contenu : sert au suivi des déplacements',
-              taille INT UNSIGNED NOT NULL,
+              taille BIGINT UNSIGNED NOT NULL,
               mime VARCHAR(127) NOT NULL,
               meta JSON NOT NULL COMMENT 'contenu canonique du .meta.json (le dossier fait foi)',
               supprime_le DATETIME NULL COMMENT 'drapeau corbeille : le fichier vit alors sous .corbeille/',
@@ -104,7 +104,7 @@ final class M261203000100SocleEtatInitial extends MigrationGed
               numero SMALLINT UNSIGNED NOT NULL,
               nom_archive VARCHAR(255) NOT NULL COMMENT 'ex. v001_1a2b3c4d.pdf',
               empreinte CHAR(64) NOT NULL,
-              taille INT UNSIGNED NOT NULL,
+              taille BIGINT UNSIGNED NOT NULL,
               cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
               PRIMARY KEY (document_id, numero),
               KEY k_empreinte (empreinte)

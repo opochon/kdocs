@@ -339,7 +339,7 @@
   // Le badge de la maquette (« 12 ») est un compteur : il porte le nombre RÉEL de la file.
   if (sectionAClasser) {
     const entete = sectionAClasser.querySelector('h2')?.nextElementSibling;
-    if (entete) entete.textContent = texte((meta.kpi || [])[0]?.n || documents.length);
+    if (entete) entete.textContent = texte((meta.a_traiter || {}).nombre ?? documents.length); // même source que les lignes
   }
   if (documents.length === 0) {
     etatVide(sectionAClasser, 'accueil-a-classer-vide', 'Aucun document en attente de classement.');
@@ -372,49 +372,47 @@
   });
 
   // ---------------------------------------------------------------- tâches de workflow
+  // Le gabarit rend déjà chaque ligne (icône, titre, émetteur, date, étape, demandeur) : le script ne
+  // fait que brancher Valider / Refuser (motif obligatoire) sur la route réelle du moteur.
   const sectionTaches = carte('Mes validations');
-  const taches = meta.taches || [];
   if (sectionTaches) {
-    const blocs = [...sectionTaches.querySelectorAll(':scope > div')].slice(1);
-    blocs.forEach((bloc, index) => {
-      const tache = taches[index];
-      if (!tache) return;
-      bloc.setAttribute('data-testid', `widget-workflow-${tache.document}`);
-      const boutons = [...bloc.querySelectorAll('button')];
-      const [approuver, refuser, ouvrir] = boutons;
-      const echeance = bloc.querySelector(':scope > div > span:last-child');
-      if (echeance) echeance.textContent = '—'; // Aucune échéance fournie par le service.
-      const transition = (vers) => {
-        if (vers === '') return;
-        poster('/workflows/transitions', { document_id: String(tache.document), vers })
+    sectionTaches.querySelectorAll('.kg-validation').forEach((bloc) => {
+      const document_ = bloc.getAttribute('data-document') || '';
+      const erreur = bloc.querySelector('[data-testid="accueil-workflow-erreur"]');
+      const formulaire = bloc.querySelector('form.kg-validation-refus');
+      const montrerErreur = (message) => {
+        if (!erreur) return;
+        erreur.textContent = message;
+        erreur.hidden = message === '';
+      };
+      const transition = (vers, motif, refus) => {
+        if (vers === '') return Promise.resolve();
+        const champs = { document_id: document_, vers };
+        if (refus) { champs.refus = '1'; champs.motif = motif; }
+        return poster('/workflows/transitions', champs)
           .then((reponse) => {
             if (!reponse.ok) throw new Error(`refus du workflow (${reponse.status})`);
             window.location.reload();
           })
-          .catch((erreur) => {
-            const message = document.createElement('p');
-            message.setAttribute('role', 'alert');
-            message.setAttribute('data-testid', 'accueil-workflow-erreur');
-            message.style.cssText = 'margin:0;color:#c4314b;font-size:12px';
-            message.textContent = `Transition impossible : ${erreur.message}`;
-            bloc.append(message);
-          });
+          .catch((e) => montrerErreur(`Transition impossible : ${e.message}`));
       };
-      if (approuver) {
-        testid(approuver, `workflow-approuver-${tache.document}`);
-        approuver.setAttribute('type', 'button');
-        approuver.addEventListener('click', () => transition(tache.approuver));
-      }
-      if (refuser) {
-        testid(refuser, `workflow-refuser-${tache.document}`);
-        refuser.setAttribute('type', 'button');
-        refuser.addEventListener('click', () => transition(tache.refuser));
-      }
-      if (ouvrir) {
-        testid(ouvrir, `accueil-tache-ouvrir-${tache.document}`);
-        ouvrir.setAttribute('type', 'button');
-        ouvrir.addEventListener('click', () => window.location.assign(tache.ouvrir));
-      }
+      bloc.querySelector('[data-action="valider"]')?.addEventListener('click', () => {
+        montrerErreur('');
+        transition(bloc.getAttribute('data-vers') || '', '', false);
+      });
+      bloc.querySelector('[data-action="refuser"]')?.addEventListener('click', () => {
+        montrerErreur('');
+        if (formulaire) { formulaire.hidden = false; formulaire.querySelector('input')?.focus(); }
+      });
+      bloc.querySelector('[data-action="annuler-refus"]')?.addEventListener('click', () => {
+        if (formulaire) formulaire.hidden = true;
+      });
+      formulaire?.addEventListener('submit', (evenement) => {
+        evenement.preventDefault();
+        const motif = (formulaire.querySelector('input')?.value || '').trim();
+        if (motif === '') { montrerErreur('Le motif du refus est obligatoire.'); return; }
+        transition(bloc.getAttribute('data-vers-refus') || '', motif, true);
+      });
     });
   }
 

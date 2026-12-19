@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import { attendrePret } from './connexion';
 
 /**
  * RECETTE ERGONOMIQUE MESURABLE DE K-GED — instrument de mesure (lot dc-ergo).
@@ -272,8 +273,10 @@ test('Critère 1 — retrouver un document connu en moins de 5 s depuis l’accu
     const champ = page.getByTestId('recherche-globale-champ');
     await champ.click();
     gestes++;
+    const suggestions = page.waitForResponse((r) => r.url().includes('/api/v1/recherche/suggestions'), { timeout: 5_000 }).catch(() => null);
     await champ.fill(prep.connu.reference);
-    await page.waitForTimeout(350);
+    await suggestions;
+    await attendrePret(page);
     const suggestionVisible = await page.locator('[data-testid="suggestions-globales"] [role="option"]').first().isVisible().catch(() => false);
     if (suggestionVisible) await capture(page, '01-suggestions-recherche-1366x768', r);
     await champ.press('Enter');
@@ -453,7 +456,7 @@ test('Critère 4 — corriger émetteur et date sans quitter l’aperçu', async
     await capture(page, '04-fiche-apercu-1366x768', r);
     await page.locator('main aside [role="tab"][data-testid="onglet-metadonnees"]').click();
     await page.waitForLoadState('load');
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     await capture(page, '04-fiche-proprietes-1366x768', r);
     const apercuFicheVisible = await page.locator('[data-corps-fiche] > div').isVisible().catch(() => false);
     const champsFiche = await page.locator('main aside label.k-f').evaluateAll((labels) =>
@@ -476,7 +479,7 @@ test('Critère 4 — corriger émetteur et date sans quitter l’aperçu', async
       `/documents?dossier=${encodeURIComponent(doc.dossier)}&doc=${doc.id}&tab=proprietes`,
     );
     await page.waitForLoadState('load');
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     await capture(page, '04-documents-proprietes-1366x768', r);
     const apercuDocumentsVisible = (await page.locator('[data-testid="panneau-apercu"]').count()) > 0;
     const emetteurDoc = page
@@ -502,12 +505,16 @@ test('Critère 4 — corriger émetteur et date sans quitter l’aperçu', async
       .locator('[data-testid="panneau-proprietes"] button')
       .filter({ hasText: 'Enregistrer' })
       .first();
+    const ecriture = editableDocuments
+      ? page.waitForResponse((r) => r.request().method() !== 'GET', { timeout: 5_000 }).catch(() => null)
+      : Promise.resolve(null);
     await enregistrer.click();
-    await page.waitForTimeout(700);
+    await ecriture;
+    await attendrePret(page);
     page.off('request', surRequete);
     await page.reload();
     await page.waitForLoadState('load');
-    await page.waitForTimeout(200);
+    await attendrePret(page);
     const emetteurApres = await emetteurDoc.inputValue();
     const dateApres = await dateDoc.inputValue();
     await capture(page, '04-documents-apres-enregistrer-1366x768', r);
@@ -574,7 +581,7 @@ test('Critère 5 — ouvrir un document Office pour modification en 2 actions au
     const doc = prep.docx;
     await page.goto(`/documents?dossier=${encodeURIComponent(doc.dossier)}&q=FICT-W-2026-01`);
     await page.waitForLoadState('load');
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     await expect(page.getByTestId(`ligne-${doc.id}`)).toBeVisible();
     await capture(page, '05-documents-ligne-word-1366x768', r);
 
@@ -594,7 +601,7 @@ test('Critère 5 — ouvrir un document Office pour modification en 2 actions au
     await ouvrirPoste.click();
     actions++;
     const evenement = await appelConnecteur;
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     await capture(page, '05-apres-appel-connecteur-1366x768', r);
 
     const urlConnecteur = evenement?.url() ?? '';
@@ -692,7 +699,7 @@ test('Critère 7 — revenir à l’écran précédent sans perdre son contexte'
     await connecterCompte(page, prep);
     await page.goto('/documents?dossier=2026%2FRapports&q=Rapport');
     await page.waitForLoadState('load');
-    await page.waitForTimeout(300);
+    await attendrePret(page);
     await capture(page, '07-documents-avant-1366x768', r);
 
     const grille = page.locator('[role="grid"]').first();
@@ -723,7 +730,7 @@ test('Critère 7 — revenir à l’écran précédent sans perdre son contexte'
       { timeout: 10_000 },
     );
     await page.locator('aside[aria-label="Détails"]').waitFor({ state: 'visible', timeout: 10_000 });
-    await page.waitForTimeout(300);
+    await attendrePret(page);
     const scrollApresSelection = await page.locator('[role="grid"]').first().evaluate((el) => el.scrollTop);
     await capture(page, '07-documents-selection-et-volet-1366x768', r);
 
@@ -737,7 +744,7 @@ test('Critère 7 — revenir à l’écran précédent sans perdre son contexte'
 
     await page.goBack();
     await page.waitForLoadState('load');
-    await page.waitForTimeout(500);
+    await attendrePret(page);
     const grilleRetour = page.locator('[role="grid"]').first();
     const scrollApres = await grilleRetour.evaluate((el) => el.scrollTop);
     const urlRetour = new URL(page.url());
@@ -795,7 +802,7 @@ test('Critère 8 — extrait surligné et champ d’origine visibles dans la lis
     await connecterCompte(page, prep);
     await page.goto('/recherche?q=fourniturebureau2026');
     await page.waitForLoadState('load');
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     const resultat = page.getByTestId(`resultat-${prep.connu.id}`);
     await expect(resultat).toBeVisible();
     await capture(page, '08-resultat-recherche-1366x768', r);
@@ -967,7 +974,7 @@ test('Critère 9 — fonctions essentielles à 1366 × 768 sans commande hors é
     for (const ecran of ecrans) {
       await page.goto(ecran.url);
       await page.waitForLoadState('load');
-      await page.waitForTimeout(300);
+      await attendrePret(page);
       const boite = await page.evaluate(() => {
         const innerW = window.innerWidth;
         const innerH = window.innerHeight;
@@ -1072,7 +1079,7 @@ test('Critère 10 — numériser 3 pages depuis un smartphone et obtenir 1 docum
     await connecterCompte(page, prep);
     await page.goto('/deposer');
     await page.waitForLoadState('load');
-    await page.waitForTimeout(250);
+    await attendrePret(page);
     await capture(page, '10-1-deposer-mobile', r);
 
     const aides = await page.getByTestId('formulaire-depot').innerText();
@@ -1119,7 +1126,7 @@ test('Critère 10 — numériser 3 pages depuis un smartphone et obtenir 1 docum
     await connecterCompte(pageBureau, prep);
     await pageBureau.goto('/documents?dossier=oracle-ergo');
     await pageBureau.waitForLoadState('load');
-    await pageBureau.waitForTimeout(300);
+    await attendrePret(pageBureau);
     const lignesResultat = await pageBureau.locator('.k-row[data-testid^="ligne-"]').count();
     await capture(pageBureau, '10-4-resultat-trois-documents-1366x768', r);
 

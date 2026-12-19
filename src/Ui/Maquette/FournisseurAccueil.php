@@ -72,10 +72,12 @@ final class FournisseurAccueil implements Fournisseur
             }
         }
         $courant = (array) ($file['courant'] ?? []);
-        // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre).
-        $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session);
+        // Source UNIQUE des tâches de workflow : celle de l'écran /workflows (même liste, même nombre),
+        // enrichie du contexte d'étape pour la liste unifiée « À traiter ».
+        $tachesWorkflow = (new FournisseurWorkflows($this->racine))->tachesDuCompte($session, null, true);
         $nombreWorkflows = $tachesWorkflow === null ? null : count($tachesWorkflow);
-        $tachesAffichees = array_slice($tachesWorkflow ?? [], 0, 10);
+        // Toutes les tâches (la source en borne déjà le nombre) : la liste défile dans sa carte.
+        $tachesAffichees = $tachesWorkflow ?? [];
         $liens = (array) ($etat['liens'] ?? []);
         $chiffres = [(int) ($etat['a_classer'] ?? 0), (int) ($etat['classes_semaine'] ?? 0),
             $nombreWorkflows === null ? null : $nombreWorkflows, (int) ($etat['documents'] ?? 0)];
@@ -124,17 +126,25 @@ final class FournisseurAccueil implements Fournisseur
             'titre' => (string) $f['titre'],
             'href' => '/documents/' . (int) $f['document'],
         ], $favorisPerso);
-        // Bloc compact « À traiter » : le nombre réel et les CINQ premiers, jamais la file entière.
-        $premiersATraiter = [];
-        foreach (array_slice($documents, 0, 5) as $d) {
-            $premiersATraiter[] = [
-                'id' => (int) $d['id'],
-                'titre' => (string) $d['titre'],
-                'type' => (string) ($d['champs']['type'] ?? ''),
-                'emetteur' => (string) ($d['champs']['emetteur'] ?? ''),
-                'href' => '/documents/' . (int) $d['id'],
-            ];
+        // LISTE UNIQUE « À traiter » (18.12.2026) : tout ce qui attend une action — classer une pièce
+        // OU approuver une étape de workflow — dans UNE seule liste, une ligne par pièce. Les compteurs
+        // des filtres et le badge du menu sortent de la même vérité que cette liste.
+        $admin = in_array('*', (array) ($session['permissions'] ?? []), true);
+        try {
+            $resume = \Ged\Ui\ATraiter::depuisRacine($this->racine, $compte, $admin)->resumeFile();
+        } catch (Throwable $e) {
+            error_log('[GEDv2 accueil] file À traiter indisponible : ' . $e->getMessage());
+            $resume = null;
         }
+        $travail = \Ged\Ui\TravailATraiter::depuisRacine(
+            $this->racine,
+            $session,
+            null,
+            $resume['lignes'] ?? null,
+            $tachesAffichees,
+        )->donnees();
+        $disposition = $widgets->disposition('tableau-de-bord');
+        $mesValidationsActif = in_array('workflows', array_column($disposition, 'id'), true);
 
         return [
             'kpi' => $kpi,
@@ -204,10 +214,15 @@ final class FournisseurAccueil implements Fournisseur
                 'favoris_fichiers' => $favorisFichiers,
                 'favoris_dossiers' => [],
                 'a_traiter' => [
-                    'nombre' => max(0, (int) ($file['total'] ?? count($documents))),
-                    'premiers' => $premiersATraiter,
+                    'nombre' => (int) $travail['total'],
+                    'premiers' => $travail['lignes'],
+                    'doublons' => 0,
+                    'portion' => (string) (int) $travail['total'],
                     'lien' => '/a-traiter',
+                    'comptes' => $travail['comptes'],
                 ],
+                // La liste unifiée complète (classement + approbations), une ligne par pièce.
+                'travail' => $travail,
                 'types' => array_map('strval', (array) ($file['types'] ?? [])),
                 'taches' => array_map(static fn (array $t): array => [
                     'id' => (int) $t['document_id'],
@@ -217,7 +232,19 @@ final class FournisseurAccueil implements Fournisseur
                     'approuver' => (string) $t['vers'],
                     'refuser' => (string) $t['vers_refus'],
                     'ouvrir' => '/documents/' . (int) $t['document_id'],
+                    'icone' => \Ged\Ui\IconeType::depuisNom((string) ($t['nom'] ?? '')),
+                    'emetteur' => (string) ($t['emetteur'] ?? ''),
+                    'type' => (string) ($t['type'] ?? ''),
+                    'date' => (string) ($t['echeance'] ?? '—'),
+                    'raison' => (string) ($t['raison'] ?? ''),
+                    'montant' => (string) ($t['montant_affiche'] ?? ''),
+                    'demandeur' => (string) ($t['demandeur'] ?? '') !== '' ? (string) $t['demandeur'] : 'Système',
+                    'a_traiter' => isset($travail['classer'][(int) $t['document_id']]),
                 ], $tachesAffichees),
+                'taches_nombre' => count($tachesAffichees),
+                // Le bloc « Mes validations » a disparu de l'accueil par défaut : son widget reste
+                // sélectionnable au catalogue, et n'est rendu que si la disposition du compte le porte.
+                'mes_validations_actif' => $mesValidationsActif,
                 'recents' => array_map(static fn (array $r): array => [
                     'id' => (int) $r['id'],
                     'href' => '/documents/' . (int) $r['id'],
@@ -227,7 +254,7 @@ final class FournisseurAccueil implements Fournisseur
                 'cartes' => self::CARTES,
                 'widgets' => array_map(static fn (array $w): array => [
                     'id' => (string) $w['id'], 'titre' => (string) $w['titre'], 'taille' => (string) $w['taille'],
-                ], $widgets->disposition('tableau-de-bord')),
+                ], $disposition),
                 'catalogue' => array_map(static fn (array $c): array => [
                     'id' => (string) $c['id'], 'titre' => (string) $c['titre'], 'description' => (string) $c['description'],
                     'tailles' => array_map('strval', (array) $c['tailles']),
@@ -243,6 +270,17 @@ final class FournisseurAccueil implements Fournisseur
                 'etat_technique' => $this->etatTechnique($requete, (int) ($etat['documents'] ?? 0)),
             ],
         ];
+    }
+
+    /** Phrase de compte du bloc « À traiter » : dit toujours quand la liste est partielle. */
+    public static function portion(int $affichees, int $total, int $doublons): string
+    {
+        $texte = $affichees < $total ? $affichees . ' sur ' . $total : (string) $total;
+        if ($doublons > 0) {
+            $texte .= ' · dont ' . $doublons . ' dans Mes validations';
+        }
+
+        return $texte;
     }
 
     /** « olivier.p@… » → « Olivier » ; « lecteur-fictif@… » → « Lecteur ». Jamais un nom de la maquette. */

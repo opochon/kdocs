@@ -318,12 +318,12 @@ final class IndexPleinTexte
             'cle' => $cle,
             'chemin' => $document->chemin,
             'document_id' => $documentId,
-            'titre' => mb_substr($document->titre, 0, 200),
+            'titre' => mb_substr(self::texteSur($document->titre), 0, 200),
             'type' => $document->type,
-            'emetteur' => $document->emetteur,
+            'emetteur' => $document->emetteur === null ? null : self::texteSur((string) $document->emetteur),
             'date_document' => $document->date,
             'montant' => $document->montant,
-            'contenu' => trim($document->texte . "\n" . $notes),
+            'contenu' => self::texteSur(trim($document->texte . "\n" . $notes)),
             'signature' => $document->signature,
         ])->execute();
     }
@@ -340,5 +340,21 @@ final class IndexPleinTexte
     private function reactiver(string $cle): void
     {
         $this->db->createCommand('UPDATE recherche_textes SET absent_le = NULL WHERE cle = ?', [1 => $cle])->execute();
+    }
+
+    /**
+     * Texte extrait rendu insérable : UTF-8 valide (un caractère multioctet coupé par un saut de ligne
+     * est recollé quand c'est possible, sinon remplacé), sans caractères de contrôle hors tabulation et
+     * saut de ligne. Un seul texte invalide faisait échouer tout le passage d'indexation (SQLSTATE 1366).
+     */
+    public static function texteSur(string $texte): string
+    {
+        if ($texte === '' || (mb_check_encoding($texte, 'UTF-8') && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $texte))) {
+            return $texte;
+        }
+        // Octet de tête UTF-8 séparé de sa suite par un saut de ligne (extraction PDF) : on recolle.
+        $recolle = preg_replace('/([\xC2-\xF4])\r?\n([\x80-\xBF])/', '$1$2', $texte) ?? $texte;
+        $propre = mb_scrub($recolle, 'UTF-8');
+        return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', ' ', $propre) ?? $propre;
     }
 }

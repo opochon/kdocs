@@ -134,12 +134,12 @@ final class Module
                 } catch (\Throwable $e) {
                     error_log(sprintf('[GEDv2 versions] auteur de la version %d non écrit : %s', $nouvelle, $e->getMessage()));
                 }
-                return $rep->withHeader('Location', '/documents/' . $id . '?version_succes=' . $nouvelle)->withStatus(303);
+                return $rep->withHeader('Location', '/documents/' . $id . '?onglet=Versions&version_succes=' . $nouvelle)->withStatus(303);
             } catch (\Ged\Archivage\ErreurScellement $e) {
                 return $vue->rendre($rep, 'erreur.twig', ['code' => 403, 'etape' => 'POST /documents/{id}/versions/{n}/restaurer',
                     'cause' => $e->getMessage(), 'reference' => substr(hash('sha256', 'restauration:' . microtime()), 0, 10)], 403);
             } catch (Throwable $e) {
-                return $rep->withHeader('Location', '/documents/' . $id . '?version_erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
+                return $rep->withHeader('Location', '/documents/' . $id . '?onglet=Versions&version_erreur=' . rawurlencode($e->getMessage()))->withStatus(303);
             }
         });
 
@@ -147,6 +147,7 @@ final class Module
             $corps = is_array($req->getParsedBody()) ? $req->getParsedBody() : [];
             $session = $req->getAttribute('ged.session');
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
+            $json = self::veutJson($req);
 
             try {
                 // Lot socle-Yii3 étape 3 : la fiche est jugée par des règles déclarées AVANT toute
@@ -164,12 +165,22 @@ final class Module
                 $suivant = $atraiter->suivant((int) $args['id'], $tri);
                 $atraiter->valider((int) $args['id'], $corps, $auteur);
             } catch (Throwable $e) {
+                if ($json) {
+                    return self::json($rep, ['ok' => false, 'cause' => $e->getMessage()], 422);
+                }
+
                 return $vue->rendre($rep, 'erreur.twig', [
                     'code' => 422,
                     'etape' => 'POST /a-traiter/{id}/valider',
                     'cause' => $e->getMessage(),
                     'reference' => substr(hash('sha256', 'atraiter:' . $e->getMessage() . microtime()), 0, 10),
                 ], 422);
+            }
+
+            // Le geste de la liste unifiée « À traiter » (accueil ou page) répond en JSON : l'écran
+            // nomme un refus et recharge la même page sans quitter l'accueil ni la file.
+            if ($json) {
+                return self::json($rep, ['ok' => true, 'document' => (int) $args['id'], 'csrf' => Ecrans::jetonCsrf($req)]);
             }
 
             // Le widget « À classer » de l'accueil valide SUR PLACE : le retour explicite (liste

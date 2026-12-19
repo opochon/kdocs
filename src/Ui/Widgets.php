@@ -104,7 +104,6 @@ final class Widgets
                 ['id' => 'favoris', 'taille' => '1-2', 'reduit' => false],
                 ['id' => 'recherche', 'taille' => '1-2', 'reduit' => false],
                 ['id' => 'activite', 'taille' => '1-2', 'reduit' => false],
-                ['id' => 'workflows', 'taille' => '1-2', 'reduit' => false],
                 ['id' => 'partages', 'taille' => '1-2', 'reduit' => false],
             ];
         }
@@ -114,7 +113,6 @@ final class Widgets
             ['id' => 'recherche', 'taille' => '1-3', 'reduit' => false],
             ['id' => 'recents', 'taille' => '1-2', 'reduit' => false],
             ['id' => 'favoris', 'taille' => '1-2', 'reduit' => false],
-            ['id' => 'workflows', 'taille' => '1-2', 'reduit' => false],
             ['id' => 'partages', 'taille' => '1-2', 'reduit' => false],
         ];
     }

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { connecter } from './connexion';
+import { connecter, attendrePret } from './connexion';
 
 /**
  * Accueil — point 6b (vague 2).
@@ -100,22 +100,22 @@ test('l’accueil met en tête ce que j’ai à faire puis les listes personnell
     await expect(page.getByTestId(testid)).toBeVisible();
   }
 
-  // Lot dc-essentiel : « À traiter » et « Mes validations » d'abord, puis les listes personnelles.
+  // Liste unique : « À traiter » d'abord (plus de « Mes validations » séparé), puis les listes personnelles.
   const titres = await page.locator('main section h2').allTextContents();
   expect(titres.indexOf('À traiter')).toBeGreaterThanOrEqual(0);
-  expect(titres.indexOf('Mes validations')).toBeGreaterThan(titres.indexOf('À traiter'));
-  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThan(titres.indexOf('Mes validations'));
+  expect(titres.indexOf('Mes validations')).toBe(-1);
+  expect(titres.indexOf('Vos derniers fichiers')).toBeGreaterThan(titres.indexOf('À traiter'));
   expect(titres.indexOf('Dossiers favoris')).toBeGreaterThan(titres.indexOf('Vos derniers fichiers'));
   expect(titres.indexOf('Fichiers favoris')).toBeGreaterThan(titres.indexOf('Dossiers favoris'));
-  await expect(page.getByTestId('accueil-validations').locator('h2')).toHaveText('Mes validations');
+  await expect(page.getByTestId('accueil-validations')).toHaveCount(0);
 
-  // « À traiter » : le nombre réel et AU PLUS cinq lignes, plus un lien — jamais la page entière.
+  // « À traiter » : le nombre réel et toutes les lignes avec défilement interne.
   const bloc = page.getByTestId('accueil-a-traiter');
   await expect(bloc.locator('h2')).toHaveText('À traiter');
   await expect(bloc.locator('h2 + span')).toHaveText(String(kpiAClasser));
   const premieres = bloc.locator('[data-testid^="accueil-document-"]');
   expect(await premieres.count()).toBeGreaterThan(0);
-  expect(await premieres.count()).toBeLessThanOrEqual(5);
+  expect(await premieres.count()).toBeGreaterThanOrEqual(kpiAClasser);
   await expect(bloc.getByTestId('tb-tout-a-traiter')).toHaveAttribute('href', '/a-traiter');
   await expect(bloc.locator('form')).toHaveCount(0);
   await expect(bloc.locator(`[data-testid="accueil-document-${corpus.a_classer.id}"]`)).toBeVisible();
@@ -193,9 +193,11 @@ test('la personnalisation des widgets est enregistrée par utilisateur et rétab
   await expect(page.getByTestId('catalogue-widgets')).toBeVisible();
 
   // Retirer un widget : la carte disparaît et le choix survit au rechargement.
+  const enregistrement = page.waitForResponse((r) => r.request().method() !== 'GET');
   await page.getByTestId('widget-recents-retirer').click();
   await expect(page.locator('[data-widget="recents"]')).toBeHidden();
-  await page.waitForTimeout(500);
+  expect((await enregistrement).ok()).toBe(true);
+  await attendrePret(page);
   await page.reload();
   await expect(page.getByTestId('ecran-tableau-de-bord')).toBeVisible();
   await expect(page.locator('[data-widget="recents"]')).toBeHidden();

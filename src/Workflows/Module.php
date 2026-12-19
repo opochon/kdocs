@@ -395,11 +395,29 @@ final class Module
             $session = $req->getAttribute('ged.session');
             $permissions = is_array($session) ? array_values((array) ($session['permissions'] ?? [])) : [];
             $auteur = is_array($session) ? (string) ($session['utilisateur'] ?? 'inconnu') : 'inconnu';
+            $json = str_contains(strtolower($req->getHeaderLine('Accept')), 'application/json')
+                || str_contains(strtolower($req->getHeaderLine('X-Ged-Reponse')), 'json');
 
+            $motif = trim((string) ($corps['motif'] ?? ''));
+            if ((string) ($corps['refus'] ?? '') === '1' && $motif === '') {
+                if ($json) {
+                    return self::json($rep, ['ok' => false, 'cause' => 'le motif du refus est obligatoire'], 422);
+                }
+
+                return self::erreur($vue, $rep, 422, 'POST /workflows/transitions', 'le motif du refus est obligatoire');
+            }
             try {
-                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions);
+                $moteur->transitionner((int) ($corps['document_id'] ?? 0), (string) ($corps['vers'] ?? ''), $auteur, $permissions, $motif);
             } catch (ErreurWorkflow $e) {
+                if ($json) {
+                    return self::json($rep, ['ok' => false, 'cause' => $e->getMessage()], 403);
+                }
+
                 return self::erreur($vue, $rep, 403, 'POST /workflows/transitions', $e->getMessage());
+            }
+
+            if ($json) {
+                return self::json($rep, ['ok' => true, 'document' => (int) ($corps['document_id'] ?? 0)]);
             }
 
             return self::redirection($rep, '/workflows');

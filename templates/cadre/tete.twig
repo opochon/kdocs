@@ -13,6 +13,8 @@
   {# Thème : fichier du dépôt, donc conforme à la CSP `script-src 'self'`. Il pose data-theme
      avant le premier rendu (pas de clignotement) et suit la préférence du système. #}
   <script src="{{ asset('/assets/js/ui/theme.js') }}"></script>
+  {# Drapeau de fin de chargement `data-kg-pret` (tests de bout en bout) : posé avant les scripts d'écran pour compter leurs requêtes. #}
+  <script src="{{ asset('/assets/js/ui/pret.js') }}"></script>
 </head>
 <body class="{{ body_class }}"
       data-ecran="{{ ecran }}"

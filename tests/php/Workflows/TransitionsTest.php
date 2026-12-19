@@ -27,7 +27,8 @@ final class TransitionsTest extends TestCase
         Gabarits::installer($this->pdo, Gabarits::FACTURE_A_SEUIL);
         $this->circuitId = (int) (new Circuits($this->pdo))->parGabarit(Gabarits::FACTURE_A_SEUIL)['id'];
         $this->documentId = $this->deposer('facture-a-valider.pdf',
-            ['titre' => 'Facture à valider', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01', 'montant' => 5000.0]);
+            ['titre' => 'Facture à valider', 'type' => 'Facture', 'emetteur' => 'Atelier Fictif', 'date' => '2026-03-01',
+                'montant' => 5000.0, 'statut' => 'valide']);
         // Un dépôt démarre la validation : l'instance est en « a_valider », assignée à comptabilité.
         $this->moteur()->executer('document_depose', $this->fonds()->parId($this->documentId), 'ingestion');
     }

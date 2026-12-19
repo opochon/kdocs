@@ -218,20 +218,21 @@ final class MaquetteFournisseursAccueilTest extends TestCase
         $valeurs['_inc'] = [[], []];
         $html = (new Ecran(dirname(__DIR__, 3)))->html('Accueil', $valeurs);
         self::assertStringContainsString('data-testid="bouton-modifier-page"', $html);
-        self::assertStringContainsString('data-testid="accueil-validations"', $html, 'mes validations en tête');
+        self::assertStringNotContainsString('data-testid="accueil-validations"', $html, 'un seul bloc de travail : plus de « Mes validations »');
         self::assertStringContainsString('data-testid="accueil-etat-technique"', $html, 'ligne technique discrète');
         self::assertStringContainsString('data-testid="tb-tout-a-traiter"', $html);
         // Le repli de la maquette est un lien `ATraiter.dc.html` : ce href prouve la surcharge du geste.
         self::assertStringContainsString('href="/a-traiter"', $html);
-        // Point 6b : « À traiter » est un bloc COMPACT (nombre + 5 premiers + lien), plus la page
-        // entière du widget de classement. Le nombre affiché est celui du fournisseur.
+        // LISTE UNIQUE : « À traiter » montre TOUTES les lignes (classement + approbations) avec
+        // défilement interne ; le nombre affiché est celui du fournisseur.
         self::assertStringContainsString('data-testid="accueil-a-traiter"', $html);
         self::assertStringContainsString('>' . (int) $valeurs['meta']['a_traiter']['nombre'] . '</span>', $html);
         self::assertStringNotContainsString('/valider"', $html, 'aucun formulaire de validation dans le bloc compact');
+        self::assertStringContainsString('data-testid="travail-valider-' . $id . '"', $html);
         foreach ((array) $valeurs['meta']['a_traiter']['premiers'] as $rangee) {
             self::assertStringContainsString('data-testid="accueil-document-' . $rangee['id'] . '"', $html);
         }
-        self::assertLessThanOrEqual(5, count((array) $valeurs['meta']['a_traiter']['premiers']));
+        self::assertCount((int) $valeurs['meta']['a_traiter']['nombre'], (array) $valeurs['meta']['a_traiter']['premiers'], 'toutes les lignes, pas cinq');
         // La pièce déposée par ce test est bien dans la file, avec sa propre action (donnée serveur).
         $actions = array_map(static fn (array $d): string => $d['action'], $valeurs['meta']['aclasser']);
         self::assertContains('/a-traiter/' . $id . '/valider', $actions);

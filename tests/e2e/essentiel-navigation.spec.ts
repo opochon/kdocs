@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { connecter } from './connexion';
+import { connecter, attendrePret } from './connexion';
 
 /**
  * Lot dc-essentiel — preuve d'écran et mesure de gestes.
@@ -54,7 +54,7 @@ test('accueil, rail fermé/ouvert et fiche : captures 1366×768 et clics mesuré
   await retourAccueil(page);
   await expect(page.getByTestId('ecran-accueil')).toBeVisible();
   await expect(page.getByTestId('accueil-etat-technique')).toBeVisible();
-  await page.waitForTimeout(250);
+  await attendrePret(page);
   await page.screenshot({ path: path.join(CAPTURES, 'essentiel-accueil-1366x768.png') });
 
   const rail = page.locator('nav.rail[data-testid="menu"]');
@@ -76,7 +76,7 @@ test('accueil, rail fermé/ouvert et fiche : captures 1366×768 et clics mesuré
     await page.waitForLoadState('load');
     if (cle === 'documents') {
       // Capture du rail fermé depuis un écran de travail (Administration repliée).
-      await page.waitForTimeout(200);
+      await attendrePret(page);
       await page.screenshot({ path: path.join(CAPTURES, 'essentiel-rail-ferme-1366x768.png') });
     }
     await retourAccueil(page);
@@ -90,7 +90,7 @@ test('accueil, rail fermé/ouvert et fiche : captures 1366×768 et clics mesuré
   await expect(details).toHaveAttribute('open', '');
   await expect(rail.locator('.kg-rail__groupe').first()).toBeVisible();
   await expect(rail.locator('.kg-rail__groupe')).not.toHaveCount(0);
-  await page.waitForTimeout(200);
+  await attendrePret(page);
   await page.screenshot({ path: path.join(CAPTURES, 'essentiel-rail-ouvert-1366x768.png') });
 
   let clicsAdmin = 1;
@@ -127,7 +127,7 @@ test('accueil, rail fermé/ouvert et fiche : captures 1366×768 et clics mesuré
   await page.waitForLoadState('load');
   await expect(page.getByTestId('version-succes')).toBeVisible();
 
-  await page.waitForTimeout(250);
+  await attendrePret(page);
   await page.screenshot({ path: path.join(CAPTURES, 'essentiel-fiche-1366x768.png') });
 
   // Les droits effectifs (Accès) et le journal (Activité) sont dans les onglets, sans doublon dans « Plus ».
