@@ -16,3 +16,7 @@ tests/php/Socle/SchemaMigrationsTest.php | motif=SHOW TABLES | lot=cl-android | 
 tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
 tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=cl-android | raison=compteur de migrations : +1 migration additive du lot
 tests/php/Socle/InstallateurTest.php | motif=SHOW TABLES | lot=cl-android | raison=compteur de tables : +1 table additive du lot
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['adoptees'] | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8 TailleGrandsFichiers, rc9 CheminsExacts), en production Waelti le 18.12
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['appliquees'] | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
+tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
+tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
