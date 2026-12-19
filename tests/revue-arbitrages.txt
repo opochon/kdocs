@@ -20,3 +20,11 @@ tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['adoptees'] | lot=dc
 tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['appliquees'] | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
 tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
 tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=dc-p2-chef | raison=compteur de migrations : +2 migrations additives (rc8, rc9)
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['adoptees'] | lot=dc-p3-exec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 TailleGrandsFichiers et rc9 CheminsExacts, en production chez Waelti (arbitrage du pilote 19.12)
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['appliquees'] | lot=dc-p3-exec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
+tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=dc-p3-exec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
+tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=dc-p3-exec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['adoptees'] | lot=dc-zero-echec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 TailleGrandsFichiers et rc9 CheminsExacts, en production chez Waelti (arbitrage du pilote 19.12)
+tests/php/Socle/SchemaMigrationsTest.php | motif=$compteurs['appliquees'] | lot=dc-zero-echec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
+tests/php/Socle/SchemaMigrationsTest.php | motif=$encore['deja'] | lot=dc-zero-echec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
+tests/php/Socle/SchemaMigrationsTest.php | motif=assertCount(21, $classes) | lot=dc-zero-echec | raison=compteurs de migrations hérités de dc-p2-chef : +2 migrations additives rc8 et rc9
